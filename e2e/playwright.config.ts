@@ -5,7 +5,8 @@
  */
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4173;
+// `E2E_PORT` permite ejecutar varias copias a la vez (p. ej. en worktrees distintos).
+const PORT = Number(process.env['E2E_PORT'] ?? 4173);
 const BASE_URL = `http://localhost:${PORT}`;
 // En Windows se usa el Edge del sistema (sin descargar navegadores); en CI, el Chromium de Playwright.
 const channel =

@@ -8,6 +8,7 @@ import { adventures, type Database, type Executor, oracleEvents } from '@gme/db'
 import { ENGINE_VERSION, type DiceRoll, type TraceStep } from '@gme/engine';
 import { and, asc, desc, eq, inArray, lt } from 'drizzle-orm';
 import type { z } from 'zod';
+import { displayNames } from '../campaigns/members.ts';
 import type { Actor } from '../identity/actor.ts';
 import type { OracleSigner } from './signer.ts';
 
@@ -149,6 +150,11 @@ export async function eventDtos(
     db,
     rows.map((r) => r.id),
   );
+  // Autoría para la mesa compartida (D14); va en el DTO, nunca en el cuerpo firmado.
+  const names = await displayNames(
+    db,
+    rows.map((r) => r.actorId),
+  );
   return rows.map((row) =>
     OracleEvent.parse({
       id: row.id,
@@ -158,6 +164,7 @@ export async function eventDtos(
       kind: row.kind,
       actorType: row.actorType,
       actorId: row.actorId,
+      actorName: names.get(row.actorId) ?? null,
       rollSource: row.rollSource,
       engineVersion: row.engineVersion,
       contentVersions: row.contentVersions,

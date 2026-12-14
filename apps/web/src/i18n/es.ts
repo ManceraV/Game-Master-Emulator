@@ -684,6 +684,68 @@ export const es = {
     revoke: 'Desconectar',
     revoked: 'App desconectada',
   },
+  sharing: {
+    tab: 'Compañeros de mesa',
+    intro:
+      'Jugad esta campaña juntos, cada cual desde su ordenador y con su propia cuenta. Lo que pregunta una persona en la Mesa lo ven las demás en unos segundos, con su nombre.',
+    inviteTitle: 'Invitar a alguien',
+    inviteHint:
+      'Crea un enlace y mándaselo a quien quieras invitar. Al abrirlo, entrará con su cuenta (Google o código de acceso) y se unirá como jugador.',
+    createLink: 'Crear enlace de invitación',
+    linkLabel: 'Enlace de invitación',
+    copy: 'Copiar',
+    copied: 'Enlace copiado',
+    linkOnce:
+      'Este enlace solo se muestra ahora. Vale 7 días y para hasta 8 personas; compártelo solo con quien quieras invitar.',
+    activeLinks: 'Enlaces activos',
+    linkStatus: 'Usado {{uses}} de {{max}} · caduca {{date}}',
+    revoke: 'Anular',
+    revoked: 'Enlace anulado: ya no sirve para unirse',
+    membersTitle_one: '{{count}} persona en la mesa',
+    membersTitle_other: '{{count}} personas en la mesa',
+    you: '(tú)',
+    roles: {
+      owner: 'Creó la campaña',
+      player: 'Jugador',
+      viewer: 'Espectador',
+    },
+    alone: 'Por ahora juegas en solitario. Invita a alguien para compartir la mesa.',
+    playerCan:
+      'Puedes jugar como quien creó la campaña: preguntar, tirar, abrir y cerrar escenas, escribir en el diario. Borrar la campaña, cambiar sus reglas o gestionar quién juega le corresponde a quien la creó.',
+    remove: 'Quitar de la mesa',
+    removeTitle: '¿Quitar a {{name}} de la mesa?',
+    removeHint:
+      'Dejará de ver la campaña al momento. Sus jugadas y notas se quedan en el registro. Puedes volver a invitarle cuando quieras.',
+    leave: 'Abandonar la campaña',
+    leaveTitle: '¿Abandonar «{{title}}»?',
+    leaveHint:
+      'Dejarás de verla. Lo que jugaste se queda en el registro. Para volver, necesitarás otro enlace de invitación.',
+    left: 'Has abandonado «{{title}}»',
+    sharedBy: 'Compartida por {{name}}',
+    sharedWith_one: 'Compartida · {{count}} persona',
+    sharedWith_other: 'Compartida · {{count}} personas',
+    ownerOnly:
+      'Solo {{name}}, que creó la campaña, puede cambiar su título, sus reglas o borrarla.',
+    tableShared: 'Mesa compartida: {{names}}',
+    invitedBy: '{{name}} te invita a jugar',
+    joinWhat1: 'La campaña aparecerá en tu inicio, junto a las tuyas.',
+    joinWhat2: 'En la Mesa verás lo que preguntan los demás y ellos verán lo tuyo, con tu nombre.',
+    joinWhat3: 'Puedes abandonarla cuando quieras.',
+    join: 'Unirme a la mesa',
+    joined: 'Te has unido a la mesa',
+    alreadyMember: 'Ya formas parte de esta campaña.',
+    openCampaign: 'Ir a la campaña',
+    invalidTitle: 'Este enlace ya no sirve',
+    invalidBody:
+      'El enlace de invitación no existe, ha caducado o fue anulado. Pide uno nuevo a quien te invitó.',
+    errorTitle: 'Algo ha fallado',
+    loginToJoin: 'Inicia sesión para unirte a la mesa a la que te han invitado.',
+    someone: 'Alguien',
+    claudeVia: 'Claude (vía {{name}})',
+    asked: '{{who}} preguntó',
+    played: 'Jugada de {{who}}',
+    wrote: 'Nota de {{who}}',
+  },
   tor: {
     system: {
       label: 'Reglas',

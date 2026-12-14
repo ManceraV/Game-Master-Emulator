@@ -4,9 +4,9 @@
  */
 import type { CampaignElement, PlayerCharacter } from '@gme/contracts';
 import { campaignMembers, campaigns, elements, type Executor, playerCharacters } from '@gme/db';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { z } from 'zod';
-import { notFound } from '../../http/errors.ts';
+import { forbidden, notFound } from '../../http/errors.ts';
 import type { Actor } from '../identity/actor.ts';
 
 export type CampaignRow = typeof campaigns.$inferSelect;
@@ -16,7 +16,10 @@ export const ANY_ROLE: readonly Role[] = ['owner', 'player', 'viewer'];
 export const PLAY_ROLES: readonly Role[] = ['owner', 'player'];
 export const OWNER_ONLY: readonly Role[] = ['owner'];
 
-/** Carga la campaña si el actor es miembro con alguno de los roles; si no, "no existe". */
+/**
+ * Carga la campaña si el actor es miembro. Quien no es miembro recibe "no existe" (404, no se revela
+ * que la campaña exista); un miembro sin el papel necesario recibe 403.
+ */
 export async function campaignFor(
   db: Executor,
   actor: Actor,
@@ -24,20 +27,21 @@ export async function campaignFor(
   roles: readonly Role[] = ANY_ROLE,
 ): Promise<CampaignRow> {
   const [row] = await db
-    .select({ campaign: campaigns })
+    .select({ campaign: campaigns, role: campaignMembers.role })
     .from(campaigns)
     .innerJoin(campaignMembers, eq(campaignMembers.campaignId, campaigns.id))
-    .where(
-      and(
-        eq(campaigns.id, campaignId),
-        eq(campaignMembers.userId, actor.userId),
-        inArray(campaignMembers.role, [...roles]),
-      ),
-    )
+    .where(and(eq(campaigns.id, campaignId), eq(campaignMembers.userId, actor.userId)))
     .limit(1);
   if (!row) throw notFound('La campaña');
+  if (!roles.includes(row.role)) throw forbidden(FORBIDDEN_BY_ROLE[row.role]);
   return row.campaign;
 }
+
+const FORBIDDEN_BY_ROLE: Record<Role, string> = {
+  owner: 'No tienes permiso para esto.',
+  player: 'Solo quien creó la campaña puede hacer esto.',
+  viewer: 'Estás como espectador: puedes mirar, pero no jugar.',
+};
 
 export const characterDto = (
   row: typeof playerCharacters.$inferSelect,

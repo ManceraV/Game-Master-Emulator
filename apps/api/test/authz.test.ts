@@ -18,7 +18,7 @@ beforeAll(async () => {
   t = await createTestApp();
   owner.client = new Client(t.app);
   intruder.client = new Client(t.app);
-  await owner.client.devLogin('Dueña');
+  ids['userId'] = (await owner.client.devLogin('Dueña')).id;
   await intruder.client.devLogin('Intrusa');
 
   const created = await owner.client.json<{
@@ -59,6 +59,10 @@ beforeAll(async () => {
     owner.client.get(api('/me/connected-apps')),
   );
   ids['grantId'] = connected.apps[0]?.id ?? '';
+  const invite = await owner.client.json<{ id: string }>(
+    owner.client.post(api(`/campaigns/${created.campaign.id}/invites`)),
+  );
+  ids['inviteId'] = invite.id;
   // Los endpoints de héroes de TOR solo necesitan un id con forma válida: el intruso no llega.
   ids['heroId'] = '00000000-0000-4000-8000-000000000001';
 });
@@ -117,6 +121,13 @@ const SAMPLE_BODIES = {
   oauthDecision: undefined,
   listConnectedApps: undefined,
   revokeConnectedApp: undefined,
+  listMembers: undefined,
+  createInvite: undefined,
+  revokeInvite: undefined,
+  removeMember: undefined,
+  leaveCampaign: undefined,
+  previewInvite: { token: 'x'.repeat(43) },
+  acceptInvite: { token: 'x'.repeat(43) },
   getTorCompany: undefined,
   updateTorCompany: { notes: 'x' },
   previewTorHero: { build: hobbitBuild() },

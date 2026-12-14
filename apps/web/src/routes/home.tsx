@@ -27,6 +27,15 @@ function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
           <Badge key={genre}>{genre}</Badge>
         ))}
         {campaign.archivedAt ? <Badge className="border-accent">{t('home.archived')}</Badge> : null}
+        {campaign.role !== 'owner' ? (
+          <Badge className="border-accent text-ink">
+            {t('sharing.sharedBy', { name: campaign.ownerName })}
+          </Badge>
+        ) : campaign.memberCount > 1 ? (
+          <Badge className="border-accent text-ink">
+            {t('sharing.sharedWith', { count: campaign.memberCount })}
+          </Badge>
+        ) : null}
       </div>
       <p className="text-xs text-muted">
         {t('home.adventures', { count: campaign.adventureCount })} ·{' '}

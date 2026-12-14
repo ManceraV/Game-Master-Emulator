@@ -39,6 +39,7 @@ import {
   OWNER_ONLY,
   PLAY_ROLES,
 } from './access.ts';
+import { type SharingInfo, sharingFor, sharingInfo, sharingOf } from './members.ts';
 
 // ── DTO ────────────────────────────────────────────────────────────────────
 
@@ -66,8 +67,10 @@ async function adventureStats(db: Executor, campaignIds: string[]) {
 function summaryDto(
   row: CampaignRow,
   stats: { count: number; active: string | null } | undefined,
+  sharing: SharingInfo,
 ): z.input<typeof CampaignSummary> {
   return {
+    ...sharing,
     id: row.id,
     title: row.title,
     kind: row.kind,
@@ -83,7 +86,11 @@ function summaryDto(
   };
 }
 
-async function campaignDto(db: Executor, row: CampaignRow): Promise<z.input<typeof Campaign>> {
+async function campaignDto(
+  db: Executor,
+  row: CampaignRow,
+  userId: string,
+): Promise<z.input<typeof Campaign>> {
   const stats = await adventureStats(db, [row.id]);
   const characters = await db
     .select()
@@ -91,7 +98,7 @@ async function campaignDto(db: Executor, row: CampaignRow): Promise<z.input<type
     .where(eq(playerCharacters.campaignId, row.id))
     .orderBy(asc(playerCharacters.createdAt));
   return {
-    ...summaryDto(row, stats.get(row.id)),
+    ...summaryDto(row, stats.get(row.id), await sharingFor(db, row.id, userId)),
     ruleSettings: row.ruleSettings,
     suggestedMeaningTables: row.suggestedMeaningTables,
     characters: characters.map(characterDto),
@@ -107,15 +114,18 @@ export async function listCampaigns(db: Database, actor: Actor) {
     .innerJoin(campaignMembers, eq(campaignMembers.campaignId, campaigns.id))
     .where(eq(campaignMembers.userId, actor.userId))
     .orderBy(desc(campaigns.updatedAt));
-  const stats = await adventureStats(
-    db,
-    rows.map((r) => r.campaign.id),
-  );
-  return { campaigns: rows.map((r) => summaryDto(r.campaign, stats.get(r.campaign.id))) };
+  const ids = rows.map((r) => r.campaign.id);
+  const stats = await adventureStats(db, ids);
+  const sharing = await sharingInfo(db, ids, actor.userId);
+  return {
+    campaigns: rows.map((r) =>
+      summaryDto(r.campaign, stats.get(r.campaign.id), sharingOf(sharing, r.campaign.id)),
+    ),
+  };
 }
 
 export async function getCampaign(db: Database, actor: Actor, campaignId: string) {
-  return campaignDto(db, await campaignFor(db, actor, campaignId));
+  return campaignDto(db, await campaignFor(db, actor, campaignId), actor.userId);
 }
 
 /** Onboarding (docs/03 §3.3): campaña, PJ, primera aventura y listas sembradas. */
@@ -171,7 +181,7 @@ export async function createCampaign(
       seedCharacters: input.firstAdventure.characters,
       carriedLists: null,
     });
-    return { campaign: await campaignDto(tx, campaign), adventureId };
+    return { campaign: await campaignDto(tx, campaign, actor.userId), adventureId };
   });
 }
 
@@ -201,7 +211,7 @@ export async function updateCampaign(
     .where(eq(campaigns.id, campaignId))
     .returning();
   if (!row) throw notFound('La campaña');
-  return campaignDto(db, row);
+  return campaignDto(db, row, actor.userId);
 }
 
 /** Borrado definitivo, registro incluido (es del usuario: docs/01 §1.8.7). */

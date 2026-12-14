@@ -20,6 +20,7 @@ import { endpointRegistrar, type EndpointDeps } from './http/endpoint.ts';
 import { registerErrorHandler } from './http/errors.ts';
 import { registerSecurity } from './http/security.ts';
 import { registerSpa } from './http/spa.ts';
+import { registerSharingRoutes } from './modules/campaigns/members-routes.ts';
 import { registerCampaignRoutes } from './modules/campaigns/routes.ts';
 import type { MeaningCatalog } from './modules/content/catalog.ts';
 import { registerContentRoutes } from './modules/content/routes.ts';
@@ -56,12 +57,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         ? false
         : {
             level: config.logLevel,
-            // Sin PII: ni cookies, ni IPs, ni la query (puede llevar el código OAuth).
+            // Sin PII: ni cookies, ni IPs, ni la query (puede llevar el código OAuth), ni el token
+            // de una invitación (`/join/<token>`, D14).
             serializers: {
               req: (req: { method: string; url: string; id: string }) => ({
                 id: req.id,
                 method: req.method,
-                url: req.url.split('?')[0],
+                url: (req.url.split('?')[0] ?? '').replace(/^\/join\/[^/]+/, '/join/***'),
               }),
             },
             redact: ['req.headers.cookie', 'req.headers.authorization'],
@@ -92,6 +94,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     );
     registerIdentityRoutes(api, { config, db: deps.db, oauth: deps.oauth, now }, endpointDeps);
     registerCampaignRoutes(api, { db: deps.db, catalog: deps.catalog }, endpointDeps);
+    registerSharingRoutes(api, { db: deps.db, now }, endpointDeps);
     registerPlayRoutes(
       api,
       { db: deps.db, catalog: deps.catalog, signer: deps.signer, rng, now },

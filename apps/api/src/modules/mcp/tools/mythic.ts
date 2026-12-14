@@ -107,7 +107,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
     {
       title: 'List campaigns and adventures',
       description:
-        "List the user's campaigns with their adventures (id, title, status, chaos factor, scene count) and their ruleset ('generic' = Mythic only; 'tor-strider' = The One Ring 2e in Strider Mode: then read tor_how_to_play and use the tor_* tools). Start here to find the adventureId to play.",
+        "List the user's campaigns, their own and those shared with them, with their adventures (id, title, status, chaos factor, scene count), the user's role ('owner' or 'player': both can play; only the owner changes settings) and their ruleset ('generic' = Mythic only; 'tor-strider' = The One Ring 2e in Strider Mode: then read tor_how_to_play and use the tor_* tools). Start here to find the adventureId to play.",
       annotations: READ_ONLY,
     },
     () =>
@@ -125,6 +125,10 @@ export const mythicTools: McpToolModule = (server, ctx) => {
                 rpgSystem: c.rpgSystem,
                 ruleset: c.ruleset,
                 genres: c.genres,
+                role: c.role,
+                // Mesa compartida (D14): quién la creó y cuántas personas juegan.
+                sharedBy: c.role === 'owner' ? null : c.ownerName,
+                memberCount: c.memberCount,
                 activeAdventureId: c.activeAdventureId,
                 adventures: adventures.map((a) => ({
                   id: a.id,

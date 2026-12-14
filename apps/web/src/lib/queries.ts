@@ -28,6 +28,7 @@ export const keys = {
   journal: (id: string) => ['journal', id] as const,
   meaningTables: ['meaningTables'] as const,
   connectedApps: ['connectedApps'] as const,
+  members: (campaignId: string) => ['members', campaignId] as const,
   torCompany: (campaignId: string) => ['torCompany', campaignId] as const,
 };
 
@@ -36,6 +37,11 @@ export const keys = {
  * cada pocos segundos, solo con la pestaña visible (TanStack pausa el intervalo en segundo plano).
  */
 export const LIVE_REFETCH_MS = 4000;
+/** Mesa compartida (D14): con más de una persona, todo se refresca cada 2,5 s. */
+export const SHARED_REFETCH_MS = 2500;
+
+/** Intervalo de refresco: `false` = solo al volver a la pestaña o tras una jugada. */
+type Interval = number | false;
 
 /** Usuario actual o `null` si no hay sesión (401). */
 export const sessionQuery = queryOptions({
@@ -68,29 +74,32 @@ export const campaignQuery = (campaignId: string) =>
     queryFn: () => api('getCampaign', { params: { campaignId } }),
   });
 
-export const adventuresQuery = (campaignId: string) =>
+export const adventuresQuery = (campaignId: string, live: Interval = false) =>
   queryOptions({
     queryKey: keys.adventures(campaignId),
     queryFn: () => api('listAdventures', { params: { campaignId } }),
+    refetchInterval: live,
   });
 
-export const elementsQuery = (campaignId: string) =>
+export const elementsQuery = (campaignId: string, live: Interval = false) =>
   queryOptions({
     queryKey: keys.elements(campaignId),
     queryFn: () => api('listElements', { params: { campaignId } }),
+    refetchInterval: live,
   });
 
-export const adventureQuery = (adventureId: string) =>
+export const adventureQuery = (adventureId: string, live: Interval = LIVE_REFETCH_MS) =>
   queryOptions({
     queryKey: keys.adventure(adventureId),
     queryFn: () => api('getAdventure', { params: { adventureId } }),
-    refetchInterval: LIVE_REFETCH_MS,
+    refetchInterval: live,
   });
 
-export const journalQuery = (adventureId: string) =>
+export const journalQuery = (adventureId: string, live: Interval = false) =>
   queryOptions({
     queryKey: keys.journal(adventureId),
     queryFn: () => api('listJournal', { params: { adventureId } }),
+    refetchInterval: live,
   });
 
 export const meaningTablesQuery = queryOptions({
@@ -115,7 +124,7 @@ export const sessionsQuery = queryOptions({
 export type EventsData = InfiniteData<EventsPage>;
 
 /** Páginas hacia atrás: la primera es la más reciente; cada página viene en orden ascendente. */
-export const eventsQuery = (adventureId: string) =>
+export const eventsQuery = (adventureId: string, live: Interval = LIVE_REFETCH_MS) =>
   infiniteQueryOptions({
     queryKey: keys.events(adventureId),
     queryFn: ({ pageParam }) =>
@@ -125,7 +134,7 @@ export const eventsQuery = (adventureId: string) =>
       }),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => last.nextBefore ?? undefined,
-    refetchInterval: LIVE_REFETCH_MS,
+    refetchInterval: live,
   });
 
 /** Feed en orden cronológico a partir de las páginas cargadas. */

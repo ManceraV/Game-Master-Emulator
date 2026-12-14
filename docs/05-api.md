@@ -8,7 +8,7 @@ La referencia completa sale de los esquemas Zod de `packages/contracts` y la sir
 - Los cuerpos son JSON y como mucho ocupan 256 KiB. Los textos libres rechazan el carácter nulo (`\u0000`).
 - **Autenticación:** cookie de sesión (`__Host-gme_session` con HTTPS, `gme_session` en desarrollo con HTTP). Solo `health` y `authConfig` son públicos.
 - **CSRF:** toda petición que no sea `GET`, `HEAD` u `OPTIONS` tiene que llevar `Origin` igual a `PUBLIC_URL`; si no, responde 403. Los navegadores lo envían solos.
-- **Lo ajeno no existe:** pedir una campaña, aventura, evento o entrada de diario de otro usuario devuelve 404, nunca 403, para no revelar qué ids existen. Lo cubre `apps/api/test/authz.test.ts`, que llama a cada endpoint como intruso.
+- **Lo ajeno no existe:** pedir una campaña, aventura, evento o entrada de diario de la que no eres miembro devuelve 404, nunca 403, para no revelar qué ids existen. Lo cubre `apps/api/test/authz.test.ts`, que llama a cada endpoint como intruso. Un miembro sin el papel necesario (p. ej. un jugador que intenta borrar la campaña) recibe 403 (§5.7).
 - **Límites de frecuencia:** 600 peticiones por minuto en general y 30 por minuto en el inicio y la vuelta de OAuth.
 - **Jugadas:** los endpoints marcados con `play: true` (preguntas, eventos, escenas, listas, PNJ, dados, retcon…) responden `{ events, state }`. `events` son los eventos nuevos del registro y `state` es el estado completo de la aventura después de la jugada, así la web no necesita otra petición.
 
@@ -24,8 +24,8 @@ Todo error tiene la misma forma:
 |------|--------|--------|
 | 400 | `BAD_REQUEST` | El cuerpo, los parámetros o la `Idempotency-Key` no pasan la validación |
 | 401 | `UNAUTHENTICATED` | Falta la sesión, o ha caducado o se ha revocado |
-| 403 | `FORBIDDEN` | `Origin` no permitido en una mutación |
-| 404 | `NOT_FOUND` | No existe o no es tuyo |
+| 403 | `FORBIDDEN` | `Origin` no permitido en una mutación, o eres miembro pero tu papel no lo permite (§5.7) |
+| 404 | `NOT_FOUND` | No existe, no eres miembro, o el enlace de invitación no existe, caducó, se anuló o se agotó |
 | 409 | `CONFLICT` | La jugada no encaja en la fase actual (p. ej. cerrar una escena que no está abierta), retcon repetido o petición idempotente en curso |
 | 413 | `PAYLOAD_TOO_LARGE` | Cuerpo de más de 256 KiB |
 | 422 | `RULE_VIOLATION` | La regla de Mythic no lo permite (p. ej. elegir el foco del evento fuera de su ventana) |
@@ -74,7 +74,7 @@ signature = Ed25519( "gme-oracle-event/v1:" ‖ hash )              en base64
 ```
 
 - El primer evento usa 64 ceros como `prevHash`.
-- El cuerpo es el evento sin `hash`, `signature` ni `retconnedBy`. `ledgerBodyOf()` lo extrae.
+- El cuerpo es el evento sin `hash`, `signature`, `retconnedBy` ni `actorName` (el nombre visible es solo para mostrar). `ledgerBodyOf()` lo extrae.
 - `canonicalJson` ordena las claves y no deja espacios.
 
 **Exportar:** `GET /api/v1/adventures/:id/log` devuelve `{ format: "gme-oracle-log/v1", publicKey, events }`, y `GET /api/v1/oracle/public-key` devuelve solo la clave pública: `{ alg: "Ed25519", kid, spki }`, con `spki` en DER y base64, y `kid` como los 16 primeros caracteres hexadecimales de su SHA-256.
@@ -88,3 +88,33 @@ pnpm verify-log registro.json
 El script recalcula cada hash, comprueba el encadenamiento y las firmas, y sale con código 1 si encuentra algún problema: `seqGap` (falta un evento), `brokenLink` (el `prevHash` no apunta al anterior), `hashMismatch` (el evento se modificó) o `badSignature`. La misma función, `verifyChain`, funciona en el navegador con Web Crypto.
 
 **Retcon:** corregir no borra. Un evento `retcon` apunta al evento que anula, y este aparece con `retconnedBy`. Solo se pueden anular jugadas sin efectos de estado: preguntas de destino, Eventos Aleatorios, tiradas de significado y 4W, ajustes de escena, tiradas en listas, PNJ y dados. Para lo que cambió el estado, como cerrar una escena o mover el Caos, se hace otra jugada que lo corrija.
+
+## 5.7 Mesa compartida
+
+Una campaña puede tener varios miembros, cada uno con su cuenta ([D14](04-decisiones-abiertas.md#d14)).
+
+| Endpoint | Quién | Qué hace |
+|----------|-------|----------|
+| `GET /campaigns/:campaignId/members` | Miembros | `{ yourRole, members, invites }`. `invites` (enlaces vivos, sin token) solo le llega al dueño |
+| `POST /campaigns/:campaignId/invites` | Dueño | Crea un enlace. Devuelve `token` en claro **una sola vez**, con `expiresAt` (7 días) y `maxUses` (8) |
+| `DELETE /campaigns/:campaignId/invites/:inviteId` | Dueño | Anula el enlace |
+| `DELETE /campaigns/:campaignId/members/:userId` | Dueño | Quita a un miembro (no a sí mismo: 400) |
+| `POST /campaigns/:campaignId/leave` | Miembro que no es dueño | Abandona la campaña (el dueño recibe 409) |
+| `POST /invites/preview` `{ token }` | Con sesión | Campaña, sistema, quién invita y si ya eres miembro. 20 por minuto |
+| `POST /invites/accept` `{ token }` | Con sesión | Te une como `player` y devuelve `{ campaignId, role }`. Si ya eras miembro, no gasta una unión. 10 por minuto |
+
+**Papeles:**
+
+| | `owner` | `player` | `viewer` |
+|---|:-:|:-:|:-:|
+| Ver campaña, aventuras, registro y diario | ✓ | ✓ | ✓ |
+| Jugadas, escenas, listas, dados, retcon | ✓ | ✓ | 403 |
+| Personajes, hilos y elementos; crear, renombrar o cerrar aventuras | ✓ | ✓ | 403 |
+| The One Ring: crear, editar o retirar cualquier héroe; marcadores de la Compañía; tiradas y oráculos `tor/*` | ✓ | ✓ | 403 |
+| Escribir en el diario; editar o borrar sus notas | ✓ | ✓ | 403 |
+| Editar o borrar notas de otros | ✓ | 403 | 403 |
+| Cambiar título, reglas o archivar; borrar la campaña | ✓ | 403 | 403 |
+| Invitar, anular enlaces, quitar miembros | ✓ | 403 | 403 |
+| Abandonar la campaña | 409 | ✓ | ✓ |
+
+**Autoría:** cada evento trae `actorName` y cada nota `authorName`, el nombre visible de la persona (`actorType: "mcpClient"` indica que jugó su Claude). `CampaignSummary` añade `role`, `memberCount` y `ownerName`. Por MCP, `list_campaigns` devuelve también las campañas compartidas, con `role`, `sharedBy` y `memberCount`.

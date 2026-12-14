@@ -124,3 +124,52 @@ describe('Claude dirige The One Ring por MCP', () => {
     expect(events.events.every((e) => e.actorType === 'mcpClient')).toBe(true);
   });
 });
+
+describe('Mesa compartida: el Claude de quien fue invitado', () => {
+  it('ve la campaña compartida con su papel y juega con la Compañía', async () => {
+    const link = await client.json<{ token: string }>(
+      client.post(api(`/campaigns/${campaignId}/invites`)),
+    );
+    const guest = new Client(t.app);
+    await guest.devLogin('Invitado');
+    expect((await guest.post(api('/invites/accept'), { token: link.token })).statusCode).toBe(200);
+    const { accessToken } = await connectMcp(t.app, guest);
+    const guestCall = async (name: string, args: Record<string, unknown>) =>
+      toolText(await mcp(t.app, accessToken, 'tools/call', { name, arguments: args }));
+
+    const listed = await guestCall('list_campaigns', {});
+    expect(listed).toContain('"role":"player"');
+    expect(listed).toContain('"sharedBy":"Narradora"');
+    expect(listed).toContain(campaignId);
+
+    const company = await client.json<{ heroes: { id: string }[] }>(
+      client.get(api(`/campaigns/${campaignId}/tor`)),
+    );
+    const heroId = company.heroes[0]?.id ?? '';
+    const rolled = await guestCall('tor_roll', {
+      adventureId,
+      heroId,
+      kind: 'skill',
+      skill: 'scan',
+      intent: 'Vigilar el vado',
+    });
+    expect(rolled).toContain('"kind":"systemRoll"');
+
+    // La Compañía es de toda la mesa: su Claude también lleva las notas.
+    const notes = await guestCall('tor_update_company', {
+      campaignId,
+      notes: 'Notas del invitado',
+    });
+    expect(notes).toContain('Company updated.');
+    const after = await client.json<{ notes: string }>(
+      client.get(api(`/campaigns/${campaignId}/tor`)),
+    );
+    expect(after.notes).toBe('Notas del invitado');
+
+    // Y la tirada queda a nombre de quien conectó a Claude.
+    const events = await client.json<{ events: { actorType: string; actorName?: string }[] }>(
+      client.get(api(`/adventures/${adventureId}/events`)),
+    );
+    expect(events.events.at(-1)).toMatchObject({ actorType: 'mcpClient', actorName: 'Invitado' });
+  });
+});

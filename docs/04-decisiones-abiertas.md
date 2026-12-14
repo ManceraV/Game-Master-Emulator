@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14, ese mismo día. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -15,6 +15,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D9 | Clientes MCP objetivo | Claude | Aceptada |
 | D10 | Biblioteca de autenticación | `arctic` para el login y sesiones propias; servidor OAuth propio para MCP en la fase 2 | Implementada, pendiente de revisión (2026-12-14) |
 | D11 | Base de datos en desarrollo y tests | PGlite (Postgres en WASM) sin Docker; Postgres 17 en producción | Implementada, pendiente de revisión (2026-12-14) |
+| D14 | Mesa compartida entre cuentas | Enlace de invitación; dueño y jugadores; la Mesa se refresca cada 2,5 s, sin websockets | Implementada, pendiente de revisión (2026-12-14) |
 
 ---
 
@@ -38,6 +39,8 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 ## D3. Juego en grupo en tiempo real
 
 **Resolución:** `campaign_members` con roles existe desde v1. El feed en tiempo real (SSE), la presencia y los permisos finos llegan en la fase 3.
+
+**Actualización (2026-12-14):** la mesa compartida entre cuentas se adelantó sin tiempo real; ver [D14](#d14).
 
 <a id="d4"></a>
 ## D4. Cifrado de extremo a extremo de notas y diario
@@ -132,3 +135,25 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
 
 **Estado:** implementada, pendiente de revisión (2026-12-14).
 
+<a id="d14"></a>
+## D14. Mesa compartida entre cuentas
+
+**Contexto:** dos personas quieren jugar la misma campaña, cada una en su ordenador y con su cuenta (Google o código de acceso), y ver lo que pregunta la otra y lo que responde el oráculo. Hasta ahora cada cuenta solo veía sus campañas.
+
+**Resolución:**
+- **Invitación por enlace.** Quien creó la campaña (el dueño) genera un enlace `/join/<token>`. El token son 32 bytes aleatorios (base64url) y solo se guarda su SHA-256 en `campaign_invites`. El enlace vale **7 días** y admite **hasta 8 uniones** (reutilizable, para invitar a un grupo con un solo enlace), y el dueño puede anularlo antes. Como mucho hay 10 enlaces activos por campaña.
+- **Unirse.** Quien abre el enlace inicia sesión si hace falta (el login vuelve al enlace con `?next=`), ve «X te invita a «Campaña»» y entra como `player`. Volver a abrir el enlace siendo ya miembro no gasta una unión. Previsualizar y aceptar van por `POST` con el token en el cuerpo y con límite propio (20 y 10 por minuto e IP).
+- **Papeles.** `owner`: todo. `player`: juega igual que el dueño (preguntas, escenas, listas, dados, retcon, personajes, hilos, renombrar o cerrar la aventura, diario), pero no borra ni archiva la campaña, no cambia sus ajustes y no gestiona miembros ni enlaces. En el diario, cada cual edita sus notas; el dueño, todas. `viewer` existe en el modelo pero aún no se asigna desde la web.
+- **The One Ring.** La Compañía es de toda la mesa: `owner` y `player` crean héroes, editan o retiran cualquiera, llevan los marcadores de la Compañía y tiran por cualquier héroe; `viewer` solo mira.
+- **Salir y expulsar.** El dueño quita a un miembro; un miembro puede abandonar la campaña. El dueño no puede irse: si ya no la quiere, la borra.
+- **Autoría.** Eventos y notas llevan el nombre visible de quien jugó (`actorName`, `authorName`). En la Mesa se ve «Ana preguntó» o «Claude (vía Ana)» solo si la campaña tiene más de un miembro.
+- **Sincronización.** Sin websockets: con más de un miembro, la Mesa refresca aventura, feed, diario y listas cada 2,5 s (4 s en solitario) y solo con la pestaña visible. Los miembros se revisan cada 15 s.
+
+**Consecuencias de seguridad:**
+- Quien no es miembro recibe 404 en todo lo que cuelga de la campaña, como antes (`authz.test.ts`). Un miembro sin el papel necesario recibe 403 con un mensaje claro.
+- Quien tenga el enlace mientras esté vivo puede unirse. Por eso el enlace se muestra una sola vez, caduca, tiene tope de usos y se puede anular; compártelo solo por un canal privado. El token no aparece en los registros de acceso de la API (`/join/***`) ni en URLs de la API.
+- La conexión MCP de cada miembro pasa por los mismos casos de uso, así que Claude hereda el papel de la persona que lo conectó (`list_campaigns` incluye las campañas compartidas con `role` y `sharedBy`). Al quitar a alguien, también su Claude pierde el acceso.
+- El nombre del autor no entra en el cuerpo firmado del registro: el hash y la firma no cambian y un registro exportado sigue verificando. El registro conserva las jugadas de quien se fue.
+- Si el dueño borra su cuenta, se borran sus campañas, también para los demás miembros.
+
+**Estado:** implementada, pendiente de revisión (2026-12-14).

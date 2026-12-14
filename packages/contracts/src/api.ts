@@ -59,6 +59,7 @@ import {
   Text,
   TraceStep,
 } from './schemas.ts';
+import { MemberRole, sharingEndpoints } from './sharing.ts';
 
 export const API_PREFIX = '/api/v1';
 export const IDEMPOTENCY_HEADER = 'idempotency-key';
@@ -215,6 +216,10 @@ export const CampaignSummary = z.object({
   adventureCount: z.int().nonnegative(),
   /** Aventura en curso más reciente, para el botón "Continuar". */
   activeAdventureId: Id.nullable(),
+  /** Mesa compartida (D14): tu papel, cuántos sois y quién la creó. */
+  role: MemberRole,
+  memberCount: z.int().positive(),
+  ownerName: z.string(),
 });
 export const Campaign = CampaignSummary.extend({
   ruleSettings: RuleSettings,
@@ -391,6 +396,8 @@ const EventBase = z.object({
   actorType: ActorType,
   /** Usuario o cliente MCP que hizo la jugada. */
   actorId: z.string(),
+  /** Nombre visible de la persona (fuera del cuerpo firmado: no cambia el hash). */
+  actorName: z.string().nullable().optional(),
   rollSource: RollSource,
   engineVersion: z.string(),
   /** Versión de cada pack de contenido usado: `{ "mythic-2e": "2e-2023" }`. */
@@ -531,6 +538,8 @@ export const JournalEntry = z.object({
   adventureId: Id,
   sceneId: Id.nullable(),
   authorId: Id,
+  /** Nombre visible de quien escribió la nota (mesa compartida). */
+  authorName: z.string().nullable().optional(),
   body: z.string(),
   linkedEventIds: z.array(Id),
   createdAt: Timestamp,
@@ -1051,6 +1060,9 @@ export const endpoints = {
     params: z.object({ grantId: Id }),
     response: Ok,
   }),
+
+  // Mesa compartida (D14)
+  ...sharingEndpoints,
 } as const;
 
 export type Endpoints = typeof endpoints;

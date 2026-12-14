@@ -674,6 +674,69 @@ export const en: MessagesShape<typeof es> = {
     revoke: 'Disconnect',
     revoked: 'App disconnected',
   },
+  sharing: {
+    tab: 'Table mates',
+    intro:
+      'Play this campaign together, each from your own computer and with your own account. What one person asks at the Table shows up for the others within seconds, with their name.',
+    inviteTitle: 'Invite someone',
+    inviteHint:
+      'Create a link and send it to the person you want to invite. When they open it, they sign in with their own account (Google or access code) and join as a player.',
+    createLink: 'Create invite link',
+    linkLabel: 'Invite link',
+    copy: 'Copy',
+    copied: 'Link copied',
+    linkOnce:
+      'This link is only shown now. It works for 7 days and for up to 8 people; share it only with people you want to invite.',
+    activeLinks: 'Active links',
+    linkStatus: 'Used {{uses}} of {{max}} · expires {{date}}',
+    revoke: 'Revoke',
+    revoked: 'Link revoked: it can no longer be used to join',
+    membersTitle_one: '{{count}} person at the table',
+    membersTitle_other: '{{count}} people at the table',
+    you: '(you)',
+    roles: {
+      owner: 'Created the campaign',
+      player: 'Player',
+      viewer: 'Viewer',
+    },
+    alone: 'You are playing solo for now. Invite someone to share the table.',
+    playerCan:
+      'You can play just like the campaign creator: ask, roll, open and close scenes, write in the journal. Deleting the campaign, changing its rules or managing who plays is up to whoever created it.',
+    remove: 'Remove from table',
+    removeTitle: 'Remove {{name}} from the table?',
+    removeHint:
+      'They will lose access right away. Their moves and notes stay in the log. You can invite them again any time.',
+    leave: 'Leave campaign',
+    leaveTitle: 'Leave “{{title}}”?',
+    leaveHint:
+      'You will no longer see it. What you played stays in the log. To come back you will need a new invite link.',
+    left: 'You left “{{title}}”',
+    sharedBy: 'Shared by {{name}}',
+    sharedWith_one: 'Shared · {{count}} person',
+    sharedWith_other: 'Shared · {{count}} people',
+    ownerOnly:
+      'Only {{name}}, who created the campaign, can change its title, its rules or delete it.',
+    tableShared: 'Shared table: {{names}}',
+    invitedBy: '{{name}} invites you to play',
+    joinWhat1: 'The campaign will show up on your home page, next to yours.',
+    joinWhat2:
+      'At the Table you will see what the others ask and they will see yours, with your name.',
+    joinWhat3: 'You can leave whenever you want.',
+    join: 'Join the table',
+    joined: 'You joined the table',
+    alreadyMember: 'You are already part of this campaign.',
+    openCampaign: 'Go to the campaign',
+    invalidTitle: 'This link no longer works',
+    invalidBody:
+      'The invite link does not exist, has expired or was revoked. Ask whoever invited you for a new one.',
+    errorTitle: 'Something went wrong',
+    loginToJoin: 'Sign in to join the table you were invited to.',
+    someone: 'Someone',
+    claudeVia: 'Claude (via {{name}})',
+    asked: '{{who}} asked',
+    played: 'Played by {{who}}',
+    wrote: 'Note by {{who}}',
+  },
   tor: {
     system: {
       label: 'Rules',

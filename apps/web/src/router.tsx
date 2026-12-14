@@ -16,6 +16,7 @@ import { queryClient } from './lib/query-client-instance.ts';
 import { CampaignPage } from './routes/campaign.tsx';
 import { GlossaryPage } from './routes/glossary.tsx';
 import { HomePage } from './routes/home.tsx';
+import { JoinPage } from './routes/join.tsx';
 import { JournalPage } from './routes/journal.tsx';
 import { LoginPage } from './routes/login.tsx';
 import { OnboardingPage } from './routes/onboarding.tsx';
@@ -131,6 +132,12 @@ const glossaryRoute = createRoute({
   path: '/glossary',
   component: GlossaryPage,
 });
+/** Invitación a una mesa compartida (D14); sin sesión, el login devuelve aquí con `next`. */
+const joinRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/join/$token',
+  component: JoinPage,
+});
 /** Consentimiento OAuth del MCP: fuera del shell, como el login. */
 const oauthConsentRoute = createRoute({
   getParentRoute: () => authedRoute,
@@ -158,6 +165,7 @@ export const routeTree = rootRoute.addChildren([
       journalRoute,
       settingsRoute,
       glossaryRoute,
+      joinRoute,
     ]),
     tableRoute,
     oauthConsentRoute,
