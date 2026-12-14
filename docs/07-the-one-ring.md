@@ -165,4 +165,5 @@ Para quien juega sin conocer el mundo de Tolkien: un glosario es/en de pueblos, 
   - `searchTolkienGlossary` busca por nombre en ambos idiomas o por alias, sin tildes ni mayúsculas.
   - `findTolkienTerms` localiza nombres propios en un texto para enlazarlos. Exige mayúscula inicial y no enlaza términos del juego ni palabras comunes (`noLink`).
 - **Web**: un botón «Glosario» abre un panel lateral con buscador, categorías y relacionados. Está en la Mesa de las campañas TOR, en la Compañía, en el creador de héroes y en la hoja.
+- **Nombres enlazados**: en las tarjetas TOR (pregunta, contexto y pistas), los nombres del glosario llevan subrayado punteado. Al pulsarlos se abre una ficha emergente con la frase corta y «Ver en el glosario» (`GlossaryText`). En el creador, el paso de cultura ofrece «¿Quiénes son los…?».
 - **MCP**: `tor_glossary` (query, category, locale, limit) es de solo lectura y devuelve las mismas entradas. Las instrucciones del servidor piden a Claude glosar en media frase, dentro de la narración, los nombres que un novato no conozca.
