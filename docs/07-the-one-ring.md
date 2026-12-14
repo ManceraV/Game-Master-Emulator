@@ -153,3 +153,16 @@ Cada resultado trae:
 - Hitos de experiencia y Fase de Comunidad con mejoras.
 - Foco de Comunidad con efectos.
 - Tablas de riesgo.
+
+## 8. Glosario de la Tierra Media
+
+Para quien juega sin conocer el mundo de Tolkien: un glosario es/en de pueblos, lugares, personajes de la época, criaturas, objetos y lenguas, historia y términos del juego.
+
+- **Fuentes**: la ambientación del libro básico (Eriador hacia el año 2965 de la Tercera Edad) y [Tolkien Gateway](https://tolkiengateway.net) para verificar y como «Leer más».
+- **Redacción**: propia (política D1). Nombres en español de la traducción canónica, siempre con el original en inglés al lado.
+- **Sin spoilers**: el mundo tal como lo conocen los héroes en 2965. Nada de lo que ocurre en El Señor de los Anillos. El enlace «Leer más» avisa de que la wiki sí puede contenerlos.
+- **Código**: los datos están en `packages/content/src/tolkien/`, una carpeta por categoría en `data/`.
+  - `searchTolkienGlossary` busca por nombre en ambos idiomas o por alias, sin tildes ni mayúsculas.
+  - `findTolkienTerms` localiza nombres propios en un texto para enlazarlos. Exige mayúscula inicial y no enlaza términos del juego ni palabras comunes (`noLink`).
+- **Web**: un botón «Glosario» abre un panel lateral con buscador, categorías y relacionados. Está en la Mesa de las campañas TOR, en la Compañía, en el creador de héroes y en la hoja.
+- **MCP**: `tor_glossary` (query, category, locale, limit) es de solo lectura y devuelve las mismas entradas. Las instrucciones del servidor piden a Claude glosar en media frase, dentro de la narración, los nombres que un novato no conozca.
