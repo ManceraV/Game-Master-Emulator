@@ -1,0 +1,22 @@
+{
+  "name": "@gme/engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Motor de reglas puro del Game Master Emulator (mecánicas de Mythic GME 2e).",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "fast-check": "^4.11.0",
+    "typescript": "6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

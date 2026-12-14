@@ -1,0 +1,24 @@
+# Game Master Emulator — documentación de diseño
+
+Estado: **propuesta v0.1 (pendiente de revisión)** · Fecha: 2026-12-13
+
+Un Game Master de bolsillo, agnóstico de sistema, basado en las mecánicas de *Mythic Game Master Emulator, 2nd Edition* (Tana Pigeon / Word Mill Games). Tiene dos puertas de entrada sobre el mismo núcleo:
+
+- **Web**, para personas: responder preguntas de sí/no, generar eventos y escenas, llevar listas y el Factor de Caos, y explicar cada resolución.
+- **MCP**, para IAs a las que se les pide hacer de DM: usan el mismo motor, de forma que el juego conserva la estructura de Mythic y el humano puede auditar cada tirada.
+
+## Documentos
+
+| # | Documento | Qué responde |
+|---|-----------|--------------|
+| 1 | [Arquitectura](01-arquitectura.md) | Stack, monorepo, módulos, modelo de datos, seguridad, MCP, despliegue, roadmap |
+| 2 | [Motor de reglas](02-motor-de-reglas.md) | Cada mecánica del libro convertida en algoritmo, con tablas, trazas y casos de prueba |
+| 3 | [Experiencia de usuario](03-experiencia-de-usuario.md) | Onboarding, la pantalla de juego, cómo se explican las decisiones, dirección visual |
+| 4 | [Decisiones abiertas](04-decisiones-abiertas.md) | Lo que falta decidir, con una recomendación para cada punto |
+
+## Nota sobre propiedad intelectual
+
+El proyecto es de uso personal y cuenta con permiso de la autora para usar el contenido del libro ([D1](04-decisiones-abiertas.md#d1)). El contenido del libro (Meaning Tables, etc.) vive en un **pack privado** generado desde el PDF en `content-private/`, fuera de git. El repositorio solo contiene código y contenido original.
+
+- El PDF no se versiona (`*.pdf` está en `.gitignore`).
+- Las referencias a páginas en estos documentos usan la **numeración impresa** del libro (PDF = impresa + 1).

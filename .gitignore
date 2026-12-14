@@ -1,0 +1,22 @@
+# Dependencias y builds
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# Contenido con copyright: uso personal, nunca en git (ver docs/04-decisiones-abiertas.md#d1)
+*.pdf
+content-private/
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+secrets/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+*.log
+.idea/
