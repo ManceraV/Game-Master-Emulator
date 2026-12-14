@@ -39,7 +39,6 @@ import {
   campaignFor,
   characterDto,
   elementDto,
-  OWNER_ONLY,
   PLAY_ROLES,
   type Role,
 } from '../campaigns/access.ts';
@@ -336,7 +335,7 @@ export async function updateAdventure(
   input: z.output<typeof UpdateAdventureRequest>,
 ) {
   return db.transaction(async (tx) => {
-    const loaded = await adventureFor(tx, actor, adventureId, { lock: true, roles: OWNER_ONLY });
+    const loaded = await adventureFor(tx, actor, adventureId, { lock: true, roles: PLAY_ROLES });
     const [row] = await tx
       .update(adventures)
       .set({

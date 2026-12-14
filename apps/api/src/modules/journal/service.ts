@@ -7,18 +7,20 @@ import type {
 import { type Database, journalEntries, oracleEvents, scenes } from '@gme/db';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { z } from 'zod';
-import { badRequest, notFound } from '../../http/errors.ts';
+import { badRequest, forbidden, notFound } from '../../http/errors.ts';
 import { PLAY_ROLES } from '../campaigns/access.ts';
+import { displayNames } from '../campaigns/members.ts';
 import type { Actor } from '../identity/actor.ts';
 import { adventureFor } from '../play/adventures.ts';
 
 type EntryRow = typeof journalEntries.$inferSelect;
 
-const entryDto = (row: EntryRow): z.input<typeof JournalEntry> => ({
+const entryDto = (row: EntryRow, names: Map<string, string>): z.input<typeof JournalEntry> => ({
   id: row.id,
   adventureId: row.adventureId,
   sceneId: row.sceneId,
   authorId: row.authorId,
+  authorName: names.get(row.authorId) ?? null,
   body: row.body,
   linkedEventIds: row.linkedEventIds,
   createdAt: row.createdAt.toISOString(),
@@ -32,7 +34,11 @@ export async function listJournal(db: Database, actor: Actor, adventureId: strin
     .from(journalEntries)
     .where(eq(journalEntries.adventureId, adventureId))
     .orderBy(asc(journalEntries.createdAt));
-  return { entries: rows.map(entryDto) };
+  const names = await displayNames(
+    db,
+    rows.map((r) => r.authorId),
+  );
+  return { entries: rows.map((row) => entryDto(row, names)) };
 }
 
 export async function createJournalEntry(
@@ -71,7 +77,7 @@ export async function createJournalEntry(
     })
     .returning();
   if (!row) throw new Error('No se pudo guardar la nota.');
-  return entryDto(row);
+  return entryDto(row, await displayNames(db, [row.authorId]));
 }
 
 async function entryFor(db: Database, actor: Actor, entryId: string) {
@@ -81,7 +87,11 @@ async function entryFor(db: Database, actor: Actor, entryId: string) {
     .where(eq(journalEntries.id, entryId))
     .limit(1);
   if (!row) throw notFound('La nota');
-  await adventureFor(db, actor, row.adventureId, { roles: PLAY_ROLES });
+  const { campaign } = await adventureFor(db, actor, row.adventureId, { roles: PLAY_ROLES });
+  // En una mesa compartida, cada cual cambia sus notas; quien creó la campaña, todas.
+  if (row.authorId !== actor.userId && campaign.ownerId !== actor.userId) {
+    throw forbidden('Solo puedes cambiar tus propias notas.');
+  }
   return row;
 }
 
@@ -98,7 +108,7 @@ export async function updateJournalEntry(
     .where(eq(journalEntries.id, entryId))
     .returning();
   if (!row) throw notFound('La nota');
-  return entryDto(row);
+  return entryDto(row, await displayNames(db, [row.authorId]));
 }
 
 export async function deleteJournalEntry(db: Database, actor: Actor, entryId: string) {

@@ -8,7 +8,12 @@ export type AuditKind =
   | 'accountDeleted'
   | 'campaignDeleted'
   | 'mcpAuthorized'
-  | 'mcpRevoked';
+  | 'mcpRevoked'
+  | 'inviteCreated'
+  | 'inviteRevoked'
+  | 'memberJoined'
+  | 'memberRemoved'
+  | 'memberLeft';
 
 /** Registro de seguridad. Nada de PII: ids y metadatos técnicos. */
 export async function audit(

@@ -17,7 +17,7 @@ beforeAll(async () => {
   t = await createTestApp();
   owner.client = new Client(t.app);
   intruder.client = new Client(t.app);
-  await owner.client.devLogin('Dueña');
+  ids['userId'] = (await owner.client.devLogin('Dueña')).id;
   await intruder.client.devLogin('Intrusa');
 
   const created = await owner.client.json<{
@@ -58,6 +58,10 @@ beforeAll(async () => {
     owner.client.get(api('/me/connected-apps')),
   );
   ids['grantId'] = connected.apps[0]?.id ?? '';
+  const invite = await owner.client.json<{ id: string }>(
+    owner.client.post(api(`/campaigns/${created.campaign.id}/invites`)),
+  );
+  ids['inviteId'] = invite.id;
 });
 afterAll(() => t.close());
 
@@ -114,6 +118,13 @@ const SAMPLE_BODIES = {
   oauthDecision: undefined,
   listConnectedApps: undefined,
   revokeConnectedApp: undefined,
+  listMembers: undefined,
+  createInvite: undefined,
+  revokeInvite: undefined,
+  removeMember: undefined,
+  leaveCampaign: undefined,
+  previewInvite: { token: 'x'.repeat(43) },
+  acceptInvite: { token: 'x'.repeat(43) },
 } satisfies Record<EndpointName, unknown>;
 
 const scoped = (Object.keys(endpoints) as EndpointName[]).filter((name) =>

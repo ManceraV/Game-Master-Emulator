@@ -138,7 +138,7 @@ export const campaigns = pgTable(
   (t) => [index().on(t.ownerId)],
 );
 
-/** Preparado para juego en grupo (D3); en la fase 1 solo existe el `owner`. */
+/** Miembros de una campaña (D3, D14): `owner`, `player` o `viewer`. */
 export const campaignMembers = pgTable(
   'campaign_members',
   {
@@ -418,4 +418,31 @@ export const mcpTokens = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.grantId)],
+);
+
+// ── Mesa compartida (D14) ──────────────────────────────────────────────────
+
+/**
+ * Invitaciones a una campaña: enlace reutilizable (hasta `maxUses` uniones), caduca a los 7 días y
+ * el dueño puede revocarlo. Solo se guarda el SHA-256 del token; el token sale una única vez.
+ */
+export const campaignInvites = pgTable(
+  'campaign_invites',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    campaignId: uuid()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    createdBy: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text().notNull().unique(),
+    role: memberRole().notNull().default('player'),
+    maxUses: smallint().notNull(),
+    uses: smallint().notNull().default(0),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    revokedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.campaignId)],
 );
