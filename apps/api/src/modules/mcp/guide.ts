@@ -15,6 +15,7 @@ export function serverInstructions(locale: 'es' | 'en'): string {
     LANGUAGE[locale],
     'Start with list_campaigns, then get_adventure_state. Call how_to_gm once for the full method.',
     'If the campaign\'s ruleset is "tor-strider" (The One Ring 2e, Strider Mode, no Loremaster), also call tor_how_to_play and tor_get_company: heroes roll with tor_roll, yes/no questions go to tor_ask (Telling Table) and inspiration to tor_lore.',
+    'In Middle-earth campaigns the players may know nothing about Tolkien: gloss unfamiliar names in half a sentence inside your narration, and use tor_glossary for spoiler-free definitions that match the app’s Glossary panel.',
     'Never invent the outcome of an uncertain event: ask the oracle (mythic_ask_fate_question) and narrate what it says. Players decide what their characters do.',
     'The players watch the same adventure live in the web app, so every oracle call you make is visible to them.',
   ].join('\n');
