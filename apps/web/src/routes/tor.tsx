@@ -10,6 +10,7 @@ import { campaignQuery, keys, torCompanyQuery } from '../lib/queries.ts';
 import type { TorCompany } from '../lib/types.ts';
 import { HeroCreator } from '../tor/hero-creator.tsx';
 import { HeroSheet } from '../tor/hero-sheet.tsx';
+import { TolkienGlossaryButton } from '../tor/tolkien-glossary.tsx';
 import { ConditionBadges, useTorNames } from '../tor/ui.tsx';
 import { QueryError } from './query-error.tsx';
 
@@ -71,6 +72,7 @@ export function CompanyPage() {
       <PageTitle
         actions={
           <>
+            <TolkienGlossaryButton size="md" />
             {full ? null : (
               <Link
                 to="/campaigns/$campaignId/heroes/new"
@@ -164,7 +166,9 @@ export function NewHeroPage() {
   return (
     <>
       <BackToCompany campaignId={campaignId} />
-      <PageTitle>{t('tor.creator.titleNew')}</PageTitle>
+      <PageTitle actions={<TolkienGlossaryButton size="md" />}>
+        {t('tor.creator.titleNew')}
+      </PageTitle>
       <HeroCreator
         campaignId={campaignId}
         company={company.data}
@@ -190,7 +194,9 @@ export function EditHeroPage() {
   return (
     <>
       <BackToCompany campaignId={campaignId} />
-      <PageTitle>{t('tor.creator.titleEdit', { name: hero.name })}</PageTitle>
+      <PageTitle actions={<TolkienGlossaryButton size="md" />}>
+        {t('tor.creator.titleEdit', { name: hero.name })}
+      </PageTitle>
       <HeroCreator
         campaignId={campaignId}
         company={company.data}
@@ -220,7 +226,9 @@ export function HeroPage() {
   return (
     <>
       <BackToCompany campaignId={campaignId} />
-      <PageTitle>{t('tor.sheet.title', { name: hero.name })}</PageTitle>
+      <PageTitle actions={<TolkienGlossaryButton size="md" />}>
+        {t('tor.sheet.title', { name: hero.name })}
+      </PageTitle>
       <HeroSheet
         key={hero.id}
         hero={hero}

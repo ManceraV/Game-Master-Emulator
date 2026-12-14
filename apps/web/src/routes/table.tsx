@@ -49,6 +49,7 @@ import {
   type TorTool,
   TorToolbar,
 } from '../table/tor/tor-tools.tsx';
+import { TolkienGlossaryButton } from '../tor/tolkien-glossary.tsx';
 import { QueryError } from './query-error.tsx';
 
 const route = getRouteApi('/authed/adventures/$adventureId');
@@ -552,6 +553,7 @@ export function TablePage() {
                         pending={play.isPending}
                       />
                       <TorToolbar onOpen={setTorTool} />
+                      <TolkienGlossaryButton className="self-start" />
                     </>
                   ) : (
                     <QuestionBar

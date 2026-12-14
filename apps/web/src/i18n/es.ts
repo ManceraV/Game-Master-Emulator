@@ -638,6 +638,28 @@ export const es = {
     pages: 'Páginas: {{pages}}',
     rules: 'Reglas relacionadas',
   },
+  // Glosario de la Tierra Media (docs/07 §Glosario).
+  tolkien: {
+    open: 'Glosario',
+    openHint: 'Pueblos, lugares y palabras del mundo de Tolkien',
+    title: 'Glosario de la Tierra Media',
+    intro:
+      'Pueblos, lugares y palabras del mundo de Tolkien, tal como los conocen vuestros héroes en el año 2965 de la Tercera Edad. Sin spoilers.',
+    search: 'Buscar en español o en inglés',
+    searchPlaceholder: 'Comarca, Bree, orcos…',
+    categories: 'Categorías',
+    all: 'Todo',
+    count_one: '{{count}} entrada',
+    count_other: '{{count}} entradas',
+    empty: 'Nada con «{{query}}». Prueba con otro nombre, en español o en inglés.',
+    original: 'en inglés: {{name}}',
+    inPlay: 'En la partida:',
+    related: 'Relacionado:',
+    readMore: 'Leer más en Tolkien Gateway',
+    readMoreHint: '(en inglés; puede contener spoilers)',
+    termHint: 'Ver en el glosario: {{name}}',
+    seeInGlossary: 'Ver en el glosario',
+  },
   // MCP: consentimiento OAuth y apps conectadas (docs/06-mcp.md).
   mcp: {
     consentTitle: 'Conectar una app',
