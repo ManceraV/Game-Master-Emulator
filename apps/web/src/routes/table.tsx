@@ -8,6 +8,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActorLine, AuthorLine, useTableSharing } from '../campaign/sharing.tsx';
 import { useGlobalCommands } from '../components/app-shell.tsx';
 import { type Command, CommandPalette, usePaletteHotkey } from '../components/command-palette.tsx';
 import { ThemeToggle } from '../components/theme-toggle.tsx';
@@ -51,12 +52,15 @@ function Header({
   onLists,
   onFinish,
   onGuide,
+  sharedWith = [],
 }: {
   state: AdventureState;
   onPalette: () => void;
   onLists: () => void;
   onFinish: () => void;
   onGuide: () => void;
+  /** Nombres de quienes comparten la mesa (vacío si se juega en solitario). */
+  sharedWith?: readonly string[];
 }) {
   const { t } = useTranslation();
   const scene = state.currentScene ?? state.scenes.at(-1) ?? null;
@@ -77,6 +81,14 @@ function Header({
         {state.campaign.rpgSystem} · {t('table.adventure', { number: state.adventure.number })}
         {scene ? ` · ${t('table.scene', { number: scene.number })}` : ''}
       </p>
+      {sharedWith.length > 1 ? (
+        <p
+          className="hidden min-w-0 truncate rounded-full border border-accent px-2 py-0.5 text-xs md:block"
+          data-testid="table-shared"
+        >
+          {t('sharing.tableShared', { names: sharedWith.join(', ') })}
+        </p>
+      ) : null}
       <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0.5 sm:gap-1">
         <Button
           variant="ghost"
@@ -144,9 +156,12 @@ export function TablePage() {
   const { adventureId } = route.useParams();
   const navigate = route.useNavigate();
 
-  const adventure = useQuery(adventureQuery(adventureId));
-  const eventsData = useInfiniteQuery(eventsQuery(adventureId));
-  const journal = useQuery(journalQuery(adventureId));
+  // Mesa compartida (D14): con más de una persona, todo se refresca cada 2,5 s.
+  const campaignId = queryClient.getQueryData(adventureQuery(adventureId).queryKey)?.campaign.id;
+  const sharing = useTableSharing(campaignId);
+  const adventure = useQuery(adventureQuery(adventureId, sharing.live));
+  const eventsData = useInfiniteQuery(eventsQuery(adventureId, sharing.live));
+  const journal = useQuery(journalQuery(adventureId, sharing.liveExtra));
   const tables = useQuery(meaningTablesQuery);
   const play = usePlay(adventureId);
 
@@ -403,6 +418,7 @@ export function TablePage() {
       </a>
       <Header
         state={state}
+        sharedWith={sharing.members.map((m) => m.displayName)}
         onGuide={guide.show}
         onPalette={openPalette}
         onLists={() => {
@@ -443,6 +459,12 @@ export function TablePage() {
             <ol className="mx-auto flex max-w-3xl flex-col gap-3">
               {feed.map((item) => (
                 <li key={item.id}>
+                  {sharing.shared && item.type === 'event' ? (
+                    <ActorLine event={item.event} />
+                  ) : null}
+                  {sharing.shared && item.type === 'note' ? (
+                    <AuthorLine name={item.entry.authorName} />
+                  ) : null}
                   {item.type === 'event' ? (
                     <EventCard
                       event={item.event}

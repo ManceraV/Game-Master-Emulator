@@ -82,6 +82,11 @@ export function LoginPage() {
         <div className="gme-card w-full max-w-sm px-6 py-8 shadow-xl">
           <h1 className="font-display text-3xl font-semibold">{t('login.title')}</h1>
           <p className="mt-2 text-sm text-muted">{t('login.subtitle')}</p>
+          {next?.startsWith('/join/') ? (
+            <p className="mt-3 rounded-lg border border-accent px-3 py-2 text-sm">
+              {t('sharing.loginToJoin')}
+            </p>
+          ) : null}
 
           {error ? (
             <p

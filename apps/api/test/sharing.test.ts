@@ -108,10 +108,13 @@ describe('Invitar y unirse', () => {
 
   it('volver a abrir el enlace no gasta otra unión', async () => {
     expect((await accept(beto, token)).statusCode).toBe(200);
-    const members = await ana.json<{ invites: Invite[] }>(
+    const members = await ana.json<{ invites: Record<string, unknown>[] }>(
       ana.get(api(`/campaigns/${campaignId}/members`)),
     );
-    expect(members.invites.find((i) => i.token === undefined)?.uses).toBe(1);
+    expect(members.invites).toHaveLength(1);
+    expect(members.invites[0]?.['uses']).toBe(1);
+    // El token en claro no vuelve a salir nunca.
+    expect(members.invites[0]).not.toHaveProperty('token');
   });
 
   it('el dueño ve a los miembros y sus enlaces; el jugador, solo a los miembros', async () => {
@@ -196,9 +199,9 @@ describe('Jugar juntos', () => {
     expect(
       (await beto.post(api(`/campaigns/${campaignId}/characters`), { name: 'Bilbo' })).statusCode,
     ).toBe(201);
-    expect((await beto.patch(api(`/adventures/${adventureId}`), { title: 'Otra' })).statusCode).toBe(
-      200,
-    );
+    expect(
+      (await beto.patch(api(`/adventures/${adventureId}`), { title: 'Otra' })).statusCode,
+    ).toBe(200);
   });
 
   it('pero no borra, ni cambia ajustes, ni gestiona miembros (403)', async () => {

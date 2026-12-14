@@ -89,7 +89,7 @@ export async function sharingInfo(
       .innerJoin(users, eq(users.id, campaigns.ownerId))
       .where(inArray(campaigns.id, ids)),
   ]);
-  const countOf = new Map(counts.map((c) => [c.campaignId, Number(c.n)]));
+  const countOf = new Map(counts.map((c) => [c.campaignId, c.n]));
   const ownerOf = new Map(owners.map((o) => [o.campaignId, o.name]));
   for (const m of mine) {
     map.set(m.campaignId, {
@@ -187,7 +187,7 @@ export async function createInvite(
     .select({ n: count() })
     .from(campaignInvites)
     .where(and(eq(campaignInvites.campaignId, campaignId), activeInvite(now)));
-  if (Number(active?.n ?? 0) >= MAX_ACTIVE_INVITES) {
+  if ((active?.n ?? 0) >= MAX_ACTIVE_INVITES) {
     throw conflict('Ya hay demasiados enlaces activos. Anula alguno antes de crear otro.');
   }
   const token = randomBytes(32).toString('base64url');
@@ -320,12 +320,7 @@ export async function acceptInvite(
 
 // ── Salir y expulsar ───────────────────────────────────────────────────────
 
-export async function removeMember(
-  db: Database,
-  actor: Actor,
-  campaignId: string,
-  userId: string,
-) {
+export async function removeMember(db: Database, actor: Actor, campaignId: string, userId: string) {
   await campaignFor(db, actor, campaignId, OWNER_ONLY);
   if (userId === actor.userId) {
     throw badRequest('No puedes quitarte a ti mismo: quien creó la campaña puede borrarla.');
@@ -347,7 +342,9 @@ export async function leaveCampaign(db: Database, actor: Actor, campaignId: stri
   }
   await db
     .delete(campaignMembers)
-    .where(and(eq(campaignMembers.campaignId, campaignId), eq(campaignMembers.userId, actor.userId)));
+    .where(
+      and(eq(campaignMembers.campaignId, campaignId), eq(campaignMembers.userId, actor.userId)),
+    );
   await audit(db, 'memberLeft', actor.userId, { campaignId });
   return { ok: true as const };
 }

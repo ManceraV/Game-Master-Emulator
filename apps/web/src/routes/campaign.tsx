@@ -27,11 +27,12 @@ import type {
   PlayerCharacter,
   RuleSettings,
 } from '../lib/types.ts';
+import { MembersPanel } from '../campaign/members-panel.tsx';
 import { QueryError } from './query-error.tsx';
 
 const route = getRouteApi('/authed/shell/campaigns/$campaignId');
 
-type Tab = 'adventures' | 'characters' | 'elements' | 'rules';
+type Tab = 'adventures' | 'characters' | 'elements' | 'rules' | 'members';
 
 function AdventuresTab({ campaign }: { campaign: Campaign }) {
   const { t } = useTranslation();
@@ -549,6 +550,11 @@ export function CampaignPage() {
         {data.genres.map((g) => (
           <Badge key={g}>{g}</Badge>
         ))}
+        {data.role !== 'owner' ? (
+          <Badge className="border-accent text-ink">
+            {t('sharing.sharedBy', { name: data.ownerName })}
+          </Badge>
+        ) : null}
       </p>
       <Tabs
         label={t('campaign.tabs.label')}
@@ -559,13 +565,28 @@ export function CampaignPage() {
           { id: 'characters', label: t('campaign.tabs.characters') },
           { id: 'elements', label: t('campaign.tabs.elements') },
           { id: 'rules', label: t('campaign.tabs.rules') },
+          {
+            id: 'members',
+            label:
+              data.memberCount > 1
+                ? `${t('sharing.tab')} (${String(data.memberCount)})`
+                : t('sharing.tab'),
+          },
         ]}
       />
       <div role="tabpanel" className="pt-6">
         {tab === 'adventures' ? <AdventuresTab campaign={data} /> : null}
         {tab === 'characters' ? <CharactersTab campaign={data} /> : null}
         {tab === 'elements' ? <ElementsTab campaign={data} /> : null}
-        {tab === 'rules' ? <RulesTab key={data.updatedAt} campaign={data} /> : null}
+        {tab === 'rules' && data.role === 'owner' ? (
+          <RulesTab key={data.updatedAt} campaign={data} />
+        ) : null}
+        {tab === 'rules' && data.role !== 'owner' ? (
+          <p className="gme-card px-5 py-4 text-sm text-muted">
+            {t('sharing.ownerOnly', { name: data.ownerName })}
+          </p>
+        ) : null}
+        {tab === 'members' ? <MembersPanel campaign={data} /> : null}
       </div>
     </>
   );

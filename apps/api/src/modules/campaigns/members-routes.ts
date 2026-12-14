@@ -24,9 +24,7 @@ export function registerSharingRoutes(
   on('removeMember', ({ actor, params }) =>
     members.removeMember(db, actor, params.campaignId, params.userId),
   );
-  on('leaveCampaign', ({ actor, params }) =>
-    members.leaveCampaign(db, actor, params.campaignId),
-  );
+  on('leaveCampaign', ({ actor, params }) => members.leaveCampaign(db, actor, params.campaignId));
   on('previewInvite', ({ actor, body }) => members.previewInvite(db, actor, body.token, now()));
   on('acceptInvite', ({ actor, body }) => members.acceptInvite(db, actor, body.token, now()));
 }

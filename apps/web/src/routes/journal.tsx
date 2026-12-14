@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from '../components/toast.tsx';
 import {
   Button,
+  cx,
   EmptyState,
   PageTitle,
   SelectField,
@@ -14,7 +15,8 @@ import {
 import { useLocale } from '../i18n/index.ts';
 import { api } from '../lib/api.ts';
 import { formatDate } from '../lib/format.ts';
-import { adventureQuery, journalQuery, keys } from '../lib/queries.ts';
+import { AuthorLine, useTableSharing } from '../campaign/sharing.tsx';
+import { adventureQuery, journalQuery, keys, sessionQuery } from '../lib/queries.ts';
 import type { JournalEntry, Scene } from '../lib/types.ts';
 import { QueryError } from './query-error.tsx';
 
@@ -33,7 +35,17 @@ export function downloadJson(filename: string, data: unknown): void {
   URL.revokeObjectURL(url);
 }
 
-function EntryItem({ entry }: { entry: JournalEntry }) {
+function EntryItem({
+  entry,
+  shared = false,
+  canEdit = true,
+}: {
+  entry: JournalEntry;
+  /** Mesa compartida: se muestra quién escribió la nota. */
+  shared?: boolean;
+  /** En una mesa compartida, cada cual cambia sus notas (el dueño, todas). */
+  canEdit?: boolean;
+}) {
   const { t } = useTranslation();
   const locale = useLocale();
   const toast = useToast();
@@ -60,6 +72,7 @@ function EntryItem({ entry }: { entry: JournalEntry }) {
 
   return (
     <li className="gme-card flex flex-col gap-2 px-5 py-4">
+      {shared ? <AuthorLine name={entry.authorName} /> : null}
       {editing ? (
         <TextArea
           label={t('journal.edit')}
@@ -76,7 +89,7 @@ function EntryItem({ entry }: { entry: JournalEntry }) {
         <time dateTime={entry.createdAt} className="text-xs text-muted">
           {formatDate(entry.createdAt, locale)}
         </time>
-        <span className="ml-auto flex gap-1">
+        <span className={cx('ml-auto flex gap-1', !canEdit && 'hidden')}>
           {editing ? (
             <Button
               size="sm"
@@ -134,8 +147,11 @@ export function JournalPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const { adventureId } = route.useParams();
-  const adventure = useQuery(adventureQuery(adventureId));
-  const journal = useQuery(journalQuery(adventureId));
+  const campaignId = queryClient.getQueryData(adventureQuery(adventureId).queryKey)?.campaign.id;
+  const sharing = useTableSharing(campaignId);
+  const me = useQuery(sessionQuery).data;
+  const adventure = useQuery(adventureQuery(adventureId, sharing.live));
+  const journal = useQuery(journalQuery(adventureId, sharing.liveExtra));
   const [body, setBody] = useState('');
   const [sceneId, setSceneId] = useState('');
 
@@ -248,7 +264,16 @@ export function JournalPage() {
               </h2>
               <ul className="flex flex-col gap-3">
                 {group.entries.map((entry) => (
-                  <EntryItem key={entry.id} entry={entry} />
+                  <EntryItem
+                    key={entry.id}
+                    entry={entry}
+                    shared={sharing.shared}
+                    canEdit={
+                      !sharing.shared ||
+                      entry.authorId === me?.id ||
+                      sharing.members.some((m) => m.you && m.role === 'owner')
+                    }
+                  />
                 ))}
               </ul>
             </section>
