@@ -9,6 +9,9 @@ coverage/
 *.pdf
 content-private/
 
+# Datos locales de desarrollo (PGlite, clave de firma de desarrollo)
+.data/
+
 # Entorno y secretos
 .env
 .env.*
@@ -20,3 +23,6 @@ secrets/
 Thumbs.db
 *.log
 .idea/
+e2e/.results/
+e2e/test-results/
+e2e/.report/

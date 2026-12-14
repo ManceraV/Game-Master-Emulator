@@ -1,4 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Solo los tests usan node:crypto; src debe funcionar también en el navegador (lo vigila ESLint).
+    "types": ["node"]
+  },
   "include": ["src", "test"]
 }

@@ -1,0 +1,86 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { createPrivateKey } from 'node:crypto';
+import { ConfigError, loadConfig, signingKeyFromSeed } from '../src/config.ts';
+
+describe('Configuración', () => {
+  it('desarrollo: PGlite local, cookies sin Secure y sin proveedores', () => {
+    const config = loadConfig({}, '/repo/apps/api');
+    expect(config.databaseUrl).toMatch(/^pglite:.*dev-db$/);
+    expect(config.secureCookies).toBe(false);
+    expect(config.google).toBeNull();
+    expect(config.devLogin).toBe(false);
+    expect(config.rateLimitPerMinute).toBe(600);
+  });
+
+  it('producción: exige HTTPS, Postgres, clave de firma y al menos un proveedor', () => {
+    expect(() => loadConfig({ NODE_ENV: 'production', DEV_LOGIN: 'true' }, '/')).toThrow(
+      ConfigError,
+    );
+    try {
+      loadConfig({ NODE_ENV: 'production', DEV_LOGIN: 'true' }, '/');
+    } catch (error) {
+      const message = (error as Error).message;
+      expect(message).toContain('DEV_LOGIN');
+      expect(message).toContain('https');
+      expect(message).toContain('Postgres');
+      expect(message).toContain('ORACLE_SIGNING_KEY');
+      expect(message).toContain('Google');
+    }
+  });
+
+  it('lee los secretos de ficheros (Docker secrets)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gme-config-'));
+    writeFileSync(join(dir, 'google'), 'secreto-google\n');
+    writeFileSync(
+      join(dir, 'key'),
+      '-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n',
+    );
+    writeFileSync(join(dir, 'db'), 'postgres://gme:pw@postgres:5432/gme');
+    const config = loadConfig(
+      {
+        NODE_ENV: 'production',
+        PUBLIC_URL: 'https://gme.example',
+        GOOGLE_CLIENT_ID: 'id',
+        GOOGLE_CLIENT_SECRET_FILE: join(dir, 'google'),
+        ORACLE_SIGNING_KEY_FILE: join(dir, 'key'),
+        DATABASE_URL_FILE: join(dir, 'db'),
+      },
+      '/',
+    );
+    expect(config.google).toEqual({ clientId: 'id', clientSecret: 'secreto-google' });
+    expect(config.signingKeyPem).toContain('BEGIN PRIVATE KEY');
+    expect(config.databaseUrl).toBe('postgres://gme:pw@postgres:5432/gme');
+    expect(config.secureCookies).toBe(true);
+    expect(config.devLogin).toBe(false);
+  });
+
+  it('Render: URL pública de RENDER_EXTERNAL_URL, clave derivada de un secreto y código de acceso', () => {
+    const seed = 'q'.repeat(44);
+    const config = loadConfig(
+      {
+        NODE_ENV: 'production',
+        RENDER_EXTERNAL_URL: 'https://gme.onrender.com',
+        DATABASE_URL: 'postgres://gme:pw@db.neon.tech/gme?sslmode=require',
+        ORACLE_SIGNING_SEED: seed,
+        ACCESS_CODE: 'un-codigo-largo-de-acceso',
+      },
+      '/',
+    );
+    expect(config.publicUrl.origin).toBe('https://gme.onrender.com');
+    expect(config.secureCookies).toBe(true);
+    expect(config.accessCode).toBe('un-codigo-largo-de-acceso');
+    expect(config.google).toBeNull();
+    // La misma semilla da siempre la misma clave Ed25519.
+    expect(config.signingKeyPem).toBe(signingKeyFromSeed(seed));
+    expect(createPrivateKey(config.signingKeyPem ?? '').asymmetricKeyType).toBe('ed25519');
+    expect(signingKeyFromSeed('r'.repeat(44))).not.toBe(config.signingKeyPem);
+  });
+
+  it('rechaza un código de acceso o una semilla demasiado cortos', () => {
+    expect(() => loadConfig({ ACCESS_CODE: 'corto' }, '/')).toThrow(ConfigError);
+    expect(() => loadConfig({ ORACLE_SIGNING_SEED: 'corta' }, '/')).toThrow(ConfigError);
+  });
+});

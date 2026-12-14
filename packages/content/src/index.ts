@@ -1,0 +1,51 @@
+/**
+ * @gme/content — interfaz pública (docs/02 §2.13, docs/03 §3.5 y §3.8).
+ *
+ * Textos de reglas y glosario en es/en, etiquetas de enumeraciones, explicaciones de eventos,
+ * tablas originales del repo, géneros y sistemas. Este archivo solo reexporta: cada parte vive en
+ * su módulo.
+ */
+import { RULE_IDS, type RuleId } from '@gme/engine';
+
+export { LOCALES, type Locale } from './locale.ts';
+
+// ── Catálogo de reglas ─────────────────────────────────────────────────────
+export { describeStep, RULE_SHAPES, ruleText, type RuleText } from './rules/index.ts';
+export { explainEvent, type ExplainContext } from './explain.ts';
+export {
+  answerGuide,
+  focusGuide,
+  nextOf,
+  storyOf,
+  whyOf,
+  type AnswerGuide,
+  type FocusGuide,
+  type PlainContext,
+  type PlainStory,
+} from './plain.ts';
+
+// ── Etiquetas de enumeraciones ─────────────────────────────────────────────
+export { label, LABEL_GROUPS, type LabelGroup } from './labels.ts';
+
+// ── Ajustes de reglas (onboarding, "¿Qué significa?") ──────────────────────
+export { SETTING_KEYS, settingText, type SettingKey, type SettingText } from './settings.ts';
+
+// ── Glosario ───────────────────────────────────────────────────────────────
+export { glossary, type GlossaryEntry } from './glossary/index.ts';
+
+// ── Packs de Meaning Tables ────────────────────────────────────────────────
+export { ContentPack, ORIGINAL_PACKS, originalPack, PackTable, tableName } from './packs/index.ts';
+
+// ── Géneros y sistemas (onboarding, paso 2) ────────────────────────────────
+export {
+  ACCENTS,
+  GENRES,
+  resolveSuggestedTables,
+  SYSTEMS,
+  type Accent,
+  type Genre,
+  type SystemPreset,
+} from './genres.ts';
+
+/** Para comprobar en los tests que el catálogo cubre todo el motor. */
+export const ALL_RULE_IDS: readonly RuleId[] = RULE_IDS;

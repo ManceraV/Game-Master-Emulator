@@ -1,0 +1,31 @@
+# Blueprint de Render (https://render.com/docs/blueprint-spec): un servicio web gratuito con la
+# imagen de infra/Dockerfile. La base de datos es Postgres en Neon (DATABASE_URL, la pegas tú).
+# Cada push a main se despliega cuando CI (GitHub Actions) pasa en verde.
+services:
+  - type: web
+    name: game-master-emulator
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./infra/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: checksPass
+    envVars:
+      # Cadena de conexión directa de Neon (sin pooling), con sslmode=require.
+      - key: DATABASE_URL
+        sync: false
+      # La URL pública sale de RENDER_EXTERNAL_URL; define PUBLIC_URL solo con dominio propio.
+      # Secreto del que se deriva la clave Ed25519 que firma el registro: no lo cambies o los
+      # registros antiguos dejarán de verificar con la clave pública nueva.
+      - key: ORACLE_SIGNING_SEED
+        generateValue: true
+      # Código para «Entrar con código»: cópialo del panel de Render y compártelo en persona.
+      - key: ACCESS_CODE
+        generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: LOG_LEVEL
+        value: info

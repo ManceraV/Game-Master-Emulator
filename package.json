@@ -14,11 +14,16 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
-    "content:mythic": "node tools/extract-mythic-pack.ts \"Mythic Game Master Emulator.pdf\""
+    "content:mythic": "node tools/extract-mythic-pack.ts \"Mythic Game Master Emulator.pdf\"",
+    "dev": "turbo run dev --parallel",
+    "db:generate": "pnpm --filter @gme/db generate",
+    "verify-log": "node tools/verify-log.ts",
+    "e2e": "pnpm --filter @gme/e2e test:e2e"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "prettier": "^3.10.2",
     "turbo": "^2.11.14",
     "typescript": "6.0.3",

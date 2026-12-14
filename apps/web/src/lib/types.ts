@@ -1,0 +1,32 @@
+/** Tipos inferidos de los esquemas de @gme/contracts que usa la web. */
+import type * as C from '@gme/contracts';
+import type { z } from 'zod';
+
+export type { OracleEvent } from '@gme/contracts';
+export type User = z.infer<typeof C.User>;
+export type AuthConfig = z.infer<typeof C.AuthConfig>;
+export type SessionInfo = z.infer<typeof C.SessionInfo>;
+export type Campaign = z.infer<typeof C.Campaign>;
+export type CampaignSummary = z.infer<typeof C.CampaignSummary>;
+export type CampaignKind = z.infer<typeof C.CampaignKind>;
+export type CampaignElement = z.infer<typeof C.CampaignElement>;
+export type ElementKind = z.infer<typeof C.ElementKind>;
+export type PlayerCharacter = z.infer<typeof C.PlayerCharacter>;
+export type AdventureSummary = z.infer<typeof C.AdventureSummary>;
+export type AdventureState = z.infer<typeof C.AdventureState>;
+export type AdventureList = z.infer<typeof C.AdventureListDto>;
+export type Scene = z.infer<typeof C.Scene>;
+export type ListKind = z.infer<typeof C.ListKind>;
+export type ListUpdate = z.infer<typeof C.ListUpdate>;
+export type ListChange = z.infer<typeof C.ListChange>;
+export type EndSceneBody = z.input<typeof C.EndSceneBody>;
+export type CreateCampaignRequest = z.input<typeof C.CreateCampaignRequest>;
+export type StartFirstSceneBody = z.input<typeof C.StartFirstSceneBody>;
+export type FirstSceneStrategy = z.infer<typeof C.FirstSceneStrategy>;
+export type RuleSettings = z.infer<typeof C.RuleSettings>;
+export type JournalEntry = z.infer<typeof C.JournalEntry>;
+export type MeaningTableInfo = z.infer<typeof C.MeaningTableInfo>;
+export type MeaningTables = z.infer<typeof C.MeaningTablesResponse>;
+export type PlayResponse = z.infer<typeof C.PlayResponse>;
+export type EventsPage = z.infer<typeof C.EventsPage>;
+export type MeaningResult = z.infer<typeof C.MeaningResult>;

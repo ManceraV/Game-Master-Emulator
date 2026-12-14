@@ -1,0 +1,421 @@
+/**
+ * Esquema relacional (docs/01-arquitectura.md §1.7). Los nombres de columna se generan en
+ * snake_case (`casing: 'snake_case'` en el cliente y en drizzle-kit).
+ */
+import type { RuleSettings } from '@gme/engine';
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
+const updatedAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
+
+export const authProvider = pgEnum('auth_provider', ['google', 'discord', 'dev', 'accessCode']);
+export const locale = pgEnum('locale', ['es', 'en']);
+export const campaignKind = pgEnum('campaign_kind', ['oneShot', 'adventure', 'campaign']);
+export const playMode = pgEnum('play_mode', ['solo', 'group']);
+export const memberRole = pgEnum('member_role', ['owner', 'player', 'viewer']);
+export const elementKind = pgEnum('element_kind', ['thread', 'character', 'feature']);
+export const elementStatus = pgEnum('element_status', ['active', 'closed']);
+export const adventureStatus = pgEnum('adventure_status', ['active', 'completed']);
+export const listKind = pgEnum('list_kind', ['threads', 'characters', 'features']);
+export const sceneType = pgEnum('scene_type', ['first', 'expected', 'altered', 'interrupt']);
+export const actorType = pgEnum('actor_type', ['user', 'mcpClient']);
+export const rollSource = pgEnum('roll_source', ['server', 'manual']);
+export const oracleEventKind = pgEnum('oracle_event_kind', [
+  'fateQuestion',
+  'randomEvent',
+  'meaning',
+  'fourW',
+  'firstScene',
+  'sceneTest',
+  'sceneAdjustment',
+  'sceneEnd',
+  'chaosOverride',
+  'listRoll',
+  'listUpdate',
+  'npcBehavior',
+  'npcStatistic',
+  'dice',
+  'retcon',
+  'discoveryCheck',
+  'trackProgress',
+  'keyedTrigger',
+  'perilSpent',
+  /** Tiradas y tablas propias de un sistema (The One Ring: pruebas, Tabla de Respuestas…). */
+  'systemRoll',
+]);
+
+// ── Identidad ──────────────────────────────────────────────────────────────
+
+export const users = pgTable('users', {
+  id: uuid().primaryKey().defaultRandom(),
+  displayName: text().notNull(),
+  email: text(),
+  avatarUrl: text(),
+  locale: locale().notNull().default('es'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Cuentas de Google o Discord vinculadas a un usuario (sin contraseñas, docs/01 §1.8.3). */
+export const accounts = pgTable(
+  'accounts',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: authProvider().notNull(),
+    providerAccountId: text().notNull(),
+    email: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique().on(t.provider, t.providerAccountId), index().on(t.userId)],
+);
+
+/** Solo se guarda el SHA-256 del token; el token viaja en la cookie `__Host-`. */
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text().notNull().unique(),
+    userAgent: text(),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    revokedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.userId)],
+);
+
+// ── Campañas ───────────────────────────────────────────────────────────────
+
+export const campaigns = pgTable(
+  'campaigns',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ownerId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text().notNull(),
+    kind: campaignKind().notNull(),
+    rpgSystem: text().notNull(),
+    genres: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    playMode: playMode().notNull().default('solo'),
+    /** Reglas propias del sistema: `generic` (solo Mythic) o `tor-strider` (The One Ring). */
+    ruleset: text().notNull().default('generic'),
+    /** Estado de campaña del sistema (p. ej. la Compañía de The One Ring); lo valida su módulo. */
+    systemState: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    ruleSettings: jsonb().$type<RuleSettings>().notNull(),
+    suggestedMeaningTables: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    archivedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.ownerId)],
+);
+
+/** Preparado para juego en grupo (D3); en la fase 1 solo existe el `owner`. */
+export const campaignMembers = pgTable(
+  'campaign_members',
+  {
+    campaignId: uuid()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: memberRole().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.campaignId, t.userId] }), index().on(t.userId)],
+);
+
+export const playerCharacters = pgTable(
+  'player_characters',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    campaignId: uuid()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    concept: text().notNull().default(''),
+    notes: text().notNull().default(''),
+    /** Quién lleva al héroe en la mesa (juego en grupo con una sola pantalla). */
+    playerName: text().notNull().default(''),
+    /** Hoja del sistema (p. ej. héroe de The One Ring); la valida el módulo del sistema. */
+    sheet: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    sortOrder: integer().notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.campaignId)],
+);
+
+/** Hilos, personajes y features de la campaña; las listas de cada aventura los referencian. */
+export const elements = pgTable(
+  'elements',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    campaignId: uuid()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    kind: elementKind().notNull(),
+    name: text().notNull(),
+    notes: text().notNull().default(''),
+    status: elementStatus().notNull().default('active'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.campaignId)],
+);
+
+// ── Aventuras y escenas ────────────────────────────────────────────────────
+
+export const adventures = pgTable(
+  'adventures',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    campaignId: uuid()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    number: integer().notNull(),
+    title: text().notNull(),
+    status: adventureStatus().notNull().default('active'),
+    chaosFactor: smallint().notNull(),
+    ruleOverrides: jsonb().$type<Partial<RuleSettings>>().notNull().default({}),
+    /** Bloque de 5 escenas en que se eligió el foco por última vez (política `onePerFiveScenes`). */
+    lastFocusChoiceWindow: integer(),
+    /** Cabeza de la cadena del registro: siguiente `seq` y hash del último evento. */
+    nextSeq: integer().notNull().default(0),
+    headHash: text(),
+    /** Sube con cada cambio de estado. */
+    version: integer().notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [unique().on(t.campaignId, t.number)],
+);
+
+export interface ListSlotRow {
+  elementId: string | null;
+  crossedOut: boolean;
+}
+
+/** Los 25 renglones van en `jsonb`: siempre se leen y escriben juntos. */
+export const lists = pgTable(
+  'lists',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    adventureId: uuid()
+      .notNull()
+      .references(() => adventures.id, { onDelete: 'cascade' }),
+    kind: listKind().notNull(),
+    /** Para listas múltiples (fase 3): "Ciudad", "Mazmorra". */
+    label: text(),
+    isDefault: boolean().notNull().default(true),
+    slots: jsonb().$type<ListSlotRow[]>().notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex()
+      .on(t.adventureId, t.kind)
+      .where(sql`is_default`),
+  ],
+);
+
+export const scenes = pgTable(
+  'scenes',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    adventureId: uuid()
+      .notNull()
+      .references(() => adventures.id, { onDelete: 'cascade' }),
+    number: integer().notNull(),
+    type: sceneType().notNull(),
+    expectedText: text(),
+    testRoll: smallint(),
+    summary: text(),
+    pcInControl: boolean(),
+    chaosBefore: smallint().notNull(),
+    chaosAfter: smallint(),
+    startedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [unique().on(t.adventureId, t.number)],
+);
+
+// ── Registro del oráculo (solo inserción, docs/01 §1.8.2) ──────────────────
+
+export const oracleEvents = pgTable(
+  'oracle_events',
+  {
+    /** Lo genera la aplicación: forma parte del cuerpo con hash. */
+    id: uuid().primaryKey(),
+    adventureId: uuid()
+      .notNull()
+      .references(() => adventures.id, { onDelete: 'cascade' }),
+    sceneId: uuid().references(() => scenes.id, { onDelete: 'cascade' }),
+    seq: integer().notNull(),
+    kind: oracleEventKind().notNull(),
+    actorType: actorType().notNull(),
+    actorId: text().notNull(),
+    input: jsonb().notNull(),
+    value: jsonb().notNull(),
+    trace: jsonb().notNull(),
+    rolls: jsonb().notNull(),
+    rollSource: rollSource().notNull(),
+    engineVersion: text().notNull(),
+    contentVersions: jsonb().$type<Record<string, string>>().notNull(),
+    prevHash: text(),
+    hash: text().notNull().unique(),
+    signature: text().notNull(),
+    /** Evento anulado por este retcon. */
+    retconOf: uuid(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [unique().on(t.adventureId, t.seq), index().on(t.retconOf)],
+);
+
+export const journalEntries = pgTable(
+  'journal_entries',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    adventureId: uuid()
+      .notNull()
+      .references(() => adventures.id, { onDelete: 'cascade' }),
+    sceneId: uuid().references(() => scenes.id, { onDelete: 'set null' }),
+    authorId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    body: text().notNull(),
+    linkedEventIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.adventureId)],
+);
+
+// ── Seguridad y fiabilidad ─────────────────────────────────────────────────
+
+/** Eventos de seguridad: login, logout, revocaciones, borrados (docs/01 §1.8.3). Sin PII. */
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    kind: text().notNull(),
+    data: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.userId)],
+);
+
+/** `Idempotency-Key`: la respuesta guardada evita repetir una tirada al reintentar. */
+export const idempotencyKeys = pgTable(
+  'idempotency_keys',
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    key: text().notNull(),
+    requestHash: text().notNull(),
+    /** `null` mientras la petición original sigue en curso. */
+    statusCode: integer(),
+    response: jsonb(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
+// ── MCP: servidor de autorización OAuth 2.1 (docs/06-mcp.md) ────────────────
+
+/** Clientes registrados con Dynamic Client Registration (RFC 7591); todos públicos, con PKCE. */
+export const mcpClients = pgTable('mcp_clients', {
+  /** `client_id` aleatorio que entregamos en el registro. */
+  id: text().primaryKey(),
+  name: text().notNull(),
+  /** Coincidencia exacta: solo https o loopback http. */
+  redirectUris: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  clientUri: text(),
+  createdAt: createdAt(),
+});
+
+/** Autorización que un usuario dio a un cliente ("Apps conectadas"); revocarla anula sus tokens. */
+export const mcpGrants = pgTable(
+  'mcp_grants',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    clientId: text()
+      .notNull()
+      .references(() => mcpClients.id, { onDelete: 'cascade' }),
+    scope: text().notNull(),
+    resource: text().notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.userId)],
+);
+
+/** Códigos de autorización: un solo uso, 60 s. Solo se guarda su SHA-256. */
+export const mcpAuthCodes = pgTable('mcp_auth_codes', {
+  codeHash: text().primaryKey(),
+  grantId: uuid()
+    .notNull()
+    .references(() => mcpGrants.id, { onDelete: 'cascade' }),
+  redirectUri: text().notNull(),
+  codeChallenge: text().notNull(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});
+
+export const mcpTokenKind = pgEnum('mcp_token_kind', ['access', 'refresh']);
+
+/** Tokens opacos (solo SHA-256). Un refresh usado se marca: si reaparece, se revoca el grant. */
+export const mcpTokens = pgTable(
+  'mcp_tokens',
+  {
+    tokenHash: text().primaryKey(),
+    grantId: uuid()
+      .notNull()
+      .references(() => mcpGrants.id, { onDelete: 'cascade' }),
+    kind: mcpTokenKind().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    usedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.grantId)],
+);

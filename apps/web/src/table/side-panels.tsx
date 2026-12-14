@@ -1,0 +1,276 @@
+import { CHAOS_MAX } from '@gme/engine';
+import { type SubmitEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button, cx, Dialog, SelectField, TextField, WeightDots } from '../components/ui.tsx';
+import type { AdventureState, ListKind } from '../lib/types.ts';
+import { type ElementName, entryCount, liveElements } from './event-helpers.ts';
+
+const CHAOS_COLORS = [
+  'bg-chaos-1',
+  'bg-chaos-2',
+  'bg-chaos-3',
+  'bg-chaos-4',
+  'bg-chaos-5',
+  'bg-chaos-6',
+  'bg-chaos-7',
+  'bg-chaos-8',
+  'bg-chaos-9',
+] as const;
+
+/** Medidor del Factor de Caos 1–9 con degradado frío → cálido. */
+export function ChaosMeter({
+  value,
+  onOverride,
+}: {
+  value: number;
+  onOverride?: (chaosFactor: number, reason: string) => Promise<unknown>;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [next, setNext] = useState(value);
+  const [reason, setReason] = useState('');
+
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (!onOverride || !reason.trim()) return;
+    void onOverride(next, reason.trim()).then(
+      () => {
+        setOpen(false);
+        setReason('');
+      },
+      () => undefined,
+    );
+  };
+
+  return (
+    <section aria-labelledby="chaos-title" className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between">
+        <h2 id="chaos-title" className="text-xs font-semibold tracking-wide text-muted uppercase">
+          {t('table.chaosFactor')}
+        </h2>
+        <span className="font-display text-3xl font-semibold" aria-hidden="true">
+          {value}
+        </span>
+      </div>
+      <div
+        role="meter"
+        aria-valuemin={1}
+        aria-valuemax={CHAOS_MAX}
+        aria-valuenow={value}
+        aria-label={t('table.chaosValue', { value })}
+        className="flex gap-1"
+      >
+        {CHAOS_COLORS.map((color, i) => (
+          <span
+            key={color}
+            className={cx('h-3 flex-1 rounded-sm', i < value ? color : 'bg-raised')}
+          />
+        ))}
+      </div>
+      <p className="text-xs leading-snug text-muted">{t('table.chaosHint')}</p>
+      {onOverride ? (
+        <button
+          type="button"
+          className="self-start text-xs text-muted underline decoration-dotted hover:text-ink"
+          onClick={() => {
+            setNext(value);
+            setOpen(true);
+          }}
+        >
+          {t('table.chaosOverride.open')}
+        </button>
+      ) : null}
+      <Dialog
+        open={open}
+        onClose={() => {
+          setOpen(false);
+        }}
+        title={t('table.chaosOverride.title')}
+      >
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <SelectField
+            label={t('table.chaosOverride.value')}
+            value={next}
+            onChange={(e) => {
+              setNext(Number(e.target.value));
+            }}
+          >
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </SelectField>
+          <TextField
+            label={t('table.chaosOverride.reason')}
+            placeholder={t('table.chaosOverride.reasonPlaceholder')}
+            value={reason}
+            maxLength={300}
+            required
+            onChange={(e) => {
+              setReason(e.target.value);
+            }}
+          />
+          <Button type="submit" variant="primary" className="self-end" disabled={!reason.trim()}>
+            {t('table.chaosOverride.submit')}
+          </Button>
+        </form>
+      </Dialog>
+    </section>
+  );
+}
+
+export interface ListActions {
+  onAdd: (list: ListKind) => void;
+  onReinforce: (list: ListKind, elementId: string) => void;
+  onRemove: (list: ListKind, elementId: string) => void;
+  onRoll: (list: ListKind) => void;
+}
+
+export function ListPanel({
+  kind,
+  state,
+  elementName,
+  actions,
+  readOnly,
+}: {
+  kind: ListKind;
+  state: AdventureState;
+  elementName: ElementName;
+  actions: ListActions;
+  readOnly: boolean;
+}) {
+  const { t } = useTranslation();
+  const list = state.lists[kind];
+  const ids = liveElements(list);
+  const listName = t(`table.lists.${kind}`);
+  const headingId = `list-${kind}`;
+
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={headingId} className="text-xs font-semibold tracking-wide text-muted uppercase">
+          {listName}
+        </h2>
+        {!readOnly && ids.length > 0 ? (
+          <button
+            type="button"
+            className="text-xs text-accent hover:underline"
+            aria-label={`${t('table.rollList')}: ${listName}`}
+            onClick={() => {
+              actions.onRoll(kind);
+            }}
+          >
+            <span aria-hidden="true">🎲 </span>
+            {t('table.rollList')}
+          </button>
+        ) : null}
+      </div>
+      {ids.length === 0 ? (
+        <p className="text-sm leading-snug text-muted">{t(`table.listEmptyHint.${kind}`)}</p>
+      ) : (
+        <ul className="flex flex-col gap-0.5">
+          {ids.map((id) => {
+            const count = entryCount(list, id);
+            const name = elementName(id) ?? t('table.cards.unknownElement');
+            return (
+              <li
+                key={id}
+                className="group flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-raised"
+              >
+                <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
+                <WeightDots count={count} label={t('table.entries', { count })} />
+                {!readOnly ? (
+                  <span className="flex gap-0.5 opacity-70 group-focus-within:opacity-100 group-hover:opacity-100">
+                    <button
+                      type="button"
+                      disabled={count >= 3}
+                      className="rounded px-1 text-xs text-muted hover:text-ink disabled:opacity-30"
+                      aria-label={`${t('table.reinforce')}: ${name}`}
+                      title={t('table.reinforce')}
+                      onClick={() => {
+                        actions.onReinforce(kind, id);
+                      }}
+                    >
+                      +1
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded px-1 text-xs text-muted hover:text-no"
+                      aria-label={`${t('table.removeFromList')}: ${name}`}
+                      title={t('table.removeFromList')}
+                      onClick={() => {
+                        actions.onRemove(kind, id);
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {!readOnly ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="self-start"
+          onClick={() => {
+            actions.onAdd(kind);
+          }}
+        >
+          + {t('table.addElement', { list: listName })}
+        </Button>
+      ) : null}
+    </section>
+  );
+}
+
+/** Columna izquierda de la Mesa (o su hoja inferior en móvil). */
+export function StatePanel({
+  state,
+  elementName,
+  actions,
+  onOverrideChaos,
+}: {
+  state: AdventureState;
+  elementName: ElementName;
+  actions: ListActions;
+  onOverrideChaos: (chaosFactor: number, reason: string) => Promise<unknown>;
+}) {
+  const readOnly = state.phase === 'completed';
+  const showFeatures = liveElements(state.lists.features).length > 0;
+  return (
+    <div className="flex flex-col gap-6">
+      <ChaosMeter
+        value={state.adventure.chaosFactor}
+        {...(readOnly ? {} : { onOverride: onOverrideChaos })}
+      />
+      <ListPanel
+        kind="threads"
+        state={state}
+        elementName={elementName}
+        actions={actions}
+        readOnly={readOnly}
+      />
+      <ListPanel
+        kind="characters"
+        state={state}
+        elementName={elementName}
+        actions={actions}
+        readOnly={readOnly}
+      />
+      {showFeatures ? (
+        <ListPanel
+          kind="features"
+          state={state}
+          elementName={elementName}
+          actions={actions}
+          readOnly={readOnly}
+        />
+      ) : null}
+    </div>
+  );
+}

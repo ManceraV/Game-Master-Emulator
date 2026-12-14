@@ -10,7 +10,7 @@ import {
   FateQuestionResult,
   NpcBehaviorResult,
   NpcStatisticResult,
-  oracleEvent,
+  OracleEvent,
   outcome,
   RandomEventResult,
   RuleSettings,
@@ -113,27 +113,38 @@ describe('Peticiones', () => {
       summary: 'Huimos del templo.',
       pcInControl: false,
     });
-    expect(parsed).toMatchObject({ listUpdates: [], keyedCounterUpdates: [], progress: [] });
+    expect(parsed).toMatchObject({ listUpdates: [] });
   });
 });
 
 describe('Evento del oráculo', () => {
-  it('exige hashes SHA-256 y fecha ISO', () => {
-    const schema = oracleEvent(FateQuestionResult);
-    const event = {
-      eventId: ADVENTURE,
-      adventureId: ADVENTURE,
-      sceneId: null,
-      seq: 0,
-      kind: 'fateQuestion',
-      rollSource: 'server',
-      engineVersion: engine.ENGINE_VERSION,
-      prevHash: null,
-      hash: 'a'.repeat(64),
-      createdAt: '2026-12-13T22:00:00Z',
-      outcome: engine.askFateQuestion(rng(), { odds: 'likely', chaosFactor: 5 }),
-    };
-    expect(schema.parse(event)).toEqual(event);
-    expect(schema.safeParse({ ...event, hash: 'nope' }).success).toBe(false);
+  const fate = engine.askFateQuestion(rng(), { odds: 'likely', chaosFactor: 5 });
+  const event = {
+    id: ADVENTURE,
+    adventureId: ADVENTURE,
+    sceneId: null,
+    seq: 0,
+    kind: 'fateQuestion',
+    actorType: 'user',
+    actorId: ADVENTURE,
+    rollSource: 'server',
+    engineVersion: engine.ENGINE_VERSION,
+    contentVersions: {},
+    input: { question: '¿Hay alguien?', odds: 'likely' },
+    value: fate.value,
+    rolls: fate.rolls,
+    trace: fate.trace,
+    createdAt: '2026-12-13T22:00:00.000Z',
+    prevHash: null,
+    hash: 'a'.repeat(64),
+    signature: 'c2ln',
+    retconnedBy: null,
+  };
+
+  it('discrimina por tipo y exige hashes SHA-256 y fecha ISO', () => {
+    expect(OracleEvent.parse(event)).toEqual(event);
+    expect(OracleEvent.safeParse({ ...event, hash: 'nope' }).success).toBe(false);
+    expect(OracleEvent.safeParse({ ...event, kind: 'meaning' }).success).toBe(false);
+    expect(OracleEvent.safeParse({ ...event, createdAt: 'ayer' }).success).toBe(false);
   });
 });

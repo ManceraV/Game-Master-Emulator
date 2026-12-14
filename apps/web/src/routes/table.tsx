@@ -1,0 +1,675 @@
+/**
+ * La Mesa (docs/03 §3.4). Escritorio en tres columnas (estado · feed · ¿por qué?); en móvil el feed
+ * ocupa la pantalla y el resto se abre en hojas.
+ */
+import { explainEvent, GENRES } from '@gme/content';
+import type { ChaosFactor } from '@gme/engine';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getRouteApi, Link } from '@tanstack/react-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useGlobalCommands } from '../components/app-shell.tsx';
+import { type Command, CommandPalette, usePaletteHotkey } from '../components/command-palette.tsx';
+import { ThemeToggle } from '../components/theme-toggle.tsx';
+import { useToast } from '../components/toast.tsx';
+import { Button, Dialog, Spinner, TextField } from '../components/ui.tsx';
+import { useLocale } from '../i18n/index.ts';
+import { api, type CallArgs } from '../lib/api.ts';
+import { useIsDesktop } from '../lib/media.ts';
+import {
+  adventureQuery,
+  eventsQuery,
+  flattenEvents,
+  journalQuery,
+  keys,
+  meaningTablesQuery,
+  type PlayName,
+  usePlay,
+} from '../lib/queries.ts';
+import type { AdventureState, OracleEvent } from '../lib/types.ts';
+import { EventCard, NoteCard } from '../table/event-card.tsx';
+import { buildFeed, cardTitle, elementNameLookup, sceneEvents } from '../table/event-helpers.ts';
+import { type DialogKind, type ElementDraft, PlayDialogs } from '../table/play-dialogs.tsx';
+import { GmTools } from '../table/gm-tools.tsx';
+import { PlayGuide, usePlayGuide } from '../table/play-guide.tsx';
+import { QuestionBar } from '../table/question-bar.tsx';
+import { SceneClosePanel } from '../table/scene-close.tsx';
+import { FirstScenePanel, NextScenePanel, SceneBanner } from '../table/scene-panels.tsx';
+import { type ListActions, StatePanel } from '../table/side-panels.tsx';
+import { WhyPanel } from '../table/why-panel.tsx';
+import { QueryError } from './query-error.tsx';
+
+const route = getRouteApi('/authed/adventures/$adventureId');
+
+function accentOf(genres: readonly string[]): string {
+  return GENRES.find((g) => genres.includes(g.id))?.accent ?? 'amber';
+}
+
+function Header({
+  state,
+  onPalette,
+  onLists,
+  onFinish,
+  onGuide,
+}: {
+  state: AdventureState;
+  onPalette: () => void;
+  onLists: () => void;
+  onFinish: () => void;
+  onGuide: () => void;
+}) {
+  const { t } = useTranslation();
+  const scene = state.currentScene ?? state.scenes.at(-1) ?? null;
+  return (
+    <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-bg/95 px-4 py-2.5">
+      <Link
+        to="/campaigns/$campaignId"
+        params={{ campaignId: state.campaign.id }}
+        className="text-muted hover:text-ink"
+        aria-label={t('table.backToCampaign')}
+      >
+        ◀
+      </Link>
+      <h1 className="min-w-0 truncate font-display text-lg font-semibold">
+        {state.campaign.title}
+      </h1>
+      <p className="hidden min-w-0 truncate text-sm text-muted sm:block">
+        {state.campaign.rpgSystem} · {t('table.adventure', { number: state.adventure.number })}
+        {scene ? ` · ${t('table.scene', { number: scene.number })}` : ''}
+      </p>
+      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0.5 sm:gap-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="whitespace-nowrap"
+          onClick={onGuide}
+          aria-label={t('table.howToPlay')}
+          title={t('table.howToPlay')}
+        >
+          <span
+            aria-hidden="true"
+            className="flex size-5 items-center justify-center rounded-full border border-current text-xs font-semibold"
+          >
+            ?
+          </span>
+          <span aria-hidden="true" className="max-md:hidden">
+            {t('table.howToPlay')}
+          </span>
+        </Button>
+        <Button variant="ghost" size="sm" className="whitespace-nowrap lg:hidden" onClick={onLists}>
+          {t('table.listsSheet')}
+        </Button>
+        <Link
+          to="/adventures/$adventureId/journal"
+          params={{ adventureId: state.adventure.id }}
+          className="rounded-lg px-2.5 py-1 text-sm whitespace-nowrap text-muted hover:bg-raised hover:text-ink"
+        >
+          {t('table.journal')}
+        </Link>
+        <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={onFinish}>
+          {state.phase === 'completed' ? t('table.reopen') : t('table.finish')}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="max-sm:hidden"
+          onClick={onPalette}
+          aria-label={t('palette.title')}
+        >
+          <span className="font-mono">⌘K</span>
+        </Button>
+        <ThemeToggle />
+      </div>
+    </header>
+  );
+}
+
+export function TablePage() {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const isDesktop = useIsDesktop();
+  const { adventureId } = route.useParams();
+  const navigate = route.useNavigate();
+
+  const adventure = useQuery(adventureQuery(adventureId));
+  const eventsData = useInfiniteQuery(eventsQuery(adventureId));
+  const journal = useQuery(journalQuery(adventureId));
+  const tables = useQuery(meaningTablesQuery);
+  const play = usePlay(adventureId);
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [whyOpen, setWhyOpen] = useState(false);
+  const [listsOpen, setListsOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [dialog, setDialog] = useState<DialogKind | null>(null);
+  const [dialogTable, setDialogTable] = useState<string | undefined>(undefined);
+  const [elementDraft, setElementDraft] = useState<ElementDraft>({ list: 'threads', name: '' });
+  const [retconTarget, setRetconTarget] = useState<OracleEvent | null>(null);
+  const [retconReason, setRetconReason] = useState('');
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [announcement, setAnnouncement] = useState('');
+  const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(() => new Set());
+  const guide = usePlayGuide();
+  const feedEnd = useRef<HTMLDivElement>(null);
+  const questionRef = useRef<HTMLInputElement>(null);
+
+  const state = adventure.data;
+  const events = useMemo(() => flattenEvents(eventsData.data), [eventsData.data]);
+  const elementName = useMemo(() => elementNameLookup(state), [state]);
+  const seqById = useMemo(() => new Map(events.map((e) => [e.id, e.seq])), [events]);
+  const tableNames = useMemo(
+    () => new Map(tables.data?.tables.map((x) => [x.id, x.name]) ?? []),
+    [tables.data],
+  );
+  const tableNameOf = useCallback((id: string) => tableNames.get(id), [tableNames]);
+  const feed = useMemo(
+    () => buildFeed(events, journal.data?.entries ?? []),
+    [events, journal.data],
+  );
+  const selected = events.find((e) => e.id === selectedId) ?? events.at(-1) ?? null;
+
+  const { run: runPlay } = play;
+  /** Lanza una jugada, anuncia el resultado y muestra los errores. */
+  const run = useCallback(
+    async <N extends PlayName>(name: N, args: CallArgs<N>) => {
+      try {
+        const response = await runPlay(name, args);
+        setFreshIds(new Set(response.events.map((e) => e.id)));
+        const last = response.events.at(-1);
+        if (last) {
+          setSelectedId(last.id);
+          setAnnouncement(
+            explainEvent(last, locale, { elementName: elementNameLookup(response.state) }),
+          );
+        }
+        return response;
+      } catch (error) {
+        toast.fail(error);
+        throw error;
+      }
+    },
+    [runPlay, locale, toast],
+  );
+
+  useEffect(() => {
+    feedEnd.current?.scrollIntoView({ block: 'end' });
+  }, [feed.length]);
+
+  const openPalette = useCallback(() => {
+    setPaletteOpen(true);
+  }, []);
+  usePaletteHotkey(openPalette);
+  const globalCommands = useGlobalCommands();
+
+  const addNote = useMutation({
+    mutationFn: (body: { body: string; sceneId?: string; linkedEventIds?: string[] }) =>
+      api('createJournalEntry', { params: { adventureId }, body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.journal(adventureId) }),
+    onError: toast.fail,
+  });
+
+  const finish = useMutation({
+    mutationFn: (status: 'active' | 'completed') =>
+      api('updateAdventure', { params: { adventureId }, body: { status } }),
+    onSuccess: (next) => {
+      queryClient.setQueryData(keys.adventure(adventureId), next);
+    },
+    onError: toast.fail,
+  });
+
+  if (adventure.isPending) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center">
+        <Spinner label={t('app.loading')} />
+      </div>
+    );
+  }
+  if (adventure.isError || !state) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16">
+        <QueryError error={adventure.error} onRetry={() => void adventure.refetch()} />
+      </div>
+    );
+  }
+
+  const params = { adventureId };
+  const openDialog = (kind: DialogKind, tableId?: string) => {
+    setDialogTable(tableId);
+    setDialog(kind);
+  };
+  const inScene = state.phase === 'inScene';
+  const readOnly = state.phase === 'completed';
+  const currentSceneEvents = state.currentScene ? sceneEvents(events, state.currentScene.id) : [];
+
+  const listActions: ListActions = {
+    onAdd: (list) => {
+      setElementDraft({ list, name: '' });
+      openDialog('element');
+    },
+    onReinforce: (list, elementId) => {
+      void run('updateList', { params, body: { op: 'reinforce', list, elementId } }).catch(
+        () => undefined,
+      );
+    },
+    onRemove: (list, elementId) => {
+      void run('updateList', { params, body: { op: 'remove', list, elementId } }).catch(
+        () => undefined,
+      );
+    },
+    onRoll: (list) => {
+      void run('rollOnList', { params, body: { list } }).catch(() => undefined);
+    },
+  };
+
+  const onWhy = (event: OracleEvent) => {
+    setSelectedId(event.id);
+    if (!isDesktop) setWhyOpen(true);
+  };
+
+  const commands: Command[] = [
+    ...(inScene
+      ? [
+          {
+            id: 'ask',
+            label: t('palette.commands.ask'),
+            keywords: 'pregunta question',
+            run: () => questionRef.current?.focus(),
+          },
+          {
+            id: 'event',
+            label: t('palette.commands.event'),
+            keywords: 'evento event',
+            run: () => {
+              openDialog('event');
+            },
+          },
+          ...(tables.data?.tables ?? []).map((table) => ({
+            id: `meaning-${table.id}`,
+            label: t('palette.commands.meaning', { table: table.name }),
+            keywords: 'tabla table significado meaning',
+            run: () => {
+              openDialog('meaning', table.id);
+            },
+          })),
+          {
+            id: 'list-threads',
+            label: t('palette.commands.listThreads'),
+            keywords: 'lista list',
+            run: () => {
+              listActions.onRoll('threads');
+            },
+          },
+          {
+            id: 'list-characters',
+            label: t('palette.commands.listCharacters'),
+            keywords: 'lista list',
+            run: () => {
+              listActions.onRoll('characters');
+            },
+          },
+          {
+            id: 'npc',
+            label: t('palette.commands.npc'),
+            keywords: 'pnj npc',
+            run: () => {
+              openDialog('npc');
+            },
+          },
+          {
+            id: 'dice',
+            label: t('palette.commands.dice'),
+            keywords: 'dados dice',
+            run: () => {
+              openDialog('dice');
+            },
+          },
+          {
+            id: 'close-scene',
+            label: t('palette.commands.closeScene'),
+            keywords: 'cerrar escena end scene',
+            run: () => {
+              setClosing(true);
+            },
+          },
+        ]
+      : []),
+    {
+      id: 'journal',
+      label: t('palette.commands.journal'),
+      keywords: 'diario journal',
+      run: () => void navigate({ to: '/adventures/$adventureId/journal', params }),
+    },
+    ...globalCommands,
+  ];
+
+  const statePanel = (
+    <StatePanel
+      state={state}
+      elementName={elementName}
+      actions={listActions}
+      onOverrideChaos={(chaosFactor, reason) =>
+        run('overrideChaos', { params, body: { chaosFactor: chaosFactor as ChaosFactor, reason } })
+      }
+    />
+  );
+
+  const cardHandlers = readOnly
+    ? {}
+    : {
+        onRetcon: (event: OracleEvent) => {
+          setRetconTarget(event);
+        },
+        onAddToJournal: (event: OracleEvent) => {
+          addNote.mutate(
+            {
+              body: `${cardTitle(event, t, locale, elementName)}\n${explainEvent(event, locale, { elementName })}`,
+              ...(event.sceneId ? { sceneId: event.sceneId } : {}),
+              linkedEventIds: [event.id],
+            },
+            {
+              onSuccess: () => {
+                toast.notify(t('table.feed.addedToJournal'));
+              },
+            },
+          );
+        },
+        onCreateElement: (event: OracleEvent, list: 'threads' | 'characters') => {
+          setElementDraft({ list, name: cardTitle(event, t, locale, elementName) });
+          openDialog('element');
+        },
+      };
+
+  return (
+    <div data-accent={accentOf(state.campaign.genres)} className="gme-paper flex h-dvh flex-col">
+      <a
+        href="#question"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:rounded-md focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink"
+      >
+        {t('app.skipToContent')}
+      </a>
+      <Header
+        state={state}
+        onGuide={guide.show}
+        onPalette={openPalette}
+        onLists={() => {
+          setListsOpen(true);
+        }}
+        onFinish={() => {
+          if (state.phase === 'completed') finish.mutate('active');
+          else if (window.confirm(t('table.finishConfirm'))) finish.mutate('completed');
+        }}
+      />
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[17rem_minmax(0,1fr)_21rem]">
+        <aside className="hidden min-w-0 overflow-x-hidden overflow-y-auto border-r border-line px-4 py-5 lg:block">
+          {statePanel}
+        </aside>
+
+        <main id="main" className="flex min-h-0 min-w-0 flex-col">
+          <div
+            className="flex-1 overflow-y-auto px-4 py-4"
+            aria-label={t('table.feed.label')}
+            role="log"
+          >
+            {eventsData.hasNextPage ? (
+              <div className="mb-3 flex justify-center">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={eventsData.isFetchingNextPage}
+                  onClick={() => void eventsData.fetchNextPage()}
+                >
+                  {t('table.feed.loadOlder')}
+                </Button>
+              </div>
+            ) : null}
+            {eventsData.isPending ? <Spinner label={t('app.loading')} /> : null}
+            {!eventsData.isPending && feed.length === 0 ? (
+              <p className="py-10 text-center text-muted">{t('table.feed.empty')}</p>
+            ) : null}
+            <ol className="mx-auto flex max-w-3xl flex-col gap-3">
+              {feed.map((item) => (
+                <li key={item.id}>
+                  {item.type === 'event' ? (
+                    <EventCard
+                      event={item.event}
+                      elementName={elementName}
+                      eventSeq={(id) => seqById.get(id)}
+                      tableName={(id) => tableNames.get(id) ?? id}
+                      selected={selected?.id === item.event.id}
+                      fresh={freshIds.has(item.event.id)}
+                      onWhy={onWhy}
+                      {...cardHandlers}
+                    />
+                  ) : (
+                    <NoteCard entry={item.entry} />
+                  )}
+                </li>
+              ))}
+            </ol>
+            <div ref={feedEnd} />
+          </div>
+
+          <div aria-live="polite" className="sr-only">
+            {announcement}
+          </div>
+
+          <section id="question" className="border-t border-line bg-surface/95 px-4 py-3">
+            <div className="mx-auto flex max-w-3xl flex-col gap-3">
+              {state.phase === 'needsFirstScene' ? (
+                <FirstScenePanel
+                  tables={tables.data}
+                  pending={play.isPending}
+                  onStart={(body) => {
+                    void run('startFirstScene', { params, body }).catch(() => undefined);
+                  }}
+                />
+              ) : null}
+              {state.phase === 'betweenScenes' ? (
+                <NextScenePanel
+                  pending={play.isPending}
+                  onStart={(expectedScene) =>
+                    run('startScene', { params, body: { expectedScene } })
+                  }
+                />
+              ) : null}
+              {readOnly ? <p className="text-sm text-muted">{t('table.completed')}</p> : null}
+              {inScene && state.currentScene ? (
+                <>
+                  <SceneBanner
+                    scene={state.currentScene}
+                    pending={play.isPending}
+                    onAdjust={() => {
+                      void run('rollSceneAdjustment', { params, body: {} }).catch(() => undefined);
+                    }}
+                  />
+                  <QuestionBar
+                    inputRef={questionRef}
+                    chaosFactor={state.adventure.chaosFactor}
+                    settings={state.ruleSettings}
+                    pending={play.isPending}
+                    onAsk={(input) => run('askFateQuestion', { params, body: input })}
+                  />
+                  <GmTools
+                    onOpen={(tool) => {
+                      openDialog(tool);
+                    }}
+                    onCloseScene={() => {
+                      setClosing(true);
+                    }}
+                  />
+                  <form
+                    className="flex gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!note.trim() || !state.currentScene) return;
+                      addNote.mutate(
+                        { body: note.trim(), sceneId: state.currentScene.id },
+                        {
+                          onSuccess: () => {
+                            setNote('');
+                          },
+                        },
+                      );
+                    }}
+                  >
+                    <TextField
+                      label={<span className="sr-only">{t('table.note.label')}</span>}
+                      hint={t('table.note.hint')}
+                      className="flex-1"
+                      placeholder={t('table.note.placeholder')}
+                      value={note}
+                      maxLength={10_000}
+                      onChange={(e) => {
+                        setNote(e.target.value);
+                      }}
+                    />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      variant="ghost"
+                      className="self-start sm:mt-1"
+                      disabled={!note.trim()}
+                    >
+                      ✎ {t('table.note.submit')}
+                    </Button>
+                  </form>
+                </>
+              ) : null}
+            </div>
+          </section>
+        </main>
+
+        <aside
+          className="hidden min-w-0 overflow-x-hidden overflow-y-auto border-l border-line px-4 py-5 lg:block"
+          aria-labelledby="why-title"
+        >
+          <h2
+            id="why-title"
+            className="mb-3 text-xs font-semibold tracking-wide text-muted uppercase"
+          >
+            {t('table.why.title')}
+          </h2>
+          <WhyPanel event={selected} elementName={elementName} tableName={tableNameOf} />
+        </aside>
+      </div>
+
+      <Dialog
+        open={listsOpen && !isDesktop}
+        onClose={() => {
+          setListsOpen(false);
+        }}
+        title={t('table.listsSheet')}
+        placement="bottom"
+      >
+        {statePanel}
+      </Dialog>
+      <Dialog
+        open={whyOpen && !isDesktop}
+        onClose={() => {
+          setWhyOpen(false);
+        }}
+        title={t('table.why.title')}
+        placement="bottom"
+      >
+        <WhyPanel event={selected} elementName={elementName} tableName={tableNameOf} />
+      </Dialog>
+
+      <Dialog
+        open={closing && inScene}
+        onClose={() => {
+          setClosing(false);
+        }}
+        title={t('sceneClose.title', { number: state.currentScene?.number ?? 0 })}
+        placement="side"
+      >
+        <SceneClosePanel
+          state={state}
+          events={currentSceneEvents}
+          elementName={elementName}
+          pending={play.isPending}
+          onSubmit={(body) => {
+            void run('endScene', { params, body }).then(
+              () => {
+                setClosing(false);
+              },
+              () => undefined,
+            );
+          }}
+        />
+      </Dialog>
+
+      <Dialog
+        open={retconTarget !== null}
+        onClose={() => {
+          setRetconTarget(null);
+        }}
+        title={t('table.feed.retconTitle')}
+      >
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!retconTarget || !retconReason.trim()) return;
+            void run('retcon', {
+              params: { eventId: retconTarget.id },
+              body: { reason: retconReason.trim() },
+            }).then(
+              () => {
+                setRetconTarget(null);
+                setRetconReason('');
+              },
+              () => undefined,
+            );
+          }}
+        >
+          <p className="text-sm text-muted">{t('table.feed.retconHint')}</p>
+          <TextField
+            data-autofocus
+            label={t('table.feed.retconReason')}
+            value={retconReason}
+            maxLength={500}
+            required
+            onChange={(e) => {
+              setRetconReason(e.target.value);
+            }}
+          />
+          <Button
+            type="submit"
+            variant="danger"
+            className="self-end"
+            disabled={!retconReason.trim() || play.isPending}
+          >
+            {t('table.feed.retcon')}
+          </Button>
+        </form>
+      </Dialog>
+
+      <PlayDialogs
+        open={dialog}
+        onClose={() => {
+          setDialog(null);
+        }}
+        state={state}
+        run={run}
+        pending={play.isPending}
+        tables={tables.data}
+        elementName={elementName}
+        elementDraft={elementDraft}
+        {...(dialogTable ? { meaningTableId: dialogTable } : {})}
+      />
+
+      <PlayGuide open={guide.open} onClose={guide.close} />
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => {
+          setPaletteOpen(false);
+        }}
+        commands={commands}
+      />
+    </div>
+  );
+}

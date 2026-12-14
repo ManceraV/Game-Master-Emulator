@@ -141,10 +141,10 @@ function rollOnce(r: Resolver, list: AdventureList, deepest: number): ListRollRe
   const line = (section - 1) * SECTION_SIZE + Math.ceil(lineRoll / 2);
   const slot = list.slots[line - 1];
   if (isLive(slot)) {
-    r.step('LIST.ROLL.LINE', { line, elementId: slot.elementId });
+    r.step('LIST.ROLL.LINE', { roll: lineRoll, line, elementId: slot.elementId });
     return { kind: 'element', elementId: slot.elementId, line };
   }
-  r.step('LIST.ROLL.CHOOSE', { line });
+  r.step('LIST.ROLL.CHOOSE', { roll: lineRoll, line });
   return { kind: 'choose', line };
 }
 

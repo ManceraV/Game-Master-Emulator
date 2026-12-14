@@ -53,8 +53,8 @@ flowchart LR
 | Runtime | Node 26 LTS | Node 20 llegó a fin de vida en abril de 2026 y el toolchain actual ya no lo soporta. Node 25+ ya no trae corepack: pnpm se instala con `npm i -g pnpm`. |
 | Web | React + Vite, TanStack Router + Query, Tailwind CSS, Radix UI (vía shadcn/ui), i18next | Es una SPA detrás de login: el SSR de Next.js no aporta mucho y complica la CSP. |
 | API | Fastify + Zod + OpenAPI generado desde los esquemas | Contrato explícito y versionable, útil para clientes futuros (móvil, bots de Discord). Alternativa: tRPC (menos código, pero acopla el cliente a TS). Ver [D5](04-decisiones-abiertas.md#d5). |
-| Base de datos | PostgreSQL 17+ con Drizzle ORM y drizzle-kit | SQL explícito, buen tipado, migraciones versionadas. Alternativa: Prisma. |
-| Auth | Better Auth (biblioteca, autoalojada) | Login social con Google y Discord, y plugins de proveedor OAuth/OIDC que sirven para MCP. **Validar en un spike.** Alternativa: `arctic` para el login social más un servidor OAuth propio para MCP. |
+| Base de datos | PostgreSQL 17+ con Drizzle ORM y drizzle-kit | SQL explícito, buen tipado, migraciones versionadas. En desarrollo y tests, PGlite con las mismas migraciones ([D11](04-decisiones-abiertas.md#d11)). |
+| Auth | `arctic` + `jose` + sesiones propias en Postgres | Login con Google y Discord con PKCE. El servidor OAuth para MCP será propio (fase 2). Se descartó Better Auth: ver [D10](04-decisiones-abiertas.md#d10). |
 | MCP | `@modelcontextprotocol/sdk` (TS), transporte Streamable HTTP | Montado en la misma API, así comparte casos de uso, auth y base de datos. |
 | Tiempo real | SSE para el feed de la mesa | Solo si hay juego en grupo ([D3](04-decisiones-abiertas.md#d3)); las escrituras siguen yendo por REST. |
 | Pruebas | Vitest, fast-check, Playwright | Unitarias, de propiedades y estadísticas en el motor; e2e en la web. |
@@ -109,6 +109,8 @@ infra/        repositorios Drizzle
 
 El adaptador MCP (`modules/mcp`) es un adaptador más, igual que `routes/`: traduce una tool a un caso de uso.
 
+**Estado en la fase 1:** los módulos todavía son planos. `routes.ts` es el adaptador HTTP y `service.ts` reúne los casos de uso con sus consultas Drizzle; `play` añade `adventures.ts`, `ledger.ts` y `signer.ts`. Lo que comparten varios módulos (`campaigns/access.ts`, `identity/actor.ts`) se importa directamente. Las capas se separarán cuando un módulo crezca lo bastante, a más tardar al llegar el MCP.
+
 Esto garantiza la paridad. Por ejemplo, `askFateQuestion`:
 
 1. Autoriza (el usuario o token puede jugar en esta aventura).
@@ -117,31 +119,34 @@ Esto garantiza la paridad. Por ejemplo, `askFateQuestion`:
 4. En **una sola transacción**: inserta el `oracle_event` (con hash encadenado, §1.8.2), aplica efectos de estado y sube `version`.
 5. Devuelve `{ value, rolls, trace, eventId, hash }`.
 
-**Concurrencia:** bloqueo optimista con `version` en la aventura (dos pestañas, o la IA y el humano a la vez). **Reintentos:** cabecera `Idempotency-Key` en toda mutación, para que un reintento de red no repita una tirada.
+**Concurrencia:** cada jugada bloquea la fila de la aventura con `SELECT … FOR UPDATE` durante su transacción, así dos pestañas, o la IA y el humano, se ponen en cola en vez de pisarse. `version` sube con cada jugada y viaja en el estado, para que el cliente sepa si lo que ve está desfasado. **Reintentos:** las jugadas aceptan la cabecera `Idempotency-Key`. Un reintento con la misma clave devuelve la respuesta guardada sin volver a tirar; con otro cuerpo da 422, y si la primera petición sigue en curso, 409.
 
 ## 1.7 Modelo de datos
 
 Jerarquía: **Usuario → Campaña → Aventura → Escena → Evento del oráculo**. Un *one-shot* es una campaña de tipo `one_shot` con una sola aventura. En Mythic, el Factor de Caos y las listas pertenecen a la aventura y se pueden arrastrar a la siguiente; los hilos y personajes son entidades de campaña.
 
-| Tabla | Campos clave |
-|-------|--------------|
-| `users`, `accounts`, `sessions` | Gestionadas por la librería de auth. `accounts` vincula Google y/o Discord a un usuario. |
-| `rpg_systems` | `id, name, genre_tags[], is_custom, owner_id?, profile_id?` |
-| `campaigns` | `id, owner_id, title, kind (one_shot/adventure/campaign), rpg_system_id, rule_settings jsonb, locale, archived_at` |
-| `campaign_members` | `campaign_id, user_id, role (owner/player/viewer)`: preparado para juego en grupo |
-| `player_characters` | `id, campaign_id, name, concept, notes, controlled_by` |
-| `adventures` | `id, campaign_id, number, title, status, chaos_factor, rule_overrides jsonb, peril_points_left, focus_choice_window, version` |
-| `elements` | `id, campaign_id, kind (thread/character/feature), name, notes, status` |
-| `lists` / `list_slots` | `lists(id, adventure_id, kind, label, is_default)` · `list_slots(list_id, slot 1..25, element_id?, crossed_out)` |
-| `scenes` | `id, adventure_id, number, expected_text, test_roll, type (first/expected/altered/interrupt), alteration jsonb, summary, pc_in_control, chaos_before, chaos_after, started_at, ended_at` |
-| `oracle_events` | `id, adventure_id, scene_id?, seq, kind, actor_type (user/mcp_client), actor_id, input jsonb, output jsonb, trace jsonb, rolls jsonb, roll_source (server/manual), engine_version, content_versions jsonb, prev_hash, hash, signature, created_at`. **Solo inserción.** |
-| `journal_entries` | `id, adventure_id, scene_id?, author_id, body_md, linked_event_ids[]` |
-| `progress_tracks` | `id, adventure_id, focus_element_id, length, points, flashpoint_by_phase bool[], status` |
-| `keyed_scenes` | `id, adventure_id, event_text, trigger jsonb, status, repeatable` |
-| `content_packs` / `meaning_tables` | `content_packs(id, owner_id?, name, version, locale, source, visibility)` · `meaning_tables(id, pack_id, family, columns jsonb)` |
-| `play_sessions` | `id, adventure_id, started_at, ended_at` (reposición de Peril Points) |
-| `api_tokens`, `oauth_clients`, `oauth_grants` | Tokens con hash, scopes y restricción opcional a una campaña |
-| `audit_log` | Eventos de seguridad: login, emisión y revocación de tokens, cambios de permisos |
+La columna **Fase** indica cuándo se crea cada tabla; las de la fase 1 ya existen en `packages/db/migrations`.
+
+| Tabla | Campos clave | Fase |
+|-------|--------------|------|
+| `users`, `accounts`, `sessions` | Propias ([D10](04-decisiones-abiertas.md#d10)). `accounts(user_id, provider, provider_account_id)` vincula Google y/o Discord a un usuario. `sessions` guarda solo el SHA-256 del token, más `expires_at` y `revoked_at`. | 1 |
+| `rpg_systems` | `id, name, genre_tags[], is_custom, owner_id?, profile_id?`. En la fase 1 los sistemas son contenido (`@gme/content`) y la campaña guarda su id como texto. | 4 |
+| `campaigns` | `id, owner_id, title, kind (one_shot/adventure/campaign), rpg_system, genres[], rule_settings jsonb, suggested_meaning_tables[], locale, archived_at` | 1 |
+| `campaign_members` | `campaign_id, user_id, role (owner/player/viewer)`: preparado para juego en grupo | 1 |
+| `player_characters` | `id, campaign_id, name, concept, notes, controlled_by` | 1 |
+| `adventures` | `id, campaign_id, number, title, status, chaos_factor, rule_overrides jsonb, last_focus_choice_window, next_seq, head_hash, version`. `next_seq` y `head_hash` son la cabeza de la cadena del registro (§1.8.2). `peril_points_left` llega en la fase 3. | 1 |
+| `elements` | `id, campaign_id, kind (thread/character/feature), name, notes, status (active/closed)` | 1 |
+| `lists` | `id, adventure_id, kind, label, is_default, slots jsonb`. Los 25 huecos (`element_id?`, `crossed_out`) van en un jsonb porque siempre se leen y escriben juntos. | 1 |
+| `scenes` | `id, adventure_id, number, expected_text, test_roll, type (first/expected/altered/interrupt), alteration jsonb, summary, pc_in_control, chaos_before, chaos_after, started_at, ended_at` | 1 |
+| `oracle_events` | `id, adventure_id, scene_id?, seq, kind, actor_type (user/mcp_client), actor_id, input jsonb, value jsonb, trace jsonb, rolls jsonb, roll_source (server/manual), engine_version, content_versions jsonb, prev_hash, hash, signature, retcon_of?, created_at`. **Solo inserción.** | 1 |
+| `journal_entries` | `id, adventure_id, scene_id?, author_id, body, linked_event_ids[]` | 1 |
+| `progress_tracks` | `id, adventure_id, focus_element_id, length, points, flashpoint_by_phase bool[], status` | 3 |
+| `keyed_scenes` | `id, adventure_id, event_text, trigger jsonb, status, repeatable` | 3 |
+| `content_packs` / `meaning_tables` | `content_packs(id, owner_id?, name, version, locale, source, visibility)` · `meaning_tables(id, pack_id, family, columns jsonb)`. En la fase 1 los packs son archivos: los originales vienen en `@gme/content` y el privado se lee de `content-private/` al arrancar. | 4 |
+| `play_sessions` | `id, adventure_id, started_at, ended_at` (reposición de Peril Points) | 3 |
+| `api_tokens`, `oauth_clients`, `oauth_grants` | Tokens con hash, scopes y restricción opcional a una campaña | 2 |
+| `audit_log` | Eventos de seguridad: login, emisión y revocación de tokens, cambios de permisos | 1 |
+| `idempotency_keys` | `user_id, key, request_hash, status_code, response jsonb, created_at`. Guarda la respuesta de cada jugada con `Idempotency-Key` durante 24 h, para que un reintento no tire los dados dos veces. | 1 |
 
 El estado (CF, listas, escena actual) vive en tablas normales para leerlo rápido; `oracle_events` es el historial auditable. No es *event sourcing* completo, porque no hace falta reconstruir el estado desde los eventos. Corregir algo (deshacer una tirada) **no borra**: inserta un evento `RETCON` que referencia al anterior.
 
@@ -163,8 +168,10 @@ Lo que pides (confidencialidad e integridad de lo que viaja entre cliente y serv
 Esto es lo que aporta valor además de TLS, sobre todo con IAs:
 
 - Cada `oracle_event` guarda `hash = SHA-256(prev_hash ‖ JSON canónico del evento)` y una **firma Ed25519** del servidor. Cualquier alteración posterior, inserción o borrado rompe la cadena.
-- La base de datos refuerza el "solo inserción": un rol sin `UPDATE`/`DELETE` sobre la tabla y un trigger que los rechaza.
-- **Exportación verificable:** el usuario descarga el log de la aventura con la clave pública y lo verifica sin conexión (con un script incluido o en la propia UI).
+- La base de datos refuerza el "solo inserción" con un trigger que rechaza `UPDATE`, `DELETE` y `TRUNCATE`. La única excepción es el borrado de una campaña o de la cuenta, que activa `gme.allow_purge` solo dentro de su transacción. Más adelante se puede sumar un rol de base de datos sin esos permisos.
+- La cabeza de la cadena (`next_seq`, `head_hash`) vive en la fila de la aventura y se bloquea con `FOR UPDATE`, así dos jugadas simultáneas no pueden encadenarse sobre el mismo hash.
+- Formato: `hash = SHA-256(prev_hash ‖ "\n" ‖ JSON canónico del evento)`, con 64 ceros como `prev_hash` del primer evento, y `firma = Ed25519("gme-oracle-event/v1:" ‖ hash)`. La implementación de referencia y el verificador están en `packages/contracts/src/ledger.ts`.
+- **Exportación verificable:** el usuario descarga el log de la aventura (`GET /api/v1/adventures/:id/log`, formato `gme-oracle-log/v1`) con la clave pública y lo verifica sin conexión con `pnpm verify-log <archivo>`, o en la propia UI.
 - Con IAs: cuando una IA narra "saqué un 87 en la Fate Chart", la web muestra ese resultado con un distintivo de **verificado** si existe en el registro. Una IA no puede fabricar una tirada que pase por verificada.
 - Opcional para juego en grupo: tiradas *commit-reveal* (el servidor publica el hash de su semilla antes de tirar y la revela después), para que ningún jugador sospeche del servidor.
 
@@ -201,7 +208,7 @@ Esto es lo que aporta valor además de TLS, sobre todo con IAs:
 
 - Validación con Zod en cada borde (HTTP, MCP, importación de packs) y límites de tamaño.
 - Consultas parametrizadas (Drizzle). Markdown sanitizado (`rehype-sanitize`).
-- CSRF: `SameSite` más token en mutaciones con cookie.
+- CSRF: cookie `SameSite=Lax` y, en toda mutación bajo `/api/`, la cabecera `Origin` tiene que coincidir con `PUBLIC_URL`. Los cuerpos son JSON, así que una petición de otro sitio necesitaría un preflight CORS que no se autoriza. No hace falta token CSRF.
 - Secretos fuera del repo. Renovate o Dependabot, `pnpm audit`, CodeQL o Semgrep en CI. Logs sin PII.
 - Objetivo: **OWASP ASVS nivel 2**. Exportación y borrado de cuenta.
 
@@ -272,8 +279,8 @@ v1 incluye un tirador de dados genérico (`2d6+1`, `4d6kh3`, pools) porque cualq
 
 ## 1.11 Entornos, CI y despliegue
 
-- **Desarrollo:** `docker compose up postgres` + `pnpm dev` (Turborepo arranca `web` y `api`).
-- **CI (GitHub Actions):** lint, typecheck, tests (motor con 100 % de ramas), build, Playwright, CodeQL, `pnpm audit`, migraciones contra un Postgres efímero.
+- **Desarrollo:** `pnpm dev` (Turborepo arranca `web` en el puerto 5173 y `api` en el 3000; Vite reenvía `/api` a la API). Por defecto la base de datos es PGlite en `apps/api/.data/` ([D11](04-decisiones-abiertas.md#d11)); con Docker se puede usar Postgres con `infra/docker-compose.dev.yml`.
+- **CI (GitHub Actions):** lint, formato, tipos, tests, cobertura del motor y, después, las pruebas de punta a punta con Playwright (`e2e/`: la web compilada servida por la API, en ordenador y en móvil). Pendiente: CodeQL, `pnpm audit` y los tests de la API contra un Postgres efímero ([D11](04-decisiones-abiertas.md#d11)).
 - **Producción:** imagen única de `api` (que sirve la SPA compilada) detrás de Caddy; migraciones en el arranque con bloqueo; backups diarios cifrados con prueba de restauración mensual.
 
 ## 1.12 Roadmap

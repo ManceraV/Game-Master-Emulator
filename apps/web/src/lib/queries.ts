@@ -1,0 +1,205 @@
+/**
+ * Claves de caché y consultas de TanStack Query. Las jugadas no vuelven a pedir el estado: la
+ * respuesta trae `state` (sustituye la aventura en caché) y `events` (se añaden al feed).
+ */
+import type { EndpointName, Endpoints } from '@gme/contracts';
+import {
+  type InfiniteData,
+  infiniteQueryOptions,
+  type QueryClient,
+  queryOptions,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { api, type CallArgs, isApiClientError, newIdempotencyKey } from './api.ts';
+import type { EventsPage, OracleEvent, PlayResponse } from './types.ts';
+
+export const keys = {
+  session: ['session'] as const,
+  authConfig: ['authConfig'] as const,
+  sessions: ['sessions'] as const,
+  campaigns: ['campaigns'] as const,
+  campaign: (id: string) => ['campaign', id] as const,
+  adventures: (campaignId: string) => ['adventures', campaignId] as const,
+  elements: (campaignId: string) => ['elements', campaignId] as const,
+  adventure: (id: string) => ['adventure', id] as const,
+  events: (id: string) => ['events', id] as const,
+  journal: (id: string) => ['journal', id] as const,
+  meaningTables: ['meaningTables'] as const,
+};
+
+/** Usuario actual o `null` si no hay sesión (401). */
+export const sessionQuery = queryOptions({
+  queryKey: keys.session,
+  queryFn: async () => {
+    try {
+      return (await api('session')).user;
+    } catch (error) {
+      if (isApiClientError(error) && error.status === 401) return null;
+      throw error;
+    }
+  },
+  staleTime: 5 * 60_000,
+});
+
+export const authConfigQuery = queryOptions({
+  queryKey: keys.authConfig,
+  queryFn: () => api('authConfig'),
+  staleTime: Infinity,
+});
+
+export const campaignsQuery = queryOptions({
+  queryKey: keys.campaigns,
+  queryFn: () => api('listCampaigns'),
+});
+
+export const campaignQuery = (campaignId: string) =>
+  queryOptions({
+    queryKey: keys.campaign(campaignId),
+    queryFn: () => api('getCampaign', { params: { campaignId } }),
+  });
+
+export const adventuresQuery = (campaignId: string) =>
+  queryOptions({
+    queryKey: keys.adventures(campaignId),
+    queryFn: () => api('listAdventures', { params: { campaignId } }),
+  });
+
+export const elementsQuery = (campaignId: string) =>
+  queryOptions({
+    queryKey: keys.elements(campaignId),
+    queryFn: () => api('listElements', { params: { campaignId } }),
+  });
+
+export const adventureQuery = (adventureId: string) =>
+  queryOptions({
+    queryKey: keys.adventure(adventureId),
+    queryFn: () => api('getAdventure', { params: { adventureId } }),
+  });
+
+export const journalQuery = (adventureId: string) =>
+  queryOptions({
+    queryKey: keys.journal(adventureId),
+    queryFn: () => api('listJournal', { params: { adventureId } }),
+  });
+
+export const meaningTablesQuery = queryOptions({
+  queryKey: keys.meaningTables,
+  queryFn: () => api('meaningTables'),
+  staleTime: 10 * 60_000,
+});
+
+export const sessionsQuery = queryOptions({
+  queryKey: keys.sessions,
+  queryFn: () => api('listSessions'),
+});
+
+export type EventsData = InfiniteData<EventsPage>;
+
+/** Páginas hacia atrás: la primera es la más reciente; cada página viene en orden ascendente. */
+export const eventsQuery = (adventureId: string) =>
+  infiniteQueryOptions({
+    queryKey: keys.events(adventureId),
+    queryFn: ({ pageParam }) =>
+      api('listEvents', {
+        params: { adventureId },
+        query: pageParam === undefined ? { limit: 50 } : { before: pageParam, limit: 50 },
+      }),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (last) => last.nextBefore ?? undefined,
+  });
+
+/** Feed en orden cronológico a partir de las páginas cargadas. */
+export function flattenEvents(data: EventsData | undefined): OracleEvent[] {
+  if (!data) return [];
+  return [...data.pages].reverse().flatMap((page) => page.events);
+}
+
+/**
+ * Añade eventos nuevos a la página más reciente (sin duplicar: un reintento idempotente devuelve
+ * los mismos) y marca como anulados los objetivos de los retcon.
+ */
+export function mergeEvents(data: EventsData | undefined, events: OracleEvent[]): EventsData {
+  const base: EventsData = data ?? {
+    pages: [{ events: [], nextBefore: null }],
+    pageParams: [undefined],
+  };
+  const known = new Set(base.pages.flatMap((p) => p.events.map((e) => e.id)));
+  const fresh = events.filter((e) => !known.has(e.id));
+  const retcons = new Map<string, { eventId: string; reason: string }>();
+  for (const e of events) {
+    if (e.kind === 'retcon')
+      retcons.set(e.input.targetEventId, { eventId: e.id, reason: e.input.reason });
+  }
+  const pages = base.pages.map((page, index) => {
+    let pageEvents = page.events.map((e) => {
+      const retcon = retcons.get(e.id);
+      return retcon ? { ...e, retconnedBy: retcon } : e;
+    });
+    if (index === 0) pageEvents = [...pageEvents, ...fresh].sort((a, b) => a.seq - b.seq);
+    return { ...page, events: pageEvents };
+  });
+  if (pages.length === 0) pages.push({ events: fresh, nextBefore: null });
+  return { ...base, pages };
+}
+
+export function applyPlayResponse(
+  queryClient: QueryClient,
+  adventureId: string,
+  response: PlayResponse,
+): void {
+  queryClient.setQueryData(keys.adventure(adventureId), response.state);
+  queryClient.setQueryData<EventsData>(keys.events(adventureId), (data) =>
+    mergeEvents(data, response.events),
+  );
+  // La lista de aventuras (Caos, escenas) y los elementos de la campaña pueden haber cambiado.
+  void queryClient.invalidateQueries({ queryKey: keys.adventures(response.state.campaign.id) });
+  void queryClient.invalidateQueries({ queryKey: keys.elements(response.state.campaign.id) });
+  // Cerrar una escena guarda su resumen en el diario desde el servidor.
+  if (response.events.some((event) => event.kind === 'sceneEnd')) {
+    void queryClient.invalidateQueries({ queryKey: keys.journal(adventureId) });
+  }
+}
+
+/** Nombres de endpoints que son jugadas del oráculo. */
+export type PlayName = {
+  [K in EndpointName]: Endpoints[K] extends { play: true } ? K : never;
+}[EndpointName];
+
+/** Todas las jugadas responden con `PlayResponse`; el contrato lo garantiza. */
+const callPlay = api as unknown as (
+  name: PlayName,
+  args: CallArgs<PlayName>,
+) => Promise<PlayResponse>;
+
+interface PlayVariables {
+  name: PlayName;
+  args: CallArgs<PlayName>;
+}
+
+/**
+ * Lanza jugadas sobre una aventura. Cada acción del usuario genera una `Idempotency-Key` que se
+ * reutiliza en los reintentos automáticos (solo ante errores de red).
+ */
+export function usePlay(adventureId: string) {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: ({ name, args }: PlayVariables) => callPlay(name, args),
+    retry: (count, error) => count < 2 && isApiClientError(error) && error.code === 'NETWORK',
+    onSuccess: (response) => {
+      applyPlayResponse(queryClient, adventureId, response);
+    },
+  });
+
+  const { mutateAsync } = mutation;
+  const run = useCallback(
+    async <N extends PlayName>(name: N, args: CallArgs<N>) => {
+      const withKey = { ...args, idempotencyKey: args.idempotencyKey ?? newIdempotencyKey() };
+      return mutateAsync({ name, args: withKey as unknown as CallArgs<PlayName> });
+    },
+    [mutateAsync],
+  );
+
+  return { run, isPending: mutation.isPending, error: mutation.error, reset: mutation.reset };
+}

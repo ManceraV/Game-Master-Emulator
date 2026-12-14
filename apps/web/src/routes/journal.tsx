@@ -1,0 +1,260 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getRouteApi, Link } from '@tanstack/react-router';
+import { type SubmitEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useToast } from '../components/toast.tsx';
+import {
+  Button,
+  EmptyState,
+  PageTitle,
+  SelectField,
+  Spinner,
+  TextArea,
+} from '../components/ui.tsx';
+import { useLocale } from '../i18n/index.ts';
+import { api } from '../lib/api.ts';
+import { formatDate } from '../lib/format.ts';
+import { adventureQuery, journalQuery, keys } from '../lib/queries.ts';
+import type { JournalEntry, Scene } from '../lib/types.ts';
+import { QueryError } from './query-error.tsx';
+
+const route = getRouteApi('/authed/shell/adventures/$adventureId/journal');
+
+/** Descarga el registro firmado como JSON para verificarlo sin conexión. */
+export function downloadJson(filename: string, data: unknown): void {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function EntryItem({ entry }: { entry: JournalEntry }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [body, setBody] = useState(entry.body);
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: keys.journal(entry.adventureId) });
+
+  const update = useMutation({
+    mutationFn: () =>
+      api('updateJournalEntry', { params: { entryId: entry.id }, body: { body: body.trim() } }),
+    onSuccess: async () => {
+      setEditing(false);
+      await refresh();
+    },
+    onError: toast.fail,
+  });
+  const remove = useMutation({
+    mutationFn: () => api('deleteJournalEntry', { params: { entryId: entry.id } }),
+    onSuccess: refresh,
+    onError: toast.fail,
+  });
+
+  return (
+    <li className="gme-card flex flex-col gap-2 px-5 py-4">
+      {editing ? (
+        <TextArea
+          label={t('journal.edit')}
+          value={body}
+          maxLength={10_000}
+          onChange={(e) => {
+            setBody(e.target.value);
+          }}
+        />
+      ) : (
+        <p className="whitespace-pre-wrap leading-relaxed">{entry.body}</p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <time dateTime={entry.createdAt} className="text-xs text-muted">
+          {formatDate(entry.createdAt, locale)}
+        </time>
+        <span className="ml-auto flex gap-1">
+          {editing ? (
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!body.trim() || update.isPending}
+              onClick={() => {
+                update.mutate();
+              }}
+            >
+              {t('app.save')}
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setBody(entry.body);
+              setEditing(!editing);
+            }}
+          >
+            {editing ? t('app.cancel') : t('app.edit')}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={t('journal.delete')}
+            onClick={() => {
+              if (window.confirm(t('journal.deleteConfirm'))) remove.mutate();
+            }}
+          >
+            {t('app.delete')}
+          </Button>
+        </span>
+      </div>
+    </li>
+  );
+}
+
+/** Agrupa las entradas por escena, en el orden de las escenas (las sueltas al final). */
+export function groupByScene(
+  entries: readonly JournalEntry[],
+  scenes: readonly Scene[],
+): { scene: Scene | null; entries: JournalEntry[] }[] {
+  const groups = scenes
+    .map((scene) => ({ scene, entries: entries.filter((e) => e.sceneId === scene.id) }))
+    .filter((g) => g.entries.length > 0);
+  const loose = entries.filter(
+    (e) => e.sceneId === null || !scenes.some((s) => s.id === e.sceneId),
+  );
+  return loose.length > 0 ? [...groups, { scene: null, entries: loose }] : groups;
+}
+
+export function JournalPage() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { adventureId } = route.useParams();
+  const adventure = useQuery(adventureQuery(adventureId));
+  const journal = useQuery(journalQuery(adventureId));
+  const [body, setBody] = useState('');
+  const [sceneId, setSceneId] = useState('');
+
+  const create = useMutation({
+    mutationFn: () =>
+      api('createJournalEntry', {
+        params: { adventureId },
+        body: { body: body.trim(), ...(sceneId ? { sceneId } : {}) },
+      }),
+    onSuccess: async () => {
+      setBody('');
+      await queryClient.invalidateQueries({ queryKey: keys.journal(adventureId) });
+    },
+    onError: toast.fail,
+  });
+
+  const exportLog = useMutation({
+    mutationFn: () => api('exportLog', { params: { adventureId } }),
+    onSuccess: (log) => {
+      downloadJson(`gme-log-${adventureId}.json`, log);
+    },
+    onError: toast.fail,
+  });
+
+  if (adventure.isPending || journal.isPending) return <Spinner label={t('app.loading')} />;
+  if (adventure.isError) return <QueryError error={adventure.error} />;
+  if (journal.isError) return <QueryError error={journal.error} />;
+  const scenes = adventure.data.scenes;
+  const groups = groupByScene(journal.data.entries, scenes);
+
+  const onSubmit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (body.trim()) create.mutate();
+  };
+
+  return (
+    <>
+      <PageTitle
+        actions={
+          <>
+            <Link
+              to="/adventures/$adventureId"
+              params={{ adventureId }}
+              className="rounded-lg border border-line bg-raised px-3.5 py-2 text-sm hover:border-accent"
+            >
+              {t('journal.back')}
+            </Link>
+            <Button
+              title={t('journal.exportHint')}
+              disabled={exportLog.isPending}
+              onClick={() => {
+                exportLog.mutate();
+              }}
+            >
+              {t('journal.export')}
+            </Button>
+          </>
+        }
+      >
+        {t('journal.title')} · {adventure.data.adventure.title}
+      </PageTitle>
+
+      <form onSubmit={onSubmit} className="gme-card mb-8 flex flex-col gap-3 px-5 py-4">
+        <TextArea
+          label={t('journal.add')}
+          placeholder={t('journal.placeholder')}
+          value={body}
+          maxLength={10_000}
+          onChange={(e) => {
+            setBody(e.target.value);
+          }}
+        />
+        <div className="flex flex-wrap items-end gap-3">
+          <SelectField
+            label={t('journal.scene', { number: '' }).trim()}
+            value={sceneId}
+            className="min-w-40"
+            onChange={(e) => {
+              setSceneId(e.target.value);
+            }}
+          >
+            <option value="">{t('journal.noScene')}</option>
+            {scenes.map((s) => (
+              <option key={s.id} value={s.id}>
+                {t('journal.scene', { number: s.number })}
+              </option>
+            ))}
+          </SelectField>
+          <Button type="submit" variant="primary" disabled={!body.trim() || create.isPending}>
+            {t('app.add')}
+          </Button>
+        </div>
+      </form>
+
+      {groups.length === 0 ? (
+        <EmptyState title={t('journal.empty')} />
+      ) : (
+        <div className="flex flex-col gap-8">
+          {groups.map((group) => (
+            <section key={group.scene?.id ?? 'loose'}>
+              <h2 className="mb-3 font-display text-xl font-semibold">
+                {group.scene
+                  ? t('journal.scene', { number: group.scene.number })
+                  : t('journal.noScene')}
+                {group.scene?.summary ? (
+                  <span className="ml-2 text-base font-normal text-muted">
+                    {group.scene.summary}
+                  </span>
+                ) : null}
+              </h2>
+              <ul className="flex flex-col gap-3">
+                {group.entries.map((entry) => (
+                  <EntryItem key={entry.id} entry={entry} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}

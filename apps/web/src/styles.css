@@ -1,0 +1,237 @@
+@import 'tailwindcss';
+
+/*
+ * "Tinta y pergamino moderno" (docs/03 §3.7).
+ * Los colores son variables CSS que cambian con el tema (data-theme) y el acento con el género de
+ * la campaña (data-accent). Tailwind los expone como utilidades: bg-surface, text-ink, text-yes…
+ */
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
+
+  --color-bg: var(--gme-bg);
+  --color-surface: var(--gme-surface);
+  --color-raised: var(--gme-raised);
+  --color-line: var(--gme-line);
+  --color-ink: var(--gme-ink);
+  --color-muted: var(--gme-muted);
+  --color-accent: var(--gme-accent);
+  --color-accent-ink: var(--gme-accent-ink);
+  --color-yes: var(--gme-yes);
+  --color-yes-strong: var(--gme-yes-strong);
+  --color-no: var(--gme-no);
+  --color-no-strong: var(--gme-no-strong);
+  --color-event: var(--gme-event);
+  --color-danger: var(--gme-danger);
+  --color-focus: var(--gme-focus);
+
+  --color-chaos-1: #3d7fc4;
+  --color-chaos-2: #3f95c0;
+  --color-chaos-3: #44a6ad;
+  --color-chaos-4: #6aae8c;
+  --color-chaos-5: #a7ad63;
+  --color-chaos-6: #d0a046;
+  --color-chaos-7: #dc843c;
+  --color-chaos-8: #df6739;
+  --color-chaos-9: #d9473a;
+}
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --gme-bg: #0e1318;
+  --gme-surface: #151c24;
+  --gme-raised: #1c2530;
+  --gme-line: #2b3644;
+  --gme-ink: #ebe5d8;
+  --gme-muted: #a1a9b3;
+  --gme-yes: #8fb889;
+  --gme-yes-strong: #6fd36a;
+  --gme-no: #e08a6b;
+  --gme-no-strong: #ff7350;
+  --gme-event: #ad92e8;
+  --gme-danger: #f06b6b;
+  --gme-focus: #f2c66d;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --gme-bg: #f5efe3;
+  --gme-surface: #fffcf5;
+  --gme-raised: #efe7d7;
+  --gme-line: #d6cab4;
+  --gme-ink: #29231d;
+  --gme-muted: #62584d;
+  --gme-yes: #3f6e3a;
+  --gme-yes-strong: #24781e;
+  --gme-no: #a84a2d;
+  --gme-no-strong: #b8300d;
+  --gme-event: #5e3fa6;
+  --gme-danger: #b3261e;
+  --gme-focus: #8a5a00;
+}
+
+/* Acento por género (Genre.accent de @gme/content). */
+:root,
+[data-accent='amber'] {
+  --gme-accent: #d9a441;
+  --gme-accent-ink: #1b1306;
+}
+[data-accent='cyan'] {
+  --gme-accent: #3fb6c8;
+  --gme-accent-ink: #04191c;
+}
+[data-accent='crimson'] {
+  --gme-accent: #d4505c;
+  --gme-accent-ink: #1d0407;
+}
+[data-accent='emerald'] {
+  --gme-accent: #3fae7f;
+  --gme-accent-ink: #041a10;
+}
+[data-accent='violet'] {
+  --gme-accent: #a58be6;
+  --gme-accent-ink: #120a24;
+}
+[data-accent='slate'] {
+  --gme-accent: #93a4ba;
+  --gme-accent-ink: #0c1118;
+}
+[data-theme='light'] [data-accent='amber'],
+[data-theme='light'][data-accent='amber'],
+[data-theme='light'] {
+  --gme-accent: #9a6a12;
+  --gme-accent-ink: #fffaf0;
+}
+[data-theme='light'] [data-accent='cyan'] {
+  --gme-accent: #116f7d;
+  --gme-accent-ink: #f2fdff;
+}
+[data-theme='light'] [data-accent='crimson'] {
+  --gme-accent: #a3283a;
+  --gme-accent-ink: #fff5f6;
+}
+[data-theme='light'] [data-accent='emerald'] {
+  --gme-accent: #1f7a52;
+  --gme-accent-ink: #f1fff8;
+}
+[data-theme='light'] [data-accent='violet'] {
+  --gme-accent: #5e3fa6;
+  --gme-accent-ink: #faf7ff;
+}
+[data-theme='light'] [data-accent='slate'] {
+  --gme-accent: #475569;
+  --gme-accent-ink: #f8fafc;
+}
+
+@layer base {
+  html {
+    background: var(--gme-bg);
+    color: var(--gme-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gme-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--gme-accent) 35%, transparent);
+  }
+}
+
+@layer components {
+  .gme-card {
+    border: 1px solid var(--gme-line);
+    background: var(--gme-surface);
+    border-radius: 0.75rem;
+  }
+
+  /* Excepcionales: color más saturado y borde doble (docs/03 §3.7). */
+  .gme-exceptional {
+    border-style: double;
+    border-width: 4px;
+  }
+
+  .gme-paper {
+    background-image: radial-gradient(
+      circle at 20% 0%,
+      color-mix(in oklab, var(--gme-accent) 7%, transparent),
+      transparent 55%
+    );
+  }
+
+  .gme-chaos-track {
+    background: linear-gradient(
+      90deg,
+      var(--color-chaos-1),
+      var(--color-chaos-3),
+      var(--color-chaos-5),
+      var(--color-chaos-7),
+      var(--color-chaos-9)
+    );
+  }
+}
+
+/* Revelado de la tirada (~400 ms). */
+@keyframes gme-roll {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+    filter: blur(3px);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.gme-reveal {
+  animation: gme-roll 400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes gme-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes gme-sheet-side {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+.gme-sheet-bottom {
+  animation: gme-sheet-up 220ms ease-out both;
+}
+
+.gme-sheet-side {
+  animation: gme-sheet-side 220ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

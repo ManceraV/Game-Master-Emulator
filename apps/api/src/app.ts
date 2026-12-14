@@ -1,0 +1,112 @@
+/**
+ * Composición de la API (docs/01 §1.6): un monolito modular con REST, auth y la SPA. En la fase 2
+ * se monta aquí también el adaptador MCP sobre los mismos casos de uso.
+ */
+import cookie from '@fastify/cookie';
+import rateLimit from '@fastify/rate-limit';
+import swagger from '@fastify/swagger';
+import { API_PREFIX } from '@gme/contracts';
+import type { Database } from '@gme/db';
+import { cryptoRng, ENGINE_VERSION, type Rng } from '@gme/engine';
+import Fastify, { type FastifyInstance } from 'fastify';
+import {
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from 'fastify-type-provider-zod';
+import type { Config } from './config.ts';
+import { endpointRegistrar, type EndpointDeps } from './http/endpoint.ts';
+import { registerErrorHandler } from './http/errors.ts';
+import { registerSecurity } from './http/security.ts';
+import { registerSpa } from './http/spa.ts';
+import { registerCampaignRoutes } from './modules/campaigns/routes.ts';
+import type { MeaningCatalog } from './modules/content/catalog.ts';
+import { registerContentRoutes } from './modules/content/routes.ts';
+import type { OAuthProvider, ProviderId } from './modules/identity/oauth.ts';
+import { registerIdentityRoutes, sessionAuthenticator } from './modules/identity/routes.ts';
+import { registerJournalRoutes } from './modules/journal/routes.ts';
+import { registerMcpRoutes } from './modules/mcp/routes.ts';
+import { registerPlayRoutes } from './modules/play/routes.ts';
+import type { OracleSigner } from './modules/play/signer.ts';
+
+export interface AppDeps {
+  config: Config;
+  db: Database;
+  signer: OracleSigner;
+  catalog: MeaningCatalog;
+  oauth: Partial<Record<ProviderId, OAuthProvider>>;
+  /** RNG del servidor. Por defecto, criptográfico; los tests inyectan uno con semilla. */
+  rng?: () => Rng;
+  now?: () => Date;
+  logger?: boolean;
+}
+
+export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+  const { config } = deps;
+  const now = deps.now ?? (() => new Date());
+  const rng = deps.rng ?? cryptoRng;
+
+  const app = Fastify({
+    trustProxy: config.trustProxy,
+    bodyLimit: 256 * 1024,
+    logger:
+      deps.logger === false
+        ? false
+        : {
+            level: config.logLevel,
+            // Sin PII: ni cookies, ni IPs, ni la query (puede llevar el código OAuth).
+            serializers: {
+              req: (req: { method: string; url: string; id: string }) => ({
+                id: req.id,
+                method: req.method,
+                url: req.url.split('?')[0],
+              }),
+            },
+            redact: ['req.headers.cookie', 'req.headers.authorization'],
+          },
+  }).withTypeProvider<ZodTypeProvider>();
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  registerErrorHandler(app);
+
+  await app.register(cookie);
+  await app.register(rateLimit, { max: config.rateLimitPerMinute, timeWindow: '1 minute' });
+  await registerSecurity(app, config);
+  await app.register(swagger, {
+    openapi: {
+      info: { title: 'Game Master Emulator API', version: ENGINE_VERSION },
+      servers: [{ url: config.publicUrl.origin }],
+    },
+    transform: jsonSchemaTransform,
+  });
+
+  const authenticate = sessionAuthenticator({ config, db: deps.db, oauth: deps.oauth, now });
+  const endpointDeps: EndpointDeps = { db: deps.db, authenticate };
+
+  await app.register((api, _options, done) => {
+    endpointRegistrar(api, endpointDeps)('health', () =>
+      Promise.resolve({ status: 'ok' as const, version: ENGINE_VERSION }),
+    );
+    registerIdentityRoutes(api, { config, db: deps.db, oauth: deps.oauth, now }, endpointDeps);
+    registerCampaignRoutes(api, { db: deps.db, catalog: deps.catalog }, endpointDeps);
+    registerPlayRoutes(
+      api,
+      { db: deps.db, catalog: deps.catalog, signer: deps.signer, rng, now },
+      endpointDeps,
+    );
+    registerJournalRoutes(api, deps.db, endpointDeps);
+    registerContentRoutes(api, deps.catalog, endpointDeps);
+    registerMcpRoutes(
+      api,
+      { config, db: deps.db, catalog: deps.catalog, signer: deps.signer, rng, now },
+      endpointDeps,
+    );
+    api.get(`${API_PREFIX}/openapi.json`, { schema: { hide: true } }, () => app.swagger());
+    done();
+  });
+
+  await registerSpa(app, config.webDistDir);
+  return app;
+}

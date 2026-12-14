@@ -1,0 +1,301 @@
+/**
+ * Una muestra (o varias) de cada tipo de evento del oráculo, con trazas reales del motor y
+ * validadas con el contrato. Las comparten los tests de explicaciones.
+ */
+import { OracleEvent } from '@gme/contracts';
+import {
+  adjustChaosFactor,
+  askFateQuestion,
+  createList,
+  generateRandomEvent,
+  npcBehavior,
+  npcStatistic,
+  type Outcome,
+  rollDiceExpression,
+  rollFourW,
+  rollMeaning,
+  rollOnList,
+  rollSceneAdjustment,
+  scriptedRng,
+  testExpectedScene,
+} from '@gme/engine';
+import { esTable, uuid } from './fixtures.ts';
+
+export type Kind = OracleEvent['kind'];
+
+const SCENE = uuid(900);
+let seq = 0;
+
+/** Evento completo y validado con el contrato a partir de una jugada del motor. */
+export function event(
+  kind: Kind,
+  input: unknown,
+  outcome: Outcome<unknown> | { value: unknown },
+): OracleEvent {
+  seq++;
+  return OracleEvent.parse({
+    id: uuid(seq),
+    adventureId: uuid(800),
+    sceneId: SCENE,
+    seq,
+    actorType: 'user',
+    actorId: 'user-1',
+    rollSource: 'server',
+    engineVersion: '0.1.0',
+    contentVersions: { 'gme-core-es': '1' },
+    rolls: 'rolls' in outcome ? outcome.rolls : [],
+    trace: 'trace' in outcome ? outcome.trace : [],
+    createdAt: '2026-01-02T03:04:05.000Z',
+    prevHash: seq === 1 ? null : 'a'.repeat(64),
+    hash: 'b'.repeat(64),
+    signature: 'c2lnbmF0dXJl',
+    retconnedBy: null,
+    kind,
+    input,
+    value: outcome.value,
+  });
+}
+
+export const QUEEN = uuid(501);
+const characters = createList('characters', [QUEEN]);
+const sceneRef = (sceneNumber: number) => ({ sceneId: SCENE, sceneNumber });
+
+function chaosEnd(
+  pcInControl: boolean | undefined,
+  outcome: ReturnType<typeof adjustChaosFactor>,
+  listChanges: unknown[] = [],
+): OracleEvent {
+  return event(
+    'sceneEnd',
+    { summary: 'Llegamos a la torre.', pcInControl, listUpdates: [] },
+    {
+      ...outcome,
+      value: { ...sceneRef(3), chaos: outcome.value, listChanges },
+    },
+  );
+}
+
+const listChange = (op: string, applied: boolean, reason: string | null, line: number | null) => ({
+  op,
+  list: 'threads',
+  elementId: uuid(600),
+  applied,
+  reason,
+  line,
+});
+
+/** Al menos un evento por tipo; el tipo obliga a cubrirlos todos. */
+export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
+  fateQuestion: [
+    event(
+      'fateQuestion',
+      { question: '¿Hay guardias en la puerta?', odds: 'likely' },
+      askFateQuestion(scriptedRng([42]), { odds: 'likely', chaosFactor: 5 }),
+    ),
+    event(
+      'fateQuestion',
+      { question: '¿Me ven?', odds: 'unlikely', method: 'check' },
+      askFateQuestion(scriptedRng([4, 4]), { odds: 'unlikely', chaosFactor: 6, method: 'check' }),
+    ),
+    event(
+      'fateQuestion',
+      { question: '¿Acierto?', odds: 'certain', asRpgRule: true, degreesOfSuccess: false },
+      askFateQuestion(scriptedRng([1]), {
+        odds: 'certain',
+        chaosFactor: 8,
+        asRpgRule: true,
+        degreesOfSuccess: false,
+      }),
+    ),
+    event(
+      'fateQuestion',
+      { question: '¿Esquivo?', odds: 'likely', asRpgRule: true },
+      askFateQuestion(scriptedRng([22]), { odds: 'likely', chaosFactor: 3, asRpgRule: true }),
+    ),
+    event(
+      'fateQuestion',
+      { question: '¿Llueve?', odds: 'fiftyFifty' },
+      askFateQuestion(scriptedRng([60]), {
+        odds: 'fiftyFifty',
+        chaosFactor: 7,
+        chaosFlavor: 'low',
+      }),
+    ),
+  ],
+  randomEvent: [
+    event(
+      'randomEvent',
+      {
+        context: null,
+        focus: null,
+        meaningTableId: 'gme-core-es.actions',
+        cause: 'fateQuestion',
+        causeEventId: uuid(1),
+      },
+      generateRandomEvent(scriptedRng([30, 1, 7, 7]), {
+        lists: { characters },
+        meaningTable: esTable('elements.objects'),
+      }),
+    ),
+    event(
+      'randomEvent',
+      {
+        context: 'En el mercado',
+        focus: null,
+        meaningTableId: 'gme-core-es.actions',
+        cause: 'manual',
+        causeEventId: null,
+      },
+      generateRandomEvent(scriptedRng([95])),
+    ),
+    event(
+      'randomEvent',
+      {
+        context: null,
+        focus: 'npcAction',
+        meaningTableId: 'gme-core-es.actions',
+        cause: 'manual',
+        causeEventId: null,
+      },
+      generateRandomEvent(scriptedRng([10]), { chosenFocus: 'npcAction', lists: { characters } }),
+    ),
+  ],
+  meaning: [
+    event(
+      'meaning',
+      { tableId: 'gme-core-es.actions' },
+      rollMeaning(scriptedRng([1, 100]), esTable('actions')),
+    ),
+    event(
+      'meaning',
+      { tableId: 'gme-core-es.elements.undead-descriptors' },
+      rollMeaning(scriptedRng([9, 9]), esTable('elements.undead-descriptors')),
+    ),
+  ],
+  fourW: [
+    event(
+      'fourW',
+      {
+        tables: {
+          who: 'gme-core-es.elements.characters',
+          what: 'gme-core-es.actions',
+          where: 'gme-core-es.elements.locations',
+          why: 'gme-core-es.actions',
+        },
+      },
+      rollFourW(scriptedRng([1, 2, 3, 4, 5, 6, 7, 8]), {
+        who: esTable('elements.characters'),
+        what: esTable('actions'),
+        where: esTable('elements.locations'),
+        why: esTable('actions'),
+      }),
+    ),
+  ],
+  firstScene: [
+    event(
+      'firstScene',
+      { strategy: 'idea', idea: 'Una boda que sale muy mal' },
+      { value: sceneRef(1) },
+    ),
+    event('firstScene', { strategy: 'fourW' }, { value: sceneRef(1) }),
+  ],
+  sceneTest: [8, 3, 4].map((roll) => {
+    const outcome = testExpectedScene(scriptedRng([roll]), { chaosFactor: 5 });
+    return event(
+      'sceneTest',
+      { expectedScene: 'Llegamos a la posada' },
+      { ...outcome, value: { ...outcome.value, ...sceneRef(2) } },
+    );
+  }),
+  sceneAdjustment: [
+    event('sceneAdjustment', {}, rollSceneAdjustment(scriptedRng([2]))),
+    event('sceneAdjustment', {}, rollSceneAdjustment(scriptedRng([9, 1, 2]))),
+  ],
+  sceneEnd: [
+    chaosEnd(
+      false,
+      adjustChaosFactor(scriptedRng([]), { chaosFactor: 5, mode: 'standard', pcInControl: false }),
+      [listChange('create', true, null, 4), listChange('reinforce', false, 'maxEntries', null)],
+    ),
+    chaosEnd(undefined, adjustChaosFactor(scriptedRng([3]), { chaosFactor: 5, mode: 'random' })),
+    chaosEnd(
+      true,
+      adjustChaosFactor(scriptedRng([]), { chaosFactor: 1, mode: 'standard', pcInControl: true }),
+    ),
+  ],
+  chaosOverride: [
+    event(
+      'chaosOverride',
+      { chaosFactor: 7, reason: 'La ciudad arde' },
+      { value: { before: 4, after: 7 } },
+    ),
+  ],
+  listRoll: [
+    event('listRoll', { list: 'characters' }, rollOnList(scriptedRng([1]), characters)),
+    event('listRoll', { list: 'characters' }, rollOnList(scriptedRng([10]), characters)),
+    event('listRoll', { list: 'threads' }, rollOnList(scriptedRng([]), createList('threads'))),
+  ],
+  listUpdate: [
+    event(
+      'listUpdate',
+      { op: 'create', list: 'threads', name: 'Encontrar al traidor' },
+      { value: listChange('create', true, null, 4) },
+    ),
+    event(
+      'listUpdate',
+      { op: 'reinforce', list: 'threads', elementId: uuid(600) },
+      { value: listChange('reinforce', true, null, 7) },
+    ),
+    event(
+      'listUpdate',
+      { op: 'reinforce', list: 'threads', elementId: uuid(600) },
+      { value: listChange('reinforce', false, 'maxEntries', null) },
+    ),
+    event(
+      'listUpdate',
+      { op: 'create', list: 'threads', name: 'Otro hilo' },
+      { value: { ...listChange('create', false, 'listFull', null), elementId: null } },
+    ),
+    event(
+      'listUpdate',
+      { op: 'remove', list: 'threads', elementId: uuid(600) },
+      { value: listChange('remove', true, null, null) },
+    ),
+  ],
+  npcBehavior: [
+    event(
+      'npcBehavior',
+      { expectedAction: 'Desenvaina la espada', odds: 'likely' },
+      npcBehavior(scriptedRng([22]), { odds: 'likely', chaosFactor: 5 }),
+    ),
+    event(
+      'npcBehavior',
+      { expectedAction: 'Huye', odds: 'likely' },
+      npcBehavior(scriptedRng([90]), { odds: 'likely', chaosFactor: 5 }),
+    ),
+  ],
+  npcStatistic: [
+    event(
+      'npcStatistic',
+      { statistic: 'Fuerza', expectedValue: 7, odds: 'fiftyFifty' },
+      npcStatistic(scriptedRng([5]), { odds: 'fiftyFifty', chaosFactor: 5, expectedValue: 7 }),
+    ),
+  ],
+  dice: [
+    event(
+      'dice',
+      { expression: '2d6+3', label: 'Ataque' },
+      rollDiceExpression(scriptedRng([3, 5]), '2d6+3'),
+    ),
+    event('dice', { expression: '1d20' }, rollDiceExpression(scriptedRng([17]), '1d20')),
+  ],
+  retcon: [
+    event(
+      'retcon',
+      { reason: 'Me equivoqué de probabilidad', targetEventId: uuid(1) },
+      { value: { targetEventId: uuid(1) } },
+    ),
+  ],
+};
+
+export const ALL = Object.values(SAMPLES).flat();

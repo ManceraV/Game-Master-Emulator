@@ -1,0 +1,27 @@
+{
+  "name": "@gme/db",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Esquema Drizzle, migraciones y conexión (Postgres en producción, PGlite en desarrollo y tests).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "generate": "drizzle-kit generate",
+    "generate:custom": "drizzle-kit generate --custom"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@gme/engine": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^4.3.0"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11",
+    "typescript": "6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,240 @@
+/**
+ * Utilidades compartidas por los módulos de tools MCP: contexto, formato de resultados, errores y
+ * explicaciones de eventos. El texto que lee el modelo va en inglés (lo entiende mejor y lo traduce
+ * al narrar); las explicaciones de cada evento van en el idioma del usuario.
+ */
+import { explainEvent } from '@gme/content';
+import type { AdventureState, OracleEvent } from '@gme/contracts';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { z } from 'zod';
+import { toErrorBody } from '../../../http/errors.ts';
+import type { Actor } from '../../identity/actor.ts';
+import type { McpPrincipal } from '../oauth.ts';
+import type { McpDeps } from '../routes.ts';
+
+export interface McpToolContext {
+  deps: McpDeps;
+  principal: McpPrincipal;
+  /** Actor de los casos de uso (`actorType: 'mcpClient'` en el registro). */
+  actor: Actor;
+  locale: 'es' | 'en';
+}
+
+export type McpToolModule = (server: McpServer, ctx: McpToolContext) => void;
+
+export type State = z.output<typeof AdventureState>;
+
+/** Resultado de una tool: una frase para el modelo y los datos en JSON compacto. */
+export function ok(summary: string, data: unknown): CallToolResult {
+  return {
+    content: [{ type: 'text', text: `${summary}\n\n${JSON.stringify(data)}` }],
+  };
+}
+
+/** Ejecuta una tool y convierte los errores de dominio en un resultado `isError` legible. */
+export async function run(fn: () => Promise<CallToolResult>): Promise<CallToolResult> {
+  try {
+    return await fn();
+  } catch (error) {
+    const { status, body } = toErrorBody(error);
+    if (status >= 500) throw error;
+    return {
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text: `${body.error.code}: ${body.error.message}${
+            body.error.details ? ` ${JSON.stringify(body.error.details)}` : ''
+          }`,
+        },
+      ],
+    };
+  }
+}
+
+export const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
+export const PLAY = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+} as const;
+
+// ── Explicaciones ──────────────────────────────────────────────────────────
+
+export function elementNames(state: Pick<State, 'elements'>): Map<string, string> {
+  return new Map(state.elements.map((e) => [e.id, e.name]));
+}
+
+const FOCUS_HINTS: Readonly<Record<string, string>> = {
+  remoteEvent: 'Something happens away from the PCs; they hear of it or it will reach them later.',
+  ambiguousEvent: 'Something odd or unclear happens; its meaning is not obvious yet.',
+  newNpc:
+    'A new character enters the story. Use the meaning words to shape who they are or what they want.',
+  npcAction: 'An existing NPC (the picked Characters-list entry) acts on their own initiative.',
+  npcNegative: 'Something bad happens to an NPC (the picked Characters-list entry).',
+  npcPositive: 'Something good happens to an NPC (the picked Characters-list entry).',
+  moveTowardThread: 'A development brings the picked thread closer to resolution.',
+  moveAwayFromThread: 'A setback pushes the picked thread further from resolution.',
+  closeThread: 'The picked thread resolves or becomes moot — not necessarily in the PCs’ favour.',
+  pcNegative: 'Something bad happens to a player character.',
+  pcPositive: 'Something good happens to a player character.',
+  currentContext: 'The current situation itself shifts; no specific person or thread is targeted.',
+  adventureFeature: 'A feature of the prepared adventure (Features list) comes into play.',
+};
+
+const ANSWER_HINTS: Readonly<Record<string, string>> = {
+  exceptionalYes: 'Exceptional Yes: it happens in the strongest way, or with an extra benefit.',
+  yes: 'Yes: it happens as asked.',
+  no: 'No: it does not; assume the most expected alternative instead.',
+  exceptionalNo: 'Exceptional No: the opposite happens, or something worse than a plain No.',
+};
+
+const SCENE_HINTS: Readonly<Record<string, string>> = {
+  expected: 'Expected: play the scene the players proposed.',
+  altered:
+    'Altered: play a modified version — the next most likely variant, or call mythic_scene_adjustment for a concrete change.',
+  interrupt:
+    'Interrupt: the proposed scene does not happen; a different scene starts with the random event included in the result.',
+};
+
+const NPC_HINTS: Readonly<Record<string, string>> = {
+  expectedAction: 'The NPC does what was expected.',
+  expectedActionIntensified: 'The NPC does what was expected, more intensely.',
+  nextMostExpected: 'The NPC does the next most expected thing instead.',
+  oppositeOrNextIntensified:
+    'The NPC does the opposite, or the next most expected thing with more intensity.',
+};
+
+/** Pistas en inglés para que el modelo interprete cada evento. */
+export function interpretationHint(event: OracleEvent, names: Map<string, string>): string | null {
+  switch (event.kind) {
+    case 'fateQuestion':
+      return [
+        ANSWER_HINTS[event.value.answer],
+        event.value.randomEvent.triggered && !event.value.randomEvent.suppressed
+          ? 'A random event was also triggered (see the next event): weave it into the answer.'
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' ');
+    case 'randomEvent': {
+      const pick =
+        event.value.listPick?.kind === 'element'
+          ? `Picked: "${names.get(event.value.listPick.elementId) ?? 'a list item'}".`
+          : event.value.listPick?.kind === 'choose'
+            ? 'The list line said "choose": pick the most interesting item yourself.'
+            : null;
+      const words = event.value.meaning
+        ? `Inspiration words: "${event.value.meaning.words.join(' / ')}" — read them as a clue, not literally.`
+        : null;
+      return [FOCUS_HINTS[event.value.focus], pick, words]
+        .filter(Boolean)
+        .join(' ')
+        .concat(
+          ' Combine focus, picked item, words and the current context into ONE concrete development.',
+        );
+    }
+    case 'meaning':
+      return `Inspiration words: "${event.value.words.join(' / ')}". Interpret them in the current context; the first suggests an action or quality, the second a subject.`;
+    case 'fourW':
+      return 'Who/What/Where/Why seed for the opening scene: combine the four answers into one situation.';
+    case 'sceneTest':
+      return SCENE_HINTS[event.value.type] ?? null;
+    case 'sceneAdjustment':
+      return `Apply these changes to the expected scene: ${event.value.adjustments.join(', ')}.`;
+    case 'sceneEnd':
+      return `Chaos Factor ${event.value.chaos.before} → ${event.value.chaos.after}. Higher chaos means more surprises and more "yes" answers.`;
+    case 'listRoll':
+      return event.value.kind === 'element'
+        ? `Picked: "${names.get(event.value.elementId) ?? 'a list item'}".`
+        : event.value.kind === 'choose'
+          ? 'Choose the most interesting item yourself.'
+          : 'The list is empty.';
+    case 'npcBehavior':
+      return NPC_HINTS[event.value.guidance] ?? null;
+    case 'dice':
+      return `Total: ${event.value.total}.`;
+    default:
+      return null;
+  }
+}
+
+/** Eventos de una jugada, explicados para el usuario y con pistas para el modelo. */
+export function explainEvents(
+  events: readonly OracleEvent[],
+  state: Pick<State, 'elements'>,
+  locale: 'es' | 'en',
+) {
+  const names = elementNames(state);
+  return events.map((event) => ({
+    seq: event.seq,
+    kind: event.kind,
+    explanation: explainEvent(event, locale, { elementName: (id) => names.get(id) }),
+    interpretation: interpretationHint(event, names),
+    value: event.value,
+  }));
+}
+
+// ── Estado ─────────────────────────────────────────────────────────────────
+
+function listLines(state: State, kind: 'threads' | 'characters' | 'features') {
+  const names = elementNames(state);
+  return state.lists[kind].slots
+    .map((slot, index) => ({ slot, line: index + 1 }))
+    .filter(({ slot }) => slot.elementId !== null)
+    .map(({ slot, line }) => ({
+      line,
+      elementId: slot.elementId,
+      name: names.get(slot.elementId ?? '') ?? '?',
+      crossedOut: slot.crossedOut,
+    }));
+}
+
+const NEXT_STEP: Readonly<Record<State['phase'], string>> = {
+  needsFirstScene:
+    'No scene yet. Ask the players how the story should open, then call mythic_start_first_scene.',
+  inScene:
+    'A scene is open. Narrate, let the players act, and use mythic_ask_fate_question whenever the outcome is uncertain. When the scene reaches a natural end, call mythic_end_scene.',
+  betweenScenes:
+    'The last scene is closed. Ask the players what they expect next and call mythic_test_scene with that expectation.',
+  completed: 'This adventure is finished. Start a new one from the web app.',
+};
+
+/** Vista compacta del estado para el modelo. */
+export function summarizeState(state: State) {
+  return {
+    adventure: {
+      id: state.adventure.id,
+      title: state.adventure.title,
+      number: state.adventure.number,
+      status: state.adventure.status,
+      chaosFactor: state.adventure.chaosFactor,
+      phase: state.phase,
+    },
+    campaign: {
+      id: state.campaign.id,
+      title: state.campaign.title,
+      rpgSystem: state.campaign.rpgSystem,
+      genres: state.campaign.genres,
+      kind: state.campaign.kind,
+    },
+    currentScene: state.currentScene
+      ? {
+          number: state.currentScene.number,
+          type: state.currentScene.type,
+          expected: state.currentScene.expectedText,
+        }
+      : null,
+    previousScenes: state.scenes
+      .filter((s) => s.endedAt !== null)
+      .slice(-5)
+      .map((s) => ({ number: s.number, type: s.type, summary: s.summary })),
+    threads: listLines(state, 'threads'),
+    characters: listLines(state, 'characters'),
+    features: listLines(state, 'features'),
+    playerCharacters: state.characters.map((c) => ({ name: c.name, concept: c.concept })),
+    nextStep: NEXT_STEP[state.phase],
+  };
+}

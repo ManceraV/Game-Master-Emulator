@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones tomadas el 2026-12-13. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -13,6 +13,8 @@ Decisiones tomadas el 2026-12-13. Si alguna cambia, se edita aquí con fecha y m
 | D7 | Idiomas | Español e inglés únicamente | Aceptada |
 | D8 | Inicio de sesión | Solo Google y Discord | Aceptada |
 | D9 | Clientes MCP objetivo | Claude | Aceptada |
+| D10 | Biblioteca de autenticación | `arctic` para el login y sesiones propias; servidor OAuth propio para MCP en la fase 2 | Implementada, pendiente de revisión (2026-12-14) |
+| D11 | Base de datos en desarrollo y tests | PGlite (Postgres en WASM) sin Docker; Postgres 17 en producción | Implementada, pendiente de revisión (2026-12-14) |
 
 ---
 
@@ -75,3 +77,58 @@ Decisiones tomadas el 2026-12-13. Si alguna cambia, se edita aquí con fecha y m
 ## D9. Clientes MCP objetivo
 
 **Resolución:** Claude (claude.ai, Claude Desktop y Claude Code). La fase 2 se valida con esos tres clientes. El puente stdio solo se construye si alguno lo necesita.
+
+<a id="d10"></a>
+## D10. Biblioteca de autenticación
+
+**Contexto:** la arquitectura proponía Better Auth, a validar en un spike, con `arctic` como alternativa.
+
+**Resolución:** `arctic` 3 para Google y Discord, más sesiones propias en Postgres.
+- Google usa OIDC con PKCE, `state` y `nonce`. El `id_token` se valida con `jose` contra el JWKS de Google (firma, `iss`, `aud`, `nonce`), y el email solo se acepta si Google lo marca como verificado.
+- Discord usa OAuth 2.0 con PKCE y `state`; el perfil sale de `/api/v10/users/@me`.
+- La sesión es un token opaco aleatorio de 256 bits en una cookie `__Host-`, `Secure`, `HttpOnly` y `SameSite=Lax`. En la base de datos solo se guarda su SHA-256.
+
+**Por qué:** con dos proveedores, el código propio cabe en unas 300 líneas que se pueden leer enteras. Better Auth trae su esquema y sus rutas, y habría que adaptar a ellos la vinculación de cuentas, la regla de responder 404 a lo ajeno y los logs sin PII.
+
+**Consecuencias:**
+- En la fase 2 hay que escribir el servidor de autorización OAuth 2.1 para MCP: metadatos (RFC 8414 y 9728), PKCE, tokens de audiencia restringida (RFC 8707) y refresh rotativo. Es más código propio que revisar.
+- Las tablas `users`, `accounts` y `sessions` son nuestras, y los tokens OAuth de la fase 2 se apoyarán en ellas.
+
+<a id="d11"></a>
+## D11. Base de datos en desarrollo y tests
+
+**Resolución:** `DATABASE_URL` elige el driver.
+- `postgres://…` usa postgres.js contra PostgreSQL 17. Es la opción de producción y de Docker.
+- `pglite:<carpeta>` usa PGlite (Postgres compilado a WASM) dentro del proceso, con los datos en esa carpeta. Es el valor por defecto en desarrollo (`.data/dev-db`).
+- `pglite:memory` crea una base en memoria. La usan los tests de integración.
+
+Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo inserción incluido.
+
+**Por qué:** la máquina de desarrollo no tiene Docker, y así los tests de la API corren en segundos sin servicios externos.
+
+**Consecuencias:**
+- PGlite atiende una sola conexión. Basta para desarrollo y tests, pero no prueba la concurrencia: el `FOR UPDATE` sobre la aventura y el `pg_advisory_lock` de las migraciones solo se ejercitan con Postgres real.
+- Cuando haya CI, debe ejecutar los tests también contra un Postgres efímero (§1.11).
+
+## D12. Despliegue gratuito
+
+**Contexto:** hace falta una URL pública, sin coste, para jugar desde cualquier ordenador sin compilar el proyecto, con CI/CD y un servicio que tenga MCP.
+
+**Resolución:** Render (plan gratuito, imagen de `infra/Dockerfile`, `render.yaml`) + Neon (Postgres gratuito). Render despliega cada push a `main` cuando CI pasa. La clave de firma se deriva de `ORACLE_SIGNING_SEED`, un secreto que genera Render, y la URL pública sale de `RENDER_EXTERNAL_URL`.
+
+**Por qué:** Render tiene MCP oficial y despliega Docker gratis desde GitHub. Su Postgres gratuito caduca a los 30 días; el de Neon no.
+
+**Consecuencias:** el servicio gratuito se duerme tras unos 15 minutos sin tráfico (primera visita lenta). El MCP de Render no crea servicios gratuitos, así que el alta se hace con el Blueprint. Caddy y `docker-compose.yml` quedan para un servidor propio.
+
+**Estado:** implementada, pendiente de revisión (2026-12-14).
+
+## D13. Entrar con código de acceso
+
+**Contexto:** para la demo hace falta entrar sin configurar OAuth en cada máquina (D8 solo contemplaba Google y Discord).
+
+**Resolución:** `ACCESS_CODE` (≥ 12 caracteres) habilita «Entrar con código»: código compartido + nombre. El nombre normalizado identifica la cuenta (proveedor `accessCode`). Comparación en tiempo constante y 10 intentos por minuto e IP.
+
+**Consecuencias:** quien tenga el código puede entrar en cualquier cuenta de código escribiendo su nombre: sirve para un grupo de confianza, no para usuarios desconocidos. Las cuentas de Google y Discord no se ven afectadas. Para cerrar el acceso, cambia o borra `ACCESS_CODE`.
+
+**Estado:** implementada, pendiente de revisión (2026-12-14).
+

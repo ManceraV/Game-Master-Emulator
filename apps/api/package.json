@@ -1,0 +1,41 @@
+{
+  "name": "@gme/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "API Fastify: REST /api/v1, login con Google y Discord, registro firmado del oráculo y la SPA en producción.",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js",
+    "build": "node build.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "keys:generate": "node src/tools/generate-signing-key.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
+    "@fastify/swagger": "^9.10.0",
+    "@gme/content": "workspace:*",
+    "@gme/contracts": "workspace:*",
+    "@gme/db": "workspace:*",
+    "@gme/engine": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "arctic": "^3.7.0",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.9",
+    "fastify-type-provider-zod": "^7.0.0",
+    "jose": "^6.3.1",
+    "postgres": "^4.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "esbuild": "^0.28.2",
+    "pino-pretty": "^13.2.0",
+    "typescript": "6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

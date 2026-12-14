@@ -1,0 +1,166 @@
+/**
+ * Configuración por variables de entorno (docs/01-arquitectura.md §1.11).
+ * Los secretos admiten la variante `*_FILE` para Docker secrets (`/run/secrets/...`).
+ */
+import { createHash, createPrivateKey } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { isAbsolute, resolve } from 'node:path';
+import { z } from 'zod';
+
+const bool = z
+  .enum(['true', 'false', '1', '0', ''])
+  .default('false')
+  .transform((v) => v === 'true' || v === '1');
+
+const Env = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  HOST: z.string().default('127.0.0.1'),
+  PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+  /** Origen público (lo que ve el navegador): cookies, CSRF y redirect_uri de OAuth. */
+  PUBLIC_URL: z.url().default('http://localhost:5173'),
+  DATABASE_URL: z.string().default('pglite:.data/dev-db'),
+  MIGRATIONS_DIR: z.string().optional(),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  DISCORD_CLIENT_ID: z.string().optional(),
+  DISCORD_CLIENT_SECRET: z.string().optional(),
+  /** Clave privada Ed25519 (PEM PKCS#8) con la que se firma el registro. */
+  ORACLE_SIGNING_KEY: z.string().optional(),
+  /**
+   * Alternativa a la clave PEM: un secreto aleatorio (≥ 32 caracteres) del que se deriva la clave
+   * Ed25519. Pensado para plataformas que generan secretos (Render `generateValue`).
+   */
+  ORACLE_SIGNING_SEED: z.string().min(32).optional(),
+  /** Código de acceso compartido (≥ 12 caracteres): habilita «Entrar con código». */
+  ACCESS_CODE: z.string().min(12).optional(),
+  CONTENT_PRIVATE_DIR: z.string().optional(),
+  WEB_DIST_DIR: z.string().optional(),
+  DEV_LOGIN: bool,
+  /** Detrás de Caddy: confiar en X-Forwarded-* para la IP del cliente. */
+  TRUST_PROXY: bool,
+  SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  /** Peticiones por minuto e IP en toda la API (las rutas de OAuth tienen su propio límite). */
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(600),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+});
+
+export interface OAuthClientConfig {
+  clientId: string;
+  clientSecret: string;
+}
+
+export interface Config {
+  env: 'development' | 'test' | 'production';
+  host: string;
+  port: number;
+  publicUrl: URL;
+  /** `true` si el origen público es HTTPS: cookies `Secure` y prefijo `__Host-`. */
+  secureCookies: boolean;
+  databaseUrl: string;
+  migrationsDir: string | undefined;
+  google: OAuthClientConfig | null;
+  discord: OAuthClientConfig | null;
+  signingKeyPem: string | null;
+  accessCode: string | null;
+  /** Ruta donde guardar una clave de desarrollo si no hay ninguna configurada. */
+  devSigningKeyPath: string;
+  contentPrivateDir: string | null;
+  webDistDir: string | null;
+  devLogin: boolean;
+  trustProxy: boolean;
+  sessionTtlDays: number;
+  rateLimitPerMinute: number;
+  logLevel: z.infer<typeof Env>['LOG_LEVEL'];
+}
+
+type RawEnv = Record<string, string | undefined>;
+
+/** Lee `NAME` o, si no está, el fichero de `NAME_FILE`. */
+function secret(env: RawEnv, name: string): string | undefined {
+  const direct = env[name];
+  if (direct !== undefined && direct !== '') return direct;
+  const file = env[`${name}_FILE`];
+  if (file === undefined || file === '') return undefined;
+  return readFileSync(file, 'utf8').trim();
+}
+
+function oauth(id: string | undefined, secretValue: string | undefined): OAuthClientConfig | null {
+  if (!id || !secretValue) return null;
+  return { clientId: id, clientSecret: secretValue };
+}
+
+export class ConfigError extends Error {}
+
+/** Cabecera DER de una clave privada Ed25519 PKCS#8 (RFC 8410) seguida de la semilla de 32 bytes. */
+const ED25519_PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex');
+
+/** Deriva una clave Ed25519 (PEM PKCS#8) estable a partir de un secreto aleatorio. */
+export function signingKeyFromSeed(seed: string): string {
+  const bytes = createHash('sha256').update(`gme-oracle-signing-seed/v1:${seed}`).digest();
+  return createPrivateKey({
+    key: Buffer.concat([ED25519_PKCS8_PREFIX, bytes]),
+    format: 'der',
+    type: 'pkcs8',
+  }).export({ format: 'pem', type: 'pkcs8' });
+}
+
+export function loadConfig(raw: RawEnv, cwd: string): Config {
+  const parsed = Env.safeParse({
+    ...raw,
+    // Render publica la URL del servicio en RENDER_EXTERNAL_URL.
+    PUBLIC_URL: raw['PUBLIC_URL'] || raw['RENDER_EXTERNAL_URL'] || undefined,
+    ORACLE_SIGNING_SEED: secret(raw, 'ORACLE_SIGNING_SEED'),
+    ACCESS_CODE: secret(raw, 'ACCESS_CODE'),
+    GOOGLE_CLIENT_SECRET: secret(raw, 'GOOGLE_CLIENT_SECRET'),
+    DISCORD_CLIENT_SECRET: secret(raw, 'DISCORD_CLIENT_SECRET'),
+    ORACLE_SIGNING_KEY: secret(raw, 'ORACLE_SIGNING_KEY'),
+    DATABASE_URL: secret(raw, 'DATABASE_URL'),
+  });
+  if (!parsed.success) {
+    throw new ConfigError(`Configuración inválida:\n${z.prettifyError(parsed.error)}`);
+  }
+  const e = parsed.data;
+  const path = (p: string) => (isAbsolute(p) ? p : resolve(cwd, p));
+  const publicUrl = new URL(e.PUBLIC_URL);
+
+  const config: Config = {
+    env: e.NODE_ENV,
+    host: e.HOST,
+    port: e.PORT,
+    publicUrl,
+    secureCookies: publicUrl.protocol === 'https:',
+    databaseUrl: e.DATABASE_URL.startsWith('pglite:.')
+      ? `pglite:${path(e.DATABASE_URL.slice('pglite:'.length))}`
+      : e.DATABASE_URL,
+    migrationsDir: e.MIGRATIONS_DIR ? path(e.MIGRATIONS_DIR) : undefined,
+    google: oauth(e.GOOGLE_CLIENT_ID, e.GOOGLE_CLIENT_SECRET),
+    discord: oauth(e.DISCORD_CLIENT_ID, e.DISCORD_CLIENT_SECRET),
+    signingKeyPem:
+      e.ORACLE_SIGNING_KEY ??
+      (e.ORACLE_SIGNING_SEED ? signingKeyFromSeed(e.ORACLE_SIGNING_SEED) : null),
+    accessCode: e.ACCESS_CODE ?? null,
+    devSigningKeyPath: path('.data/oracle-signing-key.pem'),
+    contentPrivateDir: e.CONTENT_PRIVATE_DIR ? path(e.CONTENT_PRIVATE_DIR) : null,
+    webDistDir: e.WEB_DIST_DIR ? path(e.WEB_DIST_DIR) : null,
+    devLogin: e.DEV_LOGIN && e.NODE_ENV !== 'production',
+    trustProxy: e.TRUST_PROXY,
+    sessionTtlDays: e.SESSION_TTL_DAYS,
+    rateLimitPerMinute: e.RATE_LIMIT_PER_MINUTE,
+    logLevel: e.LOG_LEVEL,
+  };
+
+  if (config.env === 'production') {
+    const problems: string[] = [];
+    if (e.DEV_LOGIN) problems.push('DEV_LOGIN no se permite en producción.');
+    if (!config.secureCookies) problems.push('PUBLIC_URL debe ser https:// en producción.');
+    if (!config.databaseUrl.startsWith('postgres')) problems.push('Producción necesita Postgres.');
+    if (!config.signingKeyPem) {
+      problems.push('Falta ORACLE_SIGNING_KEY(_FILE) u ORACLE_SIGNING_SEED(_FILE).');
+    }
+    if (!config.google && !config.discord && !config.accessCode) {
+      problems.push('Configura Google, Discord o ACCESS_CODE.');
+    }
+    if (problems.length > 0) throw new ConfigError(problems.join('\n'));
+  }
+  return config;
+}

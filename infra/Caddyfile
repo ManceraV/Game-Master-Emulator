@@ -1,0 +1,15 @@
+# TLS automático (ACME), solo TLS 1.3, HTTP→HTTPS y HSTS con preload (docs/01 §1.8.1).
+{$DOMAIN} {
+	tls {
+		protocols tls1.3
+	}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		-Server
+	}
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy api:3000
+}

@@ -1,0 +1,90 @@
+# 5. API REST
+
+La referencia completa sale de los esquemas Zod de `packages/contracts` y la sirve la propia API en `GET /api/v1/openapi.json`. Este documento cubre lo que el esquema no explica: las convenciones, los errores, la idempotencia, el inicio de sesión y el formato del registro.
+
+## 5.1 Convenciones
+
+- Todas las rutas cuelgan de `/api/v1`. La lista de endpoints vive en `endpoints` (`packages/contracts/src/api.ts`). La web la usa para construir las URLs, y un test comprueba que no hay dos rutas iguales.
+- Los cuerpos son JSON y como mucho ocupan 256 KiB. Los textos libres rechazan el carácter nulo (`\u0000`).
+- **Autenticación:** cookie de sesión (`__Host-gme_session` con HTTPS, `gme_session` en desarrollo con HTTP). Solo `health` y `authConfig` son públicos.
+- **CSRF:** toda petición que no sea `GET`, `HEAD` u `OPTIONS` tiene que llevar `Origin` igual a `PUBLIC_URL`; si no, responde 403. Los navegadores lo envían solos.
+- **Lo ajeno no existe:** pedir una campaña, aventura, evento o entrada de diario de otro usuario devuelve 404, nunca 403, para no revelar qué ids existen. Lo cubre `apps/api/test/authz.test.ts`, que llama a cada endpoint como intruso.
+- **Límites de frecuencia:** 600 peticiones por minuto en general y 30 por minuto en el inicio y la vuelta de OAuth.
+- **Jugadas:** los endpoints marcados con `play: true` (preguntas, eventos, escenas, listas, PNJ, dados, retcon…) responden `{ events, state }`. `events` son los eventos nuevos del registro y `state` es el estado completo de la aventura después de la jugada, así la web no necesita otra petición.
+
+## 5.2 Errores
+
+Todo error tiene la misma forma:
+
+```json
+{ "error": { "code": "RULE_VIOLATION", "message": "…", "details": { } } }
+```
+
+| HTTP | `code` | Cuándo |
+|------|--------|--------|
+| 400 | `BAD_REQUEST` | El cuerpo, los parámetros o la `Idempotency-Key` no pasan la validación |
+| 401 | `UNAUTHENTICATED` | Falta la sesión, o ha caducado o se ha revocado |
+| 403 | `FORBIDDEN` | `Origin` no permitido en una mutación |
+| 404 | `NOT_FOUND` | No existe o no es tuyo |
+| 409 | `CONFLICT` | La jugada no encaja en la fase actual (p. ej. cerrar una escena que no está abierta), retcon repetido o petición idempotente en curso |
+| 413 | `PAYLOAD_TOO_LARGE` | Cuerpo de más de 256 KiB |
+| 422 | `RULE_VIOLATION` | La regla de Mythic no lo permite (p. ej. elegir el foco del evento fuera de su ventana) |
+| 422 | `INVALID_ROLL` | Los dados físicos que mandaste no cuadran con lo que la jugada necesita |
+| 422 | `BAD_REQUEST` | La `Idempotency-Key` ya se usó con otro cuerpo |
+| 429 | `RATE_LIMITED` | Se superó el límite de frecuencia |
+| 500 | `INTERNAL` | Fallo del servidor. El mensaje es genérico y el detalle queda en el log |
+
+## 5.3 Idempotencia
+
+Las jugadas tiran dados. Si se cae la red y la web reintenta, no debe salir otra tirada. Por eso aceptan la cabecera `Idempotency-Key` (de 8 a 200 caracteres; por ejemplo, un UUID nuevo por jugada):
+
+1. La primera petición con esa clave reserva la fila `(usuario, clave)`, ejecuta la jugada y guarda el código y el cuerpo de la respuesta.
+2. Un reintento con la misma clave y el mismo cuerpo recibe la respuesta guardada, con la cabecera `idempotent-replayed: true`, sin volver a tirar.
+3. Con la misma clave y otro cuerpo responde 422. Si la primera petición todavía no ha terminado, 409.
+4. Las claves caducan a las 24 h. Un barrido periódico las borra.
+
+## 5.4 Dados físicos
+
+Quien prefiera tirar sus propios dados puede mandar las tiradas en el cuerpo de la jugada, en el campo `manualRolls`: de 1 a 12 enteros entre 1 y 100. El motor las consume en orden. Si faltan, el servidor tira el resto; si sobran, responde 422 `INVALID_ROLL`. El evento guarda `rollSource: "manual"`, y en la web aparece así.
+
+Un Evento Aleatorio que se dispare por una pregunta de destino siempre lo tira el servidor, aunque la pregunta llevara dados físicos.
+
+## 5.5 Inicio de sesión
+
+Hay dos proveedores, Google y Discord ([D8](04-decisiones-abiertas.md#d8)), y la implementación es propia ([D10](04-decisiones-abiertas.md#d10)).
+
+1. La web lleva al navegador a `GET /api/v1/auth/{google|discord}/start`. Si ya hay una sesión abierta, el flujo vincula el proveedor a esa cuenta en vez de iniciar sesión.
+2. La API genera `state`, el verificador PKCE y un `nonce` (este solo lo usa Google). Los guarda en una cookie `HttpOnly` que dura 10 minutos y redirige al proveedor.
+3. El proveedor vuelve a `GET /api/v1/auth/{proveedor}/callback`. La API comprueba `state`, canjea el código con PKCE y, con Google, valida el `id_token` (firma contra el JWKS, `iss`, `aud`, `nonce`).
+4. Busca la cuenta vinculada o crea el usuario, abre una sesión nueva y redirige a `/`.
+
+Si algo falla, redirige a `/login?error=…` con uno de estos valores: `unavailable` (proveedor desconocido o sin configurar), `invalid`, `denied`, `expired`, `state` o `provider`. Al vincular, el destino es `/settings?linked=…`, o `/settings?error=accountInUse` si esa cuenta del proveedor ya pertenece a otro usuario.
+
+Las URIs de callback que hay que registrar en Google Cloud y en el portal de desarrolladores de Discord son `<PUBLIC_URL>/api/v1/auth/google/callback` y `<PUBLIC_URL>/api/v1/auth/discord/callback`.
+
+**Desarrollo:** con `DEV_LOGIN=true` se habilita `POST /api/v1/auth/dev-login`, que abre sesión con un nombre sin pasar por ningún proveedor. La configuración se niega a arrancar en producción si está activo.
+
+## 5.6 Registro del oráculo
+
+Cada jugada añade uno o más eventos a la cadena de su aventura (§1.8.2):
+
+```
+hash      = SHA-256( prevHash ‖ "\n" ‖ canonicalJson(cuerpo) )   en hexadecimal
+signature = Ed25519( "gme-oracle-event/v1:" ‖ hash )              en base64
+```
+
+- El primer evento usa 64 ceros como `prevHash`.
+- El cuerpo es el evento sin `hash`, `signature` ni `retconnedBy`. `ledgerBodyOf()` lo extrae.
+- `canonicalJson` ordena las claves y no deja espacios.
+
+**Exportar:** `GET /api/v1/adventures/:id/log` devuelve `{ format: "gme-oracle-log/v1", publicKey, events }`, y `GET /api/v1/oracle/public-key` devuelve solo la clave pública: `{ alg: "Ed25519", kid, spki }`, con `spki` en DER y base64, y `kid` como los 16 primeros caracteres hexadecimales de su SHA-256.
+
+**Verificar sin conexión:**
+
+```sh
+pnpm verify-log registro.json
+```
+
+El script recalcula cada hash, comprueba el encadenamiento y las firmas, y sale con código 1 si encuentra algún problema: `seqGap` (falta un evento), `brokenLink` (el `prevHash` no apunta al anterior), `hashMismatch` (el evento se modificó) o `badSignature`. La misma función, `verifyChain`, funciona en el navegador con Web Crypto.
+
+**Retcon:** corregir no borra. Un evento `retcon` apunta al evento que anula, y este aparece con `retconnedBy`. Solo se pueden anular jugadas sin efectos de estado: preguntas de destino, Eventos Aleatorios, tiradas de significado y 4W, ajustes de escena, tiradas en listas, PNJ y dados. Para lo que cambió el estado, como cerrar una escena o mover el Caos, se hace otra jugada que lo corrija.

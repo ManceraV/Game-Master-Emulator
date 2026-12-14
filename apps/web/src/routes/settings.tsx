@@ -1,0 +1,229 @@
+import type { Locale } from '@gme/content';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { type SubmitEvent, type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ThemeToggle } from '../components/theme-toggle.tsx';
+import { useToast } from '../components/toast.tsx';
+import {
+  Badge,
+  Button,
+  Dialog,
+  PageTitle,
+  SelectField,
+  Spinner,
+  TextField,
+} from '../components/ui.tsx';
+import { setLocale, useLocale } from '../i18n/index.ts';
+import { api } from '../lib/api.ts';
+import { describeUserAgent, formatDate } from '../lib/format.ts';
+import { keys, sessionQuery, sessionsQuery } from '../lib/queries.ts';
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="gme-card flex flex-col gap-4 px-5 py-5">
+      <h2 className="font-display text-xl font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function SettingsPage() {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const session = useQuery(sessionQuery);
+  const sessions = useQuery(sessionsQuery);
+  const user = session.data;
+  const [name, setName] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [confirm, setConfirm] = useState('');
+
+  const updateMe = useMutation({
+    mutationFn: (body: { displayName?: string; locale?: Locale }) => api('updateMe', { body }),
+    onSuccess: ({ user: updated }) => {
+      queryClient.setQueryData(keys.session, updated);
+      setName(null);
+      toast.notify(t('app.saved'));
+    },
+    onError: toast.fail,
+  });
+
+  const goToLogin = async () => {
+    queryClient.clear();
+    queryClient.setQueryData(keys.session, null);
+    await navigate({ to: '/login' });
+  };
+
+  const logout = useMutation({
+    mutationFn: () => api('logout'),
+    onSuccess: goToLogin,
+    onError: toast.fail,
+  });
+
+  const revoke = useMutation({
+    mutationFn: (sessionId: string) => api('revokeSession', { params: { sessionId } }),
+    onSuccess: async (_, sessionId) => {
+      const wasCurrent = sessions.data?.sessions.find((s) => s.id === sessionId)?.current ?? false;
+      if (wasCurrent) await goToLogin();
+      else await queryClient.invalidateQueries({ queryKey: keys.sessions });
+    },
+    onError: toast.fail,
+  });
+
+  const deleteMe = useMutation({
+    mutationFn: () => api('deleteMe', { body: { confirm: 'DELETE' } }),
+    onSuccess: goToLogin,
+    onError: toast.fail,
+  });
+
+  if (!user) return <Spinner label={t('app.loading')} />;
+
+  const onSaveName = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (name?.trim()) updateMe.mutate({ displayName: name.trim() });
+  };
+
+  const onLocale = (next: Locale) => {
+    setLocale(next);
+    updateMe.mutate({ locale: next });
+  };
+
+  return (
+    <>
+      <PageTitle>{t('settings.title')}</PageTitle>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
+        <Section title={t('settings.profile')}>
+          <form onSubmit={onSaveName} className="flex flex-col gap-3">
+            <TextField
+              label={t('settings.displayName')}
+              value={name ?? user.displayName}
+              maxLength={80}
+              onChange={(e) => {
+                setName(e.target.value);
+              }}
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              className="self-start"
+              disabled={name === null || !name.trim() || updateMe.isPending}
+            >
+              {t('app.save')}
+            </Button>
+          </form>
+          <div>
+            <p className="text-sm font-medium">{t('settings.accounts')}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {user.providers.map((p) => (
+                <Badge key={p}>{p === 'google' ? 'Google' : 'Discord'}</Badge>
+              ))}
+              {user.email ? <span className="text-sm text-muted">{user.email}</span> : null}
+            </div>
+          </div>
+        </Section>
+
+        <Section title={t('settings.appearance')}>
+          <SelectField
+            label={t('settings.language')}
+            value={locale}
+            onChange={(e) => {
+              onLocale(e.target.value === 'en' ? 'en' : 'es');
+            }}
+          >
+            <option value="es">{t('settings.languages.es')}</option>
+            <option value="en">{t('settings.languages.en')}</option>
+          </SelectField>
+          <div className="flex items-center gap-2 text-sm">
+            <ThemeToggle />
+            <span className="text-muted">{t('theme.toggle')}</span>
+          </div>
+        </Section>
+
+        <Section title={t('settings.sessions')}>
+          {sessions.data ? (
+            <ul className="flex flex-col divide-y divide-line">
+              {sessions.data.sessions.map((s) => (
+                <li key={s.id} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm" title={s.userAgent ?? undefined}>
+                      {s.userAgent ? describeUserAgent(s.userAgent) : t('settings.unknownDevice')}
+                    </p>
+                    <p className="text-xs text-muted">
+                      {t('settings.lastSeen', { date: formatDate(s.lastSeenAt, locale) })}
+                      {s.current ? ` · ${t('settings.currentSession')}` : ''}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={revoke.isPending}
+                    onClick={() => {
+                      revoke.mutate(s.id);
+                    }}
+                  >
+                    {t('settings.revoke')}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Spinner label={t('app.loading')} />
+          )}
+          <Button
+            className="self-start"
+            onClick={() => {
+              logout.mutate();
+            }}
+          >
+            {t('settings.logout')}
+          </Button>
+        </Section>
+
+        <Section title={t('settings.danger')}>
+          <p className="text-sm text-muted">{t('settings.deleteAccountHint')}</p>
+          <Button
+            variant="danger"
+            className="self-start"
+            onClick={() => {
+              setDeleting(true);
+            }}
+          >
+            {t('settings.deleteAccount')}
+          </Button>
+        </Section>
+      </div>
+
+      <Dialog
+        open={deleting}
+        onClose={() => {
+          setDeleting(false);
+          setConfirm('');
+        }}
+        title={t('settings.deleteAccount')}
+        footer={
+          <Button
+            variant="danger"
+            disabled={confirm !== 'DELETE' || deleteMe.isPending}
+            onClick={() => {
+              deleteMe.mutate();
+            }}
+          >
+            {t('app.delete')}
+          </Button>
+        }
+      >
+        <p className="mb-4 text-sm text-muted">{t('settings.deleteAccountHint')}</p>
+        <TextField
+          label={t('settings.deleteAccountConfirm')}
+          value={confirm}
+          autoComplete="off"
+          onChange={(e) => {
+            setConfirm(e.target.value);
+          }}
+        />
+      </Dialog>
+    </>
+  );
+}

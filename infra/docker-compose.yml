@@ -1,0 +1,90 @@
+# Producción en un VPS (docs/01 §1.11, D6): Caddy (TLS 1.3 + HSTS) → api → Postgres.
+# Secretos como Docker secrets en ../secrets/ (fuera de git). Ver README, sección "Despliegue".
+name: gme
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN:?Define DOMAIN en infra/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: https://${DOMAIN}
+      DATABASE_URL_FILE: /run/secrets/database_url
+      ORACLE_SIGNING_KEY_FILE: /run/secrets/oracle_signing_key
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google_client_secret
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET_FILE: /run/secrets/discord_client_secret
+      CONTENT_PRIVATE_DIR: /content
+      LOG_LEVEL: info
+    secrets:
+      - database_url
+      - oracle_signing_key
+      - google_client_secret
+      - discord_client_secret
+    volumes:
+      # Pack privado generado desde tu PDF (D1); solo lectura.
+      - ../content-private:/content:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gme
+      POSTGRES_DB: gme
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U gme -d gme']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # Sin puertos publicados: solo la api llega a Postgres por la red interna.
+
+secrets:
+  postgres_password:
+    file: ../secrets/postgres_password
+  database_url:
+    file: ../secrets/database_url
+  oracle_signing_key:
+    file: ../secrets/oracle_signing_key.pem
+  google_client_secret:
+    file: ../secrets/google_client_secret
+  discord_client_secret:
+    file: ../secrets/discord_client_secret
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

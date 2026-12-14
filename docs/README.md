@@ -1,6 +1,6 @@
 # Game Master Emulator — documentación de diseño
 
-Estado: **propuesta v0.1 (pendiente de revisión)** · Fecha: 2026-12-13
+Estado: **v0.2, fase 1 en curso** · Actualizado: 2026-12-14
 
 Un Game Master de bolsillo, agnóstico de sistema, basado en las mecánicas de *Mythic Game Master Emulator, 2nd Edition* (Tana Pigeon / Word Mill Games). Tiene dos puertas de entrada sobre el mismo núcleo:
 
@@ -14,7 +14,8 @@ Un Game Master de bolsillo, agnóstico de sistema, basado en las mecánicas de *
 | 1 | [Arquitectura](01-arquitectura.md) | Stack, monorepo, módulos, modelo de datos, seguridad, MCP, despliegue, roadmap |
 | 2 | [Motor de reglas](02-motor-de-reglas.md) | Cada mecánica del libro convertida en algoritmo, con tablas, trazas y casos de prueba |
 | 3 | [Experiencia de usuario](03-experiencia-de-usuario.md) | Onboarding, la pantalla de juego, cómo se explican las decisiones, dirección visual |
-| 4 | [Decisiones abiertas](04-decisiones-abiertas.md) | Lo que falta decidir, con una recomendación para cada punto |
+| 4 | [Registro de decisiones](04-decisiones-abiertas.md) | Qué se decidió, por qué y con qué consecuencias |
+| 5 | [API REST](05-api.md) | Convenciones, errores, idempotencia, inicio de sesión y cómo verificar el registro del oráculo |
 
 ## Nota sobre propiedad intelectual
 

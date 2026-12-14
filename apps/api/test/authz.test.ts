@@ -1,0 +1,163 @@
+/**
+ * Autorización (docs/01 §1.8.4): cada endpoint con un id se prueba con un usuario ajeno y debe
+ * responder 404, igual que si no existiera. El mapa es exhaustivo: un endpoint nuevo sin entrada
+ * aquí no compila.
+ */
+import { buildPath, type EndpointName, endpoints } from '@gme/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { api, Client, createTestApp, type TestApp } from './helpers.ts';
+import { connectMcp } from './mcp-helpers.ts';
+
+let t: TestApp;
+const owner = { client: null as unknown as Client };
+const intruder = { client: null as unknown as Client };
+const ids: Record<string, string> = {};
+
+beforeAll(async () => {
+  t = await createTestApp();
+  owner.client = new Client(t.app);
+  intruder.client = new Client(t.app);
+  await owner.client.devLogin('Dueña');
+  await intruder.client.devLogin('Intrusa');
+
+  const created = await owner.client.json<{
+    campaign: { id: string; characters: { id: string }[] };
+    adventureId: string;
+  }>(
+    owner.client.post(api('/campaigns'), {
+      kind: 'campaign',
+      title: 'Privada',
+      rpgSystem: 'Mothership',
+      characters: [{ name: 'Rook' }],
+      firstAdventure: { threads: ['Escapar'] },
+    }),
+  );
+  ids['campaignId'] = created.campaign.id;
+  ids['adventureId'] = created.adventureId;
+  ids['characterId'] = created.campaign.characters[0]?.id ?? '';
+  const state = await owner.client.json<{ elements: { id: string }[] }>(
+    owner.client.get(api(`/adventures/${created.adventureId}`)),
+  );
+  ids['elementId'] = state.elements[0]?.id ?? '';
+  const play = await owner.client.json<{ events: { id: string }[] }>(
+    owner.client.post(api(`/adventures/${created.adventureId}/scenes/first`), {
+      strategy: 'meaning',
+    }),
+  );
+  ids['eventId'] = play.events[1]?.id ?? '';
+  const entry = await owner.client.json<{ id: string }>(
+    owner.client.post(api(`/adventures/${created.adventureId}/journal`), { body: 'Secreto' }),
+  );
+  ids['entryId'] = entry.id;
+  const sessions = await owner.client.json<{ sessions: { id: string }[] }>(
+    owner.client.get(api('/auth/sessions')),
+  );
+  ids['sessionId'] = sessions.sessions[0]?.id ?? '';
+  await connectMcp(t.app, owner.client);
+  const connected = await owner.client.json<{ apps: { id: string }[] }>(
+    owner.client.get(api('/me/connected-apps')),
+  );
+  ids['grantId'] = connected.apps[0]?.id ?? '';
+});
+afterAll(() => t.close());
+
+/** Cuerpo válido para cada endpoint (para que la validación no tape la autorización). */
+const SAMPLE_BODIES = {
+  health: undefined,
+  authConfig: undefined,
+  session: undefined,
+  devLogin: { name: 'x' },
+  accessCodeLogin: { code: 'x', name: 'x' },
+  logout: undefined,
+  listSessions: undefined,
+  revokeSession: undefined,
+  updateMe: {},
+  deleteMe: { confirm: 'DELETE' },
+  listCampaigns: undefined,
+  createCampaign: { kind: 'oneShot', title: 't', rpgSystem: 's' },
+  getCampaign: undefined,
+  updateCampaign: { title: 'Mía' },
+  deleteCampaign: undefined,
+  createCharacter: { name: 'Intruso' },
+  updateCharacter: { name: 'Intruso' },
+  deleteCharacter: undefined,
+  listElements: undefined,
+  createElement: { kind: 'thread', name: 'Intruso' },
+  updateElement: { name: 'Intruso' },
+  listAdventures: undefined,
+  createAdventure: {},
+  getAdventure: undefined,
+  updateAdventure: { title: 'Mía' },
+  askFateQuestion: { question: '¿?', odds: 'likely' },
+  generateRandomEvent: {},
+  rollMeaning: { tableId: 'test.actions' },
+  startFirstScene: { strategy: 'idea' },
+  startScene: { expectedScene: 'x' },
+  rollSceneAdjustment: {},
+  endScene: { pcInControl: true },
+  rollOnList: { list: 'threads' },
+  updateList: { op: 'create', list: 'threads', name: 'x' },
+  npcBehavior: { expectedAction: 'x', odds: 'likely' },
+  npcStatistic: { statistic: 'x', expectedValue: 1, odds: 'likely' },
+  rollDice: { expression: '1d6' },
+  overrideChaos: { chaosFactor: 9, reason: 'x' },
+  retcon: { reason: 'x' },
+  listEvents: undefined,
+  exportLog: undefined,
+  publicKey: undefined,
+  listJournal: undefined,
+  createJournalEntry: { body: 'x' },
+  updateJournalEntry: { body: 'x' },
+  deleteJournalEntry: undefined,
+  meaningTables: undefined,
+  oauthConsentInfo: undefined,
+  oauthDecision: undefined,
+  listConnectedApps: undefined,
+  revokeConnectedApp: undefined,
+} satisfies Record<EndpointName, unknown>;
+
+const scoped = (Object.keys(endpoints) as EndpointName[]).filter((name) =>
+  /:[A-Za-z]+/.test(endpoints[name].path),
+);
+
+describe('Un usuario ajeno no ve ni toca nada', () => {
+  it.each(scoped)('%s → 404', async (name) => {
+    const def = endpoints[name];
+    const response = await intruder.client.request({
+      method: def.method,
+      url: buildPath(def.path, ids),
+      ...(SAMPLE_BODIES[name] !== undefined && {
+        payload: SAMPLE_BODIES[name],
+      }),
+    });
+    expect(response.statusCode, response.body).toBe(404);
+    expect(response.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+  });
+
+  it('su lista de campañas no incluye la ajena', async () => {
+    const list = await intruder.client.json<{ campaigns: unknown[] }>(
+      intruder.client.get(api('/campaigns')),
+    );
+    expect(list.campaigns).toEqual([]);
+  });
+
+  it('y la dueña sigue teniendo todo intacto', async () => {
+    const campaign = await owner.client.json<{ title: string; characters: { name: string }[] }>(
+      owner.client.get(api(`/campaigns/${ids['campaignId'] ?? ''}`)),
+    );
+    expect(campaign.title).toBe('Privada');
+    expect(campaign.characters.map((c) => c.name)).toEqual(['Rook']);
+    expect((await owner.client.get(api('/auth/session'))).statusCode).toBe(200);
+  });
+});
+
+describe('Borrado de cuenta', () => {
+  it('borra todo lo del usuario, registro incluido', async () => {
+    const response = await owner.client.delete(api('/me'), { confirm: 'DELETE' });
+    expect(response.statusCode).toBe(200);
+    expect((await owner.client.get(api('/auth/session'))).statusCode).toBe(401);
+    const { campaigns, oracleEvents } = await import('@gme/db');
+    expect(await t.handle.db.select().from(campaigns)).toEqual([]);
+    expect(await t.handle.db.select().from(oracleEvents)).toEqual([]);
+  });
+});
