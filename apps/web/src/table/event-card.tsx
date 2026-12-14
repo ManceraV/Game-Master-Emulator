@@ -5,9 +5,9 @@
  * marca de dados físicos y retcon.
  */
 import { label, type Locale } from '@gme/content';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, cx } from '../components/ui.tsx';
+import { ActionsMenu, Badge, Button, cx } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
 import { formatDate } from '../lib/format.ts';
 import { safeExplain, safeStory } from '../lib/plain-safe.ts';
@@ -451,67 +451,6 @@ export interface EventCardProps {
   onCreateElement?: (event: OracleEvent, list: 'threads' | 'characters') => void;
 }
 
-function CardMenu({ actions }: { actions: { label: string; run: () => void }[] }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent) => {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    return () => {
-      document.removeEventListener('mousedown', close);
-    };
-  }, [open]);
-  if (actions.length === 0) return null;
-  return (
-    <div
-      ref={ref}
-      className="relative"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') setOpen(false);
-      }}
-    >
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={t('table.feed.actions')}
-        aria-expanded={open}
-        aria-controls={menuId}
-        onClick={() => {
-          setOpen((v) => !v);
-        }}
-      >
-        ⋯
-      </Button>
-      {open ? (
-        <ul
-          id={menuId}
-          className="gme-card absolute right-0 z-20 mt-1 flex min-w-48 flex-col py-1 shadow-xl"
-        >
-          {actions.map((action) => (
-            <li key={action.label}>
-              <button
-                type="button"
-                className="w-full px-3 py-2 text-left text-sm hover:bg-raised"
-                onClick={() => {
-                  setOpen(false);
-                  action.run();
-                }}
-              >
-                {action.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
-
 const borderFor = (event: OracleEvent): string => {
   switch (event.kind) {
     case 'fateQuestion':
@@ -650,7 +589,7 @@ export function EventCard({
               {t('table.feed.why')}
             </Button>
           ) : null}
-          <CardMenu actions={actions} />
+          <ActionsMenu label={t('table.feed.actions')} actions={actions} />
         </span>
       </footer>
     </article>

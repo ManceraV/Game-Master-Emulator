@@ -12,6 +12,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -444,6 +445,79 @@ export function PageTitle({ children, actions }: { children: ReactNode; actions?
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <h1 className="font-display text-3xl font-semibold tracking-tight">{children}</h1>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+    </div>
+  );
+}
+
+// ── Menú de acciones (⋯) ────────────────────────────────────────────────────
+
+export interface MenuAction {
+  label: string;
+  run: () => void;
+  /** Acción destructiva: se pinta en rojo. */
+  danger?: boolean;
+}
+
+/** Botón «⋯» con un menú desplegable; se cierra con Escape o al pulsar fuera. */
+export function ActionsMenu({ actions, label }: { actions: MenuAction[]; label: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+    };
+  }, [open]);
+  if (actions.length === 0) return null;
+  return (
+    <div
+      ref={ref}
+      className="relative"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setOpen(false);
+      }}
+    >
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => {
+          setOpen((v) => !v);
+        }}
+      >
+        ⋯
+      </Button>
+      {open ? (
+        <ul
+          id={menuId}
+          className="gme-card absolute right-0 z-20 mt-1 flex min-w-48 flex-col py-1 shadow-xl"
+        >
+          {actions.map((action) => (
+            <li key={action.label}>
+              <button
+                type="button"
+                className={cx(
+                  'w-full px-3 py-2 text-left text-sm hover:bg-raised',
+                  action.danger && 'text-danger',
+                )}
+                onClick={() => {
+                  setOpen(false);
+                  action.run();
+                }}
+              >
+                {action.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

@@ -92,6 +92,15 @@ export const es = {
     adventures_other: '{{count}} aventuras',
     updated: 'Actualizada {{date}}',
   },
+  campaignActions: {
+    menu: 'Acciones de «{{title}}»',
+    archived: 'Campaña archivada',
+    archivedHint: 'Ya no sale en tu lista. Para verla, marca «Mostrar archivadas».',
+    unarchived: 'Campaña recuperada',
+    deleted: '«{{title}}» eliminada',
+    confirmHint: 'El botón se activa al escribir el título (da igual mayúsculas o minúsculas).',
+    confirmReady: 'Listo: ya puedes eliminarla.',
+  },
   onboarding: {
     title: 'Nueva campaña',
     stepOf: 'Paso {{current}} de {{total}}',

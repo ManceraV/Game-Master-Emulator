@@ -13,6 +13,8 @@ export default defineConfig(
       '**/coverage/**',
       '**/.turbo/**',
       'content-private/**',
+      // Copias locales del repo que crean los agentes de Claude Code (también en .gitignore).
+      '.claude/**',
       'packages/db/migrations/**',
     ],
   },

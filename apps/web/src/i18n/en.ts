@@ -90,6 +90,16 @@ export const en: MessagesShape<typeof es> = {
     adventures_other: '{{count}} adventures',
     updated: 'Updated {{date}}',
   },
+  campaignActions: {
+    menu: 'Actions for “{{title}}”',
+    archived: 'Campaign archived',
+    archivedHint: 'It no longer shows in your list. To see it, tick “Show archived”.',
+    unarchived: 'Campaign restored',
+    deleted: '“{{title}}” deleted',
+    confirmHint: 'The button turns on once you type the title (capitals don’t matter).',
+    confirmReady: 'Ready: you can delete it now.',
+  },
+
   onboarding: {
     title: 'New campaign',
     stepOf: 'Step {{current}} of {{total}}',

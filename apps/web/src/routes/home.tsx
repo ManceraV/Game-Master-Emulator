@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Checkbox, EmptyState, PageTitle, Spinner } from '../components/ui.tsx';
+import { DeleteCampaignDialog, useArchiveCampaign } from '../campaign/campaign-actions.tsx';
+import { ActionsMenu, Badge, Checkbox, EmptyState, PageTitle, Spinner } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
 import { formatDate } from '../lib/format.ts';
 import { campaignsQuery } from '../lib/queries.ts';
@@ -16,11 +17,39 @@ const linkButton =
 function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const archive = useArchiveCampaign(campaign);
+  const [deleting, setDeleting] = useState(false);
+  const isOwner = campaign.role === 'owner';
   return (
     <li className="gme-card flex flex-col gap-3 px-5 py-4">
       <div className="flex items-start justify-between gap-2">
         <h3 className="font-display text-xl font-semibold">{campaign.title}</h3>
-        <Badge>{label('campaignKind', campaign.kind, locale)}</Badge>
+        <div className="flex shrink-0 items-center gap-1">
+          <Badge>{label('campaignKind', campaign.kind, locale)}</Badge>
+          {isOwner ? (
+            <ActionsMenu
+              label={t('campaignActions.menu', { title: campaign.title })}
+              actions={[
+                {
+                  label:
+                    campaign.archivedAt === null
+                      ? t('campaign.danger.archive')
+                      : t('campaign.danger.unarchive'),
+                  run: () => {
+                    archive.mutate();
+                  },
+                },
+                {
+                  label: t('campaign.danger.delete'),
+                  danger: true,
+                  run: () => {
+                    setDeleting(true);
+                  },
+                },
+              ]}
+            />
+          ) : null}
+        </div>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {campaign.genres.map((genre) => (
@@ -59,6 +88,15 @@ function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
           {t('home.open')}
         </Link>
       </div>
+      {isOwner ? (
+        <DeleteCampaignDialog
+          campaign={campaign}
+          open={deleting}
+          onClose={() => {
+            setDeleting(false);
+          }}
+        />
+      ) : null}
     </li>
   );
 }

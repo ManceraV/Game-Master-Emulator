@@ -27,6 +27,7 @@ import type {
   PlayerCharacter,
   RuleSettings,
 } from '../lib/types.ts';
+import { DeleteCampaignDialog } from '../campaign/campaign-actions.tsx';
 import { MembersPanel } from '../campaign/members-panel.tsx';
 import { QueryError } from './query-error.tsx';
 
@@ -410,7 +411,6 @@ function RulesTab({ campaign }: { campaign: Campaign }) {
   const [title, setTitle] = useState(campaign.title);
   const [system, setSystem] = useState(campaign.rpgSystem);
   const [deleting, setDeleting] = useState(false);
-  const [confirm, setConfirm] = useState('');
 
   const onSaved = (updated: Campaign) => {
     queryClient.setQueryData(keys.campaign(campaign.id), updated);
@@ -422,16 +422,6 @@ function RulesTab({ campaign }: { campaign: Campaign }) {
     mutationFn: (body: ApiBody<'updateCampaign'>) =>
       api('updateCampaign', { params: { campaignId: campaign.id }, body }),
     onSuccess: onSaved,
-    onError: toast.fail,
-  });
-
-  const remove = useMutation({
-    mutationFn: () => api('deleteCampaign', { params: { campaignId: campaign.id } }),
-    onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: keys.campaign(campaign.id) });
-      await queryClient.invalidateQueries({ queryKey: keys.campaigns });
-      await navigate({ to: '/' });
-    },
     onError: toast.fail,
   });
 
@@ -497,35 +487,14 @@ function RulesTab({ campaign }: { campaign: Campaign }) {
         </div>
       </section>
 
-      <Dialog
+      <DeleteCampaignDialog
+        campaign={campaign}
         open={deleting}
         onClose={() => {
           setDeleting(false);
-          setConfirm('');
         }}
-        title={t('campaign.danger.delete')}
-        footer={
-          <Button
-            variant="danger"
-            disabled={confirm !== campaign.title || remove.isPending}
-            onClick={() => {
-              remove.mutate();
-            }}
-          >
-            {t('app.delete')}
-          </Button>
-        }
-      >
-        <p className="mb-4 text-sm text-muted">{t('campaign.danger.deleteHint')}</p>
-        <TextField
-          label={t('campaign.danger.deleteConfirm', { title: campaign.title })}
-          value={confirm}
-          autoComplete="off"
-          onChange={(e) => {
-            setConfirm(e.target.value);
-          }}
-        />
-      </Dialog>
+        onDeleted={() => navigate({ to: '/' })}
+      />
     </div>
   );
 }
