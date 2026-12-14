@@ -10,6 +10,7 @@ import { useToast } from '../../components/toast.tsx';
 import { Button, cx } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { keys } from '../../lib/queries.ts';
+import { GlossaryText } from '../../tor/glossary-text.tsx';
 import type { SystemRollEventT, TorCompany } from '../../lib/types.ts';
 import { useTorNames } from '../../tor/ui.tsx';
 
@@ -27,7 +28,11 @@ function Tag({ children }: { children: React.ReactNode }) {
 
 function Hint({ children }: { children: React.ReactNode }) {
   if (!children) return null;
-  return <p className="text-sm leading-relaxed text-ink/85">{children}</p>;
+  return (
+    <p className="text-sm leading-relaxed text-ink/85">
+      {typeof children === 'string' ? <GlossaryText text={children} /> : children}
+    </p>
+  );
 }
 
 function Outcome({ success, children }: { success: boolean; children: React.ReactNode }) {
@@ -181,7 +186,9 @@ export function TorEventBody({ event, story }: { event: SystemRollEventT; story:
         <>
           <Tag>{t('tor.cards.telling', { chance: name('tellingChances', v.chance) })}</Tag>
           {input.action === 'telling' && input.question ? (
-            <p className="font-display text-lg">{input.question}</p>
+            <p className="font-display text-lg">
+              <GlossaryText text={input.question} />
+            </p>
           ) : null}
           <Outcome success={v.answer === 'yes'}>{answer}</Outcome>
           <Hint>{story.hint}</Hint>
@@ -193,7 +200,9 @@ export function TorEventBody({ event, story }: { event: SystemRollEventT; story:
         <>
           <Tag>{t('tor.cards.lore')}</Tag>
           {input.action === 'lore' && input.context ? (
-            <p className="font-display text-lg">{input.context}</p>
+            <p className="font-display text-lg">
+              <GlossaryText text={input.context} />
+            </p>
           ) : null}
           <p className="font-display text-2xl">{story.headline}</p>
           <p className="text-xs text-muted">

@@ -651,6 +651,7 @@ export const en: MessagesShape<typeof es> = {
     readMoreHint: '(may contain spoilers)',
     termHint: 'See in the glossary: {{name}}',
     seeInGlossary: 'See in the glossary',
+    cultureHint: 'Who are the {{name}}?',
   },
   mcp: {
     consentTitle: 'Connect an app',

@@ -49,6 +49,7 @@ import {
   withReward,
   withValidRewardTarget,
 } from './build.ts';
+import { CultureInGlossary } from './glossary-text.tsx';
 import { OptionCard, ProblemList, SheetView, useTorNames } from './ui.tsx';
 
 type Sheet = TorHero['sheet'];
@@ -913,6 +914,9 @@ export function HeroCreator({
             </p>
           </div>
           {body}
+          {current === 'culture' ? (
+            <CultureInGlossary culture={build.culture} name={name('cultures', build.culture)} />
+          ) : null}
           {current !== 'review' && (tried || current === 'experience') ? (
             <ProblemList problems={stepProblems} />
           ) : null}

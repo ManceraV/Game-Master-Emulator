@@ -659,6 +659,7 @@ export const es = {
     readMoreHint: '(en inglés; puede contener spoilers)',
     termHint: 'Ver en el glosario: {{name}}',
     seeInGlossary: 'Ver en el glosario',
+    cultureHint: '¿Quiénes son los {{name}}?',
   },
   // MCP: consentimiento OAuth y apps conectadas (docs/06-mcp.md).
   mcp: {
