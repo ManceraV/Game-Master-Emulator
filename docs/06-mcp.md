@@ -1,0 +1,80 @@
+# 6. MCP: Claude como Game Master
+
+La app expone un servidor MCP remoto en `<PUBLIC_URL>/mcp`. Con él, Claude puede hacer de Game Master en tus aventuras: consulta el oráculo, abre y cierra escenas, lleva las listas y escribe en el diario. Cada jugada que hace pasa por el mismo motor que la web y queda firmada en el registro como `mcpClient`. La Mesa la muestra en directo, porque se refresca cada 4 segundos mientras la pestaña está visible.
+
+## 6.1 Conectar Claude
+
+Primero necesitas una cuenta en la app y al menos una campaña creada desde la web.
+
+**claude.ai o Claude Desktop**
+1. Abre *Settings → Connectors → Add custom connector*.
+2. Pon como URL `https://<tu-app>/mcp`. En el despliegue de Render es `https://<servicio>.onrender.com/mcp`.
+3. Pulsa *Connect*. Se abre la app: inicia sesión si hace falta y pulsa **Permitir** en la página de consentimiento.
+4. En una conversación, activa el conector y pide, por ejemplo: «Haz de Game Master de mi aventura». El prompt `run_session` hace lo mismo con la guía completa.
+
+**Claude Code**
+```bash
+claude mcp add --transport http gme https://<tu-app>/mcp
+# en desarrollo, con `pnpm dev`:
+claude mcp add --transport http gme http://localhost:5173/mcp
+```
+Al usarlo por primera vez (o desde `/mcp`), Claude Code abre el navegador para el consentimiento.
+
+La URL tiene que ser exactamente `<PUBLIC_URL>/mcp`: el token se emite para ese recurso. En desarrollo es `http://localhost:5173/mcp`, que pasa por el proxy de Vite. Si usas `:3000` directamente, el token no sirve.
+
+Para desconectar una app, ve a **Ajustes → Apps conectadas → Desconectar**. Eso revoca todos sus tokens al momento.
+
+## 6.2 Tools
+
+| Tool | Qué hace |
+|------|----------|
+| `how_to_gm` | Explica el método para dirigir con el emulador. También está como recurso `gme://guide` y como prompt `run_session` |
+| `list_campaigns` | Lista campañas y aventuras con su id, estado, Caos y número de escenas |
+| `get_adventure_state` | Devuelve la fase, el Caos, la escena abierta, los resúmenes de escenas anteriores, los hilos y personajes (con línea e id), los PJ, los últimos eventos explicados y el siguiente paso sugerido |
+| `read_journal` | Lee el diario de la aventura |
+| `mythic_list_meaning_tables` | Lista las tablas de significado y las que se usan por defecto en el idioma del usuario |
+| `mythic_ask_fate_question` | Hace una pregunta de sí o no con una probabilidad. Si salta un evento aleatorio, lo incluye |
+| `mythic_random_event` | Genera un evento aleatorio: foco, elemento de lista y dos palabras |
+| `mythic_meaning` | Da dos palabras de inspiración (`actions`, `descriptions` o el id de una tabla) |
+| `mythic_start_first_scene` | Abre la primera escena con una de cuatro estrategias: `idea`, `randomEvent`, `meaning` o `fourW` |
+| `mythic_test_scene` | Abre la siguiente escena: comprueba si sale como se esperaba, alterada o interrumpida |
+| `mythic_scene_adjustment` | Da cambios concretos para una escena alterada |
+| `mythic_end_scene` | Cierra la escena con un resumen, indica si los PJ tuvieron el control (Caos ±1) y aplica cambios en las listas |
+| `mythic_update_list` | Crea, refuerza o quita un hilo o un personaje |
+| `mythic_roll_on_list` | Elige al azar una entrada de una lista |
+| `mythic_npc_behavior` | Comprueba si un PNJ hace lo que se espera |
+| `roll_dice` | Tira los dados del RPG con notación estándar (`1d20+5`, `4d6kh3`…) |
+| `add_journal_note` | Escribe una nota en el diario. Se asocia a la escena abierta |
+
+Cada resultado empieza con una frase legible: la explicación de cada evento en el idioma del usuario. Le sigue un JSON con los eventos (`explanation` para el usuario, `interpretation` con pistas en inglés para el modelo, `value`) y un estado resumido con `nextStep`. Los errores de reglas, como cerrar una escena que no está abierta, llegan como resultado con `isError` y no como fallo del protocolo, para que el modelo pueda corregirse.
+
+**Cómo añadir tools de otro sistema** (por ejemplo, The One Ring): crea `apps/api/src/modules/mcp/tools/<sistema>.ts` exportando un `McpToolModule` y añádelo a `TOOL_MODULES` en `tools/index.ts`. Las reglas están en la cabecera de ese archivo: prefijo del sistema en los nombres, entradas Zod y llamadas a los casos de uso; nunca se escribe en la base de datos por otro camino.
+
+## 6.3 Flujo OAuth
+
+La app es su propio servidor de autorización OAuth 2.1 ([D10](04-decisiones-abiertas.md)):
+
+| Ruta | Para qué |
+|------|----------|
+| `GET /.well-known/oauth-protected-resource/mcp` (y sin `/mcp`) | Metadatos del recurso (RFC 9728): `resource = <PUBLIC_URL>/mcp` y el servidor de autorización |
+| `GET /.well-known/oauth-authorization-server` | Metadatos del servidor (RFC 8414) |
+| `POST /oauth/register` | Registro dinámico de clientes (RFC 7591). Todos son públicos (`token_endpoint_auth_method: none`) |
+| `GET /oauth/authorize` | Valida la petición y redirige a la página `/oauth/consent` de la SPA. Si no hay sesión, la SPA manda antes al login con `next` |
+| `GET` y `POST /api/v1/oauth/consent` | Información del cliente y decisión del usuario (sesión + control de `Origin`) |
+| `POST /oauth/token` | `authorization_code` con PKCE y `refresh_token` con rotación |
+| `POST /mcp` | Streamable HTTP sin estado. Exige `Authorization: Bearer`; sin token responde 401 con `WWW-Authenticate: Bearer resource_metadata="…"`. `GET` y `DELETE` responden 405 |
+| `GET` y `DELETE /api/v1/me/connected-apps[/:grantId]` | «Apps conectadas» en Ajustes |
+
+## 6.4 Seguridad
+
+- **PKCE S256 obligatorio.** Sin él, la autorización vuelve al cliente con `invalid_request`.
+- **Redirect URIs:** se comparan de forma exacta con las registradas y solo se aceptan `https://` o `http://` de loopback (`localhost`, `127.0.0.1`, `[::1]`). Si el cliente o la redirect URI no son válidos, se responde 400 y no se redirige a ningún sitio.
+- **Códigos:** valen para un solo uso, durante 60 segundos, y se borran al canjearlos aunque el canje falle. También se comprueba que la redirect URI y el cliente coincidan.
+- **Tokens:** son opacos y en la base de datos solo se guarda su SHA-256. El de acceso dura 1 hora y el de refresco 30 días. Cada refresco rota el token; si reaparece uno ya usado, se revoca la autorización entera y todos sus tokens.
+- **Audiencia:** el parámetro `resource`, si llega, tiene que ser `<PUBLIC_URL>/mcp` (si no, `invalid_target`). El token queda ligado a ese recurso.
+- **Alcance:** un único scope, `gme:play`. Un token solo llega a las campañas de su usuario, con las mismas comprobaciones que REST: lo ajeno responde `NOT_FOUND`. Las tools no borran campañas ni tocan la cuenta.
+- **Límites:** 30 peticiones por minuto en `/oauth/register`, `/oauth/authorize` y `/oauth/token`.
+- **Auditoría:** se registran `mcpAuthorized` y `mcpRevoked`. Los códigos y tokens caducados se limpian cada hora.
+- **Constantes:** las duraciones están en código (`apps/api/src/modules/mcp/oauth.ts`), no en la configuración.
+
+Queda pendiente: no hay CORS en `/.well-known` ni en `/oauth/token`, así que los clientes que corren en el navegador, como MCP Inspector en modo web, no funcionan; claude.ai y Claude Code no lo necesitan. Tampoco hay endpoint de revocación (RFC 7009): se revoca desde Ajustes.

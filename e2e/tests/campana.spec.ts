@@ -3,7 +3,7 @@
  * (Mythic 2e). De paso, las pantallas de campaña, ajustes y glosario caben en el móvil.
  */
 import { expect, test } from '@playwright/test';
-import { devLogin, expectFitsScreen, openLists, watchErrors } from './helpers.ts';
+import { devLogin, dismissPlayGuide, expectFitsScreen, openLists, watchErrors } from './helpers.ts';
 
 test('una campaña continúa en una segunda aventura', async ({ page }) => {
   const errors = watchErrors(page);
@@ -21,6 +21,7 @@ test('una campaña continúa en una segunda aventura', async ({ page }) => {
     }
     await page.getByRole('textbox', { name: 'Hilos iniciales' }).fill('Cumplir el juramento');
     await page.getByRole('button', { name: 'Empezar a jugar' }).click();
+    await dismissPlayGuide(page);
     await expect(page.getByRole('article', { name: 'Primera escena' })).toBeVisible();
     firstAdventureUrl = page.url();
   });

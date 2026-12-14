@@ -31,6 +31,30 @@ export async function devLogin(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Tus campañas' })).toBeVisible();
 }
 
+/** La guía «Cómo se juega» sale sola la primera vez que se entra en la Mesa. */
+export async function dismissPlayGuide(page: Page): Promise<void> {
+  const guide = page.getByRole('dialog', { name: 'Cómo se juega' });
+  await expect(guide).toBeVisible();
+  await expect(guide).toContainText('Pregunta al GM');
+  await guide.getByRole('button', { name: '¡A jugar!' }).click();
+  await expect(guide).toBeHidden();
+}
+
+/** Herramientas del GM: tarjetas a la vista en el ordenador; en el móvil, dentro de una hoja. */
+export async function openGmTool(page: Page, tool: string): Promise<void> {
+  const tools = page.getByRole('group', { name: 'Herramientas del GM' });
+  const sheetButton = tools.getByRole('button', { name: 'Herramientas del GM' });
+  if (await sheetButton.isVisible()) {
+    await sheetButton.click();
+    await page
+      .getByRole('dialog', { name: 'Herramientas del GM' })
+      .getByRole('button', { name: tool, exact: true })
+      .click();
+  } else {
+    await tools.getByRole('button', { name: tool, exact: true }).click();
+  }
+}
+
 /** Las listas y el Caos: panel lateral en el ordenador, hoja en el móvil. */
 export async function openLists(page: Page): Promise<void> {
   const sheetButton = page.getByRole('button', { name: 'Caos y listas' });

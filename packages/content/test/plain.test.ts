@@ -72,7 +72,12 @@ describe('lenguaje llano', () => {
       generateRandomEvent(scriptedRng([30])),
     );
     expect(storyOf(e, 'es').headline).toBe('Algo cambia en la situación actual.');
-    expect(whyOf(e, 'es').join(' ')).toContain('pasa a «Contexto actual»');
+    const why = whyOf(e, 'es').join(' ');
+    expect(why).toContain('«un personaje hace algo por su cuenta»');
+    expect(why).toContain('tu lista de Personajes está vacía');
+    expect(why).toContain('algo cambia en la situación actual');
+    // Sin la jerga del libro.
+    expect(why).not.toContain('Contexto actual');
   });
 
   it('nombra al personaje elegido de la lista', () => {

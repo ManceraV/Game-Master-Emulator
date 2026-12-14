@@ -19,6 +19,7 @@ import { HomePage } from './routes/home.tsx';
 import { JournalPage } from './routes/journal.tsx';
 import { LoginPage } from './routes/login.tsx';
 import { OnboardingPage } from './routes/onboarding.tsx';
+import { OAuthConsentPage, validateConsentSearch } from './routes/oauth-consent.tsx';
 import { NotFound } from './routes/query-error.tsx';
 import { SettingsPage } from './routes/settings.tsx';
 import { TablePage } from './routes/table.tsx';
@@ -109,6 +110,13 @@ const glossaryRoute = createRoute({
   path: '/glossary',
   component: GlossaryPage,
 });
+/** Consentimiento OAuth del MCP: fuera del shell, como el login. */
+const oauthConsentRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/oauth/consent',
+  validateSearch: validateConsentSearch,
+  component: OAuthConsentPage,
+});
 const tableRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/adventures/$adventureId',
@@ -127,6 +135,7 @@ export const routeTree = rootRoute.addChildren([
       glossaryRoute,
     ]),
     tableRoute,
+    oauthConsentRoute,
   ]),
 ]);
 

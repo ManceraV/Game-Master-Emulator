@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { AdventureLog, ledgerBodyOf, verifyChain } from '@gme/contracts';
 import { expect, test } from '@playwright/test';
-import { expectFitsScreen, watchErrors } from './helpers.ts';
+import { dismissPlayGuide, expectFitsScreen, openGmTool, watchErrors } from './helpers.ts';
 
 test('una aventura completa, de la puerta de entrada al final', async ({ page }) => {
   const errors = watchErrors(page);
@@ -50,10 +50,19 @@ test('una aventura completa, de la puerta de entrada al final', async ({ page })
 
   const log = page.getByRole('log', { name: 'Registro de la escena' });
 
-  await test.step('la Mesa abre con la primera escena', async () => {
+  await test.step('la Mesa abre con la guía y la primera escena explicada', async () => {
     await expect(page).toHaveURL(/\/adventures\/[0-9a-f-]+$/);
-    await expect(log.getByRole('article', { name: 'Primera escena' })).toBeVisible();
-    await expect(log.getByRole('article', { name: 'Evento Aleatorio' }).first()).toBeVisible();
+    // Quien entra por primera vez ve cómo se juega antes de nada.
+    await dismissPlayGuide(page);
+    const start = log.getByRole('article', { name: 'Primera escena' });
+    await expect(start).toContainText('Has pedido que el GM te sorprenda');
+    const surprise = log.getByRole('article', { name: 'Evento Aleatorio' }).first();
+    await expect(surprise).toContainText('¡Algo inesperado!');
+    await expect(surprise).toContainText('Cómo interpretarlo');
+    // Las tiradas quedan plegadas: lo primero es qué significa para la historia.
+    await expect(surprise.getByText(/^Foco/)).toBeHidden();
+    await surprise.getByText('Ver tiradas').click();
+    await expect(surprise.getByText(/^Foco/)).toBeVisible();
     await expectFitsScreen(page, 'la Mesa');
   });
 
@@ -65,25 +74,33 @@ test('una aventura completa, de la puerta de entrada al final', async ({ page })
 
     const card = log.getByRole('article', { name: 'Pregunta de Destino' }).last();
     await expect(card).toContainText('¿Está abierta la cripta?');
-    await expect(card).toContainText(/Probable con Caos 5 da 65 %; salió \d+ → (Sí|No)/);
+    await expect(card).toContainText(/(Sí|No)/);
+    await expect(card).toContainText('Probabilidad: Probable · Caos 5');
     await expect(card).toContainText('Verificado');
+    await card.getByText('Ver tiradas').click();
+    await expect(card.getByText(/Probable con Caos 5 da 65 %; salió \d+ → /)).toBeVisible();
 
     await card.getByRole('button', { name: '¿Por qué?' }).click();
-    await expect(page.getByRole('heading', { name: 'Paso a paso' }).last()).toBeVisible();
-    await expect(page.getByText(/Probable con Caos 5: Sí con 65 o menos/).last()).toBeVisible();
-    // En el móvil la explicación es una hoja que se cierra; en el ordenador, un panel fijo.
+    // En el móvil la explicación es una hoja; en el ordenador, el panel de la derecha.
+    const why = page
+      .getByRole('dialog', { name: '¿Por qué?' })
+      .or(page.getByRole('complementary', { name: '¿Por qué?' }));
+    await expect(why).toContainText(/un Sí necesitaba sacar 65 o menos en un dado de 100 caras/);
+    await expect(why.getByRole('heading', { name: 'Qué hacer ahora' })).toBeVisible();
+    // El detalle técnico, con la regla del libro, está a un clic.
+    await expect(why.getByRole('heading', { name: 'Paso a paso' })).toBeHidden();
+    await why.getByText('Detalle técnico').click();
+    await expect(why.getByRole('heading', { name: 'Paso a paso' })).toBeVisible();
+    await expect(why.getByText(/Probable con Caos 5: Sí con 65 o menos/)).toBeVisible();
     const sheet = page.getByRole('dialog');
     if (await sheet.isVisible()) await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
   });
 
   await test.step('tirar dados del sistema', async () => {
-    await page
-      .getByRole('group', { name: 'Otras jugadas' })
-      .getByRole('button', { name: 'Dados', exact: true })
-      .click();
+    await openGmTool(page, 'Dados');
     const dialog = page.getByRole('dialog', { name: 'Tirar dados' });
-    await dialog.getByRole('textbox', { name: 'Expresión' }).fill('2d6+1');
+    await dialog.getByRole('textbox', { name: 'Dados' }).fill('2d6+1');
     await dialog.getByRole('textbox', { name: 'Para qué' }).fill('Forzar la reja');
     await dialog.getByRole('button', { name: 'Tirar' }).click();
     await expect(dialog).toBeHidden();
@@ -115,9 +132,14 @@ test('una aventura completa, de la puerta de entrada al final', async ({ page })
       .fill('Bajamos a la cripta con antorchas');
     await page.getByRole('button', { name: 'Probar la escena' }).click();
     const test = log.getByRole('article', { name: 'Prueba de escena' });
-    await expect(test).toContainText('Escena 2');
-    await expect(test).toContainText(/1d10 = \d+/);
+    await expect(test).toContainText(/escena 2/i);
+    await test.getByText('Ver tiradas').click();
+    await expect(test.getByText(/1d10 = \d+/)).toBeVisible();
     await expectFitsScreen(page, 'escena 2');
+
+    // La guía se puede volver a abrir desde la cabecera.
+    await page.getByRole('button', { name: 'Cómo se juega' }).click();
+    await dismissPlayGuide(page);
   });
 
   await test.step('el diario guarda el resumen y las notas', async () => {

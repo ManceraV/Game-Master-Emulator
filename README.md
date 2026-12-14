@@ -53,6 +53,15 @@ http://localhost:5173/api/v1/auth/discord/callback
 
 Escribe el id y el secreto en tu `.env` local. No los pegues en ningún chat ni los subas al repo.
 
+## Claude como GM (MCP)
+
+La app expone un servidor MCP en `<PUBLIC_URL>/mcp` con OAuth: Claude pide permiso y tú lo apruebas con tu cuenta. Detalle de herramientas y seguridad en [docs/06-mcp.md](docs/06-mcp.md).
+
+- **claude.ai o Claude Desktop:** _Settings → Connectors → Add custom connector_ con `https://<servicio>.onrender.com/mcp`.
+- **Claude Code:** `claude mcp add --transport http gme https://<servicio>.onrender.com/mcp`. En desarrollo, `http://localhost:5173/mcp`.
+
+La URL tiene que ser exactamente `<PUBLIC_URL>/mcp`. Las conexiones se revocan en _Ajustes → Apps conectadas_. Con la Mesa abierta, las jugadas de Claude aparecen solas (se refresca cada 4 segundos). En Render gratis, despierta el servicio abriendo la web antes de conectar a Claude.
+
 ## Despliegue gratuito: Render + Neon
 
 Es el despliegue en uso (decisión D12). Cada push a `main` pasa por CI (GitHub Actions) y, si sale en verde, Render construye `infra/Dockerfile` y lo publica (`render.yaml`, `autoDeployTrigger: checksPass`).

@@ -259,6 +259,8 @@ export const es = {
     completed: 'Esta aventura terminó. Puedes leer su registro y su diario.',
     reopen: 'Reabrir aventura',
     finish: 'Terminar aventura',
+    finishShort: 'Terminar',
+    reopenShort: 'Reabrir',
     finishConfirm: '¿Terminar la aventura? Podrás reabrirla.',
     howToPlay: 'Cómo se juega',
     chaosOverride: {
@@ -603,6 +605,29 @@ export const es = {
     bookTerm: 'En el libro: {{term}}',
     pages: 'Páginas: {{pages}}',
     rules: 'Reglas relacionadas',
+  },
+  // MCP: consentimiento OAuth y apps conectadas (docs/06-mcp.md).
+  mcp: {
+    consentTitle: 'Conectar una app',
+    consentLead: '{{client}} quiere jugar contigo como Game Master.',
+    consentWhat: 'Si lo permites, podrá:',
+    canRead: 'Ver tus campañas, aventuras, listas y diario.',
+    canPlay:
+      'Hacer jugadas en tu nombre: preguntas al oráculo, eventos, escenas y dados. Todas quedan firmadas en el registro y las verás en la Mesa.',
+    cannot:
+      'No podrá borrar campañas ni ver tu cuenta. Puedes desconectarla cuando quieras en Ajustes.',
+    returnTo: 'Después volverás a {{host}}.',
+    approve: 'Permitir',
+    deny: 'Cancelar',
+    invalid:
+      'Esta petición de conexión no es válida o ha caducado. Vuelve a conectar desde la app.',
+    redirecting: 'Volviendo a la app…',
+    appsTitle: 'Apps conectadas',
+    appsHint: 'Apps como Claude que hacen de Game Master por MCP con tu permiso.',
+    appsEmpty: 'Ninguna app conectada. Para conectar a Claude, añade {{url}} como conector.',
+    connectedOn: 'Conectada el {{date}} · último uso {{last}}',
+    revoke: 'Desconectar',
+    revoked: 'App desconectada',
   },
 } as const satisfies Messages;
 

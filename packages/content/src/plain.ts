@@ -12,6 +12,7 @@ import type { OracleEvent } from '@gme/contracts';
 import {
   CHAOS_MODIFIER,
   type EventFocus,
+  FOCUS_LIST,
   type FateAnswer,
   type FateQuestionResult,
   ODDS_MODIFIER,
@@ -670,32 +671,36 @@ class Plain {
     }[event.input.cause];
     out.push(cause);
 
-    const focus = label('focus', v.focus, this.locale);
+    // En llano: «algo cambia en la situación actual», no «Contexto actual».
+    const plainFocus = (f: EventFocus) => lowerFirst(focusGuide(f, this.locale).what);
+    const focus = plainFocus(v.focus);
     if (v.chosen) {
       out.push(
         es
-          ? `Elegiste tú hacia dónde va el evento: «${focus}».`
-          : `You chose where the event goes: "${focus}".`,
-      );
-    } else if (v.emptyListFallback && v.rolledFocus !== null && v.listKind !== null) {
-      const rolled = label('focus', v.rolledFocus, this.locale);
-      out.push(
-        es
-          ? `Primero, un dado de 100 decide a quién o a qué afecta: salió ${v.focusRoll ?? '?'} → «${rolled}». Pero tu lista de ${this.listName(v.listKind)} está vacía, así que pasa a «${focus}».`
-          : `First, a 100-sided die decides who or what it affects: it rolled ${v.focusRoll ?? '?'} → "${rolled}". But your ${this.listName(v.listKind)} list is empty, so it becomes "${focus}".`,
+          ? `Elegiste tú hacia dónde va el evento: ${focus}.`
+          : `You chose where the event goes: ${focus}.`,
       );
     } else if (v.emptyListFallback && v.rolledFocus !== null) {
-      const rolled = label('focus', v.rolledFocus, this.locale);
+      const rolled = plainFocus(v.rolledFocus);
+      const list = FOCUS_LIST[v.rolledFocus] ?? v.listKind;
+      const empty =
+        list === null
+          ? es
+            ? 'la lista que hacía falta está vacía'
+            : 'the list it needs is empty'
+          : es
+            ? `tu lista de ${this.listName(list)} está vacía`
+            : `your ${this.listName(list)} list is empty`;
       out.push(
         es
-          ? `Primero, un dado de 100 decide a quién o a qué afecta: salió ${v.focusRoll ?? '?'} → «${rolled}», pero la lista está vacía, así que pasa a «${focus}».`
-          : `First, a 100-sided die decides who or what it affects: it rolled ${v.focusRoll ?? '?'} → "${rolled}", but the list is empty, so it becomes "${focus}".`,
+          ? `Primero, un dado de 100 decide a quién o a qué afecta: salió ${v.focusRoll ?? '?'}, que significa «${rolled}». Pero ${empty}, así que en su lugar: ${focus}.`
+          : `First, a 100-sided die decides who or what it affects: it rolled ${v.focusRoll ?? '?'}, which means "${rolled}". But ${empty}, so instead: ${focus}.`,
       );
     } else if (v.focusRoll !== null) {
       out.push(
         es
-          ? `Primero, un dado de 100 decide a quién o a qué afecta: salió ${v.focusRoll} → «${focus}».`
-          : `First, a 100-sided die decides who or what it affects: it rolled ${v.focusRoll} → "${focus}".`,
+          ? `Primero, un dado de 100 decide a quién o a qué afecta: salió ${v.focusRoll}, que significa «${focus}».`
+          : `First, a 100-sided die decides who or what it affects: it rolled ${v.focusRoll}, which means "${focus}".`,
       );
     }
 
@@ -831,6 +836,10 @@ class Plain {
           : 'Keep playing: ask the GM when in doubt.';
     }
   }
+}
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 function capitalize(text: string): string {

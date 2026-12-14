@@ -106,8 +106,19 @@ function Header({
         >
           {t('table.journal')}
         </Link>
-        <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={onFinish}>
-          {state.phase === 'completed' ? t('table.reopen') : t('table.finish')}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="whitespace-nowrap"
+          onClick={onFinish}
+          aria-label={state.phase === 'completed' ? t('table.reopen') : t('table.finish')}
+        >
+          <span aria-hidden="true" className="max-sm:hidden">
+            {state.phase === 'completed' ? t('table.reopen') : t('table.finish')}
+          </span>
+          <span aria-hidden="true" className="sm:hidden">
+            {state.phase === 'completed' ? t('table.reopenShort') : t('table.finishShort')}
+          </span>
         </Button>
         <Button
           variant="ghost"
@@ -517,7 +528,7 @@ export function TablePage() {
                   >
                     <TextField
                       label={<span className="sr-only">{t('table.note.label')}</span>}
-                      hint={t('table.note.hint')}
+                      hint={<span className="max-sm:hidden">{t('table.note.hint')}</span>}
                       className="flex-1"
                       placeholder={t('table.note.placeholder')}
                       value={note}

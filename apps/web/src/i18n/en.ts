@@ -254,6 +254,8 @@ export const en: MessagesShape<typeof es> = {
     completed: 'This adventure is over. You can read its log and journal.',
     reopen: 'Reopen adventure',
     finish: 'Finish adventure',
+    finishShort: 'Finish',
+    reopenShort: 'Reopen',
     finishConfirm: 'Finish the adventure? You can reopen it.',
     howToPlay: 'How to play',
     chaosOverride: {
@@ -597,5 +599,26 @@ export const en: MessagesShape<typeof es> = {
     bookTerm: 'In the book: {{term}}',
     pages: 'Pages: {{pages}}',
     rules: 'Related rules',
+  },
+  mcp: {
+    consentTitle: 'Connect an app',
+    consentLead: '{{client}} wants to play with you as Game Master.',
+    consentWhat: 'If you allow it, it will be able to:',
+    canRead: 'See your campaigns, adventures, lists and journal.',
+    canPlay:
+      'Make moves on your behalf: oracle questions, events, scenes and dice. All of them are signed in the log and you will see them at the Table.',
+    cannot:
+      'It cannot delete campaigns or see your account. You can disconnect it anytime in Settings.',
+    returnTo: 'You will then go back to {{host}}.',
+    approve: 'Allow',
+    deny: 'Cancel',
+    invalid: 'This connection request is not valid or has expired. Connect again from the app.',
+    redirecting: 'Going back to the app…',
+    appsTitle: 'Connected apps',
+    appsHint: 'Apps like Claude that act as Game Master over MCP with your permission.',
+    appsEmpty: 'No connected apps. To connect Claude, add {{url}} as a connector.',
+    connectedOn: 'Connected on {{date}} · last used {{last}}',
+    revoke: 'Disconnect',
+    revoked: 'App disconnected',
   },
 };

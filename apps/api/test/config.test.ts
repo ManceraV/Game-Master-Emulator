@@ -83,4 +83,28 @@ describe('Configuración', () => {
     expect(() => loadConfig({ ACCESS_CODE: 'corto' }, '/')).toThrow(ConfigError);
     expect(() => loadConfig({ ORACLE_SIGNING_SEED: 'corta' }, '/')).toThrow(ConfigError);
   });
+
+  it('limpia espacios y comillas de DATABASE_URL y explica el error sin mostrar la contraseña', () => {
+    const base = {
+      NODE_ENV: 'production',
+      PUBLIC_URL: 'https://gme.example',
+      ORACLE_SIGNING_SEED: 's'.repeat(44),
+      ACCESS_CODE: 'un-codigo-largo-de-acceso',
+    };
+    const url = 'postgresql://gme:secreto@ep-x.neon.tech/gme?sslmode=require';
+    expect(loadConfig({ ...base, DATABASE_URL: `  '${url}'\n` }, '/').databaseUrl).toBe(url);
+
+    const message = (env: Record<string, string>) => {
+      try {
+        loadConfig({ ...base, ...env }, '/');
+        return '';
+      } catch (error) {
+        return (error as Error).message;
+      }
+    };
+    expect(message({})).toContain('falta DATABASE_URL');
+    const psql = message({ DATABASE_URL: `psql '${url}'` });
+    expect(psql).toContain('empieza por «psql');
+    expect(psql).not.toContain('secreto');
+  });
 });

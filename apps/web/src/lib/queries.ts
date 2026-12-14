@@ -27,7 +27,14 @@ export const keys = {
   events: (id: string) => ['events', id] as const,
   journal: (id: string) => ['journal', id] as const,
   meaningTables: ['meaningTables'] as const,
+  connectedApps: ['connectedApps'] as const,
 };
+
+/**
+ * Claude puede jugar por MCP mientras la Mesa está abierta: la aventura y el feed se refrescan
+ * cada pocos segundos, solo con la pestaña visible (TanStack pausa el intervalo en segundo plano).
+ */
+export const LIVE_REFETCH_MS = 4000;
 
 /** Usuario actual o `null` si no hay sesión (401). */
 export const sessionQuery = queryOptions({
@@ -76,6 +83,7 @@ export const adventureQuery = (adventureId: string) =>
   queryOptions({
     queryKey: keys.adventure(adventureId),
     queryFn: () => api('getAdventure', { params: { adventureId } }),
+    refetchInterval: LIVE_REFETCH_MS,
   });
 
 export const journalQuery = (adventureId: string) =>
@@ -108,6 +116,7 @@ export const eventsQuery = (adventureId: string) =>
       }),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => last.nextBefore ?? undefined,
+    refetchInterval: LIVE_REFETCH_MS,
   });
 
 /** Feed en orden cronológico a partir de las páginas cargadas. */

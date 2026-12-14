@@ -91,6 +91,21 @@ function oauth(id: string | undefined, secretValue: string | undefined): OAuthCl
 
 export class ConfigError extends Error {}
 
+/** Quita espacios y comillas que se cuelan al pegar la URL en un panel (`'postgres://…'`). */
+function cleanDatabaseUrl(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  const quoted = /^(['"])(.*)\1$/s.exec(trimmed);
+  const url = (quoted?.[2] ?? trimmed).trim();
+  return url === '' ? undefined : url;
+}
+
+/** Describe una DATABASE_URL incorrecta sin mostrar credenciales: solo lo que va antes de `://`. */
+function describeDatabaseUrl(url: string): string {
+  const scheme = url.includes('://') ? url.slice(0, url.indexOf('://')) : url.slice(0, 12);
+  return scheme.replace(/[^\w .:+-]/g, '?');
+}
+
 /** Cabecera DER de una clave privada Ed25519 PKCS#8 (RFC 8410) seguida de la semilla de 32 bytes. */
 const ED25519_PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex');
 
@@ -114,7 +129,7 @@ export function loadConfig(raw: RawEnv, cwd: string): Config {
     GOOGLE_CLIENT_SECRET: secret(raw, 'GOOGLE_CLIENT_SECRET'),
     DISCORD_CLIENT_SECRET: secret(raw, 'DISCORD_CLIENT_SECRET'),
     ORACLE_SIGNING_KEY: secret(raw, 'ORACLE_SIGNING_KEY'),
-    DATABASE_URL: secret(raw, 'DATABASE_URL'),
+    DATABASE_URL: cleanDatabaseUrl(secret(raw, 'DATABASE_URL')),
   });
   if (!parsed.success) {
     throw new ConfigError(`Configuración inválida:\n${z.prettifyError(parsed.error)}`);
@@ -153,7 +168,13 @@ export function loadConfig(raw: RawEnv, cwd: string): Config {
     const problems: string[] = [];
     if (e.DEV_LOGIN) problems.push('DEV_LOGIN no se permite en producción.');
     if (!config.secureCookies) problems.push('PUBLIC_URL debe ser https:// en producción.');
-    if (!config.databaseUrl.startsWith('postgres')) problems.push('Producción necesita Postgres.');
+    if (raw['DATABASE_URL'] === undefined && raw['DATABASE_URL_FILE'] === undefined) {
+      problems.push('Producción necesita Postgres: falta DATABASE_URL.');
+    } else if (!/^postgres(ql)?:\/\//.test(config.databaseUrl)) {
+      problems.push(
+        `Producción necesita Postgres: DATABASE_URL debe empezar por postgresql:// y empieza por «${describeDatabaseUrl(config.databaseUrl)}».`,
+      );
+    }
     if (!config.signingKeyPem) {
       problems.push('Falta ORACLE_SIGNING_KEY(_FILE) u ORACLE_SIGNING_SEED(_FILE).');
     }

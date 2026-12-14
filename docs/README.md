@@ -16,6 +16,7 @@ Un Game Master de bolsillo, agnóstico de sistema, basado en las mecánicas de *
 | 3 | [Experiencia de usuario](03-experiencia-de-usuario.md) | Onboarding, la pantalla de juego, cómo se explican las decisiones, dirección visual |
 | 4 | [Registro de decisiones](04-decisiones-abiertas.md) | Qué se decidió, por qué y con qué consecuencias |
 | 5 | [API REST](05-api.md) | Convenciones, errores, idempotencia, inicio de sesión y cómo verificar el registro del oráculo |
+| 6 | [MCP](06-mcp.md) | Cómo conectar Claude como Game Master, las tools, el flujo OAuth y su seguridad |
 
 ## Nota sobre propiedad intelectual
 

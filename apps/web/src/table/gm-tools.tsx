@@ -37,11 +37,11 @@ function ToolCard({
       aria-label={t(`table.actions.${tool}`)}
       aria-describedby={hintId}
       className={cx(
-        'flex min-w-0 flex-col items-start gap-0.5 rounded-lg border border-line bg-bg px-3 py-2 text-left transition-colors hover:border-accent hover:bg-raised focus-visible:border-accent',
+        'flex min-w-0 flex-col items-start gap-0.5 rounded-lg border border-line bg-bg px-2.5 py-1.5 text-left transition-colors hover:border-accent hover:bg-raised focus-visible:border-accent',
         className,
       )}
     >
-      <span className="flex items-center gap-1.5 text-sm font-semibold">
+      <span className="flex items-center gap-1.5 text-sm leading-tight font-semibold">
         <span aria-hidden="true" className={tool === 'event' ? 'text-event' : 'text-accent'}>
           {icon}
         </span>
@@ -66,22 +66,9 @@ export function GmTools({
 
   return (
     <div role="group" aria-label={t('table.actions.label')} className="flex flex-col gap-2">
-      {/* Ordenador: las cinco herramientas a la vista. */}
-      <p className="hidden text-xs text-muted sm:block">{t('table.actions.intro')}</p>
-      <div className="hidden grid-cols-5 gap-2 sm:grid">
-        {TOOLS.map(({ id, icon }) => (
-          <ToolCard
-            key={id}
-            tool={id}
-            icon={icon}
-            onClick={() => {
-              onOpen(id);
-            }}
-          />
-        ))}
-      </div>
-      {/* Móvil: un botón con la hoja de herramientas y el cierre de escena al lado. */}
-      <div className="flex items-center gap-2 sm:justify-end">
+      {/* Ordenador: las cinco herramientas a la vista; en el móvil, un botón abre la hoja. */}
+      <div className="flex items-center gap-2">
+        <p className="hidden text-xs text-muted sm:block">{t('table.actions.intro')}</p>
         <Button
           size="sm"
           className="sm:hidden"
@@ -98,12 +85,24 @@ export function GmTools({
         <Button
           size="sm"
           variant="primary"
-          className="ml-auto sm:ml-0"
+          className="ml-auto"
           title={t('table.actions.closeSceneHint')}
           onClick={onCloseScene}
         >
           {t('table.actions.closeScene')}
         </Button>
+      </div>
+      <div className="hidden grid-cols-5 gap-2 sm:grid">
+        {TOOLS.map(({ id, icon }) => (
+          <ToolCard
+            key={id}
+            tool={id}
+            icon={icon}
+            onClick={() => {
+              onOpen(id);
+            }}
+          />
+        ))}
       </div>
       <Dialog
         open={sheetOpen}

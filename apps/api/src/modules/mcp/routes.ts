@@ -147,7 +147,10 @@ export function registerMcpRoutes(
           );
         }
         // La SPA pide la sesión (si falta, manda al login con `next`) y muestra el consentimiento.
-        const query = new URLSearchParams(Object.entries(params.data));
+        const query = new URLSearchParams();
+        for (const [key, value] of Object.entries(params.data)) {
+          if (typeof value === 'string') query.set(key, value);
+        }
         return reply.redirect(`/oauth/consent?${query.toString()}`);
       },
     );

@@ -28,6 +28,62 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** Apps MCP (Claude) con permiso para jugar en nombre del usuario (docs/06-mcp.md). */
+function ConnectedApps() {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const apps = useQuery({
+    queryKey: keys.connectedApps,
+    queryFn: () => api('listConnectedApps'),
+  });
+  const revoke = useMutation({
+    mutationFn: (grantId: string) => api('revokeConnectedApp', { params: { grantId } }),
+    onSuccess: async () => {
+      toast.notify(t('mcp.revoked'));
+      await queryClient.invalidateQueries({ queryKey: keys.connectedApps });
+    },
+    onError: toast.fail,
+  });
+  const mcpUrl = `${window.location.origin}/mcp`;
+  return (
+    <Section title={t('mcp.appsTitle')}>
+      <p className="text-sm text-muted">{t('mcp.appsHint')}</p>
+      {!apps.data ? (
+        <Spinner label={t('app.loading')} />
+      ) : apps.data.apps.length === 0 ? (
+        <p className="text-sm break-words">{t('mcp.appsEmpty', { url: mcpUrl })}</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-line">
+          {apps.data.apps.map((app) => (
+            <li key={app.id} className="flex items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{app.clientName}</p>
+                <p className="text-xs text-muted">
+                  {t('mcp.connectedOn', {
+                    date: formatDate(app.createdAt, locale),
+                    last: formatDate(app.lastUsedAt, locale),
+                  })}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                disabled={revoke.isPending}
+                onClick={() => {
+                  revoke.mutate(app.id);
+                }}
+              >
+                {t('mcp.revoke')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
 export function SettingsPage() {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -180,6 +236,8 @@ export function SettingsPage() {
             {t('settings.logout')}
           </Button>
         </Section>
+
+        <ConnectedApps />
 
         <Section title={t('settings.danger')}>
           <p className="text-sm text-muted">{t('settings.deleteAccountHint')}</p>

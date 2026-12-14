@@ -177,7 +177,15 @@ export function SceneBanner({
       <span className="font-semibold">
         {t('table.scene', { number: scene.number })} · {label('sceneType', scene.type, locale)}
       </span>
-      <span className="text-muted">{t(`table.sceneStatus.${scene.type}`)}</span>
+      <span
+        className={cx(
+          'text-muted',
+          // En el móvil, solo el estado que pide hacer algo: el resto ocupa sitio sin aportar.
+          (scene.type === 'first' || scene.type === 'expected') && 'max-sm:hidden',
+        )}
+      >
+        {t(`table.sceneStatus.${scene.type}`)}
+      </span>
       {scene.type === 'altered' ? (
         <Button size="sm" className="ml-auto" disabled={pending} onClick={onAdjust}>
           {t('table.sceneStatus.adjustmentTable')}
