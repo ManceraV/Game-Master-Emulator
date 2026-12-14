@@ -192,7 +192,11 @@ export interface TolkienMatch {
 interface Term {
   id: string;
   folded: string;
+  /** Posiciones que en el nombre van en mayúscula (también tienen que ir así en el texto). */
+  capitals: number[];
 }
+
+const isUpper = (c: string): boolean => c !== c.toLowerCase();
 
 let terms: Term[] | null = null;
 
@@ -206,7 +210,9 @@ function linkTerms(): Term[] {
     for (const name of names) {
       const first = name.charAt(0);
       if (name.length < 3 || first === first.toLowerCase()) continue;
-      out.push({ id: data.id, folded: fold(name) });
+      const capitals: number[] = [];
+      for (let i = 0; i < name.length; i += 1) if (isUpper(name.charAt(i))) capitals.push(i);
+      out.push({ id: data.id, folded: fold(name), capitals });
     }
   }
   // Primero los más largos: "El Poney Pisador" gana a "Poney".
@@ -231,9 +237,10 @@ export function findTolkienTerms(text: string, options: { all?: boolean } = {}):
       if (at < 0) break;
       from = at + 1;
       const end = at + term.folded.length;
-      const first = text.charAt(at);
       if (isWordChar(text.charAt(at - 1)) || isWordChar(text.charAt(end))) continue;
-      if (first === first.toLowerCase()) continue;
+      // «El enemigo esquiva…» no es «El Enemigo»: cada mayúscula del nombre cuenta, no solo la
+      // primera, que al empezar una frase va en mayúscula de todos modos.
+      if (!term.capitals.every((i) => isUpper(text.charAt(at + i)))) continue;
       found.push({ id: term.id, start: at, end, text: text.slice(at, end) });
     }
   }

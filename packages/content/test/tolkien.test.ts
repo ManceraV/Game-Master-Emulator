@@ -110,6 +110,12 @@ describe('Glosario de la Tierra Media: términos en un texto', () => {
     expect(findTolkienTerms('Breeland y Brees')).toEqual([]);
   });
 
+  it('respeta cada mayúscula del nombre, no solo la del principio de la frase', () => {
+    expect(findTolkienTerms('El enemigo esquiva o detiene el golpe.')).toEqual([]);
+    expect(findTolkienTerms('Temen al Enemigo.').map((m) => m.id)).toEqual(['the-enemy']);
+    expect(findTolkienTerms('El Enemigo despierta.').map((m) => m.id)).toEqual(['the-enemy']);
+  });
+
   it('no enlaza términos del juego ni palabras comunes', () => {
     expect(findTolkienTerms('Gasta Esperanza y gana Sombra. Hombres armados.')).toEqual([]);
   });
