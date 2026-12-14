@@ -56,6 +56,15 @@ describe('Claude dirige The One Ring por MCP', () => {
         'tor_update_company',
         'tor_preview_hero',
         'tor_create_hero',
+        'tor_adversaries',
+        'tor_combat_start',
+        'tor_set_stance',
+        'tor_attack',
+        'tor_combat_task',
+        'tor_adversary_attack',
+        'tor_combat_round',
+        'tor_combat_status',
+        'tor_combat_end',
       ]),
     );
   });
@@ -116,6 +125,34 @@ describe('Claude dirige The One Ring por MCP', () => {
       state: { fatigue: 1 },
     });
     expect(tracked.text).toContain('"fatigue":1');
+
+    const foes = await call('tor_adversaries', {});
+    expect(foes.text).toContain('Orc Soldier');
+
+    const started = await call('tor_combat_start', {
+      adventureId,
+      foes: [{ adversary: 'orc-soldier' }, { adversary: 'wild-wolf', count: 2 }],
+    });
+    expect(started.isError, started.text).toBe(false);
+    expect(started.text).toContain('Combat begins');
+    const stance = await call('tor_set_stance', { adventureId, stances: { [heroId]: 'skirmish' } });
+    expect(stance.isError, stance.text).toBe(false);
+    const attack = await call('tor_attack', { adventureId, heroId });
+    expect(attack.isError, attack.text).toBe(false);
+    expect(attack.text).toMatch(/"interpretation":"Pía Tallarrisas (hits|misses)/);
+    const status = await call('tor_combat_status', { campaignId });
+    expect(status.text).toContain('Round 1. Order: Pía Tallarrisas.');
+    const turn = await call('tor_adversary_attack', { adventureId });
+    expect(turn.isError, turn.text).toBe(false);
+    expect(turn.text).toContain('Round 2 begins.');
+    const task = await call('tor_combat_task', { adventureId, heroId, task: 'gain-ground' });
+    expect(task.isError, task.text).toBe(false);
+    const round = await call('tor_combat_round', { adventureId });
+    expect(round.text).toContain('Round 3 begins.');
+    const end = await call('tor_combat_end', { adventureId, outcome: 'victory' });
+    expect(end.text).toContain('Combat over after 3 round(s): Victory.');
+    const none = await call('tor_combat_status', { campaignId });
+    expect(none.text).toContain('No combat in progress.');
 
     const events = await client.json<{ events: { kind: string; actorType: string }[] }>(
       client.get(api(`/adventures/${adventureId}/events`)),

@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   adversaryStats,
   combatTask,
+  computeTorSheet,
+  initialTorState,
+  TOR_CALLING_DATA,
+  TOR_CULTURE_DATA,
+  torCombatHero,
+  type TorHeroBuild,
   endCombat,
   EngineError,
   foeAttack,
@@ -1232,5 +1238,74 @@ describe('TOR combate: final', () => {
       foes: [{ id: 'f1', status: 'active' }],
     });
     expect(rules(must(end.results[0]))).toEqual(['TOR.COMBAT.END']);
+  });
+});
+
+// ── De la hoja al combate ───────────────────────────────────────────────────
+
+describe('TOR combate: héroe a partir de su hoja', () => {
+  const culture = TOR_CULTURE_DATA['hobbits-of-the-shire'];
+  const base: TorHeroBuild = {
+    name: 'Pía',
+    culture: 'hobbits-of-the-shire',
+    attributeRow: 1,
+    cultureFavoured: must(culture.favouredOptions[0]),
+    combatPrimary: must(culture.combatOptions[0]),
+    combatSecondary: 'swords',
+    features: culture.features.slice(0, 2),
+    calling: 'treasure-hunter',
+    callingFavoured: TOR_CALLING_DATA['treasure-hunter'].favouredOptions.slice(0, 2),
+    experienceSkills: {},
+    experienceProficiencies: {},
+    weapons: ['short-sword', 'bow'],
+    armour: 'leather-shirt',
+    helm: true,
+    shield: 'buckler',
+    virtue: 'dour-handed',
+    reward: 'close-fitting',
+    rewardTarget: 'armour',
+  };
+  const make = (o: Partial<TorHeroBuild>) => {
+    const build = { ...base, ...o };
+    const sheet = computeTorSheet(build);
+    const state = { ...initialTorState(sheet), extraVirtues: ['dour-handed'] };
+    return { sheet, hero: torCombatHero('h', build, sheet, state) };
+  };
+
+  it('copia la hoja y aplica Ajustada y Mano dura', () => {
+    const { sheet, hero } = make({});
+    expect(hero).toMatchObject({
+      name: 'Pía',
+      strengthTn: sheet.tn.strength,
+      parry: sheet.parry,
+      shieldParry: sheet.shieldParry,
+      protection: sheet.protection,
+      protectionBonus: 2,
+      dourHanded: 2,
+      weaponRewards: {},
+      shieldEnhanced: false,
+    });
+    expect(hero.vitals).toMatchObject({ maxEndurance: sheet.maxEndurance, load: sheet.load });
+    expect(hero.skills.riddle.dice).toBe(sheet.skills.riddle.rank);
+    expect(make({ rewardTarget: 'helm' }).hero.protectionBonus).toBe(2);
+    expect(make({ rewardTarget: 'helm', helm: false }).hero.protectionBonus).toBe(0);
+    expect(make({ armour: null }).hero.protectionBonus).toBe(0);
+  });
+
+  it('las Recompensas de arma solo cuentan sobre un arma', () => {
+    expect(make({ reward: 'keen', rewardTarget: 'short-sword' }).hero.weaponRewards).toEqual({
+      'short-sword': 'keen',
+    });
+    expect(make({ reward: 'fell', rewardTarget: 'bow' }).hero.weaponRewards).toEqual({
+      bow: 'fell',
+    });
+    expect(make({ reward: 'grievous', rewardTarget: 'bow' }).hero.weaponRewards).toEqual({
+      bow: 'grievous',
+    });
+    for (const rewardTarget of ['armour', 'helm', 'shield'] as const) {
+      expect(make({ reward: 'keen', rewardTarget }).hero.weaponRewards).toEqual({});
+    }
+    expect(make({ reward: 'reinforced', rewardTarget: 'shield' }).hero.shieldEnhanced).toBe(true);
+    expect(make({ reward: 'reinforced', rewardTarget: 'armour' }).hero.shieldEnhanced).toBe(false);
   });
 });

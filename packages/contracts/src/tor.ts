@@ -8,21 +8,33 @@ import {
   JOURNEY_EVENTS,
   LORE_COLUMNS,
   TELLING_CHANCES,
+  TOR_ADVERSARIES,
   TOR_ARMOURS,
   TOR_ATTRIBUTES,
   TOR_CALLINGS,
+  TOR_COMBAT_OUTCOMES,
+  TOR_COMBAT_TASKS,
   TOR_CULTURES,
   TOR_ENEMY_TYPES,
   TOR_FEATURES,
+  TOR_FELL_ABILITIES,
+  TOR_FOE_FAMILIES,
+  TOR_FOE_SPECIALS,
+  TOR_FOE_STATUSES,
   TOR_GENERAL_VIRTUES,
+  TOR_HERO_SPECIALS,
+  TOR_MAX_FOES,
   TOR_PATRONS,
   TOR_PROFICIENCIES,
   TOR_REGIONS,
   TOR_REWARDS,
+  TOR_ROUND_CHANGES,
   TOR_SHIELDS,
   TOR_SKILLS,
+  TOR_STANCES,
   TOR_STANDARDS,
   TOR_WEAPONS,
+  TOR_WOUNDS,
 } from '@gme/engine';
 import { z } from 'zod';
 import { Id, OptionalText, Text } from './schemas.ts';
@@ -183,6 +195,95 @@ export const TorHero = z.object({
 });
 export type TorHero = z.infer<typeof TorHero>;
 
+// ── Combate (docs/07-the-one-ring.md §Combate) ─────────────────────────────
+
+export const TorStance = z.enum(TOR_STANCES);
+export const TorCombatTask = z.enum(TOR_COMBAT_TASKS);
+export const TorAdversary = z.enum(TOR_ADVERSARIES);
+export const TorFellAbility = z.enum(TOR_FELL_ABILITIES);
+export const TorFoeStatus = z.enum(TOR_FOE_STATUSES);
+export const TorHeroSpecial = z.enum(TOR_HERO_SPECIALS);
+export const TorCombatOutcome = z.enum(TOR_COMBAT_OUTCOMES);
+export const TorFoePool = z.enum(['hate', 'resolve']);
+/** Id de un adversario dentro del combate (`f1`, `f2`…). */
+export const TorFoeId = z.string().regex(/^f\d{1,2}$/);
+export const TorAttackWeapon = z.union([TorWeapon, z.literal('unarmed')]);
+
+export const TorFoeAttack = z.object({
+  /** Id de ataque del libro o un nombre corto propio. */
+  id: Text(40),
+  rating: z.int().min(0).max(10),
+  damage: z.int().min(0).max(20),
+  injury: z.int().min(0).max(30),
+  specials: z.array(z.enum(TOR_FOE_SPECIALS)).max(3),
+  ranged: z.boolean(),
+});
+
+/** Estadísticas de un adversario (las del libro o unas propias). */
+export const TorFoeStats = z.object({
+  attributeLevel: z.int().min(1).max(20),
+  endurance: z.int().min(1).max(200),
+  might: z.int().min(1).max(5),
+  pool: TorFoePool,
+  poolMax: z.int().min(0).max(20),
+  parry: z.int().min(0).max(10),
+  armour: z.int().min(0).max(10),
+  attacks: z.array(TorFoeAttack).min(1).max(4),
+  abilities: z.array(TorFellAbility).max(12),
+  family: z.enum(TOR_FOE_FAMILIES).nullable(),
+  size: z.enum(['normal', 'large']),
+  fearPoints: z.int().min(0).max(10),
+  hatred: TorCulture.nullable(),
+});
+
+export const TorCombatFoe = z.object({
+  id: TorFoeId,
+  adversary: TorAdversary.nullable(),
+  name: z.string().max(60),
+  ordinal: z.int().min(0),
+  stats: TorFoeStats,
+  endurance: z.int().min(0),
+  pool: z.int().min(0),
+  wounds: z.int().min(0),
+  status: TorFoeStatus,
+  engagedWith: z.string().nullable(),
+  weary: z.boolean(),
+  intimidated: z.boolean(),
+  shieldThrust: z.boolean(),
+  usedStrikeFear: z.boolean(),
+});
+
+export const TorCombatHeroStatus = z.object({
+  heroId: z.string(),
+  stance: TorStance,
+  fendOff: z.int().min(0),
+  knockbackUsed: z.boolean(),
+  recoveringRound: z.int().nullable(),
+  protectDice: z.int().min(0),
+  shotDice: z.int().min(0),
+  shieldBroken: z.boolean(),
+  seizedBy: z.string().nullable(),
+  daunted: z.boolean(),
+  asleep: z.boolean(),
+  dying: z.boolean(),
+  left: z.boolean(),
+  moderateWound: z.boolean(),
+});
+
+/** Combate en curso: vive en el estado de la Compañía (`campaigns.system_state.combat`). */
+export const TorCombat = z.object({
+  round: z.int().min(1),
+  description: z.string().max(300),
+  darkness: z.boolean(),
+  sunlight: z.boolean(),
+  fire: z.boolean(),
+  foes: z.array(TorCombatFoe).max(TOR_MAX_FOES),
+  heroes: z.array(TorCombatHeroStatus).max(4),
+  rally: z.object({ round: z.int(), stances: z.array(TorStance) }).nullable(),
+  rallyUsedRound: z.int().nullable(),
+});
+export type TorCombat = z.infer<typeof TorCombat>;
+
 // ── Compañía ───────────────────────────────────────────────────────────────
 
 export const TorJourney = z.object({
@@ -209,6 +310,8 @@ export const TorCompanyState = z.object({
   /** Tirar en las tablas de Fortuna / Mala Fortuna con runa o Ojo (Strider Mode p. 8). */
   useFortuneTables: z.boolean().default(true),
   notes: OptionalText(4000).default(''),
+  /** Combate en curso; si lo guardado no encaja con el contrato, se pierde el combate y no la Compañía. */
+  combat: TorCombat.nullable().default(null).catch(null),
 });
 export type TorCompanyState = z.infer<typeof TorCompanyState>;
 
@@ -225,6 +328,8 @@ export const TorCompany = z.object({
   journey: TorJourney.nullable(),
   useFortuneTables: z.boolean(),
   notes: z.string(),
+  /** Combate en curso (`null` si no hay ninguno). */
+  combat: TorCombat.nullable(),
   fellowship: z.object({ current: z.int(), max: z.int() }),
   eye: z.object({ current: z.int(), starting: z.int(), threshold: z.int() }),
   /** Puntos de Experiencia previa para crear un héroe nuevo con la Compañía actual. */
@@ -334,6 +439,93 @@ export const TorEyeRequest = z.object({
 });
 export const TorRevelationRequest = z.object({ manualRolls: TorManualRolls.optional() });
 
+// ── Combate: peticiones ────────────────────────────────────────────────────
+
+export const TorFoeSpec = z
+  .object({
+    adversary: TorAdversary.optional(),
+    /** Estadísticas propias (obligatorias si no es un adversario del libro). */
+    stats: TorFoeStats.optional(),
+    name: OptionalText(60).optional(),
+    count: z.int().min(1).max(TOR_MAX_FOES).default(1),
+    /** «Odio» opcional de algunos adversarios (pueblo odiado). */
+    hatred: TorCulture.nullable().optional(),
+  })
+  .refine((f) => f.adversary !== undefined || f.stats !== undefined, {
+    error: 'Indica un adversario del libro o sus estadísticas.',
+  });
+
+export const TorCombatStartRequest = z.object({
+  foes: z.array(TorFoeSpec).min(1).max(10),
+  description: OptionalText(300).optional(),
+  darkness: z.boolean().default(false),
+  sunlight: z.boolean().default(false),
+  /** Los héroes llevan antorchas u otro fuego. */
+  fire: z.boolean().default(false),
+  /** Postura inicial por héroe (por defecto, Abierta). */
+  stances: z.record(Id, TorStance).default({}),
+});
+export const TorCombatStanceRequest = z.object({
+  stances: z.record(Id, TorStance),
+  /** Permite Retaguardia aunque falte cobertura (el terreno lo justifica). */
+  force: z.boolean().default(false),
+});
+export const TorCombatAttackRequest = z.object({
+  heroId: Id,
+  /** Por defecto, el adversario trabado con el héroe o el primero en pie. */
+  foeId: TorFoeId.optional(),
+  /** Por defecto, el arma con más dados que encaje con la postura. */
+  weapon: TorAttackWeapon.optional(),
+  twoHanded: z.boolean().optional(),
+  spendHope: z.boolean().default(false),
+  inspired: z.boolean().default(false),
+  modifierDice: z.int().min(-6).max(6).default(0),
+  favoured: z.boolean().default(false),
+  illFavoured: z.boolean().default(false),
+  /** Orden preferido para gastar iconos (si no, el que más daño hace). */
+  specials: z.array(TorHeroSpecial).max(6).optional(),
+  /** Huir (Defensiva o Escaramuza con tirada; Retaguardia sin ella). */
+  escape: z.boolean().default(false),
+  /** Andanada inicial a distancia, antes del cuerpo a cuerpo. */
+  volley: z.boolean().default(false),
+  manualRolls: TorManualRolls.optional(),
+});
+export const TorCombatFoesRequest = z.object({
+  /** Solo este adversario; sin él, actúan todos y empieza la ronda siguiente. */
+  foeId: TorFoeId.optional(),
+  /** Con `foeId`: un único ataque contra este héroe (o con este ataque). */
+  heroId: Id.optional(),
+  attack: Text(40).optional(),
+  volley: z.boolean().default(false),
+  modifierDice: z.int().min(-6).max(6).default(0),
+  /** Héroes que aceptan retroceder para perder la mitad de Aguante. */
+  knockback: z.array(Id).max(4).default([]),
+  /** Héroes que gastan Esperanza en su tirada de Protección. */
+  protectionHope: z.array(Id).max(4).default([]),
+  /** Pasar de ronda al terminar (por defecto, si actúan todos). */
+  advance: z.boolean().optional(),
+});
+export const TorCombatTaskRequest = z.object({
+  heroId: Id,
+  task: TorCombatTask,
+  skill: TorSkill.optional(),
+  /** «Proteger a un compañero»: a quién. */
+  targetHeroId: Id.optional(),
+  /** «Corto de entendederas»: qué troll. */
+  foeId: TorFoeId.optional(),
+  spendHope: z.boolean().default(false),
+  inspired: z.boolean().default(false),
+  modifierDice: z.int().min(-6).max(6).default(0),
+  favoured: z.boolean().default(false),
+  illFavoured: z.boolean().default(false),
+  manualRolls: TorManualRolls.optional(),
+});
+export const TorCombatRoundRequest = z.object({});
+export const TorCombatEndRequest = z.object({
+  /** Por defecto: victoria si no queda nadie en pie, huida o derrota si no quedan héroes. */
+  outcome: TorCombatOutcome.optional(),
+});
+
 const FeatRoll = z.object({ mode: FeatMode, rolled: z.array(FeatFace), kept: FeatFace });
 const EyeChange = z.object({
   from: z.int(),
@@ -420,6 +612,148 @@ export const TorRevelationValue = z.object({
   eyeAfter: z.int(),
 });
 
+// ── Combate: valores ───────────────────────────────────────────────────────
+
+const TorFoeRef = z.object({
+  id: TorFoeId,
+  adversary: TorAdversary.nullable(),
+  name: z.string(),
+  ordinal: z.int(),
+});
+const TorRollResult = z.object({
+  feat: FeatRoll.nullable(),
+  dice: z.int(),
+  successDice: z.array(z.int()),
+  counted: z.array(z.int()),
+  icons: z.int(),
+  total: z.int(),
+  tn: z.int(),
+  success: z.boolean(),
+  automatic: z.enum(['rune', 'eyeMiserable', 'magical']).nullable(),
+  degree: z.enum(['success', 'great', 'extraordinary']).nullable(),
+  hopeBonus: z.int(),
+});
+const TorFoeRoll = z.object({
+  feat: FeatRoll,
+  dice: z.int(),
+  successDice: z.array(z.int()),
+  counted: z.array(z.int()),
+  icons: z.int(),
+  total: z.int(),
+  tn: z.int(),
+  success: z.boolean(),
+  automatic: z.literal('eye').nullable(),
+});
+const FromTo = z.object({ from: z.int(), to: z.int() });
+
+export const TorCombatStartValue = z.object({
+  action: z.literal('combatStart'),
+  round: z.int(),
+  description: z.string(),
+  foes: z.array(TorFoeRef),
+});
+export const TorCombatStanceValue = z.object({
+  action: z.literal('combatStance'),
+  round: z.int(),
+  changes: z.array(z.object({ heroId: Id, heroName: z.string(), from: TorStance, to: TorStance })),
+});
+export const TorCombatAttackValue = z.object({
+  action: z.literal('combatAttack'),
+  heroId: Id,
+  heroName: z.string(),
+  foe: TorFoeRef.nullable(),
+  weapon: TorAttackWeapon.nullable(),
+  stance: TorStance,
+  escape: z.boolean(),
+  escaped: z.boolean(),
+  roll: TorRollResult.nullable(),
+  hopeSpent: z.int(),
+  snakeSpeed: z.boolean(),
+  specials: z.array(z.union([TorHeroSpecial, z.literal('free')])),
+  piercing: z.boolean(),
+  damage: z.int(),
+  toughness: z.boolean(),
+  protection: z.object({ roll: TorFoeRoll, extraDice: z.int() }).nullable(),
+  change: z
+    .object({ endurance: FromTo, pool: FromTo, wounds: z.int(), status: TorFoeStatus })
+    .nullable(),
+});
+export const TorCombatFoeAttackValue = z.object({
+  action: z.literal('combatFoeAttack'),
+  foe: TorFoeRef,
+  heroId: Id,
+  heroName: z.string(),
+  attack: z.string(),
+  ranged: z.boolean(),
+  roll: TorFoeRoll,
+  fell: z.array(TorFellAbility),
+  poolSpent: z.int(),
+  specials: z.array(z.union([z.enum(TOR_FOE_SPECIALS), z.literal('heavy-blow')])),
+  piercing: z.boolean(),
+  damage: z.int(),
+  knockback: z.boolean(),
+  endurance: FromTo,
+  protection: TorRollResult.nullable(),
+  wound: z.enum(TOR_WOUNDS).nullable(),
+  injuryDays: z.int().nullable(),
+  poisoned: z.boolean(),
+  seized: z.boolean(),
+  shieldBroken: z.boolean(),
+});
+export const TorCombatFellValue = z.object({
+  action: z.literal('combatFell'),
+  foe: TorFoeRef,
+  ability: TorFellAbility,
+  pool: FromTo,
+  heroes: z.array(
+    z.object({
+      heroId: Id,
+      heroName: z.string(),
+      roll: TorRollResult,
+      shadowGained: z.int(),
+      daunted: z.boolean(),
+      asleep: z.boolean(),
+    }),
+  ),
+  restored: z.array(TorFoeRef),
+});
+export const TorCombatRoundValue = z.object({
+  action: z.literal('combatRound'),
+  round: z.int(),
+  changes: z.array(z.object({ foe: TorFoeRef, change: z.enum(TOR_ROUND_CHANGES), pool: z.int() })),
+  morale: z.array(
+    z.object({
+      pool: TorFoePool,
+      chance: TellingChance,
+      face: FeatFace,
+      answer: z.enum(['yes', 'no']),
+      result: z.enum(['fled', 'surrendered', 'hold']),
+      foes: z.array(TorFoeRef),
+    }),
+  ),
+});
+export const TorCombatTaskValue = z.object({
+  action: z.literal('combatTask'),
+  heroId: Id,
+  heroName: z.string(),
+  task: TorCombatTask,
+  skill: TorSkill,
+  roll: TorRollResult,
+  hopeSpent: z.int(),
+  foes: z.array(TorFoeRef),
+  targetHeroId: Id.nullable(),
+  stances: z.array(TorStance),
+  dice: z.int(),
+});
+export const TorCombatEndValue = z.object({
+  action: z.literal('combatEnd'),
+  outcome: TorCombatOutcome,
+  rounds: z.int(),
+  foes: z.array(TorFoeRef.extend({ status: TorFoeStatus })),
+  healed: z.array(Id),
+  dying: z.array(Id),
+});
+
 export const SystemRollInput = z.discriminatedUnion('action', [
   TorRollRequest.extend({ action: z.literal('roll') }),
   TorTellingRequest.extend({ action: z.literal('telling') }),
@@ -432,6 +766,14 @@ export const SystemRollInput = z.discriminatedUnion('action', [
   TorJourneyEventRequest.extend({ action: z.literal('journeyEvent') }),
   TorEyeRequest.extend({ action: z.literal('eye') }),
   TorRevelationRequest.extend({ action: z.literal('revelation') }),
+  TorCombatStartRequest.extend({ action: z.literal('combatStart') }),
+  TorCombatStanceRequest.extend({ action: z.literal('combatStance') }),
+  TorCombatAttackRequest.extend({ action: z.literal('combatAttack') }),
+  TorCombatFoesRequest.extend({ action: z.literal('combatFoeAttack') }),
+  TorCombatFoesRequest.extend({ action: z.literal('combatFell') }),
+  TorCombatFoesRequest.extend({ action: z.literal('combatRound') }),
+  TorCombatTaskRequest.extend({ action: z.literal('combatTask') }),
+  TorCombatEndRequest.extend({ action: z.literal('combatEnd') }),
 ]);
 export const SystemRollValue = z.discriminatedUnion('action', [
   TorRollValue,
@@ -441,6 +783,14 @@ export const SystemRollValue = z.discriminatedUnion('action', [
   TorJourneyEventValue,
   TorEyeValue,
   TorRevelationValue,
+  TorCombatStartValue,
+  TorCombatStanceValue,
+  TorCombatAttackValue,
+  TorCombatFoeAttackValue,
+  TorCombatFellValue,
+  TorCombatRoundValue,
+  TorCombatTaskValue,
+  TorCombatEndValue,
 ]);
 export type SystemRollInput = z.infer<typeof SystemRollInput>;
 export type SystemRollValue = z.infer<typeof SystemRollValue>;

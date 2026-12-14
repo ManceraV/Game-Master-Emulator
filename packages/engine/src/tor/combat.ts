@@ -20,6 +20,7 @@ import {
   type TorFoeStats,
 } from './adversaries.ts';
 import {
+  TOR_SKILLS,
   TOR_WEAPON_DATA,
   type TorCulture,
   type TorProficiency,
@@ -36,6 +37,7 @@ import {
   rollTor,
   type TorRollResult,
 } from './dice.ts';
+import { skillRoll, type TorHeroBuild, type TorHeroState, type TorSheet } from './hero.ts';
 import { type TellingChance, tellingTable } from './strider.ts';
 
 // ── Posturas y tareas de combate (pp. 95-96, 102-103; Strider Mode p. 15) ──
@@ -1300,7 +1302,8 @@ export interface TorFellValue {
   restored: TorFoeRef[];
 }
 
-export type TorRoundChange = 'fire' | 'sunlight' | 'weary' | 'fled';
+export const TOR_ROUND_CHANGES = ['fire', 'sunlight', 'weary', 'fled'] as const;
+export type TorRoundChange = (typeof TOR_ROUND_CHANGES)[number];
 
 export interface TorRoundValue {
   round: number;
@@ -1718,4 +1721,66 @@ export function heroOrder(combat: TorCombatState): string[] {
     .filter((s) => !s.left)
     .sort((a, b) => TOR_STANCE_DATA[a.stance].order - TOR_STANCE_DATA[b.stance].order)
     .map((s) => s.heroId);
+}
+
+/**
+ * Lo que el combate necesita de un héroe, sacado de su construcción, su hoja y su estado: Recompensas
+ * de arma («Cruel», «Grave», «Afilada»), «Ajustada», escudo «Reforzado» y la virtud «Mano dura».
+ */
+export function torCombatHero(
+  id: string,
+  build: TorHeroBuild,
+  sheet: TorSheet,
+  state: TorHeroState,
+): TorCombatHero {
+  const { reward, rewardTarget: target } = build;
+  const weaponRewards: TorCombatHero['weaponRewards'] = {};
+  const onWeapon = target !== 'armour' && target !== 'helm' && target !== 'shield';
+  if (onWeapon && (reward === 'fell' || reward === 'grievous' || reward === 'keen')) {
+    weaponRewards[target] = reward;
+  }
+  const closeFitting =
+    build.reward === 'close-fitting' &&
+    ((target === 'armour' && build.armour !== null) || (target === 'helm' && build.helm));
+  const skills = Object.fromEntries(
+    TOR_SKILLS.map((skill) => {
+      const line = skillRoll(sheet, skill);
+      return [skill, { dice: line.dice, tn: line.tn, favoured: line.favoured }];
+    }),
+  ) as TorCombatHero['skills'];
+  return {
+    id,
+    name: build.name,
+    culture: build.culture,
+    strength: sheet.attributes.strength,
+    strengthTn: sheet.tn.strength,
+    heartTn: sheet.tn.heart,
+    witsTn: sheet.tn.wits,
+    parry: sheet.parry,
+    shieldParry: sheet.shieldParry,
+    shieldEnhanced: build.reward === 'reinforced' && target === 'shield',
+    protection: sheet.protection,
+    protectionBonus: closeFitting ? 2 : 0,
+    proficiencies: { ...sheet.proficiencies },
+    weapons: [...build.weapons],
+    weaponRewards,
+    dourHanded: [build.virtue, ...state.extraVirtues].filter((v) => v === 'dour-handed').length,
+    valour: state.valour,
+    valourFavoured: sheet.favouredRolls.includes('valour'),
+    wisdom: state.wisdom,
+    wisdomFavoured: sheet.favouredRolls.includes('wisdom'),
+    skills,
+    vitals: {
+      endurance: state.endurance,
+      maxEndurance: sheet.maxEndurance,
+      load: sheet.load,
+      fatigue: state.fatigue,
+      hope: state.hope,
+      maxHope: sheet.maxHope,
+      shadow: state.shadow,
+      shadowScars: state.shadowScars,
+      wounded: state.wounded,
+      injuryDays: state.injuryDays,
+    },
+  };
 }

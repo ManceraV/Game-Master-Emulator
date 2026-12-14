@@ -39,6 +39,7 @@ export {
   loreWords,
   revelationText,
 } from './tor/tables.ts';
+export { foeName } from './tor/combat-explain.ts';
 export { TOR_PROBLEM_CODES, torProblemText } from './tor/problems.ts';
 
 // ── Glosario de la Tierra Media (docs/07 §Glosario) ────────────────────────

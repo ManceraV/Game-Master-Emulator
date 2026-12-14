@@ -3,10 +3,12 @@
  * de uso que REST (modules/tor/service.ts): misma autorización y mismo registro firmado.
  */
 import {
+  foeName,
   fortuneText,
   journeyDetailText,
   loreWord,
   revelationText,
+  torDescription,
   torName,
   torProblemText,
 } from '@gme/content';
@@ -14,6 +16,12 @@ import {
   CreateTorHeroRequest,
   Odds,
   type OracleEvent,
+  TorCombatAttackRequest,
+  TorCombatEndRequest,
+  TorCombatFoesRequest,
+  TorCombatStanceRequest,
+  TorCombatStartRequest,
+  TorCombatTaskRequest,
   TorCompany,
   TorEyeRequest,
   TorFortuneRequest,
@@ -27,7 +35,13 @@ import {
   TorTellingRequest,
   UpdateTorCompanyRequest,
 } from '@gme/contracts';
-import { TELLING_FOR_ODDS } from '@gme/engine';
+import {
+  adversaryStats,
+  heroOrder,
+  TELLING_FOR_ODDS,
+  TOR_ADVERSARIES,
+  TOR_ADVERSARY_DATA,
+} from '@gme/engine';
 import { z } from 'zod';
 import { AppError } from '../../../http/errors.ts';
 import * as tor from '../../tor/service.ts';
@@ -101,6 +115,75 @@ function companySummary(company: Company) {
     journey: company.journey,
     useFortuneTables: company.useFortuneTables,
     heroes: company.heroes.map(heroSummary),
+    combat: combatSummary(company),
+  };
+}
+
+type FoeStats = NonNullable<Company['combat']>['foes'][number]['stats'];
+
+function attackSummary(a: FoeStats['attacks'][number]) {
+  const specials = a.specials.map((x) => torName('combatSpecials', x, 'en'));
+  return `${torName('foeAttacks', a.id, 'en')} ${String(a.rating)} (damage ${String(a.damage)}, injury ${String(a.injury)}${a.ranged ? ', ranged' : ''}${specials.length > 0 ? `, ${specials.join(', ')}` : ''})`;
+}
+
+function statsSummary(stats: FoeStats) {
+  return {
+    attributeLevel: stats.attributeLevel,
+    might: stats.might,
+    parry: stats.parry,
+    armour: stats.armour,
+    attacks: stats.attacks.map(attackSummary),
+    abilities: stats.abilities.map((x) => torName('fellAbilities', x, 'en')),
+  };
+}
+
+/** El combate en curso, para que el modelo sepa a quién le toca y cómo está cada cual. */
+function combatSummary(company: Company) {
+  const c = company.combat;
+  if (!c) return null;
+  const heroName = (id: string) => company.heroes.find((h) => h.id === id)?.name ?? id;
+  const foeLabel = (id: string) => {
+    const foe = c.foes.find((f) => f.id === id);
+    return foe ? foeName(foe, 'en') : id;
+  };
+  return {
+    round: c.round,
+    description: c.description,
+    conditions: [c.darkness && 'darkness', c.sunlight && 'sunlight', c.fire && 'fire'].filter(
+      (x) => x !== false,
+    ),
+    heroOrder: heroOrder(c).map(heroName),
+    heroes: c.heroes.map((s) => ({
+      heroId: s.heroId,
+      name: heroName(s.heroId),
+      stance: s.stance,
+      notes: [
+        s.left && 'left the fight',
+        s.dying && 'dying',
+        s.asleep && 'asleep',
+        s.daunted && 'daunted (no Hope this fight)',
+        s.seizedBy !== null && `seized by ${foeLabel(s.seizedBy)}`,
+        s.shieldBroken && 'shield broken',
+        s.fendOff > 0 && `fending off (${String(s.fendOff)})`,
+        s.protectDice > 0 && `protected (+${String(s.protectDice)}d)`,
+        s.shotDice > 0 && `prepared shot (+${String(s.shotDice)}d)`,
+      ].filter((x) => x !== false),
+    })),
+    foes: c.foes.map((f) =>
+      f.status === 'active'
+        ? {
+            id: f.id,
+            name: foeName(f, 'en'),
+            status: f.status,
+            endurance: `${String(f.endurance)}/${String(f.stats.endurance)}`,
+            [f.stats.pool]: `${String(f.pool)}/${String(f.stats.poolMax)}`,
+            engagedWith: f.engagedWith === null ? null : heroName(f.engagedWith),
+            weary: f.weary,
+            wounds: f.wounds,
+            ...statsSummary(f.stats),
+          }
+        : { id: f.id, name: foeName(f, 'en'), status: f.status },
+    ),
   };
 }
 
@@ -148,6 +231,46 @@ function torHint(event: SystemRoll): string {
         : `Eye Awareness is ${v.eye.to}; the Hunt starts at ${v.eye.threshold}.`;
     case 'revelation':
       return `Revelation Episode: ${revelationText(v.entry, 'en')} Introduce this threat soon. Eye Awareness resets to ${v.eyeAfter}.`;
+    case 'combatStart':
+      return `Combat begins (round ${String(v.round)}) against ${v.foes.map((f) => foeName(f, 'en')).join(', ')}. Ask each player for a stance (tor_set_stance), then let heroes act in stance order (tor_attack or tor_combat_task), then call tor_adversary_attack.`;
+    case 'combatStance':
+      return 'Stances set. Heroes act in order: Forward, Open, Defensive, Rearward (Skirmish with Open). Each hero gets one action: tor_attack or tor_combat_task.';
+    case 'combatAttack': {
+      if (v.escape) {
+        return v.escaped
+          ? `${v.heroName} leaves the fight; nobody can attack them now.`
+          : `${v.heroName} fails to break away and stays in the fight.`;
+      }
+      const foe = v.foe ? foeName(v.foe, 'en') : 'the foe';
+      if (!v.roll?.success) return `${v.heroName} misses ${foe}. Narrate the parry or dodge.`;
+      const left = v.change
+        ? v.change.status === 'active'
+          ? ` ${foe} has ${String(v.change.endurance.to)} Endurance left.`
+          : ` ${foe} is ${v.change.status} — describe it.`
+        : '';
+      return `${v.heroName} hits ${foe} for ${String(v.damage)} damage${v.piercing ? ' with a Piercing Blow' : ''}.${left}`;
+    }
+    case 'combatFoeAttack': {
+      const foe = foeName(v.foe, 'en');
+      if (!v.roll.success) return `${foe} misses ${v.heroName}. Narrate the near miss.`;
+      const wound = v.wound ? ` Wound: ${torName('wounds', v.wound, 'en')}.` : '';
+      const out = v.endurance.to === 0 ? ` ${v.heroName} is knocked out.` : '';
+      return `${foe} hits ${v.heroName}: Endurance ${String(v.endurance.from)} → ${String(v.endurance.to)}.${wound}${out} Narrate the blow; hero trackers are already updated.`;
+    }
+    case 'combatFell':
+      return `${foeName(v.foe, 'en')} uses ${torName('fellAbilities', v.ability, 'en')}: ${torDescription('fellAbilities', v.ability, 'en')}`;
+    case 'combatRound': {
+      const gone = v.morale.filter((m) => m.result !== 'hold');
+      const morale =
+        gone.length > 0
+          ? ` Morale broke: ${gone.map((m) => `${m.foes.map((f) => foeName(f, 'en')).join(', ')} ${m.result}`).join('; ')}.`
+          : '';
+      return `Round ${String(v.round)} begins.${morale} Players may change stance (tor_set_stance); then heroes act again.`;
+    }
+    case 'combatTask':
+      return `${v.heroName} ${v.roll.success ? 'succeeds at' : 'fails'} ${torName('combatTasks', v.task, 'en')}. ${torDescription('combatTasks', v.task, 'en')}`;
+    case 'combatEnd':
+      return `Combat over after ${String(v.rounds)} round(s): ${torName('combatOutcomes', v.outcome, 'en')}.${v.dying.length > 0 ? ' Some heroes are dying: make it the next scene.' : ''} Narrate the aftermath.`;
   }
 }
 
@@ -218,6 +341,12 @@ You are the Loremaster's voice for a Company of 1-4 heroes sharing one screen. T
 ## The Eye of Mordor
 - The app tracks Eye Awareness and rolls a Revelation Episode when the Hunt threshold is reached. Use tor_eye to add Eye Awareness for Shadow gained outside combat or magic (reason required), or to reset it.
 
+## Combat
+- tor_adversaries lists the book adversaries (stats, attacks, fell abilities). Start with tor_combat_start (foes: adversary + count, or your own stats). The app tracks rounds, stances, Endurance, Hate/Resolve, wounds and who is engaged with whom; tor_combat_status shows it all.
+- Each round: players pick stances (tor_set_stance; Skirmish only in Strider Mode, Rearward needs cover). Heroes act in stance order: tor_attack (best weapon by default, spendHope only if the player says so, escape: true to flee) or tor_combat_task (Intimidate Foe, Rally Comrades, Protect Companion, Prepare Shot, Gain Ground...).
+- Then tor_adversary_attack: every foe acts (fell abilities, then as many attacks as its Might) and the next round starts. Give foeId to move a single foe.
+- Hero Endurance, Hope, Shadow and wounds update automatically. End with tor_combat_end when the foes are gone, the heroes flee or you decide (victory, escape, defeat, parley).
+
 ## Trackers
 - tor_update_hero changes Endurance, Hope, Shadow, Fatigue, Wounded, etc. after damage, rest or consequences. tor_update_company changes Fellowship points, phase (adventuring/fellowship), region, patron, safe haven and journey.
 `;
@@ -231,7 +360,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'How to run The One Ring (Strider Mode)',
       description:
-        'Read once before running a The One Ring campaign (ruleset "tor-strider"): which tor_* tool to use for skill rolls, yes/no questions, inspiration, journeys and the Eye of Mordor.',
+        'Read once before running a The One Ring campaign (ruleset "tor-strider"): which tor_* tool to use for skill rolls, yes/no questions, inspiration, journeys, combat and the Eye of Mordor.',
       annotations: READ_ONLY,
     },
     () => Promise.resolve({ content: [{ type: 'text', text: TOR_GUIDE }] }),
@@ -398,6 +527,184 @@ export const torTools: McpToolModule = (server, ctx) => {
           await tor.torRevelation(deps, actor, args.adventureId, TorRevelationRequest.parse({})),
         ),
       ),
+  );
+
+  server.registerTool(
+    'tor_adversaries',
+    {
+      title: 'List the adversaries (The One Ring)',
+      description:
+        'The adversaries from the core book with their stats, attacks and fell abilities, to pick foes for tor_combat_start.',
+      annotations: READ_ONLY,
+    },
+    () =>
+      run(() =>
+        Promise.resolve(
+          ok(
+            `${String(TOR_ADVERSARIES.length)} adversaries.`,
+            TOR_ADVERSARIES.map((id) => {
+              const stats = adversaryStats(id);
+              return {
+                id,
+                name: torName('adversaries', id, 'en'),
+                endurance: stats.endurance,
+                [stats.pool]: stats.poolMax,
+                ...statsSummary(stats),
+                features: TOR_ADVERSARY_DATA[id].features,
+              };
+            }),
+          ),
+        ),
+      ),
+  );
+
+  server.registerTool(
+    'tor_combat_start',
+    {
+      title: 'Start a combat',
+      description:
+        'Start a fight against one or more groups of foes: { adversary, count } from tor_adversaries, or your own stats. Optional description, darkness/sunlight/fire, and initial stances per hero id (default Open). Only one combat at a time.',
+      inputSchema: TorCombatStartRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torCombatStart(deps, actor, id, TorCombatStartRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_set_stance',
+    {
+      title: 'Set combat stances',
+      description:
+        'Change the stance of one or more heroes ({ heroId: stance }): forward (+1d, close attacks against you +1d), open, defensive (−1d per engaged foe, close attacks against you −1d), rearward (ranged only; needs two companions in close combat per rearward hero and at most twice as many foes as heroes; force: true if the terrain allows it), skirmish (Strider Mode only).',
+      inputSchema: TorCombatStanceRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torCombatStance(deps, actor, id, TorCombatStanceRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_attack',
+    {
+      title: 'Hero attacks',
+      description:
+        'A hero attacks a foe (default: the one engaged with them). The app picks the best weapon for the stance unless you name one, spends icons on special damage (heavy-blow, fend-off, pierce, shield-thrust) and resolves Piercing Blows and foe Protection. escape: true to flee (Defensive/Skirmish roll; Rearward leaves freely). volley: true for the opening ranged volley. spendHope only when the player says so.',
+      inputSchema: TorCombatAttackRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torCombatAttack(deps, actor, id, TorCombatAttackRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_combat_task',
+    {
+      title: 'Combat task',
+      description:
+        'Instead of attacking, a hero attempts their stance task: intimidate-foe (Forward, AWE), rally-comrades (Open, ENHEARTEN), protect-companion (Defensive, BATTLE; targetHeroId), prepare-shot (Rearward, SCAN), gain-ground (Skirmish, ATHLETICS or SCAN), dull-witted (Forward, RIDDLE against a troll; foeId). The skill is chosen automatically unless you pass one.',
+      inputSchema: TorCombatTaskRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torCombatTask(deps, actor, id, TorCombatTaskRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_adversary_attack',
+    {
+      title: 'Adversaries act',
+      description:
+        'The foes take their turn after the heroes: fell abilities first, then as many attacks as their Might against the heroes they are engaged with; then the next round starts. foeId moves a single foe (add heroId, attack, volley or modifierDice for one single attack). knockback / protectionHope list the heroes who choose to be knocked back (half Endurance loss) or spend Hope on Protection.',
+      inputSchema: TorCombatFoesRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torCombatFoes(deps, actor, id, TorCombatFoesRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_combat_round',
+    {
+      title: 'Next combat round',
+      description:
+        'Start the next round without letting the foes act (tor_adversary_attack already does it). Applies fire, sunlight, weariness and morale.',
+      inputSchema: { adventureId },
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => playResult(ctx, await tor.torCombatRound(deps, actor, args.adventureId))),
+  );
+
+  server.registerTool(
+    'tor_combat_status',
+    {
+      title: 'Combat status',
+      description:
+        'Round, hero order and stances, and every foe with Endurance, Hate/Resolve, attacks and who it is engaged with.',
+      inputSchema: { campaignId },
+      annotations: READ_ONLY,
+    },
+    (args) =>
+      run(async () => {
+        const company = TorCompany.parse(await tor.getTorCompany(db, actor, args.campaignId));
+        const combat = combatSummary(company);
+        return ok(
+          combat
+            ? `Round ${String(combat.round)}. Order: ${combat.heroOrder.join(', ')}.`
+            : 'No combat in progress.',
+          { combat, heroes: company.heroes.map(heroSummary) },
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_combat_end',
+    {
+      title: 'End the combat',
+      description:
+        'Close the fight. outcome: victory, escape, defeat, parley or other (default: victory if no foe stands, escape/defeat if no hero does). Moderate wounds heal.',
+      inputSchema: TorCombatEndRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torCombatEnd(deps, actor, id, TorCombatEndRequest.parse(body)),
+        );
+      }),
   );
 
   server.registerTool(

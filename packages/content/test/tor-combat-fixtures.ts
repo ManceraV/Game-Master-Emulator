@@ -6,6 +6,7 @@ import {
   combatTask,
   endCombat,
   foeAttack,
+  foesAct,
   heroAttack,
   nextRound,
   type Outcome,
@@ -170,5 +171,114 @@ export function combatOutcomes(): Outcome<unknown>[] {
   push(nextRound(rng(4, 1), round, four));
 
   push(endCombat(orc(), [a], 'victory'));
+  return out;
+}
+
+/** Valor del contrato (`systemRoll`) a partir del de una operación de combate del motor. */
+export function combatValue(
+  value: Record<string, unknown> & { type?: string },
+  action?: string,
+): Record<string, unknown> {
+  const { type, ...rest } = value;
+  const byType: Record<string, string> = {
+    attack: 'combatFoeAttack',
+    fell: 'combatFell',
+    round: 'combatRound',
+  };
+  return { action: action ?? byType[type ?? ''] ?? 'combatRound', ...rest };
+}
+
+/** Jugadas de combate con héroes de id UUID, para las muestras de eventos. */
+export function combatSamples(heroIds: readonly [string, string]): {
+  action: string;
+  input: Record<string, unknown>;
+  outcome: Outcome<unknown>;
+}[] {
+  const [h1, h2] = heroIds;
+  const a = combatHero(h1, { name: 'Pía' });
+  const b = combatHero(h2, { name: 'Bard', shieldParry: 2 });
+  const out: { action: string; input: Record<string, unknown>; outcome: Outcome<unknown> }[] = [];
+  const add = (
+    action: string,
+    input: Record<string, unknown>,
+    outcome: Outcome<unknown>,
+    value: Record<string, unknown>,
+  ) => out.push({ action, input: { action, ...input }, outcome: { ...outcome, value } });
+
+  const start = startCombat([a, b], {
+    foes: [{ adversary: 'orc-soldier', count: 2 }, { adversary: 'barrow-wight' }],
+    description: 'Emboscada en el vado',
+    stances: { [h1]: 'forward', [h2]: 'open' },
+  });
+  const s0 = first(start);
+  add('combatStart', { foes: [{ adversary: 'orc-soldier', count: 2 }] }, s0, {
+    action: 'combatStart',
+    description: 'Emboscada en el vado',
+    ...(s0.value as object),
+  });
+  add(
+    'combatStance',
+    { stances: { [h2]: 'defensive' }, force: false },
+    { value: null, rolls: [], trace: [] },
+    {
+      action: 'combatStance',
+      round: 1,
+      changes: [{ heroId: h2, heroName: 'Bard', from: 'open', to: 'defensive' }],
+    },
+  );
+  const orc = () =>
+    begin([a, b], [{ adversary: 'orc-soldier' }], { [h1]: 'forward', [h2]: 'open' });
+  for (const rolls of [
+    [10, 6, 5, 2, 2, 1, 1, 1],
+    [1, 1, 1, 1],
+  ]) {
+    const r = first(heroAttack(scriptedRng(rolls), orc(), [a, b], { heroId: h1 }));
+    add('combatAttack', { heroId: h1 }, r, combatValue(r.value as never, 'combatAttack'));
+  }
+  const esc = begin([a, b], [{ adversary: 'orc-soldier' }], { [h1]: 'forward', [h2]: 'rearward' });
+  const e = first(heroAttack(scriptedRng([]), esc, [a, b], { heroId: h2, escape: true }));
+  add(
+    'combatAttack',
+    { heroId: h2, escape: true },
+    e,
+    combatValue(e.value as never, 'combatAttack'),
+  );
+  const f = first(
+    foeAttack(scriptedRng([11, 6, 1, 1, 1, 1, 2, 1, 1, 1, 7]), orc(), [a, b], { foeId: 'f1' }),
+  );
+  add('combatFoeAttack', { foeId: 'f1' }, f, combatValue(f.value as never, 'combatFoeAttack'));
+  const miss = first(foeAttack(scriptedRng([1, 1, 1, 1, 1, 1]), orc(), [a, b], { foeId: 'f1' }));
+  add(
+    'combatFoeAttack',
+    { foeId: 'f1' },
+    miss,
+    combatValue(miss.value as never, 'combatFoeAttack'),
+  );
+
+  const wight = begin([a, b], [{ adversary: 'barrow-wight' }], { [h1]: 'forward', [h2]: 'open' });
+  const turn = foesAct(
+    scriptedRng([10, 2, 6, 1, 1, 1, 1, 10, 6, 6, 1, 1, 1, 1, 1, 1]),
+    wight,
+    [{ ...a, valourFavoured: true }, b],
+    { advance: false },
+  );
+  for (const r of turn.results) {
+    const v = combatValue(r.value as never);
+    add(String(v['action']), { advance: false }, r, v);
+  }
+  const round = first(nextRound(scriptedRng([1]), orc(), [a, b]));
+  add('combatRound', {}, round, combatValue(round.value as never));
+
+  const task = first(
+    combatTask(scriptedRng([10, 4, 1]), orc(), [a, b], { heroId: h1, task: 'intimidate-foe' }),
+  );
+  add(
+    'combatTask',
+    { heroId: h1, task: 'intimidate-foe' },
+    task,
+    combatValue(task.value as never, 'combatTask'),
+  );
+  const end = first(endCombat(orc(), [a, b], 'victory'));
+  add('combatEnd', { outcome: 'victory' }, end, combatValue(end.value as never, 'combatEnd'));
   return out;
 }

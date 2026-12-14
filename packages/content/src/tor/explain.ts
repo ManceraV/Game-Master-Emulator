@@ -5,6 +5,7 @@
 import type { OracleEvent } from '@gme/contracts';
 import { featIndex, type FeatFace } from '@gme/engine';
 import type { Locale } from '../locale.ts';
+import { combatLine, combatStory, combatWhy } from './combat-explain.ts';
 import { torName } from './names.ts';
 import { fortuneText, journeyDetailText, loreWord, revelationText } from './tables.ts';
 
@@ -90,6 +91,15 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
       return es
         ? `Conciencia del Ojo: ${v.eye.from} → ${v.eye.to} (Umbral de Caza ${v.eye.threshold}).`
         : `Eye Awareness: ${v.eye.from} → ${v.eye.to} (Hunt threshold ${v.eye.threshold}).`;
+    case 'combatStart':
+    case 'combatStance':
+    case 'combatAttack':
+    case 'combatFoeAttack':
+    case 'combatFell':
+    case 'combatRound':
+    case 'combatTask':
+    case 'combatEnd':
+      return combatLine(v, locale);
     case 'revelation':
       return `${es ? 'Revelación' : 'Revelation'}: ${revelationText(v.entry, locale)}`;
   }
@@ -167,6 +177,15 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
             ? `Faltan ${Math.max(0, v.eye.threshold - v.eye.to)} para el Umbral de Caza.`
             : `${Math.max(0, v.eye.threshold - v.eye.to)} to go until the Hunt threshold.`,
       };
+    case 'combatStart':
+    case 'combatStance':
+    case 'combatAttack':
+    case 'combatFoeAttack':
+    case 'combatFell':
+    case 'combatRound':
+    case 'combatTask':
+    case 'combatEnd':
+      return combatStory(v, locale);
     case 'revelation':
       return {
         headline: revelationText(v.entry, locale),
@@ -284,6 +303,15 @@ export function torWhy(event: SystemRollEvent, locale: Locale): string[] {
             ? 'Cambio de la Conciencia del Ojo.'
             : 'Eye Awareness change.',
       ];
+    case 'combatStart':
+    case 'combatStance':
+    case 'combatAttack':
+    case 'combatFoeAttack':
+    case 'combatFell':
+    case 'combatRound':
+    case 'combatTask':
+    case 'combatEnd':
+      return combatWhy(v, locale);
     case 'revelation':
       return [
         es

@@ -41,4 +41,23 @@ export function registerTorRoutes(
   on('torRevelation', ({ actor, params, body }) =>
     tor.torRevelation(deps, actor, params.adventureId, body),
   );
+  on('torCombatStart', ({ actor, params, body }) =>
+    tor.torCombatStart(deps, actor, params.adventureId, body),
+  );
+  on('torCombatStance', ({ actor, params, body }) =>
+    tor.torCombatStance(deps, actor, params.adventureId, body),
+  );
+  on('torCombatAttack', ({ actor, params, body }) =>
+    tor.torCombatAttack(deps, actor, params.adventureId, body),
+  );
+  on('torCombatFoes', ({ actor, params, body }) =>
+    tor.torCombatFoes(deps, actor, params.adventureId, body),
+  );
+  on('torCombatTask', ({ actor, params, body }) =>
+    tor.torCombatTask(deps, actor, params.adventureId, body),
+  );
+  on('torCombatRound', ({ actor, params }) => tor.torCombatRound(deps, actor, params.adventureId));
+  on('torCombatEnd', ({ actor, params, body }) =>
+    tor.torCombatEnd(deps, actor, params.adventureId, body),
+  );
 }

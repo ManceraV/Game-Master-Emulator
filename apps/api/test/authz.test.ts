@@ -141,6 +141,13 @@ const SAMPLE_BODIES = {
   torJourneyEvent: {},
   torEye: { delta: 1 },
   torRevelation: {},
+  torCombatStart: { foes: [{ adversary: 'orc-soldier' }] },
+  torCombatStance: { stances: {} },
+  torCombatAttack: { heroId: '00000000-0000-4000-8000-000000000001' },
+  torCombatFoes: {},
+  torCombatTask: { heroId: '00000000-0000-4000-8000-000000000001', task: 'intimidate-foe' },
+  torCombatRound: {},
+  torCombatEnd: {},
 } satisfies Record<EndpointName, unknown>;
 
 const scoped = (Object.keys(endpoints) as EndpointName[]).filter((name) =>

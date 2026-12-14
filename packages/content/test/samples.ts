@@ -29,6 +29,7 @@ import {
   testExpectedScene,
 } from '@gme/engine';
 import { esTable, uuid } from './fixtures.ts';
+import { combatSamples } from './tor-combat-fixtures.ts';
 
 export type Kind = OracleEvent['kind'];
 
@@ -425,6 +426,7 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
         return { ...o, value: { action: 'eye', eye: o.value, reset: false } };
       })(),
     ),
+    ...combatSamples([HERO, uuid(701)]).map((c) => event('systemRoll', c.input, c.outcome)),
     event(
       'systemRoll',
       { action: 'revelation' },

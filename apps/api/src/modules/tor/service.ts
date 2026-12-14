@@ -10,6 +10,12 @@ import {
   type CreateTorHeroRequest,
   type PreviewTorHeroRequest,
   type SystemRollValue,
+  type TorCombatAttackRequest,
+  type TorCombatEndRequest,
+  TorCombatFoesRequest,
+  type TorCombatStanceRequest,
+  type TorCombatStartRequest,
+  type TorCombatTaskRequest,
   type TorCompany,
   TorCompanyState,
   type TorEyeRequest,
@@ -138,6 +144,7 @@ function companyDto(
     journey: state.journey,
     useFortuneTables: state.useFortuneTables,
     notes: state.notes,
+    combat: state.combat,
     fellowship: { current: d.fellowship, max: d.fellowshipMax },
     eye: { current: d.eye, starting: d.startingEye, threshold: d.threshold },
     experienceBudget: engine.previousExperienceBudget(Math.min(4, heroes.length + 1)),
@@ -718,5 +725,275 @@ export function torRevelation(
       },
       dice.source,
     );
+  });
+}
+
+// ── Combate (docs/07-the-one-ring.md §Combate) ─────────────────────────────
+//
+// El combate en curso vive en `system_state.combat`; el motor recibe a los héroes ya calculados y
+// devuelve el combate nuevo, los cambios de Aguante/Esperanza/Sombra/Heridas y un resultado por
+// tirada. Cada resultado es un evento `systemRoll` firmado.
+
+function combatHeroes(t: TorContext): engine.TorCombatHero[] {
+  const { mode } = derived(t.company, t.heroes);
+  return t.heroes.map((h) =>
+    engine.torCombatHero(h.row.id, h.build, engine.computeTorSheet(h.build, mode), h.state),
+  );
+}
+
+function combatOf(t: TorContext): engine.TorCombatState {
+  if (!t.company.combat) throw conflict('No hay ningún combate en curso: empieza uno primero.');
+  return t.company.combat;
+}
+
+/** Guarda el combate y lo que les ha pasado a los héroes. */
+function applyCombat(
+  t: TorContext,
+  combat: engine.TorCombatState | null,
+  vitals: Record<string, engine.TorVitalsPatch>,
+): void {
+  t.company.combat = combat;
+  t.dirtyCompany = true;
+  const { mode } = derived(t.company, t.heroes);
+  for (const [heroId, patch] of Object.entries(vitals)) {
+    const hero = heroOf(t, heroId);
+    const sheet = engine.computeTorSheet(hero.build, mode);
+    hero.state = engine.clampTorState(sheet, { ...hero.state, ...patch });
+    t.dirtyHeroes.add(hero);
+  }
+}
+
+const hopeOf = (spendHope: boolean, inspired: boolean) =>
+  spendHope ? (inspired ? 'inspired' : 'hope') : 'none';
+
+const FOE_TURN_ACTION = {
+  attack: 'combatFoeAttack',
+  fell: 'combatFell',
+  round: 'combatRound',
+} as const;
+
+/** Turno de los adversarios: cada resultado del motor, a su acción del registro. */
+function foeTurnValue(value: engine.TorFoeTurnValue): z.input<typeof SystemRollValue> {
+  const { type, ...rest } = value;
+  return { action: FOE_TURN_ACTION[type], ...rest } as z.input<typeof SystemRollValue>;
+}
+
+function pushFoeTurn(
+  t: TorContext,
+  input: Record<string, unknown>,
+  results: readonly engine.Outcome<engine.TorFoeTurnValue>[],
+): void {
+  for (const outcome of results) {
+    const value = foeTurnValue(outcome.value);
+    pushValue(t, { ...input, action: value.action }, outcome, value);
+  }
+}
+
+export function torCombatStart(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorCombatStartRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    if (t.company.combat) {
+      throw conflict('Ya hay un combate en curso: termínalo antes de empezar otro.');
+    }
+    if (t.heroes.length === 0) throw conflict('La Compañía necesita al menos un héroe.');
+    for (const heroId of Object.keys(body.stances)) heroOf(t, heroId);
+    const result = engine.startCombat(combatHeroes(t), body);
+    applyCombat(t, result.combat, result.vitals);
+    for (const outcome of result.results) {
+      pushValue(t, { action: 'combatStart', ...body }, outcome, {
+        action: 'combatStart',
+        description: result.combat.description,
+        ...outcome.value,
+      });
+    }
+  });
+}
+
+export function torCombatStance(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorCombatStanceRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const combat = combatOf(t);
+    const heroes = combatHeroes(t);
+    for (const heroId of Object.keys(body.stances)) heroOf(t, heroId);
+    const { mode } = derived(t.company, t.heroes);
+    const before = new Map(combat.heroes.map((s) => [s.heroId, s.stance]));
+    const next = engine.setStances(combat, heroes, body.stances, {
+      strider: mode !== 'company',
+      force: body.force,
+    });
+    const changes = next.heroes.flatMap((s) => {
+      const from = before.get(s.heroId) ?? 'open';
+      return from === s.stance
+        ? []
+        : [{ heroId: s.heroId, heroName: heroOf(t, s.heroId).build.name, from, to: s.stance }];
+    });
+    applyCombat(t, next, {});
+    pushValue(
+      t,
+      { action: 'combatStance', ...body },
+      { rolls: [], trace: [] },
+      { action: 'combatStance', round: next.round, changes },
+    );
+  });
+}
+
+export function torCombatAttack(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorCombatAttackRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const combat = combatOf(t);
+    heroOf(t, body.heroId);
+    const dice = diceFor(deps, body.manualRolls);
+    const result = engine.heroAttack(dice.rng, combat, combatHeroes(t), {
+      heroId: body.heroId,
+      foeId: body.foeId,
+      weapon: body.weapon,
+      twoHanded: body.twoHanded,
+      hope: hopeOf(body.spendHope, body.inspired),
+      modifierDice: body.modifierDice,
+      favoured: body.favoured,
+      illFavoured: body.illFavoured,
+      specials: body.specials,
+      escape: body.escape,
+      volley: body.volley,
+    });
+    dice.finish();
+    applyCombat(t, result.combat, result.vitals);
+    for (const outcome of result.results) {
+      pushValue(
+        t,
+        { action: 'combatAttack', ...body },
+        outcome,
+        { action: 'combatAttack', ...outcome.value },
+        dice.source,
+      );
+    }
+  });
+}
+
+export function torCombatFoes(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorCombatFoesRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const combat = combatOf(t);
+    const heroes = combatHeroes(t);
+    if (body.heroId) heroOf(t, body.heroId);
+    const single =
+      body.foeId !== undefined &&
+      (body.heroId !== undefined ||
+        body.attack !== undefined ||
+        body.volley ||
+        body.modifierDice !== 0);
+    if (single) {
+      const foeId = body.foeId ?? '';
+      const target = body.heroId ?? combat.foes.find((f) => f.id === foeId)?.engagedWith ?? null;
+      const result = engine.foeAttack(deps.rng(), combat, heroes, {
+        foeId,
+        heroId: body.heroId,
+        attack: body.attack,
+        modifierDice: body.modifierDice,
+        volley: body.volley,
+        knockback: target !== null && body.knockback.includes(target),
+        protectionHope: target !== null && body.protectionHope.includes(target),
+      });
+      applyCombat(t, result.combat, result.vitals);
+      for (const outcome of result.results) {
+        pushValue(t, { action: 'combatFoeAttack', ...body }, outcome, {
+          action: 'combatFoeAttack',
+          ...outcome.value,
+        });
+      }
+      if (body.advance === true) {
+        const round = engine.nextRound(deps.rng(), result.combat, heroes);
+        applyCombat(t, round.combat, round.vitals);
+        pushFoeTurn(t, body, round.results);
+      }
+      return;
+    }
+    const result = engine.foesAct(deps.rng(), combat, heroes, {
+      foeId: body.foeId,
+      knockback: body.knockback,
+      protectionHope: body.protectionHope,
+      advance: body.advance,
+    });
+    applyCombat(t, result.combat, result.vitals);
+    pushFoeTurn(t, body, result.results);
+  });
+}
+
+export function torCombatTask(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorCombatTaskRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const combat = combatOf(t);
+    heroOf(t, body.heroId);
+    if (body.targetHeroId) heroOf(t, body.targetHeroId);
+    const dice = diceFor(deps, body.manualRolls);
+    const result = engine.combatTask(dice.rng, combat, combatHeroes(t), {
+      heroId: body.heroId,
+      task: body.task,
+      skill: body.skill,
+      targetHeroId: body.targetHeroId,
+      foeId: body.foeId,
+      hope: hopeOf(body.spendHope, body.inspired),
+      modifierDice: body.modifierDice,
+      favoured: body.favoured,
+      illFavoured: body.illFavoured,
+    });
+    dice.finish();
+    applyCombat(t, result.combat, result.vitals);
+    for (const outcome of result.results) {
+      pushValue(
+        t,
+        { action: 'combatTask', ...body },
+        outcome,
+        { action: 'combatTask', ...outcome.value },
+        dice.source,
+      );
+    }
+  });
+}
+
+export function torCombatRound(deps: PlayDeps, actor: Actor, adventureId: string) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const result = engine.nextRound(deps.rng(), combatOf(t), combatHeroes(t));
+    applyCombat(t, result.combat, result.vitals);
+    // El registro guarda la entrada tal como la lee el contrato (con sus valores por defecto).
+    pushFoeTurn(t, TorCombatFoesRequest.parse({}), result.results);
+  });
+}
+
+export function torCombatEnd(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorCombatEndRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const result = engine.endCombat(combatOf(t), combatHeroes(t), body.outcome);
+    applyCombat(t, null, result.vitals);
+    for (const outcome of result.results) {
+      pushValue(t, { action: 'combatEnd', ...body }, outcome, {
+        action: 'combatEnd',
+        ...outcome.value,
+      });
+    }
   });
 }

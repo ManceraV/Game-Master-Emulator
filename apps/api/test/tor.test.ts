@@ -287,6 +287,82 @@ describe('Tiradas', () => {
   });
 });
 
+describe('Combate', () => {
+  const combat = (path: string, payload: unknown = {}) => ok(`/combat/${path}`, payload);
+
+  it('sin combate en curso, las acciones de combate fallan', async () => {
+    const response = await playOn('/combat/foes', {});
+    expect(response.statusCode).toBe(409);
+  });
+
+  it('empieza un combate contra dos soldados orcos', async () => {
+    await client.patch(torPath(`/heroes/${heroId}`), { state: { hope: 3, endurance: 99 } });
+    const play = await combat('start', {
+      foes: [{ adversary: 'orc-soldier', count: 2 }],
+      description: 'Emboscada en el vado',
+      stances: { [heroId]: 'forward' },
+    });
+    expect(rollOf(play)).toMatchObject({ action: 'combatStart', round: 1 });
+    expect(play.company.combat?.foes.map((f) => f.id)).toEqual(['f1', 'f2']);
+    expect(play.company.combat?.heroes[0]).toMatchObject({ heroId, stance: 'forward' });
+    const again = await playOn('/combat/start', { foes: [{ adversary: 'wild-wolf' }] });
+    expect(again.statusCode).toBe(409);
+  });
+
+  it('Retaguardia sin cobertura falla salvo con «force»', async () => {
+    const refused = await playOn('/combat/stance', { stances: { [heroId]: 'rearward' } });
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json()).toMatchObject({ error: { details: { code: 'rearwardCover' } } });
+    const forced = await combat('stance', { stances: { [heroId]: 'rearward' }, force: true });
+    expect(rollOf(forced)).toMatchObject({
+      action: 'combatStance',
+      changes: [{ heroId, from: 'forward', to: 'rearward' }],
+    });
+    const back = await combat('stance', { stances: { [heroId]: 'forward' } });
+    expect(back.company.combat?.heroes[0]?.stance).toBe('forward');
+  });
+
+  it('el héroe ataca y el resultado queda en el registro', async () => {
+    const play = await combat('attack', { heroId, foeId: 'f1' });
+    const value = rollOf(play);
+    expect(value).toMatchObject({ action: 'combatAttack', heroId, stance: 'forward' });
+    expect(value.action === 'combatAttack' && value.foe?.id).toBe('f1');
+  });
+
+  it('una tarea de combate desde Adelantada', async () => {
+    const play = await combat('task', { heroId, task: 'intimidate-foe' });
+    expect(rollOf(play)).toMatchObject({ action: 'combatTask', task: 'intimidate-foe' });
+  });
+
+  it('los adversarios actúan y empieza la ronda siguiente', async () => {
+    const play = await combat('foes');
+    const actions = play.events.map((e) => (e as SystemRoll).value.action);
+    expect(actions.at(-1)).toBe('combatRound');
+    expect(actions.filter((a) => a === 'combatFoeAttack').length).toBeGreaterThan(0);
+    expect(play.company.combat?.round).toBe(2);
+    const single = await combat('foes', { foeId: 'f2', heroId });
+    expect(single.events.map((e) => (e as SystemRoll).value.action)).toEqual(['combatFoeAttack']);
+    const round = await combat('round');
+    expect(round.company.combat?.round).toBe(3);
+  });
+
+  it('terminar el combate lo borra de la Compañía', async () => {
+    const play = await combat('end', { outcome: 'escape' });
+    expect(rollOf(play)).toMatchObject({ action: 'combatEnd', outcome: 'escape', rounds: 3 });
+    expect(play.company.combat).toBeNull();
+    const log = await client.json<z.infer<typeof AdventureLog>>(
+      client.get(api(`/adventures/${adventureId}/log`)),
+    );
+    const records = log.events.map((e) => ({
+      body: ledgerBodyOf(e),
+      prevHash: e.prevHash,
+      hash: e.hash,
+      signature: e.signature,
+    }));
+    expect((await verifyChain(records, log.publicKey.spki)).problems).toEqual([]);
+  });
+});
+
 describe('Compañía de varios héroes', () => {
   it('con tres héroes pasa a reglas de Compañía', async () => {
     await client.post(torPath('/heroes'), { playerName: 'Luis', build: hobbitBuild('Tom') });
