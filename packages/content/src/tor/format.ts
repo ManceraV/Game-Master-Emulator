@@ -13,6 +13,11 @@ export const TOR_PARAM_FORMATS = [
   'torSkill',
   'torColumn',
   'torTable',
+  'torSpecial',
+  'torFell',
+  'torFoePool',
+  'torTask',
+  'torCombatOutcome',
 ] as const;
 export type TorParamFormat = (typeof TOR_PARAM_FORMATS)[number];
 
@@ -66,5 +71,15 @@ export function formatTorParam(format: TorParamFormat, value: string, locale: Lo
       return torName('skills', value, locale);
     case 'torColumn':
       return torName('loreColumns', value, locale);
+    case 'torSpecial':
+      return torName('combatSpecials', value, locale);
+    case 'torFell':
+      return torName('fellAbilities', value, locale);
+    case 'torFoePool':
+      return torName('foePools', value, locale);
+    case 'torTask':
+      return torName('combatTasks', value, locale);
+    case 'torCombatOutcome':
+      return torName('combatOutcomes', value, locale);
   }
 }

@@ -1,3 +1,5 @@
+export * from './adversaries.ts';
+export * from './combat.ts';
 export * from './data.ts';
 export * from './dice.ts';
 export * from './hero.ts';

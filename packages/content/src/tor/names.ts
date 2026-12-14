@@ -34,6 +34,15 @@ export const TOR_NAME_GROUPS = [
   'phases',
   'degrees',
   'strider',
+  'stances',
+  'combatTasks',
+  'combatSpecials',
+  'adversaries',
+  'fellAbilities',
+  'foeAttacks',
+  'foePools',
+  'combatOutcomes',
+  'wounds',
 ] as const;
 export type TorNameGroup = (typeof TOR_NAME_GROUPS)[number];
 
@@ -546,6 +555,208 @@ const EN: Table = {
       'Strider',
       'Extra feature in Strider Mode: Inspired on skill rolls while journeying.',
     ],
+  },
+  stances: {
+    forward: [
+      'Forward',
+      '+1d on your attacks, but close attacks against you also gain 1d. Task: Intimidate Foe.',
+    ],
+    open: ['Open', 'No modifiers. Task: Rally Comrades.'],
+    defensive: [
+      'Defensive',
+      'You lose 1d per foe engaged with you; close attacks against you lose 1d. Task: Protect Companion.',
+    ],
+    rearward: [
+      'Rearward',
+      'Ranged weapons only, and only ranged attacks reach you. Needs two companions in close combat per hero at the back. Task: Prepare Shot.',
+    ],
+    skirmish: [
+      'Skirmish',
+      'Strider Mode only. You shoot with 1d less and close attacks against you lose 1d. Task: Gain Ground.',
+    ],
+  },
+  combatTasks: {
+    'intimidate-foe': [
+      'Intimidate Foe',
+      'AWE from Forward: foes of Might 1 (2 with one icon, all with two) make their next attack Weary.',
+    ],
+    'rally-comrades': [
+      'Rally Comrades',
+      'ENHEARTEN from Open, one hero per round: next round Forward attacks gain 1d (Open too with one icon, Defensive with two).',
+    ],
+    'protect-companion': [
+      'Protect Companion',
+      'BATTLE from Defensive: the next attack on a companion in close combat loses 1d, plus 1d per icon.',
+    ],
+    'prepare-shot': [
+      'Prepare Shot',
+      'SCAN from Rearward: your next ranged attack gains 1d, plus 1d per icon.',
+    ],
+    'gain-ground': [
+      'Gain Ground',
+      'ATHLETICS or SCAN from Skirmish: your next ranged attack gains 1d, plus 1d per icon.',
+    ],
+    'dull-witted': [
+      'Confuse the Troll',
+      'RIDDLE from Forward against a Dull-witted troll: it loses 1 Hate, plus 1 per icon.',
+    ],
+  },
+  combatSpecials: {
+    'heavy-blow': [
+      'Heavy Blow',
+      'Add your STRENGTH to the damage (the adversary adds its Attribute Level).',
+    ],
+    'fend-off': ['Fend Off', 'Raise your Parry this round: +1 axes, +2 swords, +3 spears.'],
+    pierce: ['Pierce', 'Raise the Feat die: +1 swords, +2 bows, +3 spears (+2 for adversaries).'],
+    'shield-thrust': [
+      'Shield Thrust',
+      'With a shield and STRENGTH above its Attribute Level, the foe loses 1d this round.',
+    ],
+    'break-shield': ['Break Shield', 'The hero’s shield is smashed and stops counting.'],
+    seize: ['Seize', 'The hero is grabbed: Forward stance only and brawling attacks only.'],
+    free: ['Break free', 'An icon spent to get loose from a seizing foe.'],
+  },
+  adversaries: {
+    'southerner-champion': [
+      'Southerner Champion',
+      'A seasoned warrior from the southern lands who leads raiders.',
+    ],
+    'southerner-raider': [
+      'Southerner Raider',
+      'A hardened raider from the south, fierce in battle.',
+    ],
+    footpad: ['Footpad', 'A petty thief who strikes from hiding and runs when scared.'],
+    'ruffian-chief': ['Ruffian Chief', 'Leader of a gang of thugs; his shouts stir them up.'],
+    'highway-robber': ['Highway Robber', 'A slippery brigand who lurks by the roads.'],
+    'great-orc-chief': ['Great Orc Chief', 'A huge orc warlord, strong and fast.'],
+    'great-orc-bodyguard': [
+      'Great Orc Bodyguard',
+      'An elite orc that keeps fighting when it should fall.',
+    ],
+    'goblin-archer': ['Goblin Archer', 'A cowardly archer with poisoned arrows.'],
+    'orc-chieftain': ['Orc Chieftain', 'An agile orc leader that leaps into the fray.'],
+    'orc-guard': ['Orc Guard', 'A well-armoured orc sentry with sword and shield.'],
+    'orc-soldier': ['Orc Soldier', 'A common orc warrior; it runs when spent and alone.'],
+    'great-cave-troll': ['Great Cave-troll', 'A huge troll of the deeps with a hide like stone.'],
+    'cave-troll-slinker': [
+      'Cave-troll Slinker',
+      'A smaller cave-troll that hunts alone in the dark.',
+    ],
+    'stone-troll-robber': [
+      'Stone-troll Robber',
+      'A cunning troll that prowls near settlements and hates Dwarves.',
+    ],
+    'stone-troll-chief': ['Stone-troll Chief', 'Leader of a band of stone-trolls.'],
+    'barrow-wight': ['Barrow-wight', 'An evil spirit in an ancient tomb that casts sleep.'],
+    'fell-wraith': ['Fell Wraith', 'Restless dead armed with old, pitted weapons.'],
+    'marsh-dwellers': [
+      'Marsh-dwellers',
+      'Pale, shambling things that drag their victims into the water.',
+    ],
+    'wild-wolf': ['Wild Wolf', 'A hungry wolf of the wild, quick and leaping.'],
+    'wolf-chieftain': ['Wolf Chieftain', 'Leader of the pack; its howl drives the others on.'],
+    'hound-of-sauron': ['Hound of Sauron', 'A spirit in wolf shape whose bite festers.'],
+  },
+  fellAbilities: {
+    'fierce-folk': ['Fierce Folk', 'Spend 1 Resolve: its attack gains 1d and is Favoured.'],
+    craven: ['Craven', 'When intimidated, it also loses 1 Hate or Resolve.'],
+    'craven-flee': [
+      'Craven (flees)',
+      'At the start of a round, with 0 Hate and nobody engaging it, it runs away.',
+    ],
+    'yell-of-triumph': [
+      'Yell of Triumph',
+      'Spend 1: every other foe of its kind in the fight regains 1.',
+    ],
+    'howl-of-triumph': ['Howl of Triumph', 'Spend 1: every other wolf in the fight regains 1.'],
+    'snake-like-speed': [
+      'Snake-like Speed',
+      'When attacked, spend 1 to make the attack roll Ill-favoured.',
+    ],
+    'horrible-strength': [
+      'Horrible Strength',
+      'After a Piercing Blow, spend 1 Hate: the target’s Protection roll is Ill-favoured.',
+    ],
+    'hideous-toughness': [
+      'Hideous Toughness',
+      'Damage that would drop it to 0 Endurance becomes a Piercing Blow; if it survives, it is back to full Endurance.',
+    ],
+    'great-leap': ['Great Leap', 'Spend 1 Hate to attack a hero in any stance, Rearward included.'],
+    'strike-fear': [
+      'Strike Fear',
+      'Spend 1 Hate: heroes who see it gain Shadow (Dread); those who fail the test cannot spend Hope for the rest of the fight.',
+    ],
+    'thick-hide': ['Thick Hide', 'Spend 1 Hate: +2d on a Protection roll.'],
+    'denizen-of-the-dark': ['Denizen of the Dark', 'Its attacks are Favoured in darkness.'],
+    'fear-of-fire': [
+      'Fear of Fire',
+      'Loses 1 Hate at the start of each round it fights someone carrying fire.',
+    ],
+    'hate-sunlight': ['Hate Sunlight', 'Loses 1 Hate at the start of each round in full sunlight.'],
+    hatred: ['Hatred', 'Its attacks against the hated people are Favoured.'],
+    'hatred-all': [
+      'Hatred (all rolls)',
+      'All its rolls against the hated people are Favoured, Protection included.',
+    ],
+    'deadly-wound': [
+      'Deadly Wound',
+      'Heroes it wounds roll the severity with an Ill-favoured Feat die.',
+    ],
+    'orc-poison': ['Orc-poison', 'A hero it wounds is also poisoned.'],
+    'dreadful-spells': [
+      'Dreadful Spells',
+      'Spend 1 Hate: one hero gains 3 Shadow (Sorcery); failing the test or being Miserable puts them to sleep.',
+    ],
+    deathless: [
+      'Deathless',
+      'Spend 1 Hate to cancel a Wound, or to return to full Endurance instead of dropping to 0.',
+    ],
+    heartless: ['Heartless', 'Intimidate Foe does not affect it (except with a magical success).'],
+    'dull-witted': [
+      'Dull-witted',
+      'From Forward stance a hero can confuse it with RIDDLE: it loses 1 Hate, plus 1 per icon.',
+    ],
+  },
+  foeAttacks: {
+    spear: ['Spear', ''],
+    'long-hafted-axe': ['Long-hafted Axe', ''],
+    axe: ['Axe', ''],
+    'short-spear': ['Short Spear', ''],
+    cudgel: ['Cudgel', ''],
+    bow: ['Bow', ''],
+    'short-sword': ['Short Sword', ''],
+    'heavy-scimitar': ['Heavy Scimitar', ''],
+    'broad-headed-spear': ['Broad-headed Spear', ''],
+    'orc-axe': ['Orc-axe', ''],
+    'bow-of-horn': ['Bow of Horn', ''],
+    'jagged-knife': ['Jagged Knife', ''],
+    scimitar: ['Scimitar', ''],
+    crush: ['Crush', ''],
+    bite: ['Bite', ''],
+    club: ['Club', ''],
+    'ancient-sword': ['Ancient Sword', ''],
+    'chilling-touch': ['Chilling Touch', ''],
+    'pitted-blade': ['Pitted Blade', ''],
+    'cruel-spear': ['Cruel Spear', ''],
+    claws: ['Claws', ''],
+    fangs: ['Fangs', ''],
+  },
+  foePools: {
+    hate: ['Hate', 'What drives servants of the Shadow; spent on fell abilities.'],
+    resolve: ['Resolve', 'The will of evil Men; spent on fell abilities.'],
+  },
+  combatOutcomes: {
+    victory: ['Victory', ''],
+    escape: ['Escape', ''],
+    defeat: ['Defeat', ''],
+    parley: ['Parley', ''],
+    other: ['Another ending', ''],
+  },
+  wounds: {
+    moderate: ['Moderate injury', 'Heals once the fight is over.'],
+    severe: ['Severe injury', 'Takes as many days to heal as the Feat die showed.'],
+    grievous: ['Grievous injury', 'The hero drops to 0 Endurance and is dying.'],
+    dying: ['Dying', 'A second wound: the hero is dying.'],
   },
 };
 
@@ -1081,6 +1292,244 @@ const ES: Table = {
       'Andariego',
       'Rasgo extra de Strider Mode: Inspirado en las tiradas de habilidad mientras viaja.',
     ],
+  },
+  stances: {
+    forward: [
+      'Adelantada',
+      'Tus ataques ganan (1d), pero los cuerpo a cuerpo contra ti también. Tarea: Intimidar al enemigo.',
+    ],
+    open: ['Abierta', 'Sin modificadores. Tarea: Reagrupar a los compañeros.'],
+    defensive: [
+      'Defensiva',
+      'Pierdes (1d) por cada enemigo trabado contigo; los ataques cuerpo a cuerpo contra ti pierden (1d). Tarea: Proteger a un compañero.',
+    ],
+    rearward: [
+      'Retaguardia',
+      'Solo armas a distancia, y solo te alcanzan los disparos. Hacen falta dos compañeros cuerpo a cuerpo por cada héroe atrás. Tarea: Preparar el disparo.',
+    ],
+    skirmish: [
+      'Escaramuza',
+      'Solo en Strider Mode. Disparas con (1d) menos y los ataques cuerpo a cuerpo contra ti pierden (1d). Tarea: Ganar terreno.',
+    ],
+  },
+  combatTasks: {
+    'intimidate-foe': [
+      'Intimidar al enemigo',
+      'PRESENCIA desde Adelantada: los enemigos de Poder 1 (2 con un icono, todos con dos) atacan Fatigados la próxima vez.',
+    ],
+    'rally-comrades': [
+      'Reagrupar a los compañeros',
+      'ALENTAR desde Abierta, un héroe por ronda: en la siguiente, quien ataque en Adelantada gana (1d); con un icono también Abierta, y con dos, Defensiva.',
+    ],
+    'protect-companion': [
+      'Proteger a un compañero',
+      'BATALLA desde Defensiva: el siguiente ataque contra un compañero cuerpo a cuerpo pierde (1d), más (1d) por icono.',
+    ],
+    'prepare-shot': [
+      'Preparar el disparo',
+      'ESCRUTAR desde Retaguardia: tu siguiente disparo gana (1d), más (1d) por icono.',
+    ],
+    'gain-ground': [
+      'Ganar terreno',
+      'ATLETISMO o ESCRUTAR desde Escaramuza: tu siguiente disparo gana (1d), más (1d) por icono.',
+    ],
+    'dull-witted': [
+      'Liar al troll',
+      'ACERTIJOS desde Adelantada contra un troll corto de entendederas: pierde 1 de Odio, más 1 por icono.',
+    ],
+  },
+  combatSpecials: {
+    'heavy-blow': [
+      'Golpe fuerte',
+      'Suma tu FUERZA al daño (el adversario suma su Nivel de Atributo).',
+    ],
+    'fend-off': ['Desviar', 'Tu Parada sube esta ronda: +1 hachas, +2 espadas, +3 lanzas.'],
+    pierce: [
+      'Perforar',
+      'Sube el dado de Proeza: +1 espadas, +2 arcos, +3 lanzas (+2 los adversarios).',
+    ],
+    'shield-thrust': [
+      'Empujón con escudo',
+      'Con escudo y FUERZA mayor que su Nivel de Atributo, el enemigo pierde (1d) esta ronda.',
+    ],
+    'break-shield': ['Romper escudo', 'El escudo del héroe se rompe y deja de contar.'],
+    seize: [
+      'Agarrar',
+      'El héroe queda agarrado: solo puede estar en Adelantada y pelear sin armas.',
+    ],
+    free: ['Soltarse', 'Un icono gastado en librarse de quien lo agarra.'],
+  },
+  adversaries: {
+    'southerner-champion': [
+      'Campeón sureño',
+      'Guerrero curtido de las tierras del sur que encabeza a los saqueadores.',
+    ],
+    'southerner-raider': ['Saqueador sureño', 'Saqueador endurecido del sur, feroz en la lucha.'],
+    footpad: ['Ratero', 'Ladronzuelo que ataca a escondidas y huye si se asusta.'],
+    'ruffian-chief': [
+      'Jefe de rufianes',
+      'Cabecilla de una banda de matones; sus gritos los envalentonan.',
+    ],
+    'highway-robber': ['Bandido de caminos', 'Bandolero escurridizo que acecha en los caminos.'],
+    'great-orc-chief': ['Gran jefe orco', 'Caudillo orco enorme, fuerte y rápido.'],
+    'great-orc-bodyguard': [
+      'Guardaespaldas gran orco',
+      'Orco de élite que sigue luchando cuando debería caer.',
+    ],
+    'goblin-archer': ['Arquero trasgo', 'Arquero cobarde con flechas envenenadas.'],
+    'orc-chieftain': ['Cabecilla orco', 'Jefe orco ágil que salta a la refriega.'],
+    'orc-guard': ['Guardia orco', 'Centinela orco bien armado, con espada y escudo.'],
+    'orc-soldier': ['Soldado orco', 'Guerrero orco corriente; huye si se queda sin Odio y solo.'],
+    'great-cave-troll': [
+      'Gran troll de las cavernas',
+      'Troll inmenso de las profundidades con la piel como la piedra.',
+    ],
+    'cave-troll-slinker': [
+      'Troll acechador de las cavernas',
+      'Troll de las cavernas más pequeño que caza solo en la oscuridad.',
+    ],
+    'stone-troll-robber': [
+      'Troll de piedra ladrón',
+      'Troll astuto que ronda cerca de los poblados y odia a los enanos.',
+    ],
+    'stone-troll-chief': ['Jefe troll de piedra', 'Cabecilla de una banda de trolls de piedra.'],
+    'barrow-wight': [
+      'Tumulario',
+      'Espíritu maligno de un túmulo antiguo que hechiza con el sueño.',
+    ],
+    'fell-wraith': ['Espectro maligno', 'Muerto sin descanso armado con hierros viejos y picados.'],
+    'marsh-dwellers': [
+      'Moradores del pantano',
+      'Seres pálidos y torpes que arrastran a sus presas al agua.',
+    ],
+    'wild-wolf': ['Lobo salvaje', 'Lobo hambriento de las tierras salvajes, rápido y saltador.'],
+    'wolf-chieftain': ['Caudillo lobo', 'Jefe de la manada; su aullido azuza a los demás.'],
+    'hound-of-sauron': [
+      'Sabueso de Sauron',
+      'Espíritu con forma de lobo cuya mordedura emponzoña.',
+    ],
+  },
+  fellAbilities: {
+    'fierce-folk': [
+      'Pueblo feroz',
+      'Gasta 1 de Determinación: su ataque gana (1d) y es Favorecido.',
+    ],
+    craven: ['Cobarde', 'Si lo intimidan, pierde además 1 de Odio o Determinación.'],
+    'craven-flee': [
+      'Cobarde (huye)',
+      'Al empezar la ronda, si no le queda Odio y nadie lo traba, huye.',
+    ],
+    'yell-of-triumph': [
+      'Grito de triunfo',
+      'Gasta 1: cada uno de los suyos que siga en la pelea recupera 1.',
+    ],
+    'howl-of-triumph': [
+      'Aullido de triunfo',
+      'Gasta 1: cada uno de los otros lobos de la pelea recupera 1.',
+    ],
+    'snake-like-speed': [
+      'Rapidez de serpiente',
+      'Cuando lo atacan, gasta 1 para que la tirada de ataque sea Desfavorecida.',
+    ],
+    'horrible-strength': [
+      'Fuerza horrible',
+      'Tras un Golpe Perforante, gasta 1 de Odio: la Protección del objetivo es Desfavorecida.',
+    ],
+    'hideous-toughness': [
+      'Dureza espantosa',
+      'El daño que lo dejaría a 0 de Aguante se convierte en un Golpe Perforante; si sobrevive, recupera todo el Aguante.',
+    ],
+    'great-leap': [
+      'Gran salto',
+      'Gasta 1 de Odio para atacar a un héroe en cualquier postura, incluso en Retaguardia.',
+    ],
+    'strike-fear': [
+      'Infundir miedo',
+      'Gasta 1 de Odio: los héroes que lo ven ganan Sombra (Pavor); quien falla la prueba no puede gastar Esperanza en el resto del combate.',
+    ],
+    'thick-hide': ['Piel gruesa', 'Gasta 1 de Odio: (2d) más en una tirada de Protección.'],
+    'denizen-of-the-dark': [
+      'Habitante de la oscuridad',
+      'Sus ataques son Favorecidos en la oscuridad.',
+    ],
+    'fear-of-fire': [
+      'Miedo al fuego',
+      'Pierde 1 de Odio al empezar cada ronda en que lucha contra alguien que lleva fuego.',
+    ],
+    'hate-sunlight': [
+      'Odio al sol',
+      'Pierde 1 de Odio al empezar cada ronda bajo la plena luz del sol.',
+    ],
+    hatred: ['Odio a un pueblo', 'Sus ataques contra el pueblo que odia son Favorecidos.'],
+    'hatred-all': [
+      'Odio a un pueblo (todo)',
+      'Todas sus tiradas contra el pueblo que odia son Favorecidas, también la Protección.',
+    ],
+    'deadly-wound': [
+      'Herida mortal',
+      'Los héroes a los que hiere tiran la gravedad con un dado de Proeza Desfavorecido.',
+    ],
+    'orc-poison': ['Veneno orco', 'El héroe al que hiere queda además envenenado.'],
+    'dreadful-spells': [
+      'Hechizos terribles',
+      'Gasta 1 de Odio: un héroe gana 3 de Sombra (Hechicería); si falla la prueba o está Abatido, cae dormido.',
+    ],
+    deathless: [
+      'Inmortal',
+      'Gasta 1 de Odio para anular una Herida, o para volver a todo su Aguante en vez de caer a 0.',
+    ],
+    heartless: ['Sin corazón', 'Intimidar al enemigo no le afecta (salvo con un éxito mágico).'],
+    'dull-witted': [
+      'Corto de entendederas',
+      'Desde Adelantada, un héroe puede liarlo con ACERTIJOS: pierde 1 de Odio, más 1 por icono.',
+    ],
+  },
+  foeAttacks: {
+    spear: ['Lanza', ''],
+    'long-hafted-axe': ['Hacha de asta larga', ''],
+    axe: ['Hacha', ''],
+    'short-spear': ['Lanza corta', ''],
+    cudgel: ['Porra', ''],
+    bow: ['Arco', ''],
+    'short-sword': ['Espada corta', ''],
+    'heavy-scimitar': ['Cimitarra pesada', ''],
+    'broad-headed-spear': ['Lanza de hoja ancha', ''],
+    'orc-axe': ['Hacha orca', ''],
+    'bow-of-horn': ['Arco de cuerno', ''],
+    'jagged-knife': ['Cuchillo dentado', ''],
+    scimitar: ['Cimitarra', ''],
+    crush: ['Aplastar', ''],
+    bite: ['Mordisco', ''],
+    club: ['Garrote', ''],
+    'ancient-sword': ['Espada antigua', ''],
+    'chilling-touch': ['Toque helado', ''],
+    'pitted-blade': ['Hoja picada', ''],
+    'cruel-spear': ['Lanza cruel', ''],
+    claws: ['Garras', ''],
+    fangs: ['Colmillos', ''],
+  },
+  foePools: {
+    hate: [
+      'Odio',
+      'Lo que mueve a los siervos de la Sombra; lo gastan en sus habilidades terribles.',
+    ],
+    resolve: [
+      'Determinación',
+      'La voluntad de los Hombres malvados; la gastan en sus habilidades.',
+    ],
+  },
+  combatOutcomes: {
+    victory: ['Victoria', ''],
+    escape: ['Huida', ''],
+    defeat: ['Derrota', ''],
+    parley: ['Parlamento', ''],
+    other: ['Otro final', ''],
+  },
+  wounds: {
+    moderate: ['Herida leve', 'Se cura al terminar el combate.'],
+    severe: ['Herida grave', 'Tarda en curarse tantos días como marcó el dado de Proeza.'],
+    grievous: ['Herida gravísima', 'El héroe cae a 0 de Aguante y queda moribundo.'],
+    dying: ['Moribundo', 'Una segunda herida: el héroe se muere.'],
   },
 };
 

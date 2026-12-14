@@ -20,7 +20,19 @@ type TorRuleId =
   | 'TOR.JOURNEY.EVENT'
   | 'TOR.JOURNEY.DETAIL'
   | 'TOR.EYE'
-  | 'TOR.REVELATION';
+  | 'TOR.REVELATION'
+  | 'TOR.COMBAT.ROUND'
+  | 'TOR.COMBAT.ATTACK'
+  | 'TOR.COMBAT.FOE_RESULT'
+  | 'TOR.COMBAT.SPECIAL'
+  | 'TOR.COMBAT.PIERCING'
+  | 'TOR.COMBAT.DAMAGE'
+  | 'TOR.COMBAT.WOUND'
+  | 'TOR.COMBAT.FELL'
+  | 'TOR.COMBAT.POOL'
+  | 'TOR.COMBAT.ESCAPE'
+  | 'TOR.COMBAT.TASK'
+  | 'TOR.COMBAT.END';
 
 export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
   'TOR.FEAT': {
@@ -82,6 +94,57 @@ export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
     variant: (p) => (p['hunt'] ? 'hunt' : null),
   },
   'TOR.REVELATION': { page: null, glossaryId: null, formats: { face: 'torFeat' } },
+  'TOR.COMBAT.ROUND': { page: null, glossaryId: null },
+  'TOR.COMBAT.ATTACK': {
+    page: null,
+    glossaryId: null,
+    formats: { parry: 'signed', stanceDice: 'signed', bonusDice: 'signed' },
+    variants: ['foe'],
+    variant: (p) => (p['foe'] ? 'foe' : null),
+  },
+  'TOR.COMBAT.FOE_RESULT': {
+    page: null,
+    glossaryId: null,
+    formats: { face: 'torFeat', mode: 'torMode', outcome: 'torOutcome' },
+    variants: ['eye'],
+    variant: (p) => (p['eye'] ? 'eye' : null),
+  },
+  'TOR.COMBAT.SPECIAL': { page: null, glossaryId: null, formats: { option: 'torSpecial' } },
+  'TOR.COMBAT.PIERCING': { page: null, glossaryId: null, formats: { face: 'torFeat' } },
+  'TOR.COMBAT.DAMAGE': {
+    page: null,
+    glossaryId: null,
+    variants: ['out', 'toughness', 'deathless', 'knockback'],
+    variant: (p) => (typeof p['effect'] === 'string' ? p['effect'] : null),
+  },
+  'TOR.COMBAT.WOUND': {
+    page: null,
+    glossaryId: null,
+    variants: ['cancelled', 'slain', 'wounded', 'moderate', 'grievous', 'dying'],
+    variant: (p) => (p['severity'] === 'severe' ? null : String(p['severity'])),
+  },
+  'TOR.COMBAT.FELL': {
+    page: null,
+    glossaryId: null,
+    formats: { ability: 'torFell', pool: 'torFoePool' },
+    variants: ['noCost'],
+    variant: (p) => (p['from'] === p['to'] ? 'noCost' : null),
+  },
+  'TOR.COMBAT.POOL': { page: null, glossaryId: null, formats: { pool: 'torFoePool' } },
+  'TOR.COMBAT.ESCAPE': {
+    page: null,
+    glossaryId: null,
+    variants: ['noRoll', 'failed'],
+    variant: (p) => (!p['roll'] ? 'noRoll' : p['success'] ? null : 'failed'),
+  },
+  'TOR.COMBAT.TASK': {
+    page: null,
+    glossaryId: null,
+    formats: { task: 'torTask' },
+    variants: ['failed'],
+    variant: (p) => (p['success'] ? null : 'failed'),
+  },
+  'TOR.COMBAT.END': { page: null, glossaryId: null, formats: { outcome: 'torCombatOutcome' } },
 };
 
 export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
@@ -192,6 +255,104 @@ export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
     explanation:
       'Cuando el Ojo encuentra a la Compañía, un dado de Proeza elige cómo se manifiesta la amenaza. Después, la Conciencia del Ojo vuelve a su valor inicial.',
   },
+  'TOR.COMBAT.ROUND': {
+    title: 'Ronda de combate',
+    line: 'Empieza la ronda {round}.',
+    explanation:
+      'En cada ronda los héroes actúan por orden de postura (Adelantada, Abierta, Defensiva y Retaguardia) y después atacan los adversarios. Al empezar la ronda se aplican efectos como el miedo al fuego o la luz del sol, y quien se ha quedado sin Odio ni Determinación lucha Fatigado.',
+  },
+  'TOR.COMBAT.ATTACK': {
+    title: 'Ataque',
+    line: 'Ataque contra NO {tn} (Parada del enemigo {parry}): {stanceDice} dados por la postura y {bonusDice} por otros efectos.',
+    variants: {
+      foe: 'El adversario ataca contra NO {tn}, la Parada del héroe: {stanceDice} dados por la postura del héroe y {bonusDice} por otros efectos.',
+    },
+    explanation:
+      'Un héroe tira su competencia con el arma contra su NO de FUERZA más la Parada del enemigo. Un adversario tira el valor de su ataque contra la Parada del héroe, escudo incluido. La postura de cada héroe suma o quita dados en los dos sentidos.',
+  },
+  'TOR.COMBAT.FOE_RESULT': {
+    title: 'Tirada del adversario',
+    line: 'El adversario saca {face} en el dado de Proeza: {total} contra NO {tn}, {icons} iconos: {outcome}.',
+    variants: { eye: 'El adversario saca el Ojo: acierta sin más, con {icons} iconos.' },
+    explanation:
+      'Los adversarios tiran como los héroes, pero con los símbolos del dado de Proeza al revés: el Ojo vale 10 y es un éxito automático, y la runa vale 0. Sin Odio ni Determinación tiran Fatigados.',
+  },
+  'TOR.COMBAT.SPECIAL': {
+    title: 'Daño especial',
+    line: 'Un icono se gasta en {option}.',
+    explanation:
+      'Cada icono de un ataque que acierta compra un efecto extra: Golpe fuerte, Desviar, Perforar o Empujón con escudo para los héroes, y Golpe fuerte, Perforar, Romper escudo o Agarrar para los adversarios. Sin GM, el motor elige por defecto la opción que más daño hace.',
+  },
+  'TOR.COMBAT.PIERCING': {
+    title: 'Golpe Perforante',
+    line: 'Golpe Perforante: el dado de Proeza cuenta {value}.',
+    explanation:
+      'Si el dado de Proeza de un ataque que acierta llega a 10 (o saca la runa, en un héroe, o el Ojo, en un adversario), el golpe encuentra un hueco en la armadura. El objetivo tira Protección contra la Herida del arma y, si falla, queda herido.',
+  },
+  'TOR.COMBAT.DAMAGE': {
+    title: 'Pérdida de Aguante',
+    line: 'Pierde {loss} de Aguante: de {from} a {to}.',
+    variants: {
+      out: 'Pierde {loss} de Aguante: de {from} a {to}, y queda fuera de combate.',
+      toughness:
+        'El golpe lo dejaría a 0 de Aguante: por su dureza espantosa se convierte en un Golpe Perforante.',
+      deathless: 'Caería a 0 de Aguante, pero gasta Odio y vuelve a {to}.',
+      knockback:
+        'Retrocede: pierde solo {loss} de Aguante (de {from} a {to}) y gasta su siguiente acción en recuperarse.',
+    },
+    explanation:
+      'Un ataque que acierta resta su Daño del Aguante del objetivo. A 0, un adversario queda fuera de combate y un héroe cae inconsciente. Una vez por ronda, un héroe puede retroceder para perder la mitad, a cambio de su siguiente acción.',
+  },
+  'TOR.COMBAT.WOUND': {
+    title: 'Herida',
+    line: 'Herida grave: tarda {days} días en curarse.',
+    variants: {
+      cancelled: 'La Herida se anula gastando Odio.',
+      slain: 'Acumula tantas Heridas como su Poder: muere.',
+      wounded: 'Queda herido.',
+      moderate: 'Herida leve: se cura al terminar el combate.',
+      grievous: 'Herida gravísima: cae a 0 de Aguante y queda moribundo.',
+      dying: 'Segunda Herida: queda moribundo.',
+    },
+    explanation:
+      'Un héroe que falla la Protección queda Herido y un dado de Proeza marca la gravedad: con la runa es leve, con un número tarda esos días en curarse y con el Ojo cae moribundo. Una segunda Herida también lo deja moribundo. Un adversario muere cuando acumula tantas Heridas como su Poder.',
+  },
+  'TOR.COMBAT.FELL': {
+    title: 'Habilidad terrible',
+    line: '{ability}: {pool} de {from} a {to}.',
+    variants: { noCost: '{ability}.' },
+    explanation:
+      'Los adversarios gastan Odio o Determinación en sus habilidades terribles. Sin GM, las usan siempre que pueden pagarlas y les sirven de algo.',
+  },
+  'TOR.COMBAT.POOL': {
+    title: 'Odio y Determinación',
+    line: 'Gasta 1 de {pool} para reforzarse: de {from} a {to}.',
+    explanation:
+      'Sin GM, un adversario gasta 1 punto para ganar (1d) en su ataque mientras le queden 2 o más, y 1 en cada tirada de Protección. Cuando se queda sin puntos, empieza las rondas Fatigado.',
+  },
+  'TOR.COMBAT.ESCAPE': {
+    title: 'Huida',
+    line: 'Logra huir del combate.',
+    variants: {
+      noRoll: 'Huye desde Retaguardia sin tirar.',
+      failed: 'Intenta huir, pero no lo consigue.',
+    },
+    explanation:
+      'Desde Retaguardia se huye sin tirar. Desde Defensiva (o Escaramuza) se hace una tirada de ataque y, si sale bien, el héroe deja el combate en vez de hacer daño.',
+  },
+  'TOR.COMBAT.TASK': {
+    title: 'Tarea de combate',
+    line: '{task}: sale bien.',
+    variants: { failed: '{task}: no sale.' },
+    explanation:
+      'Cada postura tiene una tarea que sustituye al ataque: intimidar, reagrupar, proteger a un compañero o preparar un disparo. Se tira la habilidad que corresponde y cada icono mejora el efecto.',
+  },
+  'TOR.COMBAT.END': {
+    title: 'Fin del combate',
+    line: 'El combate termina tras {rounds} rondas: {outcome}.',
+    explanation:
+      'Al terminar, las Heridas leves se curan y los adversarios que quedan huyen o se rinden según la historia. El resultado queda en el registro de la partida.',
+  },
 };
 
 export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
@@ -299,5 +460,103 @@ export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
     line: 'Revelation Episode: the Feat die shows {face}.',
     explanation:
       'When the Eye finds the Company, a Feat die picks how the threat shows itself. Afterwards, Eye Awareness returns to its starting value.',
+  },
+  'TOR.COMBAT.ROUND': {
+    title: 'Combat round',
+    line: 'Round {round} begins.',
+    explanation:
+      'Each round the heroes act in stance order (Forward, Open, Defensive and Rearward) and then the adversaries attack. Start-of-round effects such as fear of fire or sunlight apply, and anyone left without Hate or Resolve fights Weary.',
+  },
+  'TOR.COMBAT.ATTACK': {
+    title: 'Attack',
+    line: 'Attack against TN {tn} (enemy Parry {parry}): {stanceDice} dice from stance and {bonusDice} from other effects.',
+    variants: {
+      foe: 'The adversary attacks against TN {tn}, the hero’s Parry: {stanceDice} dice from the hero’s stance and {bonusDice} from other effects.',
+    },
+    explanation:
+      'A hero rolls their weapon proficiency against their STRENGTH TN plus the enemy’s Parry. An adversary rolls its attack rating against the hero’s Parry, shield included. Each hero’s stance adds or removes dice both ways.',
+  },
+  'TOR.COMBAT.FOE_RESULT': {
+    title: 'Adversary roll',
+    line: 'The adversary rolls {face} on the Feat die: {total} against TN {tn}, {icons} icons: {outcome}.',
+    variants: { eye: 'The adversary rolls the Eye: an automatic hit, with {icons} icons.' },
+    explanation:
+      'Adversaries roll like heroes, but the Feat die symbols are swapped: the Eye is worth 10 and is an automatic success, and the rune is worth 0. Without Hate or Resolve they roll Weary.',
+  },
+  'TOR.COMBAT.SPECIAL': {
+    title: 'Special damage',
+    line: 'An icon is spent on {option}.',
+    explanation:
+      'Each icon on a successful attack buys an extra effect: Heavy Blow, Fend Off, Pierce or Shield Thrust for heroes, and Heavy Blow, Pierce, Break Shield or Seize for adversaries. Without a GM, the engine picks the most damaging option by default.',
+  },
+  'TOR.COMBAT.PIERCING': {
+    title: 'Piercing Blow',
+    line: 'Piercing Blow: the Feat die counts as {value}.',
+    explanation:
+      'If the Feat die of a successful attack reaches 10 (or shows the rune for a hero, or the Eye for an adversary), the blow finds a gap in the armour. The target rolls Protection against the weapon’s Injury and is wounded on a failure.',
+  },
+  'TOR.COMBAT.DAMAGE': {
+    title: 'Endurance loss',
+    line: 'Loses {loss} Endurance: from {from} to {to}.',
+    variants: {
+      out: 'Loses {loss} Endurance: from {from} to {to}, and is out of the fight.',
+      toughness:
+        'The blow would drop it to 0 Endurance: its hideous toughness turns it into a Piercing Blow instead.',
+      deathless: 'It would drop to 0 Endurance, but spends Hate and returns to {to}.',
+      knockback:
+        'Knocked back: loses only {loss} Endurance (from {from} to {to}) and spends the next action recovering.',
+    },
+    explanation:
+      'A successful attack subtracts its Damage from the target’s Endurance. At 0, an adversary is out of the fight and a hero falls unconscious. Once per round, a hero can be knocked back to lose half, at the cost of their next action.',
+  },
+  'TOR.COMBAT.WOUND': {
+    title: 'Wound',
+    line: 'Severe injury: it takes {days} days to heal.',
+    variants: {
+      cancelled: 'The Wound is cancelled by spending Hate.',
+      slain: 'As many Wounds as its Might: it is slain.',
+      wounded: 'It is wounded.',
+      moderate: 'Moderate injury: it heals when the fight ends.',
+      grievous: 'Grievous injury: drops to 0 Endurance and is dying.',
+      dying: 'Second Wound: the hero is dying.',
+    },
+    explanation:
+      'A hero who fails Protection is Wounded and a Feat die sets the severity: the rune means moderate, a number is the days it takes to heal and the Eye leaves them dying. A second Wound also leaves them dying. An adversary is slain once it has as many Wounds as its Might.',
+  },
+  'TOR.COMBAT.FELL': {
+    title: 'Fell ability',
+    line: '{ability}: {pool} from {from} to {to}.',
+    variants: { noCost: '{ability}.' },
+    explanation:
+      'Adversaries spend Hate or Resolve on their fell abilities. Without a GM, they use them whenever they can pay and it helps them.',
+  },
+  'TOR.COMBAT.POOL': {
+    title: 'Hate and Resolve',
+    line: 'Spends 1 {pool} to press on: from {from} to {to}.',
+    explanation:
+      'Without a GM, an adversary spends 1 point to gain 1d on its attack while it has 2 or more, and 1 on every Protection roll. Once it runs out, it starts each round Weary.',
+  },
+  'TOR.COMBAT.ESCAPE': {
+    title: 'Escape',
+    line: 'Gets away from the fight.',
+    variants: {
+      noRoll: 'Leaves from Rearward without rolling.',
+      failed: 'Tries to get away, but fails.',
+    },
+    explanation:
+      'From Rearward a hero leaves without rolling. From Defensive (or Skirmish) they make an attack roll and, on a success, leave the fight instead of dealing damage.',
+  },
+  'TOR.COMBAT.TASK': {
+    title: 'Combat task',
+    line: '{task}: it works.',
+    variants: { failed: '{task}: it fails.' },
+    explanation:
+      'Each stance has a task that replaces the attack: intimidate, rally, protect a companion or prepare a shot. You roll the matching skill and every icon improves the effect.',
+  },
+  'TOR.COMBAT.END': {
+    title: 'End of combat',
+    line: 'The fight ends after {rounds} rounds: {outcome}.',
+    explanation:
+      'When it ends, moderate injuries heal and the remaining adversaries flee or surrender as the story says. The outcome is kept in the game log.',
   },
 };

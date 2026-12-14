@@ -45,6 +45,7 @@ import {
   type TraceStep,
 } from '@gme/engine';
 import { originalPack, type PackTable } from '../src/index.ts';
+import { combatOutcomes } from './tor-combat-fixtures.ts';
 
 export function must<T>(value: T | undefined | null, what = 'valor'): T {
   if (value === undefined || value === null) throw new Error(`Falta ${what}.`);
@@ -236,6 +237,7 @@ export function realOutcomes(): Outcome<unknown>[] {
   push(changeEyeAwareness(3, 1, 16));
   push(changeEyeAwareness(15, 2, 16));
   push(revelationEpisode(scriptedRng([7])));
+  for (const outcome of combatOutcomes()) push(outcome);
 
   return out;
 }

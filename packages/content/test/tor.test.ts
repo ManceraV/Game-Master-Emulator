@@ -1,5 +1,14 @@
 import {
   JOURNEY_EVENTS,
+  TOR_ADVERSARIES,
+  TOR_COMBAT_OUTCOMES,
+  TOR_COMBAT_TASKS,
+  TOR_FELL_ABILITIES,
+  TOR_FOE_ATTACKS,
+  TOR_FOE_SPECIALS,
+  TOR_HERO_SPECIALS,
+  TOR_STANCES,
+  TOR_WOUNDS,
   LORE_COLUMNS,
   TOR_ARMOURS,
   TOR_CALLINGS,
@@ -38,6 +47,15 @@ const GROUPS: readonly [TorNameGroup, readonly string[]][] = [
   ['patrons', TOR_PATRONS],
   ['journeyEvents', JOURNEY_EVENTS],
   ['loreColumns', LORE_COLUMNS],
+  ['stances', TOR_STANCES],
+  ['combatTasks', TOR_COMBAT_TASKS],
+  ['combatSpecials', [...TOR_HERO_SPECIALS, ...TOR_FOE_SPECIALS, 'free']],
+  ['adversaries', TOR_ADVERSARIES],
+  ['fellAbilities', TOR_FELL_ABILITIES],
+  ['foeAttacks', TOR_FOE_ATTACKS],
+  ['foePools', ['hate', 'resolve']],
+  ['combatOutcomes', TOR_COMBAT_OUTCOMES],
+  ['wounds', TOR_WOUNDS],
 ];
 
 describe('TOR: textos', () => {
