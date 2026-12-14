@@ -1,0 +1,235 @@
+/**
+ * Páginas de The One Ring: la Compañía (héroes, Comunidad, Ojo), el creador de héroes (nuevo y
+ * editar) y la hoja de un héroe.
+ */
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { Badge, EmptyState, PageTitle, Spinner } from '../components/ui.tsx';
+import { campaignQuery, keys, torCompanyQuery } from '../lib/queries.ts';
+import type { TorCompany } from '../lib/types.ts';
+import { HeroCreator } from '../tor/hero-creator.tsx';
+import { HeroSheet } from '../tor/hero-sheet.tsx';
+import { ConditionBadges, useTorNames } from '../tor/ui.tsx';
+import { QueryError } from './query-error.tsx';
+
+const companyRoute = getRouteApi('/authed/shell/campaigns/$campaignId/company');
+const newHeroRoute = getRouteApi('/authed/shell/campaigns/$campaignId/heroes/new');
+const heroRoute = getRouteApi('/authed/shell/campaigns/$campaignId/heroes/$heroId');
+const editHeroRoute = getRouteApi('/authed/shell/campaigns/$campaignId/heroes/$heroId/edit');
+
+const MAX_HEROES = 4;
+
+function useCompany(campaignId: string) {
+  const queryClient = useQueryClient();
+  const company = useQuery(torCompanyQuery(campaignId));
+  const store = (next: TorCompany) => {
+    queryClient.setQueryData(keys.torCompany(campaignId), next);
+  };
+  return { company, store };
+}
+
+const linkClass =
+  'inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium';
+
+function BackToCompany({ campaignId }: { campaignId: string }) {
+  const { t } = useTranslation();
+  return (
+    <Link
+      to="/campaigns/$campaignId/company"
+      params={{ campaignId }}
+      className="mb-4 inline-block text-sm text-muted hover:text-ink"
+    >
+      ◀ {t('tor.company.title')}
+    </Link>
+  );
+}
+
+export function CompanyPage() {
+  const { t } = useTranslation();
+  const { name } = useTorNames();
+  const { campaignId } = companyRoute.useParams();
+  const { company } = useCompany(campaignId);
+  const campaign = useQuery(campaignQuery(campaignId));
+
+  if (company.isPending) return <Spinner label={t('app.loading')} />;
+  if (company.isError)
+    return <QueryError error={company.error} onRetry={() => void company.refetch()} />;
+  const data = company.data;
+  const adventureId = campaign.data?.activeAdventureId ?? null;
+  const full = data.heroes.length >= MAX_HEROES;
+
+  return (
+    <>
+      <Link
+        to="/campaigns/$campaignId"
+        params={{ campaignId }}
+        className="mb-4 inline-block text-sm text-muted hover:text-ink"
+      >
+        ◀ {t('tor.company.backToCampaign')}
+      </Link>
+      <PageTitle
+        actions={
+          <>
+            {full ? null : (
+              <Link
+                to="/campaigns/$campaignId/heroes/new"
+                params={{ campaignId }}
+                className={`${linkClass} border border-line bg-raised hover:border-accent`}
+              >
+                {t('tor.company.newHero')}
+              </Link>
+            )}
+            {adventureId && data.heroes.length > 0 ? (
+              <Link
+                to="/adventures/$adventureId"
+                params={{ adventureId }}
+                className={`${linkClass} bg-accent text-accent-ink hover:brightness-110`}
+              >
+                {t('tor.company.toTable')}
+              </Link>
+            ) : null}
+          </>
+        }
+      >
+        {data.name || campaign.data?.title || t('tor.company.title')}
+      </PageTitle>
+      <p className="-mt-4 mb-6 flex flex-wrap gap-2 text-sm text-muted">
+        <span>{t('tor.company.rules', { mode: name('modes', data.mode) })}</span>·
+        <span title={t('tor.company.fellowshipHint')}>
+          {t('tor.company.fellowship')} {data.fellowship.current}/{data.fellowship.max}
+        </span>
+        ·
+        <span title={t('tor.company.eyeHint')}>
+          {t('tor.company.eye')} {data.eye.current}/{data.eye.threshold}
+        </span>
+      </p>
+      {full ? <p className="mb-4 text-sm text-muted">{t('tor.company.full')}</p> : null}
+      {data.heroes.length === 0 ? (
+        <EmptyState
+          title={t('tor.company.empty')}
+          action={
+            <Link
+              to="/campaigns/$campaignId/heroes/new"
+              params={{ campaignId }}
+              className={`${linkClass} bg-accent text-accent-ink hover:brightness-110`}
+            >
+              {t('tor.company.newHero')}
+            </Link>
+          }
+        />
+      ) : (
+        <ul className="grid gap-3 md:grid-cols-2">
+          {data.heroes.map((hero) => (
+            <li key={hero.id} className="gme-card flex flex-col gap-2 px-4 py-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="font-display text-xl font-semibold">{hero.name}</p>
+                {hero.playerName ? (
+                  <Badge>{t('tor.company.player', { name: hero.playerName })}</Badge>
+                ) : null}
+              </div>
+              <p className="text-sm text-muted">
+                {name('cultures', hero.build.culture)} · {name('callings', hero.build.calling)}
+              </p>
+              <p className="text-sm">
+                {t('tor.company.endurance')} {hero.state.endurance}/{hero.sheet.maxEndurance} ·{' '}
+                {t('tor.company.hope')} {hero.state.hope}/{hero.sheet.maxHope} ·{' '}
+                {t('tor.company.shadow')} {hero.state.shadow + hero.state.shadowScars}
+              </p>
+              <ConditionBadges conditions={hero.conditions} />
+              <Link
+                to="/campaigns/$campaignId/heroes/$heroId"
+                params={{ campaignId, heroId: hero.id }}
+                aria-label={`${t('tor.company.openSheet')}: ${hero.name}`}
+                className="self-start text-sm text-accent underline"
+              >
+                {t('tor.company.openSheet')}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export function NewHeroPage() {
+  const { t } = useTranslation();
+  const { campaignId } = newHeroRoute.useParams();
+  const navigate = useNavigate();
+  const { company, store } = useCompany(campaignId);
+  if (company.isPending) return <Spinner label={t('app.loading')} />;
+  if (company.isError)
+    return <QueryError error={company.error} onRetry={() => void company.refetch()} />;
+  return (
+    <>
+      <BackToCompany campaignId={campaignId} />
+      <PageTitle>{t('tor.creator.titleNew')}</PageTitle>
+      <HeroCreator
+        campaignId={campaignId}
+        company={company.data}
+        onSaved={(next) => {
+          store(next);
+          void navigate({ to: '/campaigns/$campaignId/company', params: { campaignId } });
+        }}
+      />
+    </>
+  );
+}
+
+export function EditHeroPage() {
+  const { t } = useTranslation();
+  const { campaignId, heroId } = editHeroRoute.useParams();
+  const navigate = useNavigate();
+  const { company, store } = useCompany(campaignId);
+  if (company.isPending) return <Spinner label={t('app.loading')} />;
+  if (company.isError)
+    return <QueryError error={company.error} onRetry={() => void company.refetch()} />;
+  const hero = company.data.heroes.find((h) => h.id === heroId);
+  if (!hero) return <EmptyState title={t('tor.company.empty')} />;
+  return (
+    <>
+      <BackToCompany campaignId={campaignId} />
+      <PageTitle>{t('tor.creator.titleEdit', { name: hero.name })}</PageTitle>
+      <HeroCreator
+        campaignId={campaignId}
+        company={company.data}
+        hero={hero}
+        onSaved={(next) => {
+          store(next);
+          void navigate({
+            to: '/campaigns/$campaignId/heroes/$heroId',
+            params: { campaignId, heroId },
+          });
+        }}
+      />
+    </>
+  );
+}
+
+export function HeroPage() {
+  const { t } = useTranslation();
+  const { campaignId, heroId } = heroRoute.useParams();
+  const navigate = useNavigate();
+  const { company, store } = useCompany(campaignId);
+  if (company.isPending) return <Spinner label={t('app.loading')} />;
+  if (company.isError)
+    return <QueryError error={company.error} onRetry={() => void company.refetch()} />;
+  const hero = company.data.heroes.find((h) => h.id === heroId);
+  if (!hero) return <EmptyState title={t('tor.company.empty')} />;
+  return (
+    <>
+      <BackToCompany campaignId={campaignId} />
+      <PageTitle>{t('tor.sheet.title', { name: hero.name })}</PageTitle>
+      <HeroSheet
+        key={hero.id}
+        hero={hero}
+        onSaved={store}
+        onDeleted={(next) => {
+          store(next);
+          void navigate({ to: '/campaigns/$campaignId/company', params: { campaignId } });
+        }}
+      />
+    </>
+  );
+}

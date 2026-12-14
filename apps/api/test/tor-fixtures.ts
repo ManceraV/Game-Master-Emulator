@@ -1,0 +1,21 @@
+/** Construcción de héroe válida (Hobbit Buscatesoros) para los tests de TOR. */
+export const hobbitBuild = (name = 'Pía Tallarrisas') => ({
+  name,
+  culture: 'hobbits-of-the-shire',
+  attributeRow: 1,
+  cultureFavoured: 'stealth',
+  combatPrimary: 'bows',
+  combatSecondary: 'swords',
+  features: ['eager', 'merry'],
+  calling: 'treasure-hunter',
+  callingFavoured: ['explore', 'scan'],
+  experienceSkills: { lore: 2 },
+  experienceProficiencies: {},
+  weapons: ['short-sword', 'bow'],
+  armour: 'leather-shirt',
+  helm: false,
+  shield: null,
+  virtue: 'hardiness',
+  reward: 'close-fitting',
+  rewardTarget: 'armour',
+});

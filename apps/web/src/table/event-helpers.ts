@@ -1,4 +1,5 @@
 import { label, type Locale } from '@gme/content';
+import { safeStory } from '../lib/plain-safe.ts';
 import type { TFunction } from 'i18next';
 import type {
   AdventureList,
@@ -106,6 +107,8 @@ export function cardTitle(
       return `${event.input.label ?? event.value.expression} = ${String(event.value.total)}`;
     case 'retcon':
       return event.input.reason;
+    case 'systemRoll':
+      return safeStory(event, locale, { elementName }).headline;
   }
 }
 

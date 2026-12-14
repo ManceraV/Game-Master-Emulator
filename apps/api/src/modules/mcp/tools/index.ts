@@ -15,10 +15,11 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { McpToolContext, McpToolModule } from './kit.ts';
 import { mythicTools } from './mythic.ts';
+import { torTools } from './tor.ts';
 
 export type { McpToolContext, McpToolModule } from './kit.ts';
 
-export const TOOL_MODULES: readonly McpToolModule[] = [mythicTools];
+export const TOOL_MODULES: readonly McpToolModule[] = [mythicTools, torTools];
 
 export function registerAllTools(server: McpServer, ctx: McpToolContext): void {
   for (const register of TOOL_MODULES) register(server, ctx);

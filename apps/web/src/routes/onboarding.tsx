@@ -12,6 +12,10 @@ export function OnboardingPage() {
         void queryClient.invalidateQueries({ queryKey: keys.campaigns });
         void navigate({ to: '/adventures/$adventureId', params: { adventureId } });
       }}
+      onTorDone={({ campaignId }) => {
+        void queryClient.invalidateQueries({ queryKey: keys.campaigns });
+        void navigate({ to: '/campaigns/$campaignId/heroes/new', params: { campaignId } });
+      }}
     />
   );
 }

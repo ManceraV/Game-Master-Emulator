@@ -1,0 +1,1096 @@
+/**
+ * Nombres es/en de The One Ring (culturas, habilidades, equipo…) y descripciones breves con
+ * redacción propia (política D1, docs/07). Generado desde el spec de content-private; editar aquí.
+ */
+import type { Locale } from '../locale.ts';
+
+export const TOR_NAME_GROUPS = [
+  'skills',
+  'cultures',
+  'blessings',
+  'callings',
+  'shadowPaths',
+  'flaws',
+  'features',
+  'weapons',
+  'armour',
+  'shields',
+  'standards',
+  'virtues',
+  'rewards',
+  'attributes',
+  'proficiencies',
+  'enemyTypes',
+  'patrons',
+  'regions',
+  'huntModifiers',
+  'tellingChances',
+  'journeyEvents',
+  'loreColumns',
+  'skillGroups',
+  'rollKinds',
+  'shadowSources',
+  'modes',
+  'phases',
+  'degrees',
+  'strider',
+] as const;
+export type TorNameGroup = (typeof TOR_NAME_GROUPS)[number];
+
+/** `[nombre, descripción]`; la descripción puede estar vacía. */
+type Entry = readonly [name: string, description: string];
+type Table = { readonly [G in TorNameGroup]: Readonly<Record<string, Entry>> };
+
+const EN: Table = {
+  skills: {
+    awe: ['Awe', 'Making a strong first impression that inspires wonder, respect or fear.'],
+    athletics: ['Athletics', 'Running, jumping, climbing, swimming and other physical feats.'],
+    awareness: ['Awareness', 'Noticing the unexpected or hidden without actively looking for it.'],
+    hunting: ['Hunting', 'Tracking, trapping and pursuing quarry through the wild.'],
+    song: ['Song', 'Reciting, singing, playing music and composing new works.'],
+    craft: ['Craft', 'Making or mending things by hand, from rafts to cart wheels.'],
+    enhearten: [
+      'Enhearten',
+      'Stirring feelings in others, especially crowds, through example and conviction.',
+    ],
+    travel: [
+      'Travel',
+      'Enduring long journeys, reading maps and judging the road and its travellers.',
+    ],
+    insight: ['Insight', 'Reading the hidden motives and state of mind of other people.'],
+    healing: ['Healing', 'Treating injuries and illness with remedies, herbs and bone setting.'],
+    courtesy: ['Courtesy', 'Following the customs of polite behaviour to win a friendly footing.'],
+    battle: ['Battle', 'Tactics and command when fighting groups of foes or leading troops.'],
+    persuade: ['Persuade', 'Convincing others with reasoned argument and eloquence.'],
+    stealth: ['Stealth', 'Hiding, moving quietly and shadowing others unnoticed.'],
+    scan: ['Scan', 'Actively searching an area, a text or a crowd for something specific.'],
+    explore: ['Explore', 'Finding the way, shelter and safe paths through unfamiliar wild land.'],
+    riddle: [
+      'Riddle',
+      'Deduction from scattered clues, and speaking guardedly without revealing too much.',
+    ],
+    lore: ['Lore', 'Knowledge of history, legends, places and genealogies.'],
+  },
+  cultures: {
+    bardings: [
+      'Bardings',
+      "Northmen of Dale, rebuilt after Smaug's death and grown rich through trade.",
+    ],
+    'dwarves-of-durins-folk': [
+      "Dwarves of Durin's Folk",
+      'Proud, secretive Dwarves whose kingdom under the Lonely Mountain has been restored.',
+    ],
+    'elves-of-lindon': [
+      'Elves of Lindon',
+      'Firstborn of the Grey Havens, wise and ageless but fading from Middle-earth.',
+    ],
+    'hobbits-of-the-shire': [
+      'Hobbits of the Shire',
+      'Small, merry, tradition-loving folk, a few of whom now slip away for adventures.',
+    ],
+    'men-of-bree': [
+      'Men of Bree',
+      'Independent, cheerful villagers living where the old roads of Eriador meet.',
+    ],
+    'rangers-of-the-north': [
+      'Rangers of the North',
+      'Last Dúnedain of Arnor, who secretly guard Eriador against the servants of Sauron.',
+    ],
+  },
+  blessings: {
+    'stout-hearted': ['Stout-hearted', 'Your VALOUR rolls are Favoured.'],
+    redoubtable: [
+      'Redoubtable',
+      'Halve the Load of the armour and helm you wear, rounding up; shields are not affected.',
+    ],
+    'elven-skill': [
+      'Elven-skill',
+      'If you are not Miserable, spend 1 Hope to turn a Skill roll into a Magical success.',
+    ],
+    'hobbit-sense': [
+      'Hobbit-sense',
+      'Your WISDOM rolls are Favoured and you gain (1d) on Shadow Tests against Greed.',
+    ],
+    'bree-blood': [
+      'Bree-blood',
+      'Each Man of Bree in the Company raises the Fellowship rating by 1.',
+    ],
+    'kings-of-men': ['Kings of Men', 'Add 1 point to one Attribute of your choice.'],
+  },
+  callings: {
+    captain: [
+      'Captain',
+      'A leader who guides others in dark times and wants to be followed out of trust.',
+    ],
+    champion: ['Champion', 'A warrior who believes the Shadow must be beaten by strength of arms.'],
+    messenger: [
+      'Messenger',
+      'A traveller who carries tidings and warnings between the scattered Free Peoples.',
+    ],
+    scholar: ['Scholar', 'A lover of learning for whom old maps, songs and lore light the way.'],
+    'treasure-hunter': [
+      'Treasure Hunter',
+      'A seeker of lost hoards and heirlooms in monster-haunted ruins.',
+    ],
+    warden: [
+      'Warden',
+      'A sworn protector of the helpless who keeps watch beyond the fences of civilised lands.',
+    ],
+  },
+  shadowPaths: {
+    'lure-of-power': [
+      'Lure of Power',
+      'Authority tempts the hero to mistake self-aggrandisement for the good of those led.',
+    ],
+    'curse-of-vengeance': [
+      'Curse of Vengeance',
+      'The hero grows ever quicker to answer slights and thwarted will with violence.',
+    ],
+    'wandering-madness': [
+      'Wandering-madness',
+      'Always on the road, the hero risks never finding a place worth fighting for.',
+    ],
+    'lure-of-secrets': [
+      'Lure of Secrets',
+      'The thirst for hidden knowledge breeds contempt for the ignorant and malicious use of lore.',
+    ],
+    'dragon-sickness': [
+      'Dragon-sickness',
+      "Love of riches narrows the hero's world down to guarding possessions.",
+    ],
+    'path-of-despair': [
+      'Path of Despair',
+      'Self-doubt about being strong enough to protect the weak eats at the hero.',
+    ],
+  },
+  flaws: {
+    resentful: ['Resentful', ''],
+    arrogant: ['Arrogant', ''],
+    overconfident: ['Overconfident', ''],
+    tyrannical: ['Tyrannical', ''],
+    spiteful: ['Spiteful', ''],
+    brutal: ['Brutal', ''],
+    cruel: ['Cruel', ''],
+    murderous: ['Murderous', ''],
+    idle: ['Idle', ''],
+    forgetful: ['Forgetful', ''],
+    uncaring: ['Uncaring', ''],
+    cowardly: ['Cowardly', ''],
+    haughty: ['Haughty', ''],
+    scornful: ['Scornful', ''],
+    scheming: ['Scheming', ''],
+    traitorous: ['Traitorous', ''],
+    grasping: ['Grasping', ''],
+    mistrustful: ['Mistrustful', ''],
+    deceitful: ['Deceitful', ''],
+    thieving: ['Thieving', ''],
+    troubled: ['Troubled', ''],
+    wavering: ['Wavering', ''],
+    'guilt-ridden': ['Guilt-ridden', ''],
+    fearful: ['Fearful', ''],
+  },
+  features: {
+    bold: ['Bold', 'Trusts their own abilities and readily faces danger.'],
+    cunning: ['Cunning', 'Has a sharp wit and uses it to their advantage.'],
+    eager: ['Eager', 'Gets excited and impatient when something catches their interest.'],
+    faithful: ['Faithful', 'Steadfastly loyal to chosen ideals and people.'],
+    fair: ['Fair', 'Found attractive even by other folks.'],
+    'fair-spoken': ['Fair-spoken', 'Pleasant, respectful speech that rarely offends.'],
+    fierce: ['Fierce', 'Can let a savage side loose when provoked.'],
+    generous: ['Generous', 'Gives freely and minds the needs of others.'],
+    honourable: ['Honourable', 'Acts fairly and does what is right.'],
+    inquisitive: ['Inquisitive', 'Easily curious, and hard to fool with appearances.'],
+    'keen-eyed': ['Keen-eyed', 'Has sharper eyesight than most.'],
+    lordly: ['Lordly', 'A dignified bearing that commands respect.'],
+    merry: ['Merry', 'Hard to discourage; finds light in dark times.'],
+    patient: ['Patient', 'Slow to anger and bears delays and hardship calmly.'],
+    proud: ['Proud', "Holds their own or their people's deeds in high esteem."],
+    rustic: ['Rustic', 'Simple, even uncouth ways, with down-to-earth judgement.'],
+    secretive: ['Secretive', 'Keeps thoughts and intentions hidden, especially from outsiders.'],
+    stern: ['Stern', 'Severe in manner, speech and bearing.'],
+    subtle: ['Subtle', 'Reaches goals by crafty, indirect means.'],
+    swift: ['Swift', 'Moves fast and acts quickly.'],
+    tall: ['Tall', 'Towers over most of their folk.'],
+    'true-hearted': ['True-hearted', 'Sincere; words and deeds show honest intent.'],
+    wary: ['Wary', 'Always watchful of surroundings and of strangers.'],
+    wilful: ['Wilful', 'Firm-minded; acts on their own judgement.'],
+    leadership: ['Leadership', 'Others naturally look to this hero for direction under pressure.'],
+    'enemy-lore': [
+      'Enemy-lore',
+      'Knows the habits, strengths and weaknesses of one chosen kind of enemy.',
+    ],
+    'folk-lore': [
+      'Folk-lore',
+      'Knows customs, beliefs, stories and a smattering of the tongues of the Free Peoples.',
+    ],
+    'rhymes-of-lore': [
+      'Rhymes of Lore',
+      'Remembers the old mnemonic verses that preserve forgotten history.',
+    ],
+    burglary: ['Burglary', 'Picking pockets and locks and getting into guarded places.'],
+    'shadow-lore': [
+      'Shadow-lore',
+      'Perceives the dark thread that links the evils of Middle-earth.',
+    ],
+  },
+  weapons: {
+    dagger: ['Dagger', ''],
+    cudgel: ['Cudgel', ''],
+    club: ['Club', ''],
+    'short-sword': ['Short Sword', ''],
+    sword: ['Sword', ''],
+    'long-sword': ['Long Sword', ''],
+    'short-spear': ['Short Spear', ''],
+    spear: ['Spear', ''],
+    'great-spear': ['Great Spear', ''],
+    axe: ['Axe', ''],
+    'long-hafted-axe': ['Long-hafted Axe', ''],
+    'great-axe': ['Great Axe', ''],
+    mattock: ['Mattock', ''],
+    bow: ['Bow', ''],
+    'great-bow': ['Great Bow', ''],
+  },
+  armour: {
+    'leather-shirt': ['Leather Shirt', ''],
+    'leather-corslet': ['Leather Corslet', ''],
+    'mail-shirt': ['Mail-shirt', ''],
+    'coat-of-mail': ['Coat of Mail', ''],
+    helm: ['Helm', ''],
+  },
+  shields: {
+    buckler: ['Buckler', ''],
+    shield: ['Shield', ''],
+    'great-shield': ['Great Shield', ''],
+  },
+  standards: {
+    poor: ['Poor', ''],
+    frugal: ['Frugal', ''],
+    common: ['Common', ''],
+    prosperous: ['Prosperous', ''],
+    rich: ['Rich', ''],
+    'very-rich': ['Very Rich', ''],
+  },
+  virtues: {
+    confidence: ['Confidence', 'Raise your maximum Hope by 2.'],
+    'dour-handed': [
+      'Dour-handed',
+      'In combat, add +1 to your STRENGTH for a Heavy Blow and +1 to the Feat die number for a Pierce.',
+    ],
+    hardiness: ['Hardiness', 'Raise your maximum Endurance by 2.'],
+    mastery: ['Mastery', 'Choose two Skills and make them Favoured.'],
+    nimbleness: ['Nimbleness', 'Raise your Parry by 1.'],
+    prowess: ['Prowess', 'Lower one Attribute TN of your choice by 1.'],
+    cram: [
+      'Cram',
+      'Gain 1 less Fatigue from each Journey Event; on a Short Rest the whole Company regains extra Endurance equal to your WISDOM.',
+    ],
+    'dragon-slayer': [
+      'Dragon-slayer',
+      'Your attack rolls are Favoured against creatures with Might 2 or more.',
+    ],
+    'dwarf-friend': [
+      'Dwarf-friend',
+      'With a Dwarf Fellowship Focus, both of you in Defensive stance can Protect Companion for each other as a secondary action; Dwarves are Friendly to you in councils.',
+    ],
+    'fierce-shot': [
+      'Fierce Shot',
+      "When you score a Piercing Blow with a ranged attack, the target's Protection roll is Ill-favoured.",
+    ],
+    'high-destiny': [
+      'High Destiny',
+      'Once only, a wound that would kill you leaves you Wounded but alive instead, and your maximum Hope rises by 2.',
+    ],
+    'the-language-of-birds': [
+      'The Language of Birds',
+      'You can talk with birds through Skill rolls; outdoors, once per Combat, Council or Journey, you may be Inspired on one roll.',
+    ],
+    'baruk-khazad': [
+      'Baruk Khazâd!',
+      'Once per combat in Forward stance, your attack roll is Favoured and you may Intimidate Foe as a secondary action.',
+    ],
+    'broken-spells': [
+      'Broken Spells',
+      'Mark one STRENGTH, one HEART and one WITS Skill; with any of them you may spend 1 Hope for a Magical success.',
+    ],
+    'dark-for-dark-business': [
+      'Dark for Dark Business',
+      'In the dark (at night or underground) you are Inspired on all rolls.',
+    ],
+    'durins-way': ["Durin's Way", '+2 Parry when fighting underground or in cramped quarters.'],
+    'stone-hard': ['Stone-hard', 'Your Protection rolls are Favoured while you are not Miserable.'],
+    'untameable-spirit': [
+      'Untameable Spirit',
+      '+1 maximum Hope and (1d) on Shadow Tests against Sorcery.',
+    ],
+    'against-the-unseen': [
+      'Against the Unseen',
+      'Shadow Tests against Dread are Favoured, with an extra (1d) when the source is a spirit, ghost or possessed creature.',
+    ],
+    'deadly-archery': [
+      'Deadly Archery',
+      'With a Bow (not a Great Bow) in Rearward stance, you may Prepare Shot as a secondary action.',
+    ],
+    'elbereth-gilthoniel': [
+      'Elbereth Gilthoniel!',
+      '+1 maximum Hope; in each Adventuring Phase you may become Inspired on a number of rolls equal to your WISDOM.',
+    ],
+    'elvish-dreams': [
+      'Elvish Dreams',
+      'You need no sleep if you can do simple repetitive tasks, and a Short Rest counts as a Prolonged Rest for you.',
+    ],
+    'gleam-of-wrath': [
+      'Gleam of Wrath',
+      'A successful attack also costs the adversary 1 Hate or Resolve, plus 1 per Success icon.',
+    ],
+    'memory-of-ancient-days': [
+      'Memory of Ancient Days',
+      'Journey Events targeting you are rolled as if in a Border Land (two Feat dice, keep the best).',
+    ],
+    'art-of-disappearing': [
+      'Art of Disappearing',
+      'Given any chance to hide, roll STEALTH; with at least one Success icon you can spend one to vanish from sight.',
+    ],
+    'brave-at-a-pinch': [
+      'Brave at a Pinch',
+      'While Miserable, Weary or Wounded you are Inspired on all rolls.',
+    ],
+    'small-folk': [
+      'Small Folk',
+      '+2 Parry in close combat against bigger creatures, and Rearward stance needs only one companion in a close combat stance.',
+    ],
+    'sure-at-the-mark': [
+      'Sure at the Mark',
+      'All your ranged attacks are Favoured; a thrown stone scores a Piercing Blow on a Gandalf rune, with Injury 12.',
+    ],
+    'three-is-company': [
+      'Three is Company',
+      "+1 to the Company's Fellowship rating, and you may choose a second Fellowship Focus.",
+    ],
+    'tough-as-old-tree-roots': [
+      'Tough as Old Tree-roots',
+      'Roll two Feat dice and keep the best for wound severity, and double your STRENGTH for Endurance recovered when resting.',
+    ],
+    'bree-pony': [
+      'Bree-pony',
+      '+1 maximum Hope and a loyal pony with Vigour 4 whatever your Standard of Living.',
+    ],
+    defiance: [
+      'Defiance',
+      'After each Combat, if not Wounded or Miserable, recover Endurance equal to the higher of HEART or VALOUR.',
+    ],
+    'desperate-courage': [
+      'Desperate Courage',
+      'When you spend Hope on a roll, you may also take 1 Shadow to be Inspired on it.',
+    ],
+    'friendly-and-familiar': [
+      'Friendly and Familiar',
+      '+1 to the maximum number of Skill rolls you may make in a council, and folk you meet are always Friendly to you.',
+    ],
+    'strange-as-news-from-bree': [
+      'Strange as News from Bree',
+      'In any Fellowship Phase, a successful INSIGHT or RIDDLE roll earns a rumour from the Loremaster.',
+    ],
+    'the-art-of-smoking': ['The Art of Smoking', 'Whenever you regain Hope, regain 1 extra point.'],
+    'endurance-of-the-ranger': [
+      'Endurance of the Ranger',
+      'In leather armour or no armour, and with no shield, you never gain Fatigue on journeys.',
+    ],
+    'foresight-of-their-kindred': [
+      'Foresight of their Kindred',
+      "WISDOM times per Adventuring Phase, you or a companion may reroll all dice of one roll, including an adversary's roll against them.",
+    ],
+    'heir-of-arnor': [
+      'Heir of Arnor',
+      'With the Loremaster, create a family Marvellous Artefact or a Famous Weapon with one Enchanted Reward (p161); it passes to your heir.',
+    ],
+    'royalty-revealed': [
+      'Royalty Revealed',
+      'Once per combat in Open stance, Rally Comrades as a secondary action; the whole Company is Inspired on all rolls next round.',
+    ],
+    'strength-of-will': ['Strength of Will', 'Gain (1d) on Shadow Tests against Dread.'],
+    'ways-of-the-wild': [
+      'Ways of the Wild',
+      'Spend 1 Hope for a Magical success on EXPLORE, HUNTING or TRAVEL rolls, and you may hold more than one journey role.',
+    ],
+  },
+  rewards: {
+    'close-fitting': [
+      'Close-fitting',
+      'Add +2 to the result of Protection rolls made while wearing this armour or helm.',
+    ],
+    'cunning-make': ['Cunning Make', "Lower the item's Load by 2, to a minimum of 0."],
+    fell: [
+      'Fell',
+      "Raise the weapon's Injury by 2; a 1-or-2-handed weapon raises both Injury values.",
+    ],
+    grievous: ['Grievous', "Raise the weapon's Damage by 1."],
+    keen: [
+      'Keen',
+      'Attacks with this weapon also score a Piercing Blow on a Feat die result of 9.',
+    ],
+    reinforced: ['Reinforced', "Raise the shield's Parry bonus by 1."],
+  },
+  attributes: {
+    strength: ['Strength', 'Body, endurance and grit.'],
+    heart: ['Heart', 'Spirit, warmth and courage.'],
+    wits: ['Wits', 'Perception, cleverness and memory.'],
+  },
+  proficiencies: {
+    axes: ['Axes', ''],
+    bows: ['Bows', ''],
+    spears: ['Spears', ''],
+    swords: ['Swords', ''],
+    brawling: ['Brawling', 'Any hero can use it; it never improves.'],
+  },
+  enemyTypes: {
+    'evil-men': ['Evil Men', ''],
+    orcs: ['Orcs', ''],
+    spiders: ['Spiders', ''],
+    trolls: ['Trolls', ''],
+    wargs: ['Wargs', ''],
+    undead: ['Undead', ''],
+  },
+  patrons: {
+    balin: ['Balin, son of Fundin', 'Suits Captains and Champions. +1 Fellowship.'],
+    bilbo: ['Bilbo Baggins', 'Suits Treasure Hunters and Scholars. +2 Fellowship.'],
+    cirdan: ['Círdan the Shipwright', 'Suits Messengers and Scholars. +1 Fellowship.'],
+    gandalf: ['Gandalf the Grey', 'Suits Messengers and Captains. +2 Fellowship.'],
+    gilraen: ['Gilraen the Fair', 'Suits Wardens and Champions. No Fellowship bonus.'],
+    'tom-and-goldberry': [
+      'Tom Bombadil and Lady Goldberry',
+      'Suits Wardens and Treasure Hunters. +2 Fellowship.',
+    ],
+  },
+  regions: {
+    border: ['Border Land', 'Settled edges; travel is gentler. Hunt threshold 18.'],
+    wild: ['Wild Land', 'Untamed country. Hunt threshold 16.'],
+    dark: ['Dark Land', 'Lands under the Shadow. Hunt threshold 14.'],
+  },
+  huntModifiers: {
+    'wizard-blessing': ["Wizard's blessing", 'A wise protector hides the Company: +4.'],
+    discreet: ['Travelling discreetly', 'The Company avoids notice: +2.'],
+    'great-renown': ['Great renown', 'Their deeds are known far and wide: −2.'],
+    'enemy-searching': ['The Enemy is searching', 'Servants of the Shadow are on their trail: −4.'],
+  },
+  tellingChances: {
+    certain: ['Certain', 'Yes on 1 or more.'],
+    likely: ['Likely', 'Yes on 4 or more.'],
+    middling: ['Middling', 'Yes on 6 or more.'],
+    doubtful: ['Doubtful', 'Yes on 8 or more.'],
+    unthinkable: ['Unthinkable', 'Yes on 10 or more.'],
+  },
+  journeyEvents: {
+    'terrible-misfortune': ['Terrible Misfortune', 'If the roll fails, the hero is Wounded.'],
+    despair: ['Despair', 'If the roll fails, gain 2 Shadow (Dread).'],
+    'ill-choices': ['Ill Choices', 'If the roll fails, gain 1 Shadow (Dread).'],
+    mishap: [
+      'Mishap',
+      'If the roll fails, the journey takes 1 more day and you gain 1 more Fatigue.',
+    ],
+    'short-cut': ['Short Cut', 'If the roll succeeds, the journey takes 1 day less.'],
+    'chance-meeting': [
+      'Chance-meeting',
+      'If the roll succeeds, no Fatigue and a friendly meeting.',
+    ],
+    'joyful-sight': ['Joyful Sight', 'If the roll succeeds, regain 1 Hope.'],
+  },
+  loreColumns: {
+    action: ['Action', 'What is being done.'],
+    aspect: ['Aspect', 'How it looks or feels.'],
+    focus: ['Focus', 'What it is about.'],
+  },
+  skillGroups: {
+    personality: ['Personality', ''],
+    movement: ['Movement', ''],
+    perception: ['Perception', ''],
+    survival: ['Survival', ''],
+    custom: ['Custom', ''],
+    vocation: ['Vocation', ''],
+  },
+  rollKinds: {
+    skill: ['Skill roll', ''],
+    combat: ['Attack', ''],
+    valour: ['Valour roll', ''],
+    wisdom: ['Wisdom roll', ''],
+    protection: ['Protection roll', ''],
+    shadow: ['Shadow test', ''],
+  },
+  shadowSources: {
+    dread: ['Dread', 'Tested with VALOUR.'],
+    greed: ['Greed', 'Tested with WISDOM.'],
+    sorcery: ['Sorcery', 'Tested with WISDOM.'],
+  },
+  modes: {
+    solo: [
+      'Solo (Strider Mode)',
+      'One hero: TN 18 − attribute, 15 experience points, Fellowship 3.',
+    ],
+    pair: ['Pair (Strider Mode)', 'Two heroes: Strider rules, taking turns on journey events.'],
+    company: [
+      'Company',
+      'Three or four heroes: core rules (TN 20 − attribute, 10 points, Fellowship = heroes).',
+    ],
+  },
+  phases: {
+    adventuring: ['Adventuring Phase', ''],
+    fellowship: ['Fellowship Phase', 'Rest and recovery; the Eye stops counting.'],
+  },
+  degrees: {
+    success: ['Success', ''],
+    great: ['Great success', ''],
+    extraordinary: ['Extraordinary success', ''],
+    failure: ['Failure', ''],
+  },
+  strider: {
+    strider: [
+      'Strider',
+      'Extra feature in Strider Mode: Inspired on skill rolls while journeying.',
+    ],
+  },
+};
+
+const ES: Table = {
+  skills: {
+    awe: ['Presencia', 'Causar una fuerte primera impresión que inspire asombro, respeto o miedo.'],
+    athletics: ['Atletismo', 'Correr, saltar, trepar, nadar y otras proezas físicas.'],
+    awareness: ['Alerta', 'Advertir lo inesperado u oculto sin estar buscándolo activamente.'],
+    hunting: ['Caza', 'Rastrear, trampear y perseguir presas por las tierras salvajes.'],
+    song: ['Canto', 'Recitar, cantar, tocar música y componer obras nuevas.'],
+    craft: ['Artesanía', 'Fabricar o reparar cosas con las manos, de balsas a ruedas de carro.'],
+    enhearten: [
+      'Alentar',
+      'Despertar sentimientos en otros, sobre todo multitudes, con el ejemplo y la convicción.',
+    ],
+    travel: [
+      'Viajar',
+      'Soportar largos viajes, leer mapas y juzgar el camino y a quienes lo recorren.',
+    ],
+    insight: ['Perspicacia', 'Leer los motivos ocultos y el estado de ánimo de otras personas.'],
+    healing: ['Curación', 'Tratar heridas y dolencias con remedios, hierbas y entablillados.'],
+    courtesy: ['Cortesía', 'Seguir las normas de buena conducta para ganarse un trato amistoso.'],
+    battle: ['Batalla', 'Táctica y mando al luchar contra grupos de enemigos o dirigir tropas.'],
+    persuade: ['Persuadir', 'Convencer a otros con argumentos razonados y elocuencia.'],
+    stealth: ['Sigilo', 'Esconderse, moverse en silencio y seguir a otros sin ser visto.'],
+    scan: ['Escrutar', 'Buscar activamente algo concreto en un lugar, un texto o una multitud.'],
+    explore: [
+      'Explorar',
+      'Encontrar el rumbo, refugio y sendas seguras en tierras salvajes desconocidas.',
+    ],
+    riddle: [
+      'Acertijos',
+      'Deducir a partir de pistas sueltas y hablar con reservas sin revelar demasiado.',
+    ],
+    lore: ['Saber', 'Conocimiento de historia, leyendas, lugares y linajes.'],
+  },
+  cultures: {
+    bardings: [
+      'Bardianos',
+      'Hombres del Norte de Valle, reconstruida tras la muerte de Smaug y enriquecida por el comercio.',
+    ],
+    'dwarves-of-durins-folk': [
+      'Enanos del Pueblo de Durin',
+      'Enanos orgullosos y reservados cuyo reino bajo la Montaña Solitaria ha sido restaurado.',
+    ],
+    'elves-of-lindon': [
+      'Elfos de Lindon',
+      'Primeros Nacidos de los Puertos Grises, sabios e inmortales pero desvaneciéndose de la Tierra Media.',
+    ],
+    'hobbits-of-the-shire': [
+      'Hobbits de la Comarca',
+      'Gente pequeña, alegre y amante de la tradición; algunos ya se escabullen en busca de aventuras.',
+    ],
+    'men-of-bree': [
+      'Hombres de Bree',
+      'Aldeanos independientes y alegres que viven donde se cruzan los viejos caminos de Eriador.',
+    ],
+    'rangers-of-the-north': [
+      'Montaraces del Norte',
+      'Últimos Dúnedain de Arnor, que protegen Eriador en secreto de los siervos de Sauron.',
+    ],
+  },
+  blessings: {
+    'stout-hearted': ['Corazón recio', 'Tus tiradas de Valor son favorecidas.'],
+    redoubtable: [
+      'Formidable',
+      'Reduce a la mitad la Carga de la armadura y el yelmo que lleves, redondeando hacia arriba; no afecta a los escudos.',
+    ],
+    'elven-skill': [
+      'Pericia élfica',
+      'Si no estás Abatido, gasta 1 de Esperanza para convertir una tirada de habilidad en un éxito mágico.',
+    ],
+    'hobbit-sense': [
+      'Sentido hobbit',
+      'Tus tiradas de Sabiduría son favorecidas y ganas (1d) en las pruebas de Sombra contra la Codicia.',
+    ],
+    'bree-blood': [
+      'Sangre de Bree',
+      'Cada Hombre de Bree en la Compañía aumenta en 1 la puntuación de Comunidad.',
+    ],
+    'kings-of-men': ['Reyes de los Hombres', 'Suma 1 punto a un atributo de tu elección.'],
+  },
+  callings: {
+    captain: [
+      'Capitán',
+      'Un líder que guía a otros en tiempos oscuros y quiere ser seguido por confianza.',
+    ],
+    champion: [
+      'Campeón',
+      'Un guerrero convencido de que a la Sombra hay que vencerla por la fuerza de las armas.',
+    ],
+    messenger: [
+      'Mensajero',
+      'Un viajero que lleva noticias y advertencias entre los dispersos Pueblos Libres.',
+    ],
+    scholar: [
+      'Erudito',
+      'Un amante del saber para quien los viejos mapas, canciones y tradiciones iluminan el camino.',
+    ],
+    'treasure-hunter': [
+      'Cazatesoros',
+      'Un buscador de tesoros y reliquias perdidas en ruinas infestadas de monstruos.',
+    ],
+    warden: [
+      'Guardián',
+      'Un protector juramentado de los indefensos que vigila más allá de las cercas de las tierras civilizadas.',
+    ],
+  },
+  shadowPaths: {
+    'lure-of-power': [
+      'Tentación del poder',
+      'La autoridad tienta al héroe a confundir su propio engrandecimiento con el bien de quienes guía.',
+    ],
+    'curse-of-vengeance': [
+      'Maldición de la venganza',
+      'El héroe responde cada vez antes con violencia a las ofensas y a su voluntad frustrada.',
+    ],
+    'wandering-madness': [
+      'Locura errante',
+      'Siempre en camino, el héroe corre el riesgo de no encontrar nunca un lugar por el que luchar.',
+    ],
+    'lure-of-secrets': [
+      'Tentación de los secretos',
+      'La sed de conocimiento oculto engendra desprecio por los ignorantes y un uso malicioso del saber.',
+    ],
+    'dragon-sickness': [
+      'Mal del dragón',
+      'El amor por las riquezas reduce el mundo del héroe a vigilar sus posesiones.',
+    ],
+    'path-of-despair': [
+      'Senda de la desesperación',
+      'La duda de ser lo bastante fuerte para proteger a los débiles corroe al héroe.',
+    ],
+  },
+  flaws: {
+    resentful: ['Resentido', ''],
+    arrogant: ['Arrogante', ''],
+    overconfident: ['Presuntuoso', ''],
+    tyrannical: ['Tiránico', ''],
+    spiteful: ['Rencoroso', ''],
+    brutal: ['Brutal', ''],
+    cruel: ['Cruel', ''],
+    murderous: ['Asesino', ''],
+    idle: ['Ocioso', ''],
+    forgetful: ['Olvidadizo', ''],
+    uncaring: ['Indiferente', ''],
+    cowardly: ['Cobarde', ''],
+    haughty: ['Altivo', ''],
+    scornful: ['Desdeñoso', ''],
+    scheming: ['Intrigante', ''],
+    traitorous: ['Traicionero', ''],
+    grasping: ['Codicioso', ''],
+    mistrustful: ['Desconfiado', ''],
+    deceitful: ['Embustero', ''],
+    thieving: ['Ladrón', ''],
+    troubled: ['Atribulado', ''],
+    wavering: ['Vacilante', ''],
+    'guilt-ridden': ['Atormentado por la culpa', ''],
+    fearful: ['Temeroso', ''],
+  },
+  features: {
+    bold: ['Audaz', 'Confía en sus capacidades y se expone al peligro sin dudar.'],
+    cunning: ['Astuto', 'Tiene un ingenio agudo y lo usa en su provecho.'],
+    eager: ['Entusiasta', 'Se entusiasma y se impacienta cuando algo despierta su interés.'],
+    faithful: ['Leal', 'Fiel con firmeza a los ideales y personas que ha elegido.'],
+    fair: ['Bello', 'Resulta atractivo incluso para otros pueblos.'],
+    'fair-spoken': ['Bienhablado', 'Habla agradable y respetuosa que rara vez ofende.'],
+    fierce: ['Fiero', 'Puede dejar salir su lado salvaje cuando lo provocan.'],
+    generous: ['Generoso', 'Da con generosidad y atiende a las necesidades de los demás.'],
+    honourable: ['Honorable', 'Actúa con justicia y hace lo correcto.'],
+    inquisitive: ['Curioso', 'De curiosidad fácil y difícil de engañar con apariencias.'],
+    'keen-eyed': ['Vista aguda', 'Tiene mejor vista que la mayoría.'],
+    lordly: ['Señorial', 'Porte digno que inspira respeto.'],
+    merry: ['Alegre', 'Difícil de desanimar; encuentra luz en tiempos oscuros.'],
+    patient: ['Paciente', 'Tarda en enfadarse y soporta retrasos y penurias con calma.'],
+    proud: ['Orgulloso', 'Tiene en alta estima sus hazañas o las de su pueblo.'],
+    rustic: ['Rústico', 'Maneras sencillas, incluso toscas, con un juicio práctico.'],
+    secretive: ['Reservado', 'Oculta pensamientos e intenciones, sobre todo a los forasteros.'],
+    stern: ['Severo', 'Severo en sus modales, su habla y su porte.'],
+    subtle: ['Sutil', 'Logra sus objetivos por medios astutos e indirectos.'],
+    swift: ['Veloz', 'Se mueve rápido y actúa con presteza.'],
+    tall: ['Alto', 'Sobresale en altura sobre la mayoría de su pueblo.'],
+    'true-hearted': ['Sincero', 'Sincero; sus palabras y actos muestran intenciones honestas.'],
+    wary: ['Cauteloso', 'Siempre atento al entorno y a los desconocidos.'],
+    wilful: ['Voluntarioso', 'De carácter firme; actúa según su propio criterio.'],
+    leadership: [
+      'Liderazgo',
+      'Bajo presión, los demás buscan de forma natural la guía de este héroe.',
+    ],
+    'enemy-lore': [
+      'Conocimiento del enemigo',
+      'Conoce los hábitos, fuerzas y debilidades de un tipo de enemigo elegido.',
+    ],
+    'folk-lore': [
+      'Saber popular',
+      'Conoce costumbres, creencias, relatos y algo de las lenguas de los Pueblos Libres.',
+    ],
+    'rhymes-of-lore': [
+      'Rimas de saber',
+      'Recuerda los antiguos versos mnemotécnicos que conservan la historia olvidada.',
+    ],
+    burglary: ['Saqueo', 'Vaciar bolsillos, forzar cerraduras y entrar en lugares vigilados.'],
+    'shadow-lore': [
+      'Conocimiento de la Sombra',
+      'Percibe el hilo oscuro que une los males de la Tierra Media.',
+    ],
+  },
+  weapons: {
+    dagger: ['Daga', ''],
+    cudgel: ['Porra', ''],
+    club: ['Garrote', ''],
+    'short-sword': ['Espada corta', ''],
+    sword: ['Espada', ''],
+    'long-sword': ['Espada larga', ''],
+    'short-spear': ['Lanza corta', ''],
+    spear: ['Lanza', ''],
+    'great-spear': ['Gran lanza', ''],
+    axe: ['Hacha', ''],
+    'long-hafted-axe': ['Hacha de asta larga', ''],
+    'great-axe': ['Gran hacha', ''],
+    mattock: ['Azadón', ''],
+    bow: ['Arco', ''],
+    'great-bow': ['Gran arco', ''],
+  },
+  armour: {
+    'leather-shirt': ['Camisa de cuero', ''],
+    'leather-corslet': ['Coselete de cuero', ''],
+    'mail-shirt': ['Camisa de malla', ''],
+    'coat-of-mail': ['Cota de malla', ''],
+    helm: ['Yelmo', ''],
+  },
+  shields: {
+    buckler: ['Rodela', ''],
+    shield: ['Escudo', ''],
+    'great-shield': ['Gran escudo', ''],
+  },
+  standards: {
+    poor: ['Pobre', ''],
+    frugal: ['Frugal', ''],
+    common: ['Corriente', ''],
+    prosperous: ['Próspero', ''],
+    rich: ['Rico', ''],
+    'very-rich': ['Muy rico', ''],
+  },
+  virtues: {
+    confidence: ['Confianza', 'Aumenta en 2 tu Esperanza máxima.'],
+    'dour-handed': [
+      'Mano dura',
+      'En combate, suma +1 a tu Fuerza en un golpe contundente y +1 al número del dado de Proeza en una perforación.',
+    ],
+    hardiness: ['Robustez', 'Aumenta en 2 tu Aguante máximo.'],
+    mastery: ['Maestría', 'Elige dos habilidades y hazlas favorecidas.'],
+    nimbleness: ['Agilidad', 'Aumenta en 1 tu Parada.'],
+    prowess: ['Destreza', 'Reduce en 1 el NO de un atributo a tu elección.'],
+    cram: [
+      'Cram',
+      'Ganas 1 punto menos de Fatiga por cada evento de viaje; en un descanso breve toda la Compañía recupera Aguante extra igual a tu Sabiduría.',
+    ],
+    'dragon-slayer': [
+      'Matadragones',
+      'Tus tiradas de ataque son favorecidas contra criaturas con Poderío 2 o más.',
+    ],
+    'dwarf-friend': [
+      'Amigo de los Enanos',
+      'Si tu foco de Comunidad es un Enano y ambos estáis en postura defensiva, podéis Proteger a un compañero como acción secundaria; los Enanos te son Amistosos en los consejos.',
+    ],
+    'fierce-shot': [
+      'Disparo feroz',
+      'Cuando causas un golpe perforante con un ataque a distancia, la tirada de Protección del objetivo es desfavorecida.',
+    ],
+    'high-destiny': [
+      'Alto destino',
+      'Una sola vez, una herida que te mataría te deja Herido pero vivo, y tu Esperanza máxima aumenta en 2.',
+    ],
+    'the-language-of-birds': [
+      'El lenguaje de las aves',
+      'Puedes hablar con las aves mediante tiradas de habilidad; al aire libre, una vez por combate, consejo o viaje, puedes estar Inspirado en una tirada.',
+    ],
+    'baruk-khazad': [
+      '¡Baruk Khazâd!',
+      'Una vez por combate en postura adelantada, tu tirada de ataque es favorecida y puedes Intimidar al enemigo como acción secundaria.',
+    ],
+    'broken-spells': [
+      'Hechizos rotos',
+      'Marca una habilidad de Fuerza, una de Corazón y una de Ingenio; con cualquiera de ellas puedes gastar 1 de Esperanza para un éxito mágico.',
+    ],
+    'dark-for-dark-business': [
+      'Oscuridad para asuntos oscuros',
+      'En la oscuridad (de noche o bajo tierra) estás Inspirado en todas tus tiradas.',
+    ],
+    'durins-way': [
+      'El camino de Durin',
+      '+2 a la Parada al luchar bajo tierra o en espacios reducidos.',
+    ],
+    'stone-hard': [
+      'Duro como la piedra',
+      'Tus tiradas de Protección son favorecidas mientras no estés Abatido.',
+    ],
+    'untameable-spirit': [
+      'Espíritu indomable',
+      '+1 a la Esperanza máxima y (1d) en las pruebas de Sombra contra la Hechicería.',
+    ],
+    'against-the-unseen': [
+      'Contra lo invisible',
+      'Las pruebas de Sombra contra el Pavor son favorecidas, con (1d) extra si la fuente es un espíritu, un fantasma o una criatura poseída.',
+    ],
+    'deadly-archery': [
+      'Arquería letal',
+      'Con un arco (no un gran arco) en postura retrasada, puedes Preparar disparo como acción secundaria.',
+    ],
+    'elbereth-gilthoniel': [
+      '¡Elbereth Gilthoniel!',
+      '+1 a la Esperanza máxima; en cada fase de aventura puedes estar Inspirado en tantas tiradas como tu Sabiduría.',
+    ],
+    'elvish-dreams': [
+      'Sueños élficos',
+      'No necesitas dormir si puedes hacer tareas sencillas y repetitivas, y un descanso breve cuenta para ti como uno prolongado.',
+    ],
+    'gleam-of-wrath': [
+      'Destello de ira',
+      'Un ataque con éxito también le quita al adversario 1 de Odio o Resolución, más 1 por cada icono de éxito.',
+    ],
+    'memory-of-ancient-days': [
+      'Memoria de los Días Antiguos',
+      'Los eventos de viaje que te afectan se tiran como en una Tierra Fronteriza (dos dados de Proeza, quedándose con el mejor).',
+    ],
+    'art-of-disappearing': [
+      'El arte de desaparecer',
+      'Con cualquier ocasión de esconderte, tira Sigilo; con al menos un icono de éxito puedes gastarlo para desaparecer de la vista.',
+    ],
+    'brave-at-a-pinch': [
+      'Valiente en un apuro',
+      'Mientras estés Abatido, Cansado o Herido estás Inspirado en todas tus tiradas.',
+    ],
+    'small-folk': [
+      'Gente pequeña',
+      '+2 a la Parada en cuerpo a cuerpo contra criaturas más grandes, y la postura retrasada solo exige un compañero en postura de cuerpo a cuerpo.',
+    ],
+    'sure-at-the-mark': [
+      'Puntería certera',
+      'Todos tus ataques a distancia son favorecidos; una piedra arrojada causa un golpe perforante con la runa de Gandalf, con Herida 12.',
+    ],
+    'three-is-company': [
+      'Tres son compañía',
+      '+1 a la puntuación de Comunidad de la Compañía, y puedes elegir un segundo foco de Comunidad.',
+    ],
+    'tough-as-old-tree-roots': [
+      'Duro como raíces viejas',
+      'Tira dos dados de Proeza y quédate con el mejor para la gravedad de las heridas, y duplica tu Fuerza para el Aguante que recuperas al descansar.',
+    ],
+    'bree-pony': [
+      'Poni de Bree',
+      '+1 a la Esperanza máxima y un poni leal con Vigor 4 sea cual sea tu nivel de vida.',
+    ],
+    defiance: [
+      'Desafío',
+      'Tras cada combate, si no estás Herido ni Abatido, recuperas Aguante igual al mayor entre tu Corazón y tu Valor.',
+    ],
+    'desperate-courage': [
+      'Valor desesperado',
+      'Cuando gastas Esperanza en una tirada, puedes ganar además 1 de Sombra para estar Inspirado en ella.',
+    ],
+    'friendly-and-familiar': [
+      'Amistoso y familiar',
+      '+1 al número máximo de tiradas de habilidad que puedes hacer en un consejo, y la gente que encuentras siempre te es Amistosa.',
+    ],
+    'strange-as-news-from-bree': [
+      'Extraño como noticias de Bree',
+      'En cualquier fase de Comunidad, una tirada con éxito de Perspicacia o Acertijos te da un rumor del Maestro del Saber.',
+    ],
+    'the-art-of-smoking': [
+      'El arte de fumar',
+      'Cada vez que recuperas Esperanza, recuperas 1 punto adicional.',
+    ],
+    'endurance-of-the-ranger': [
+      'Aguante del Montaraz',
+      'Con armadura de cuero o sin armadura, y sin escudo, nunca ganas Fatiga en los viajes.',
+    ],
+    'foresight-of-their-kindred': [
+      'Presciencia de su linaje',
+      'Tantas veces por fase de aventura como tu Sabiduría, tú o un compañero podéis repetir todos los dados de una tirada, incluida la de un adversario contra él.',
+    ],
+    'heir-of-arnor': [
+      'Heredero de Arnor',
+      'Con el Maestro del Saber, crea un Artefacto Maravilloso familiar o un Arma Famosa con una recompensa encantada (p161); pasa a tu heredero.',
+    ],
+    'royalty-revealed': [
+      'Realeza revelada',
+      'Una vez por combate en postura abierta, Reagrupar a los compañeros como acción secundaria; toda la Compañía está Inspirada en todas sus tiradas el asalto siguiente.',
+    ],
+    'strength-of-will': [
+      'Fuerza de voluntad',
+      'Ganas (1d) en las pruebas de Sombra contra el Pavor.',
+    ],
+    'ways-of-the-wild': [
+      'Caminos de lo salvaje',
+      'Gasta 1 de Esperanza para un éxito mágico en tiradas de Explorar, Caza o Viajar, y puedes ocupar más de un papel de viaje.',
+    ],
+  },
+  rewards: {
+    'close-fitting': [
+      'Ajustada',
+      'Suma +2 al resultado de las tiradas de Protección mientras lleves esta armadura o yelmo.',
+    ],
+    'cunning-make': ['Factura ingeniosa', 'Reduce la Carga del objeto en 2, hasta un mínimo de 0.'],
+    fell: [
+      'Funesta',
+      'Aumenta en 2 la Herida del arma; un arma de una o dos manos aumenta ambos valores.',
+    ],
+    grievous: ['Atroz', 'Aumenta en 1 el Daño del arma.'],
+    keen: [
+      'Afilada',
+      'Los ataques con esta arma también causan un golpe perforante con un 9 en el dado de Proeza.',
+    ],
+    reinforced: ['Reforzado', 'Aumenta en 1 el bonificador de Parada del escudo.'],
+  },
+  attributes: {
+    strength: ['Fuerza', 'Cuerpo, aguante y arrojo.'],
+    heart: ['Corazón', 'Ánimo, calidez y coraje.'],
+    wits: ['Ingenio', 'Percepción, astucia y memoria.'],
+  },
+  proficiencies: {
+    axes: ['Hachas', ''],
+    bows: ['Arcos', ''],
+    spears: ['Lanzas', ''],
+    swords: ['Espadas', ''],
+    brawling: ['Pelea', 'Cualquiera puede usarla; no sube nunca.'],
+  },
+  enemyTypes: {
+    'evil-men': ['Hombres malvados', ''],
+    orcs: ['Orcos', ''],
+    spiders: ['Arañas', ''],
+    trolls: ['Trolls', ''],
+    wargs: ['Huargos', ''],
+    undead: ['No muertos', ''],
+  },
+  patrons: {
+    balin: ['Balin, hijo de Fundin', 'Para Capitanes y Campeones. +1 a Comunidad.'],
+    bilbo: ['Bilbo Bolsón', 'Para Buscatesoros y Eruditos. +2 a Comunidad.'],
+    cirdan: ['Círdan el Carpintero de Barcos', 'Para Mensajeros y Eruditos. +1 a Comunidad.'],
+    gandalf: ['Gandalf el Gris', 'Para Mensajeros y Capitanes. +2 a Comunidad.'],
+    gilraen: ['Gilraen la Bella', 'Para Guardianes y Campeones. Sin bono de Comunidad.'],
+    'tom-and-goldberry': [
+      'Tom Bombadil y la Señora Baya de Oro',
+      'Para Guardianes y Buscatesoros. +2 a Comunidad.',
+    ],
+  },
+  regions: {
+    border: ['Tierra fronteriza', 'Márgenes habitados; el viaje es más amable. Umbral de Caza 18.'],
+    wild: ['Tierra salvaje', 'Territorio indómito. Umbral de Caza 16.'],
+    dark: ['Tierra oscura', 'Tierras bajo la Sombra. Umbral de Caza 14.'],
+  },
+  huntModifiers: {
+    'wizard-blessing': ['Bendición de un mago', 'Un protector sabio oculta a la Compañía: +4.'],
+    discreet: ['Viaje discreto', 'La Compañía no llama la atención: +2.'],
+    'great-renown': ['Gran renombre', 'Sus hazañas se conocen por todas partes: −2.'],
+    'enemy-searching': ['El Enemigo los busca', 'Los siervos de la Sombra siguen su rastro: −4.'],
+  },
+  tellingChances: {
+    certain: ['Segura', 'Sí con 1 o más.'],
+    likely: ['Probable', 'Sí con 4 o más.'],
+    middling: ['Incierta', 'Sí con 6 o más.'],
+    doubtful: ['Dudosa', 'Sí con 8 o más.'],
+    unthinkable: ['Impensable', 'Sí con 10 o más.'],
+  },
+  journeyEvents: {
+    'terrible-misfortune': ['Desgracia terrible', 'Si la tirada falla, el héroe queda Herido.'],
+    despair: ['Desesperanza', 'Si la tirada falla, gana 2 de Sombra (Pavor).'],
+    'ill-choices': ['Malas decisiones', 'Si la tirada falla, gana 1 de Sombra (Pavor).'],
+    mishap: [
+      'Contratiempo',
+      'Si la tirada falla, el viaje dura 1 día más y ganas 1 de Fatiga extra.',
+    ],
+    'short-cut': ['Atajo', 'Si la tirada sale bien, el viaje dura 1 día menos.'],
+    'chance-meeting': [
+      'Encuentro casual',
+      'Si la tirada sale bien, no hay Fatiga y el encuentro es amistoso.',
+    ],
+    'joyful-sight': ['Visión alegre', 'Si la tirada sale bien, recuperas 1 de Esperanza.'],
+  },
+  loreColumns: {
+    action: ['Acción', 'Qué se hace.'],
+    aspect: ['Aspecto', 'Cómo es o cómo se siente.'],
+    focus: ['Foco', 'De qué trata.'],
+  },
+  skillGroups: {
+    personality: ['Personalidad', ''],
+    movement: ['Movimiento', ''],
+    perception: ['Percepción', ''],
+    survival: ['Supervivencia', ''],
+    custom: ['Costumbres', ''],
+    vocation: ['Oficio', ''],
+  },
+  rollKinds: {
+    skill: ['Tirada de habilidad', ''],
+    combat: ['Ataque', ''],
+    valour: ['Tirada de Valor', ''],
+    wisdom: ['Tirada de Sabiduría', ''],
+    protection: ['Tirada de Protección', ''],
+    shadow: ['Prueba de Sombra', ''],
+  },
+  shadowSources: {
+    dread: ['Pavor', 'Se resiste con VALOR.'],
+    greed: ['Codicia', 'Se resiste con SABIDURÍA.'],
+    sorcery: ['Hechicería', 'Se resiste con SABIDURÍA.'],
+  },
+  modes: {
+    solo: [
+      'En solitario (Strider Mode)',
+      'Un héroe: NO 18 − atributo, 15 puntos de experiencia, Comunidad 3.',
+    ],
+    pair: [
+      'Pareja (Strider Mode)',
+      'Dos héroes: reglas de Strider, turnándose en los sucesos de viaje.',
+    ],
+    company: [
+      'Compañía',
+      'Tres o cuatro héroes: reglas básicas (NO 20 − atributo, 10 puntos, Comunidad = héroes).',
+    ],
+  },
+  phases: {
+    adventuring: ['Fase de Aventuras', ''],
+    fellowship: ['Fase de Comunidad', 'Descanso y recuperación; el Ojo deja de contar.'],
+  },
+  degrees: {
+    success: ['Éxito', ''],
+    great: ['Gran éxito', ''],
+    extraordinary: ['Éxito extraordinario', ''],
+    failure: ['Fallo', ''],
+  },
+  strider: {
+    strider: [
+      'Andariego',
+      'Rasgo extra de Strider Mode: Inspirado en las tiradas de habilidad mientras viaja.',
+    ],
+  },
+};
+
+export const TOR_NAMES: Readonly<Record<Locale, Table>> = { es: ES, en: EN };
+
+/** Nombre legible; si no se conoce el id, lo devuelve tal cual. */
+export function torName(group: TorNameGroup, id: string, locale: Locale): string {
+  return TOR_NAMES[locale][group][id]?.[0] ?? id;
+}
+
+export function torDescription(group: TorNameGroup, id: string, locale: Locale): string {
+  return TOR_NAMES[locale][group][id]?.[1] ?? '';
+}

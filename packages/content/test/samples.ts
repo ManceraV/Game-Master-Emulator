@@ -6,6 +6,15 @@ import { OracleEvent } from '@gme/contracts';
 import {
   adjustChaosFactor,
   askFateQuestion,
+  changeEyeAwareness,
+  featIndex,
+  fortuneTable,
+  journeyEvent,
+  loreTable,
+  revelationEpisode,
+  rollTor,
+  tellingTable,
+  type TorRollInput,
   createList,
   generateRandomEvent,
   npcBehavior,
@@ -71,6 +80,51 @@ function chaosEnd(
     {
       ...outcome,
       value: { ...sceneRef(3), chaos: outcome.value, listChanges },
+    },
+  );
+}
+
+const HERO = uuid(700);
+const TOR_ROLL_INPUT = {
+  action: 'roll',
+  heroId: HERO,
+  spendHope: false,
+  inspired: false,
+  journey: false,
+  inCombat: false,
+  modifierDice: 0,
+  favoured: false,
+  illFavoured: false,
+  magical: false,
+} as const;
+
+/** Tirada de TOR con la forma del contrato (`TorRollValue`). */
+function torRoll(
+  kind: 'skill' | 'valour' | 'shadow',
+  rolls: number[],
+  input: TorRollInput,
+  extra: Record<string, unknown> = {},
+): OracleEvent {
+  const outcome = rollTor(scriptedRng(rolls), input);
+  return event(
+    'systemRoll',
+    { ...TOR_ROLL_INPUT, kind, ...(kind === 'skill' ? { skill: 'explore' } : {}) },
+    {
+      ...outcome,
+      value: {
+        action: 'roll',
+        heroId: HERO,
+        heroName: 'Pía',
+        kind,
+        ...outcome.value,
+        hopeSpent: input.hope && input.hope !== 'none' ? 1 : 0,
+        favoured: outcome.value.feat?.mode ?? 'normal',
+        weary: input.weary ?? false,
+        miserable: input.miserable ?? false,
+        shadowGained: null,
+        eye: null,
+        ...extra,
+      },
     },
   );
 }
@@ -288,6 +342,105 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
       rollDiceExpression(scriptedRng([3, 5]), '2d6+3'),
     ),
     event('dice', { expression: '1d20' }, rollDiceExpression(scriptedRng([17]), '1d20')),
+  ],
+  systemRoll: [
+    torRoll('skill', [8, 6, 4], { baseDice: 2, tn: 14 }),
+    torRoll('skill', [3, 9, 1, 2, 6, 5], {
+      baseDice: 2,
+      tn: 10,
+      favoured: true,
+      hope: 'inspired',
+      weary: true,
+    }),
+    torRoll('valour', [12, 1], { baseDice: 1, tn: 20 }),
+    torRoll(
+      'shadow',
+      [11, 6],
+      { baseDice: 1, tn: 10, miserable: true },
+      { shadowGained: 2, eye: { from: 3, to: 6, threshold: 16, hunt: false } },
+    ),
+    event(
+      'systemRoll',
+      { action: 'telling', question: '¿Hay luz en la posada?', chance: 'middling' },
+      (() => {
+        const o = tellingTable(scriptedRng([6]), 'middling');
+        return { ...o, value: { action: 'telling', ...o.value } };
+      })(),
+    ),
+    event(
+      'systemRoll',
+      { action: 'telling', chance: 'doubtful' },
+      (() => {
+        const o = tellingTable(scriptedRng([11]), 'doubtful');
+        return { ...o, value: { action: 'telling', ...o.value } };
+      })(),
+    ),
+    event(
+      'systemRoll',
+      { action: 'lore', columns: ['action', 'aspect', 'focus'] },
+      (() => {
+        const o = loreTable(scriptedRng([11, 2, 5, 3, 12, 6]), ['action', 'aspect', 'focus']);
+        return { ...o, value: { action: 'lore', entries: o.value } };
+      })(),
+    ),
+    event(
+      'systemRoll',
+      { action: 'fortune', table: 'illFortune', automatic: true },
+      (() => {
+        const o = fortuneTable(scriptedRng([11]), 'illFortune');
+        return {
+          ...o,
+          value: {
+            action: 'fortune',
+            table: o.value.table,
+            face: o.value.face,
+            entry: featIndex(o.value.face),
+            heroId: HERO,
+            eye: { from: 4, to: 6, threshold: 16, hunt: false },
+          },
+        };
+      })(),
+    ),
+    event(
+      'systemRoll',
+      { action: 'journeyEvent', terrain: 'hard' },
+      (() => {
+        const o = journeyEvent(scriptedRng([9, 11, 1]), 'dark', 'hard');
+        return { ...o, value: { action: 'journeyEvent', ...o.value, heroId: HERO } };
+      })(),
+    ),
+    event(
+      'systemRoll',
+      { action: 'journeyEvent', terrain: 'road' },
+      (() => {
+        const o = journeyEvent(scriptedRng([5, 8, 3]), 'border', 'road');
+        return { ...o, value: { action: 'journeyEvent', ...o.value, heroId: null } };
+      })(),
+    ),
+    event(
+      'systemRoll',
+      { action: 'eye', delta: 2, reset: false, reason: 'Sombra ganada en la ciénaga' },
+      (() => {
+        const o = changeEyeAwareness(15, 2, 16);
+        return { ...o, value: { action: 'eye', eye: o.value, reset: false } };
+      })(),
+    ),
+    event(
+      'systemRoll',
+      { action: 'revelation' },
+      (() => {
+        const o = revelationEpisode(scriptedRng([7]));
+        return {
+          ...o,
+          value: {
+            action: 'revelation',
+            face: o.value.face,
+            entry: featIndex(o.value.face),
+            eyeAfter: 2,
+          },
+        };
+      })(),
+    ),
   ],
   retcon: [
     event(

@@ -1,0 +1,309 @@
+/**
+ * Tarjetas de las tiradas de The One Ring (eventos `systemRoll`). Como las de Mythic: primero qué
+ * pasa en la historia (titular y pista de @gme/content); los dados, en «Ver tiradas».
+ */
+import type { PlainStory } from '@gme/content';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useToast } from '../../components/toast.tsx';
+import { Button, cx } from '../../components/ui.tsx';
+import { api } from '../../lib/api.ts';
+import { keys } from '../../lib/queries.ts';
+import type { SystemRollEventT, TorCompany } from '../../lib/types.ts';
+import { useTorNames } from '../../tor/ui.tsx';
+
+type Face = number | 'eye' | 'rune';
+
+function useFace() {
+  const { t } = useTranslation();
+  return (face: Face) =>
+    face === 'eye' ? t('tor.faces.eye') : face === 'rune' ? t('tor.faces.rune') : String(face);
+}
+
+function Tag({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs font-semibold tracking-wide text-muted uppercase">{children}</p>;
+}
+
+function Hint({ children }: { children: React.ReactNode }) {
+  if (!children) return null;
+  return <p className="text-sm leading-relaxed text-ink/85">{children}</p>;
+}
+
+function Outcome({ success, children }: { success: boolean; children: React.ReactNode }) {
+  return (
+    <p
+      className={cx(
+        'font-display text-2xl font-semibold tracking-tight sm:text-3xl',
+        success ? 'text-yes' : 'text-no',
+      )}
+    >
+      <span aria-hidden="true" className="mr-2">
+        {success ? '✔' : '✖'}
+      </span>
+      {children}
+    </p>
+  );
+}
+
+/**
+ * El evento de viaje dice cuánta Fatiga gana el héroe, pero no la aplica: este botón la suma a su
+ * hoja. El héroe se busca en la Compañía ya cargada en la Mesa.
+ */
+function ApplyFatigue({ heroId, fatigue }: { heroId: string; fatigue: number }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [done, setDone] = useState(false);
+  const found = queryClient
+    .getQueriesData<TorCompany>({ queryKey: ['torCompany'] })
+    .flatMap(([, company]) => (company ? company.heroes : []))
+    .find((hero) => hero.id === heroId);
+  const apply = useMutation({
+    mutationFn: () => {
+      if (!found) throw new Error('hero not loaded');
+      return api('updateTorHero', {
+        params: { campaignId: found.campaignId, heroId },
+        body: { state: { fatigue: found.state.fatigue + fatigue } },
+      });
+    },
+    onSuccess: (company) => {
+      queryClient.setQueryData(keys.torCompany(company.campaignId), company);
+      setDone(true);
+      toast.notify(t('tor.cards.fatigueApplied', { hero: found?.name ?? '', count: fatigue }));
+    },
+    onError: toast.fail,
+  });
+  if (!found) return null;
+  return (
+    <Button
+      size="sm"
+      className="self-start"
+      disabled={done || apply.isPending}
+      onClick={() => {
+        apply.mutate();
+      }}
+    >
+      {done
+        ? t('tor.cards.fatigueApplied', { hero: found.name, count: fatigue })
+        : t('tor.cards.applyFatigue', { hero: found.name, count: fatigue })}
+    </Button>
+  );
+}
+
+/** Borde de la tarjeta según el resultado (nunca solo color: el texto lo dice). */
+export function torBorder(event: SystemRollEventT): string {
+  const v = event.value;
+  switch (v.action) {
+    case 'roll':
+      return v.success ? 'border-l-4 border-l-yes' : 'border-l-4 border-l-no';
+    case 'telling':
+      return v.extreme
+        ? v.answer === 'yes'
+          ? 'border-yes-strong gme-exceptional'
+          : 'border-no-strong gme-exceptional'
+        : v.answer === 'yes'
+          ? 'border-l-4 border-l-yes'
+          : 'border-l-4 border-l-no';
+    case 'eye':
+    case 'revelation':
+      return 'border-l-4 border-l-event';
+    default:
+      return 'border-l-4 border-l-accent';
+  }
+}
+
+export function TorEventBody({ event, story }: { event: SystemRollEventT; story: PlainStory }) {
+  const { t } = useTranslation();
+  const { name } = useTorNames();
+  const v = event.value;
+  const input = event.input;
+
+  switch (v.action) {
+    case 'roll': {
+      const what =
+        input.action === 'roll' && input.kind === 'skill' && input.skill
+          ? name('skills', input.skill)
+          : name('rollKinds', v.kind);
+      const degree = v.success
+        ? v.degree === 'extraordinary'
+          ? t('tor.cards.extraordinary', { count: v.icons })
+          : v.degree === 'great'
+            ? t('tor.cards.great')
+            : t('tor.cards.success')
+        : t('tor.cards.failure');
+      const notes = [
+        v.automatic === 'rune'
+          ? t('tor.cards.automaticRune')
+          : v.automatic === 'eyeMiserable'
+            ? t('tor.cards.automaticEye')
+            : v.automatic === 'magical'
+              ? t('tor.cards.automaticMagical')
+              : null,
+        v.hopeSpent > 0 ? t('tor.cards.hopeSpent', { count: v.hopeSpent }) : null,
+        v.weary ? t('tor.cards.weary') : null,
+        v.shadowGained ? t('tor.cards.shadowGained', { count: v.shadowGained }) : null,
+        v.eye && v.eye.to !== v.eye.from
+          ? t('tor.cards.eyeUp', { from: v.eye.from, to: v.eye.to, threshold: v.eye.threshold })
+          : null,
+        v.eye?.hunt ? t('tor.cards.hunt') : null,
+      ].filter(Boolean);
+      return (
+        <>
+          <Tag>{t('tor.cards.roll', { hero: v.heroName, what })}</Tag>
+          {input.action === 'roll' && input.intent ? (
+            <p className="font-display text-lg">
+              {t('tor.cards.intent', { intent: input.intent })}
+            </p>
+          ) : null}
+          <Outcome success={v.success}>{degree}</Outcome>
+          <Hint>{story.hint}</Hint>
+          {notes.length > 0 ? (
+            <ul className="flex flex-col gap-0.5 text-sm">
+              {notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          ) : null}
+          <p className="text-xs text-muted">{t('tor.cards.total', { total: v.total, tn: v.tn })}</p>
+        </>
+      );
+    }
+    case 'telling': {
+      const answer = v.extreme
+        ? v.answer === 'yes'
+          ? t('tor.cards.extremeYes')
+          : t('tor.cards.extremeNo')
+        : v.answer === 'yes'
+          ? t('tor.cards.yes')
+          : t('tor.cards.no');
+      return (
+        <>
+          <Tag>{t('tor.cards.telling', { chance: name('tellingChances', v.chance) })}</Tag>
+          {input.action === 'telling' && input.question ? (
+            <p className="font-display text-lg">{input.question}</p>
+          ) : null}
+          <Outcome success={v.answer === 'yes'}>{answer}</Outcome>
+          <Hint>{story.hint}</Hint>
+        </>
+      );
+    }
+    case 'lore':
+      return (
+        <>
+          <Tag>{t('tor.cards.lore')}</Tag>
+          {input.action === 'lore' && input.context ? (
+            <p className="font-display text-lg">{input.context}</p>
+          ) : null}
+          <p className="font-display text-2xl">{story.headline}</p>
+          <p className="text-xs text-muted">
+            {v.entries.map((e) => name('loreColumns', e.column)).join(' · ')}
+          </p>
+          <Hint>{story.hint}</Hint>
+        </>
+      );
+    case 'fortune':
+      return (
+        <>
+          <Tag>{v.table === 'fortune' ? t('tor.cards.fortune') : t('tor.cards.illFortune')}</Tag>
+          <p className="font-display text-xl">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
+        </>
+      );
+    case 'journeyEvent':
+      return (
+        <>
+          <Tag>
+            {t('tor.cards.journey')} · {name('regions', v.region)}
+          </Tag>
+          <p className="font-display text-xl">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
+          {v.fatigue > 0 ? (
+            <p className="text-xs text-muted">
+              {t('tor.cards.journeyFatigue', { count: v.fatigue })}
+            </p>
+          ) : null}
+          {v.fatigue > 0 && v.heroId ? (
+            <ApplyFatigue heroId={v.heroId} fatigue={v.fatigue} />
+          ) : null}
+        </>
+      );
+    case 'eye':
+      return (
+        <>
+          <Tag>{t('tor.cards.eyeTitle')}</Tag>
+          <p className="font-display text-xl">
+            {v.reset
+              ? t('tor.cards.eyeReset')
+              : t('tor.cards.eyeChange', {
+                  from: v.eye.from,
+                  to: v.eye.to,
+                  threshold: v.eye.threshold,
+                })}
+          </p>
+          <Hint>{story.hint}</Hint>
+        </>
+      );
+    case 'revelation':
+      return (
+        <>
+          <Tag>{t('tor.cards.revelation')}</Tag>
+          <p className="font-display text-xl">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
+          <p className="text-xs text-muted">
+            {t('tor.cards.revelationAfter', { value: v.eyeAfter })}
+          </p>
+        </>
+      );
+    default:
+      // Acción de una versión más nueva del motor (p. ej. combate): titular y pista genéricos.
+      return (
+        <>
+          <Tag>{t('tor.cards.system')}</Tag>
+          <p className="font-display text-xl">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
+        </>
+      );
+  }
+}
+
+/** Capa 3 («Ver tiradas»): dados de Proeza y de Éxito, y la cara que salió en las tablas. */
+export function TorDiceDetails({ event }: { event: SystemRollEventT }) {
+  const { t } = useTranslation();
+  const face = useFace();
+  const v = event.value;
+  if (v.action === 'roll') {
+    return (
+      <p className="font-mono text-xs">
+        {v.feat
+          ? t('tor.cards.feat', {
+              rolled: v.feat.rolled.map(face).join(', '),
+              kept: face(v.feat.kept),
+            })
+          : null}
+        {' · '}
+        {v.successDice.length > 0
+          ? t('tor.cards.successDice', { dice: v.successDice.join(', ') })
+          : t('tor.cards.noSuccessDice')}
+      </p>
+    );
+  }
+  if (v.action === 'telling') {
+    return (
+      <p className="font-mono text-xs">
+        {t('tor.cards.tellingMeta', { threshold: v.threshold, face: face(v.face) })}
+      </p>
+    );
+  }
+  if (v.action === 'lore') {
+    return (
+      <p className="font-mono text-xs">
+        {v.entries.map((e) => `${face(e.face)}/${String(e.row)}`).join(' · ')}
+      </p>
+    );
+  }
+  if (v.action === 'fortune' || v.action === 'journeyEvent' || v.action === 'revelation') {
+    return <p className="font-mono text-xs">{t('tor.cards.entry', { face: face(v.face) })}</p>;
+  }
+  return null;
+}

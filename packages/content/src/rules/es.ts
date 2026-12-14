@@ -1,3 +1,4 @@
+import { TOR_RULES_ES } from '../tor/rules.ts';
 import type { RuleCatalog } from './types.ts';
 
 /** Catálogo de reglas en español (redacción propia). */
@@ -335,4 +336,5 @@ export const RULES_ES: RuleCatalog = {
     explanation:
       'Un tirador genérico para los dados de tu propio juego (por ejemplo 1d20+5 o 4d6kh3). No es una regla del oráculo, pero queda en el registro como cualquier otra tirada.',
   },
+  ...TOR_RULES_ES,
 };

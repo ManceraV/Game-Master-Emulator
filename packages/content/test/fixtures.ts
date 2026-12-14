@@ -8,6 +8,7 @@ import {
   adjustChaosFactor,
   adjustKeyedCounter,
   askFateQuestion,
+  changeEyeAwareness,
   CHAOS_FLAVORS,
   type ChaosFactor,
   cleanupList,
@@ -17,23 +18,29 @@ import {
   discoveryCheck,
   evaluateKeyedScenes,
   FATE_METHODS,
+  fortuneTable,
   generateRandomEvent,
+  journeyEvent,
   type KeyedScene,
+  loreTable,
   npcBehavior,
   npcStatistic,
   ODDS,
   type Outcome,
   removeElement,
   rerollSceneAdjustment,
+  revelationEpisode,
   rollDiceExpression,
   rollFourW,
   rollMeaning,
   rollOnList,
   rollSceneAdjustment,
+  rollTor,
   scriptedRng,
   seededRng,
   spendPerilPoint,
   startPlaySession,
+  tellingTable,
   testExpectedScene,
   type TraceStep,
 } from '@gme/engine';
@@ -203,6 +210,32 @@ export function realOutcomes(): Outcome<unknown>[] {
   push(spendPerilPoint(createPerilState(2, true)));
   push(startPlaySession({ quantity: 2, remaining: 0, replenishEachSession: true }));
   push(rollDiceExpression(scriptedRng([3, 5]), '2d6+3'));
+
+  // The One Ring + Strider Mode.
+  push(rollTor(scriptedRng([8, 6, 4]), { baseDice: 2, tn: 14 }));
+  push(
+    rollTor(scriptedRng([3, 9, 1, 2, 6, 5]), {
+      baseDice: 2,
+      tn: 10,
+      favoured: true,
+      hope: 'inspired',
+      weary: true,
+    }),
+  );
+  push(rollTor(scriptedRng([5, 4, 4]), { baseDice: 1, tn: 12, hope: 'hope' }));
+  push(rollTor(scriptedRng([12, 1]), { baseDice: 1, tn: 20 }));
+  push(rollTor(scriptedRng([11, 6]), { baseDice: 1, tn: 10, miserable: true }));
+  push(rollTor(scriptedRng([6]), { baseDice: 1, tn: 20, magical: true }));
+  push(tellingTable(scriptedRng([6]), 'middling'));
+  push(tellingTable(scriptedRng([12]), 'doubtful'));
+  push(loreTable(scriptedRng([11, 2, 5, 3, 12, 6]), ['action', 'aspect', 'focus']));
+  push(fortuneTable(scriptedRng([11]), 'fortune'));
+  push(fortuneTable(scriptedRng([4]), 'illFortune'));
+  push(journeyEvent(scriptedRng([9, 11, 1]), 'dark', 'hard'));
+  push(journeyEvent(scriptedRng([5, 8, 3]), 'border', 'road'));
+  push(changeEyeAwareness(3, 1, 16));
+  push(changeEyeAwareness(15, 2, 16));
+  push(revelationEpisode(scriptedRng([7])));
 
   return out;
 }

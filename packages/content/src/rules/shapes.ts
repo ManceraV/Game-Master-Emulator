@@ -6,6 +6,8 @@
  */
 import type { RuleId, TraceStep } from '@gme/engine';
 import type { InternalLabelGroup, LabelGroup } from '../labels.ts';
+import type { TorParamFormat } from '../tor/format.ts';
+import { TOR_RULE_SHAPES } from '../tor/rules.ts';
 
 export type Params = TraceStep['params'];
 
@@ -16,7 +18,8 @@ export type Params = TraceStep['params'];
  * - `tableId`: nombre legible de una Meaning Table.
  * - `adjustmentList`: ajustes de escena separados por comas, traducidos y unidos.
  */
-export type ParamFormat = LabelGroup | InternalLabelGroup | 'signed' | 'tableId' | 'adjustmentList';
+export type ParamFormat =
+  LabelGroup | InternalLabelGroup | TorParamFormat | 'signed' | 'tableId' | 'adjustmentList';
 
 export interface RuleShape {
   page: number | null;
@@ -202,4 +205,5 @@ export const RULE_SHAPES: Readonly<Record<RuleId, RuleShape>> = {
   'PERIL.REPLENISH': { page: 170, glossaryId: 'peril-points' },
 
   'DICE.EXPRESSION': { page: null, glossaryId: 'dice-roller' },
+  ...TOR_RULE_SHAPES,
 };

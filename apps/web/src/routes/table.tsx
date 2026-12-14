@@ -2,7 +2,7 @@
  * La Mesa (docs/03 §3.4). Escritorio en tres columnas (estado · feed · ¿por qué?); en móvil el feed
  * ocupa la pantalla y el resto se abre en hojas.
  */
-import { explainEvent, GENRES } from '@gme/content';
+import { GENRES } from '@gme/content';
 import type { ChaosFactor } from '@gme/engine';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
@@ -16,17 +16,20 @@ import { Button, Dialog, Spinner, TextField } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
 import { api, type CallArgs } from '../lib/api.ts';
 import { useIsDesktop } from '../lib/media.ts';
+import { safeExplain } from '../lib/plain-safe.ts';
 import {
   adventureQuery,
+  campaignQuery,
   eventsQuery,
   flattenEvents,
   journalQuery,
   keys,
   meaningTablesQuery,
   type PlayName,
+  torCompanyQuery,
   usePlay,
 } from '../lib/queries.ts';
-import type { AdventureState, OracleEvent } from '../lib/types.ts';
+import type { AdventureState, OracleEvent, TorPlayResponse } from '../lib/types.ts';
 import { EventCard, NoteCard } from '../table/event-card.tsx';
 import { buildFeed, cardTitle, elementNameLookup, sceneEvents } from '../table/event-helpers.ts';
 import { type DialogKind, type ElementDraft, PlayDialogs } from '../table/play-dialogs.tsx';
@@ -37,6 +40,15 @@ import { SceneClosePanel } from '../table/scene-close.tsx';
 import { FirstScenePanel, NextScenePanel, SceneBanner } from '../table/scene-panels.tsx';
 import { type ListActions, StatePanel } from '../table/side-panels.tsx';
 import { WhyPanel } from '../table/why-panel.tsx';
+import { StoryContext } from '../table/story-context.tsx';
+import { CompanyPanel } from '../table/tor/company-panel.tsx';
+import {
+  TellingBar,
+  TorDialogs,
+  type TorRun,
+  type TorTool,
+  TorToolbar,
+} from '../table/tor/tor-tools.tsx';
 import { QueryError } from './query-error.tsx';
 
 const route = getRouteApi('/authed/adventures/$adventureId');
@@ -149,6 +161,12 @@ export function TablePage() {
   const journal = useQuery(journalQuery(adventureId));
   const tables = useQuery(meaningTablesQuery);
   const play = usePlay(adventureId);
+  // The One Ring: la campaña dice el reglamento; la Compañía se refresca como el feed.
+  const campaignId = adventure.data?.campaign.id ?? '';
+  const campaign = useQuery({ ...campaignQuery(campaignId), enabled: campaignId !== '' });
+  const isTor = campaign.data?.ruleset === 'tor-strider';
+  const company = useQuery({ ...torCompanyQuery(campaignId, true), enabled: isTor });
+  const [torTool, setTorTool] = useState<TorTool | null>(null);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [whyOpen, setWhyOpen] = useState(false);
@@ -161,6 +179,8 @@ export function TablePage() {
   const [retconReason, setRetconReason] = useState('');
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [note, setNote] = useState('');
+  /** Texto seleccionado en la nota, para llevarlo a una lista. */
+  const [noteSelection, setNoteSelection] = useState('');
   const [announcement, setAnnouncement] = useState('');
   const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(() => new Set());
   const guide = usePlayGuide();
@@ -193,7 +213,7 @@ export function TablePage() {
         if (last) {
           setSelectedId(last.id);
           setAnnouncement(
-            explainEvent(last, locale, { elementName: elementNameLookup(response.state) }),
+            safeExplain(last, locale, { elementName: elementNameLookup(response.state) }),
           );
         }
         return response;
@@ -203,6 +223,16 @@ export function TablePage() {
       }
     },
     [runPlay, locale, toast],
+  );
+
+  /** Jugadas de The One Ring: además del feed, actualizan la Compañía (Esperanza, Ojo…). */
+  const runTor = useCallback<TorRun>(
+    async (name, args) => {
+      const response = (await run(name, args)) as TorPlayResponse;
+      queryClient.setQueryData(keys.torCompany(response.company.campaignId), response.company);
+      return response;
+    },
+    [run, queryClient],
   );
 
   useEffect(() => {
@@ -357,14 +387,20 @@ export function TablePage() {
   ];
 
   const statePanel = (
-    <StatePanel
-      state={state}
-      elementName={elementName}
-      actions={listActions}
-      onOverrideChaos={(chaosFactor, reason) =>
-        run('overrideChaos', { params, body: { chaosFactor: chaosFactor as ChaosFactor, reason } })
-      }
-    />
+    <div className="flex flex-col gap-6">
+      {isTor && company.data ? <CompanyPanel company={company.data} /> : null}
+      <StatePanel
+        state={state}
+        elementName={elementName}
+        actions={listActions}
+        onOverrideChaos={(chaosFactor, reason) =>
+          run('overrideChaos', {
+            params,
+            body: { chaosFactor: chaosFactor as ChaosFactor, reason },
+          })
+        }
+      />
+    </div>
   );
 
   const cardHandlers = readOnly
@@ -376,7 +412,7 @@ export function TablePage() {
         onAddToJournal: (event: OracleEvent) => {
           addNote.mutate(
             {
-              body: `${cardTitle(event, t, locale, elementName)}\n${explainEvent(event, locale, { elementName })}`,
+              body: `${cardTitle(event, t, locale, elementName)}\n${safeExplain(event, locale, { elementName })}`,
               ...(event.sceneId ? { sceneId: event.sceneId } : {}),
               linkedEventIds: [event.id],
             },
@@ -455,7 +491,17 @@ export function TablePage() {
                       {...cardHandlers}
                     />
                   ) : (
-                    <NoteCard entry={item.entry} />
+                    <NoteCard
+                      entry={item.entry}
+                      {...(readOnly
+                        ? {}
+                        : {
+                            onCreateElement: (text: string, list: 'threads' | 'characters') => {
+                              setElementDraft({ list, name: text });
+                              openDialog('element');
+                            },
+                          })}
+                    />
                   )}
                 </li>
               ))}
@@ -496,13 +542,26 @@ export function TablePage() {
                       void run('rollSceneAdjustment', { params, body: {} }).catch(() => undefined);
                     }}
                   />
-                  <QuestionBar
-                    inputRef={questionRef}
-                    chaosFactor={state.adventure.chaosFactor}
-                    settings={state.ruleSettings}
-                    pending={play.isPending}
-                    onAsk={(input) => run('askFateQuestion', { params, body: input })}
-                  />
+                  <StoryContext state={state} elementName={elementName} />
+                  {isTor ? (
+                    <>
+                      <TellingBar
+                        adventureId={adventureId}
+                        inputRef={questionRef}
+                        run={runTor}
+                        pending={play.isPending}
+                      />
+                      <TorToolbar onOpen={setTorTool} />
+                    </>
+                  ) : (
+                    <QuestionBar
+                      inputRef={questionRef}
+                      chaosFactor={state.adventure.chaosFactor}
+                      settings={state.ruleSettings}
+                      pending={play.isPending}
+                      onAsk={(input) => run('askFateQuestion', { params, body: input })}
+                    />
+                  )}
                   <GmTools
                     onOpen={(tool) => {
                       openDialog(tool);
@@ -536,6 +595,14 @@ export function TablePage() {
                       onChange={(e) => {
                         setNote(e.target.value);
                       }}
+                      onSelect={(e) => {
+                        const input = e.currentTarget;
+                        setNoteSelection(
+                          input.value
+                            .slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)
+                            .trim(),
+                        );
+                      }}
                     />
                     <Button
                       type="submit"
@@ -547,6 +614,27 @@ export function TablePage() {
                       ✎ {t('table.note.submit')}
                     </Button>
                   </form>
+                  <div className="-mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    {(['characters', 'threads'] as const).map((list) => (
+                      <Button
+                        key={list}
+                        size="sm"
+                        variant="ghost"
+                        className="border border-line"
+                        onClick={() => {
+                          setElementDraft({ list, name: noteSelection || note.trim() });
+                          openDialog('element');
+                        }}
+                      >
+                        {list === 'characters'
+                          ? t('table.note.addCharacter')
+                          : t('table.note.addThread')}
+                      </Button>
+                    ))}
+                    <p className="min-w-0 flex-1 basis-48 text-xs text-muted">
+                      {t('table.note.toLists')}
+                    </p>
+                  </div>
                 </>
               ) : null}
             </div>
@@ -671,6 +759,19 @@ export function TablePage() {
         elementDraft={elementDraft}
         {...(dialogTable ? { meaningTableId: dialogTable } : {})}
       />
+
+      {isTor && company.data ? (
+        <TorDialogs
+          open={torTool}
+          onClose={() => {
+            setTorTool(null);
+          }}
+          company={company.data}
+          adventureId={adventureId}
+          run={runTor}
+          pending={play.isPending}
+        />
+      ) : null}
 
       <PlayGuide open={guide.open} onClose={guide.close} />
 

@@ -7,6 +7,7 @@ import { buildPath, type EndpointName, endpoints } from '@gme/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { api, Client, createTestApp, type TestApp } from './helpers.ts';
 import { connectMcp } from './mcp-helpers.ts';
+import { hobbitBuild } from './tor-fixtures.ts';
 
 let t: TestApp;
 const owner = { client: null as unknown as Client };
@@ -58,6 +59,8 @@ beforeAll(async () => {
     owner.client.get(api('/me/connected-apps')),
   );
   ids['grantId'] = connected.apps[0]?.id ?? '';
+  // Los endpoints de héroes de TOR solo necesitan un id con forma válida: el intruso no llega.
+  ids['heroId'] = '00000000-0000-4000-8000-000000000001';
 });
 afterAll(() => t.close());
 
@@ -114,6 +117,19 @@ const SAMPLE_BODIES = {
   oauthDecision: undefined,
   listConnectedApps: undefined,
   revokeConnectedApp: undefined,
+  getTorCompany: undefined,
+  updateTorCompany: { notes: 'x' },
+  previewTorHero: { build: hobbitBuild() },
+  createTorHero: { build: hobbitBuild() },
+  updateTorHero: { playerName: 'x' },
+  deleteTorHero: undefined,
+  torRoll: { heroId: '00000000-0000-4000-8000-000000000001', kind: 'valour' },
+  torTelling: {},
+  torLore: {},
+  torFortune: { table: 'fortune' },
+  torJourneyEvent: {},
+  torEye: { delta: 1 },
+  torRevelation: {},
 } satisfies Record<EndpointName, unknown>;
 
 const scoped = (Object.keys(endpoints) as EndpointName[]).filter((name) =>

@@ -543,7 +543,21 @@ export function CampaignPage() {
 
   return (
     <>
-      <PageTitle>{data.title}</PageTitle>
+      <PageTitle
+        actions={
+          data.ruleset === 'tor-strider' ? (
+            <Link
+              to="/campaigns/$campaignId/company"
+              params={{ campaignId: data.id }}
+              className="inline-flex items-center rounded-lg bg-accent px-3.5 py-2 text-sm font-medium text-accent-ink hover:brightness-110"
+            >
+              {t('tor.company.manage')}
+            </Link>
+          ) : null
+        }
+      >
+        {data.title}
+      </PageTitle>
       <p className="-mt-4 mb-6 flex flex-wrap gap-2 text-sm text-muted">
         <span>{data.rpgSystem}</span>·<span>{label('campaignKind', data.kind, locale)}</span>
         {data.genres.map((g) => (

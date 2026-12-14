@@ -1,0 +1,126 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { api, Client, createTestApp, type TestApp } from './helpers.ts';
+import { connectMcp, mcp, toolText } from './mcp-helpers.ts';
+import { hobbitBuild } from './tor-fixtures.ts';
+
+let t: TestApp;
+let client: Client;
+let access: string;
+let campaignId: string;
+let adventureId: string;
+
+beforeAll(async () => {
+  t = await createTestApp();
+  client = new Client(t.app);
+  await client.devLogin('Narradora');
+  const created = await client.json<{ campaign: { id: string }; adventureId: string }>(
+    client.post(api('/campaigns'), {
+      kind: 'campaign',
+      title: 'El Camino Verde',
+      rpgSystem: 'The One Ring 2e',
+      ruleset: 'tor-strider',
+    }),
+  );
+  campaignId = created.campaign.id;
+  adventureId = created.adventureId;
+  ({ accessToken: access } = await connectMcp(t.app, client));
+});
+afterAll(() => t.close());
+
+const call = async (name: string, args: Record<string, unknown>) => {
+  const response = await mcp(t.app, access, 'tools/call', { name, arguments: args });
+  return {
+    text: toolText(response),
+    isError: response.json<{ result: { isError?: boolean } }>().result.isError === true,
+  };
+};
+
+describe('Claude dirige The One Ring por MCP', () => {
+  it('lista las tools tor_*', async () => {
+    const list = await mcp(t.app, access, 'tools/list');
+    const names = list
+      .json<{ result: { tools: { name: string }[] } }>()
+      .result.tools.map((x) => x.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'tor_how_to_play',
+        'tor_get_company',
+        'tor_roll',
+        'tor_ask',
+        'tor_lore',
+        'tor_journey_event',
+        'tor_fortune',
+        'tor_eye',
+        'tor_revelation',
+        'tor_update_hero',
+        'tor_update_company',
+        'tor_preview_hero',
+        'tor_create_hero',
+      ]),
+    );
+  });
+
+  it('crea un héroe, tira y consulta los oráculos de Strider', async () => {
+    const preview = await call('tor_preview_hero', { build: hobbitBuild() });
+    expect(preview.text).toContain('The build is valid.');
+
+    const bad = await call('tor_create_hero', {
+      campaignId,
+      build: { ...hobbitBuild(), features: ['tall', 'merry'] },
+    });
+    expect(bad.isError).toBe(true);
+    expect(bad.text).toContain('is not a feature of this culture');
+
+    const created = await call('tor_create_hero', {
+      campaignId,
+      playerName: 'Ana',
+      build: hobbitBuild(),
+    });
+    expect(created.isError, created.text).toBe(false);
+    expect(created.text).toContain('Pía Tallarrisas joined the Company.');
+
+    const company = await call('tor_get_company', { campaignId });
+    const heroId = /"heroes":\[\{"id":"([0-9a-f-]+)"/.exec(company.text)?.[1] ?? '';
+    expect(heroId).not.toBe('');
+
+    const roll = await call('tor_roll', {
+      adventureId,
+      heroId,
+      kind: 'skill',
+      skill: 'scan',
+      intent: 'Otear el camino',
+    });
+    expect(roll.isError, roll.text).toBe(false);
+    expect(roll.text).toContain('"kind":"systemRoll"');
+    expect(roll.text).toMatch(/success|Failure/);
+
+    const ask = await call('tor_ask', {
+      adventureId,
+      question: '¿Hay alguien en el puente?',
+      odds: 'likely',
+    });
+    expect(ask.text).toMatch(/"interpretation":"(Yes|No)/);
+
+    const lore = await call('tor_lore', { adventureId });
+    expect(lore.text).toContain('Lore Table:');
+
+    const journey = await call('tor_journey_event', { adventureId, terrain: 'road' });
+    expect(journey.text).toContain('Journey event');
+
+    const eye = await call('tor_eye', { adventureId, delta: 2, reason: 'Sombra en la ciénaga' });
+    expect(eye.text).toContain('"eyeAwareness"');
+
+    const tracked = await call('tor_update_hero', {
+      campaignId,
+      heroId,
+      state: { fatigue: 1 },
+    });
+    expect(tracked.text).toContain('"fatigue":1');
+
+    const events = await client.json<{ events: { kind: string; actorType: string }[] }>(
+      client.get(api(`/adventures/${adventureId}/events`)),
+    );
+    expect(events.events.some((e) => e.kind === 'systemRoll')).toBe(true);
+    expect(events.events.every((e) => e.actorType === 'mcpClient')).toBe(true);
+  });
+});

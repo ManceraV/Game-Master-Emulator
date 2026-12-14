@@ -1,0 +1,70 @@
+/** Formatos de parámetros de las trazas de The One Ring (ver rules/shapes.ts). */
+import type { Locale } from '../locale.ts';
+import { torName } from './names.ts';
+
+export const TOR_PARAM_FORMATS = [
+  'torFeat',
+  'torMode',
+  'torOutcome',
+  'torChance',
+  'torAnswer',
+  'torEvent',
+  'torRegion',
+  'torSkill',
+  'torColumn',
+  'torTable',
+] as const;
+export type TorParamFormat = (typeof TOR_PARAM_FORMATS)[number];
+
+export const isTorFormat = (format: string): format is TorParamFormat =>
+  (TOR_PARAM_FORMATS as readonly string[]).includes(format);
+
+const WORDS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = {
+  es: {
+    eye: 'el Ojo',
+    rune: 'la runa',
+    normal: 'normal',
+    favoured: 'Favorecida',
+    illFavoured: 'Desfavorecida',
+    failure: 'fallo',
+    yes: 'Sí',
+    no: 'No',
+    fortune: 'Tabla de Fortuna',
+    illFortune: 'Tabla de Mala Fortuna',
+  },
+  en: {
+    eye: 'the Eye',
+    rune: 'the rune',
+    normal: 'normal',
+    favoured: 'Favoured',
+    illFavoured: 'Ill-favoured',
+    failure: 'failure',
+    yes: 'Yes',
+    no: 'No',
+    fortune: 'Fortune Table',
+    illFortune: 'Ill-Fortune Table',
+  },
+};
+
+export function formatTorParam(format: TorParamFormat, value: string, locale: Locale): string {
+  const word = (v: string) => WORDS[locale][v] ?? v;
+  switch (format) {
+    case 'torFeat':
+    case 'torMode':
+    case 'torAnswer':
+    case 'torTable':
+      return word(value);
+    case 'torOutcome':
+      return value === 'failure' ? word(value) : torName('degrees', value, locale).toLowerCase();
+    case 'torChance':
+      return torName('tellingChances', value, locale);
+    case 'torEvent':
+      return torName('journeyEvents', value, locale);
+    case 'torRegion':
+      return torName('regions', value, locale);
+    case 'torSkill':
+      return torName('skills', value, locale);
+    case 'torColumn':
+      return torName('loreColumns', value, locale);
+  }
+}

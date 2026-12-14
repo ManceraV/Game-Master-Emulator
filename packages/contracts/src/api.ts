@@ -8,6 +8,24 @@
 import { LIST_SIZE, SCENE_TYPES } from '@gme/engine';
 import { z } from 'zod';
 import {
+  CreateTorHeroRequest,
+  PreviewTorHeroRequest,
+  PreviewTorHeroResponse,
+  Ruleset,
+  SystemRollInput,
+  SystemRollValue,
+  TorCompany,
+  TorEyeRequest,
+  TorFortuneRequest,
+  TorJourneyEventRequest,
+  TorLoreRequest,
+  TorRevelationRequest,
+  TorRollRequest,
+  TorTellingRequest,
+  UpdateTorCompanyRequest,
+  UpdateTorHeroRequest,
+} from './tor.ts';
+import {
   AskFateQuestionRequest,
   ChaosAdjustment,
   ChaosFactor,
@@ -189,6 +207,8 @@ export const CampaignSummary = z.object({
   rpgSystem: z.string(),
   genres: z.array(z.string()),
   playMode: PlayMode,
+  /** `tor-strider`: The One Ring 2e + Strider Mode (docs/07). */
+  ruleset: Ruleset,
   createdAt: Timestamp,
   updatedAt: Timestamp,
   archivedAt: Timestamp.nullable(),
@@ -211,6 +231,7 @@ export const CreateCampaignRequest = z.object({
   rpgSystem: Text(80),
   genres: z.array(Text(40)).max(10).default([]),
   playMode: PlayMode.default('solo'),
+  ruleset: Ruleset.default('generic'),
   characters: z.array(PlayerCharacterInput).max(10).default([]),
   preset: RulePreset.default('classic'),
   /** Ajustes completos si el usuario eligió "Personalizar"; si no, salen del preajuste. */
@@ -446,6 +467,9 @@ export const RetconEvent = event(
   z.object({ targetEventId: Id }),
 );
 
+/** Tirada propia de un sistema de juego (hoy, The One Ring: ver tor.ts). */
+export const SystemRollEvent = event('systemRoll', SystemRollInput, SystemRollValue);
+
 export const OracleEvent = z.discriminatedUnion('kind', [
   FateQuestionEvent,
   RandomEventEvent,
@@ -462,11 +486,14 @@ export const OracleEvent = z.discriminatedUnion('kind', [
   NpcStatisticEvent,
   DiceEvent,
   RetconEvent,
+  SystemRollEvent,
 ]);
 export type OracleEvent = z.infer<typeof OracleEvent>;
 
 /** Respuesta de toda jugada: los eventos creados (en orden) y el estado nuevo. */
 export const PlayResponse = z.object({ events: z.array(OracleEvent), state: AdventureState });
+/** Jugada de The One Ring: además, la Compañía tras aplicar sus efectos. */
+export const TorPlayResponse = PlayResponse.extend({ company: TorCompany });
 
 export const EventsQuery = z.object({
   /** Devuelve eventos con `seq` menor que este (paginación hacia atrás). */
@@ -579,6 +606,7 @@ export const ElementParams = z.object({ elementId: Id });
 export const EventParams = z.object({ eventId: Id });
 export const SessionParams = z.object({ sessionId: Id });
 export const JournalParams = z.object({ entryId: Id });
+export const TorHeroParams = z.object({ campaignId: Id, heroId: Id });
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
@@ -903,6 +931,104 @@ export const endpoints = {
     method: 'GET',
     path: '/content/meaning-tables',
     response: MeaningTablesResponse,
+  }),
+
+  // The One Ring + Strider Mode (docs/07-the-one-ring.md)
+  getTorCompany: def({
+    method: 'GET',
+    path: '/campaigns/:campaignId/tor',
+    params: CampaignParams,
+    response: TorCompany,
+  }),
+  updateTorCompany: def({
+    method: 'PATCH',
+    path: '/campaigns/:campaignId/tor',
+    params: CampaignParams,
+    body: UpdateTorCompanyRequest,
+    response: TorCompany,
+  }),
+  previewTorHero: def({
+    method: 'POST',
+    path: '/tor/heroes/preview',
+    body: PreviewTorHeroRequest,
+    response: PreviewTorHeroResponse,
+  }),
+  createTorHero: def({
+    method: 'POST',
+    path: '/campaigns/:campaignId/tor/heroes',
+    params: CampaignParams,
+    body: CreateTorHeroRequest,
+    response: TorCompany,
+    status: 201,
+  }),
+  updateTorHero: def({
+    method: 'PATCH',
+    path: '/campaigns/:campaignId/tor/heroes/:heroId',
+    params: TorHeroParams,
+    body: UpdateTorHeroRequest,
+    response: TorCompany,
+  }),
+  deleteTorHero: def({
+    method: 'DELETE',
+    path: '/campaigns/:campaignId/tor/heroes/:heroId',
+    params: TorHeroParams,
+    response: TorCompany,
+  }),
+  torRoll: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/tor/roll',
+    params: AdventureParams,
+    body: TorRollRequest,
+    response: TorPlayResponse,
+    play: true,
+  }),
+  torTelling: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/tor/telling',
+    params: AdventureParams,
+    body: TorTellingRequest,
+    response: TorPlayResponse,
+    play: true,
+  }),
+  torLore: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/tor/lore',
+    params: AdventureParams,
+    body: TorLoreRequest,
+    response: TorPlayResponse,
+    play: true,
+  }),
+  torFortune: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/tor/fortune',
+    params: AdventureParams,
+    body: TorFortuneRequest,
+    response: TorPlayResponse,
+    play: true,
+  }),
+  torJourneyEvent: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/tor/journey-event',
+    params: AdventureParams,
+    body: TorJourneyEventRequest,
+    response: TorPlayResponse,
+    play: true,
+  }),
+  torEye: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/tor/eye',
+    params: AdventureParams,
+    body: TorEyeRequest,
+    response: TorPlayResponse,
+    play: true,
+  }),
+  torRevelation: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/tor/revelation',
+    params: AdventureParams,
+    body: TorRevelationRequest,
+    response: TorPlayResponse,
+    play: true,
   }),
 
   // MCP (docs/06-mcp.md)

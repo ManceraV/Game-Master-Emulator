@@ -28,6 +28,7 @@ export const keys = {
   journal: (id: string) => ['journal', id] as const,
   meaningTables: ['meaningTables'] as const,
   connectedApps: ['connectedApps'] as const,
+  torCompany: (campaignId: string) => ['torCompany', campaignId] as const,
 };
 
 /**
@@ -97,6 +98,14 @@ export const meaningTablesQuery = queryOptions({
   queryFn: () => api('meaningTables'),
   staleTime: 10 * 60_000,
 });
+
+/** Compañía de The One Ring (héroes, Comunidad, Ojo). En la Mesa se refresca como el feed. */
+export const torCompanyQuery = (campaignId: string, live = false) =>
+  queryOptions({
+    queryKey: keys.torCompany(campaignId),
+    queryFn: () => api('getTorCompany', { params: { campaignId } }),
+    ...(live ? { refetchInterval: LIVE_REFETCH_MS } : {}),
+  });
 
 export const sessionsQuery = queryOptions({
   queryKey: keys.sessions,

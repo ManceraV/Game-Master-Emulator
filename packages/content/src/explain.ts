@@ -7,6 +7,7 @@ import { CHAOS_MODIFIER, ODDS_MODIFIER, type FateQuestionResult, type RuleId } f
 import { label, type LabelGroup } from './labels.ts';
 import { formatNumber, formatSigned, joinList, type Locale } from './locale.ts';
 import { tableName } from './packs/index.ts';
+import { torEventLine } from './tor/explain.ts';
 
 export interface ExplainContext {
   /** Nombre de un elemento de lista (hilo, personaje) a partir de su id. */
@@ -415,6 +416,8 @@ class Explainer {
         return this.dice(event);
       case 'retcon':
         return this.retcon(event);
+      case 'systemRoll':
+        return torEventLine(event, this.locale);
     }
   }
 }

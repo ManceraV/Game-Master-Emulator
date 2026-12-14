@@ -107,7 +107,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
     {
       title: 'List campaigns and adventures',
       description:
-        "List the user's campaigns with their adventures (id, title, status, chaos factor, scene count). Start here to find the adventureId to play.",
+        "List the user's campaigns with their adventures (id, title, status, chaos factor, scene count) and their ruleset ('generic' = Mythic only; 'tor-strider' = The One Ring 2e in Strider Mode: then read tor_how_to_play and use the tor_* tools). Start here to find the adventureId to play.",
       annotations: READ_ONLY,
     },
     () =>
@@ -123,6 +123,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
                 title: c.title,
                 kind: c.kind,
                 rpgSystem: c.rpgSystem,
+                ruleset: c.ruleset,
                 genres: c.genres,
                 activeAdventureId: c.activeAdventureId,
                 adventures: adventures.map((a) => ({
@@ -137,10 +138,14 @@ export const mythicTools: McpToolModule = (server, ctx) => {
             }),
         );
         const active = result.flatMap((c) => c.adventures.filter((a) => a.status === 'active'));
+        const tor = result.filter((c) => c.ruleset === 'tor-strider').length;
         return ok(
           result.length === 0
             ? 'The user has no campaigns yet: ask them to create one in the web app (it takes a minute).'
-            : `${result.length} campaign(s), ${active.length} active adventure(s).`,
+            : `${result.length} campaign(s), ${active.length} active adventure(s).` +
+                (tor > 0
+                  ? ` ${tor} use The One Ring (ruleset "tor-strider"): call tor_how_to_play before running them.`
+                  : ''),
           { campaigns: result },
         );
       }),

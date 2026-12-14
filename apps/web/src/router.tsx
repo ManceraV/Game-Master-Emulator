@@ -23,6 +23,7 @@ import { OAuthConsentPage, validateConsentSearch } from './routes/oauth-consent.
 import { NotFound } from './routes/query-error.tsx';
 import { SettingsPage } from './routes/settings.tsx';
 import { TablePage } from './routes/table.tsx';
+import { CompanyPage, EditHeroPage, HeroPage, NewHeroPage } from './routes/tor.tsx';
 import i18next from 'i18next';
 
 interface RouterContext {
@@ -95,6 +96,26 @@ const campaignRoute = createRoute({
   path: '/campaigns/$campaignId',
   component: CampaignPage,
 });
+const companyRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/campaigns/$campaignId/company',
+  component: CompanyPage,
+});
+const newHeroRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/campaigns/$campaignId/heroes/new',
+  component: NewHeroPage,
+});
+const heroRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/campaigns/$campaignId/heroes/$heroId',
+  component: HeroPage,
+});
+const editHeroRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/campaigns/$campaignId/heroes/$heroId/edit',
+  component: EditHeroPage,
+});
 const journalRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/adventures/$adventureId/journal',
@@ -130,6 +151,10 @@ export const routeTree = rootRoute.addChildren([
       homeRoute,
       onboardingRoute,
       campaignRoute,
+      companyRoute,
+      newHeroRoute,
+      heroRoute,
+      editHeroRoute,
       journalRoute,
       settingsRoute,
       glossaryRoute,
