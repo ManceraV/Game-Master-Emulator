@@ -1,3 +1,5 @@
+import { TOR_RULE_IDS } from './tor/rules.ts';
+
 /**
  * Catálogo de reglas citables en una traza (docs/02-motor-de-reglas.md §2.13).
  * `packages/content` debe tener título y explicación en es/en para cada id.
@@ -50,6 +52,7 @@ export const RULE_IDS = [
   'PERIL.SPENT',
   'PERIL.REPLENISH',
   'DICE.EXPRESSION',
+  ...TOR_RULE_IDS,
 ] as const;
 
 export type RuleId = (typeof RULE_IDS)[number];

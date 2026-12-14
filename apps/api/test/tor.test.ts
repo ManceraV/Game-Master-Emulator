@@ -1,0 +1,314 @@
+import type { z } from 'zod';
+import {
+  AdventureLog,
+  ledgerBodyOf,
+  type OracleEvent,
+  type TorCompany,
+  verifyChain,
+} from '@gme/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { api, Client, createTestApp, type TestApp } from './helpers.ts';
+import { hobbitBuild } from './tor-fixtures.ts';
+
+type Play = { events: OracleEvent[]; company: TorCompany };
+type SystemRoll = Extract<OracleEvent, { kind: 'systemRoll' }>;
+
+let t: TestApp;
+let client: Client;
+let campaignId: string;
+let adventureId: string;
+let heroId: string;
+
+beforeAll(async () => {
+  t = await createTestApp();
+  client = new Client(t.app);
+  await client.devLogin('Narradora');
+  const created = await client.post(api('/campaigns'), {
+    kind: 'campaign',
+    title: 'Sombras sobre Bree',
+    rpgSystem: 'The One Ring 2e',
+    ruleset: 'tor-strider',
+  });
+  expect(created.statusCode, created.body).toBe(201);
+  const body = created.json<{ campaign: { id: string; ruleset: string }; adventureId: string }>();
+  expect(body.campaign.ruleset).toBe('tor-strider');
+  campaignId = body.campaign.id;
+  adventureId = body.adventureId;
+});
+afterAll(() => t.close());
+
+const torPath = (path = '') => api(`/campaigns/${campaignId}/tor${path}`);
+const playOn = (path: string, payload: unknown = {}, headers: Record<string, string> = {}) =>
+  client.post(api(`/adventures/${adventureId}/tor${path}`), payload, headers);
+
+async function ok(path: string, payload: unknown = {}): Promise<Play> {
+  const response = await playOn(path, payload);
+  if (response.statusCode !== 200)
+    throw new Error(`${path} → ${response.statusCode} ${response.body}`);
+  return response.json<Play>();
+}
+
+const rollOf = (play: Play, index = 0) => {
+  const event = play.events[index] as SystemRoll;
+  expect(event.kind).toBe('systemRoll');
+  return event.value;
+};
+
+describe('Compañía y héroes', () => {
+  it('una campaña nueva empieza sin héroes', async () => {
+    const company = await client.json<TorCompany>(client.get(torPath()));
+    expect(company.heroes).toEqual([]);
+    expect(company.experienceBudget).toBe(15);
+    expect(company.region).toBe('border');
+  });
+
+  it('la vista previa calcula la hoja sin guardar nada', async () => {
+    const preview = await client.json<{ sheet: { tn: { wits: number } }; problems: unknown[] }>(
+      client.post(api('/tor/heroes/preview'), { build: hobbitBuild(), heroCount: 1 }),
+    );
+    expect(preview.problems).toEqual([]);
+    expect(preview.sheet.tn.wits).toBeLessThan(18);
+  });
+
+  it('rechaza una construcción inválida con los problemas', async () => {
+    const response = await client.post(torPath('/heroes'), {
+      build: { ...hobbitBuild(), features: ['tall', 'merry'] },
+    });
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({
+      error: { code: 'RULE_VIOLATION', details: { problems: [{ code: 'featureNotInCulture' }] } },
+    });
+  });
+
+  it('crea un héroe en solitario (Strider Mode)', async () => {
+    const response = await client.post(torPath('/heroes'), {
+      playerName: 'Ana',
+      build: hobbitBuild(),
+    });
+    expect(response.statusCode, response.body).toBe(201);
+    const company = response.json<TorCompany>();
+    expect(company.mode).toBe('solo');
+    expect(company.fellowship).toEqual({ current: 3, max: 3 });
+    const hero = company.heroes[0];
+    expect(hero?.playerName).toBe('Ana');
+    expect(hero?.sheet.strider).toBe(true);
+    expect(hero?.state.hope).toBe(hero?.sheet.maxHope);
+    expect(hero?.conditions.weary).toBe(false);
+    heroId = hero?.id ?? '';
+  });
+
+  it('actualiza el estado del héroe recortándolo a la hoja', async () => {
+    const company = await client.json<TorCompany>(
+      client.patch(torPath(`/heroes/${heroId}`), { state: { endurance: 999, fatigue: 2 } }),
+    );
+    const hero = company.heroes[0];
+    expect(hero?.state.endurance).toBe(hero?.sheet.maxEndurance);
+    expect(hero?.state.fatigue).toBe(2);
+  });
+
+  it('actualiza la Compañía', async () => {
+    const company = await client.json<TorCompany>(
+      client.patch(torPath(), { region: 'wild', patron: 'bilbo', safeHaven: 'Bree' }),
+    );
+    expect(company.eye.threshold).toBe(16);
+    expect(company.fellowship.max).toBe(5);
+    expect(company.safeHaven).toBe('Bree');
+  });
+
+  it('una campaña genérica no admite héroes de TOR', async () => {
+    const created = await client.json<{ campaign: { id: string } }>(
+      client.post(api('/campaigns'), { kind: 'oneShot', title: 'Otra', rpgSystem: 'Fate' }),
+    );
+    const response = await client.get(api(`/campaigns/${created.campaign.id}/tor`));
+    expect(response.statusCode).toBe(409);
+  });
+});
+
+describe('Tiradas', () => {
+  it('tirada de habilidad con dados físicos', async () => {
+    // Proeza 8 + dados de Éxito según el rango de SABER (no Favorecida: un solo dado de Proeza).
+    const company = await client.json<TorCompany>(client.get(torPath()));
+    const rank = company.heroes[0]?.sheet.skills.lore.rank ?? 0;
+    const play = await ok('/roll', {
+      heroId,
+      kind: 'skill',
+      skill: 'lore',
+      intent: 'Encontrar el vado',
+      manualRolls: [8, ...Array.from({ length: rank }, () => 6)],
+    });
+    const value = rollOf(play);
+    expect(value.action).toBe('roll');
+    if (value.action !== 'roll') return;
+    expect(value.successDice).toHaveLength(rank);
+    expect(value.success).toBe(true);
+    expect(value.icons).toBe(rank);
+    expect(play.events[0]?.rollSource).toBe('manual');
+  });
+
+  it('gastar Esperanza resta 1 y añade un dado', async () => {
+    const before = await client.json<TorCompany>(client.get(torPath()));
+    const play = await ok('/roll', { heroId, kind: 'valour', spendHope: true });
+    const value = rollOf(play);
+    if (value.action !== 'roll') throw new Error('roll');
+    expect(value.hopeSpent).toBe(1);
+    expect(value.dice).toBe(2);
+    expect(play.company.heroes[0]?.state.hope).toBe((before.heroes[0]?.state.hope ?? 0) - 1);
+  });
+
+  it('un Ojo fuera de combate sube el Ojo y dispara la Mala Fortuna', async () => {
+    const before = await client.json<TorCompany>(client.get(torPath()));
+    const play = await ok('/roll', {
+      heroId,
+      kind: 'wisdom',
+      tn: 30,
+      // Sabiduría Favorecida (Sentido hobbit): dos dados de Proeza.
+      manualRolls: [11, 11, 1],
+    });
+    const value = rollOf(play);
+    if (value.action !== 'roll') throw new Error('roll');
+    expect(value.success).toBe(false);
+    expect(value.eye?.to).toBe(before.eye.current + 1);
+    const fortune = rollOf(play, 1);
+    expect(fortune.action).toBe('fortune');
+    if (fortune.action === 'fortune') expect(fortune.table).toBe('illFortune');
+    expect(play.company.eye.current).toBeGreaterThan(before.eye.current);
+  });
+
+  it('en combate el Ojo no cuenta', async () => {
+    const play = await ok('/roll', {
+      heroId,
+      kind: 'combat',
+      proficiency: 'bows',
+      targetParry: 2,
+      inCombat: true,
+      manualRolls: [11, 3, 3],
+    });
+    const value = rollOf(play);
+    if (value.action !== 'roll') throw new Error('roll');
+    expect(value.feat?.kept).toBe('eye');
+    expect(value.eye).toBeNull();
+  });
+
+  it('prueba de Sombra: el éxito reduce la Sombra ganada', async () => {
+    const play = await ok('/roll', {
+      heroId,
+      kind: 'shadow',
+      shadowSource: 'dread',
+      shadowPoints: 3,
+      tn: 1,
+      manualRolls: [10, 6],
+    });
+    const value = rollOf(play);
+    if (value.action !== 'roll') throw new Error('roll');
+    expect(value.shadowGained).toBe(1);
+    expect(play.company.heroes[0]?.state.shadow).toBe(1);
+  });
+
+  it('Tabla de Respuestas', async () => {
+    const play = await ok('/telling', {
+      question: '¿Hay luz en la posada?',
+      chance: 'likely',
+      manualRolls: [4],
+    });
+    const value = rollOf(play);
+    expect(value).toMatchObject({ action: 'telling', answer: 'yes', threshold: 4 });
+  });
+
+  it('Tabla del Saber', async () => {
+    const play = await ok('/lore', { manualRolls: [12, 1, 11, 6, 5, 3] });
+    const value = rollOf(play);
+    if (value.action !== 'lore') throw new Error('lore');
+    expect(value.entries.map((e) => [e.column, e.section, e.row])).toEqual([
+      ['action', 11, 1],
+      ['aspect', 0, 6],
+      ['focus', 5, 3],
+    ]);
+  });
+
+  it('suceso de viaje en tierra salvaje', async () => {
+    const play = await ok('/journey-event', { manualRolls: [8, 2] });
+    const value = rollOf(play);
+    expect(value).toMatchObject({
+      action: 'journeyEvent',
+      region: 'wild',
+      event: 'short-cut',
+      skill: 'explore',
+      heroId,
+    });
+  });
+
+  it('Fortuna manual', async () => {
+    const play = await ok('/fortune', { table: 'fortune', manualRolls: [3] });
+    expect(rollOf(play)).toMatchObject({ action: 'fortune', entry: 3 });
+  });
+
+  it('el Umbral de Caza dispara la Revelación y reinicia el Ojo', async () => {
+    const before = await client.json<TorCompany>(client.get(torPath()));
+    const play = await ok('/eye', { delta: before.eye.threshold, reason: 'Gran hechizo' });
+    expect(rollOf(play)).toMatchObject({ action: 'eye', eye: { hunt: true } });
+    const revelation = rollOf(play, 1);
+    expect(revelation.action).toBe('revelation');
+    expect(play.company.eye.current).toBe(play.company.eye.starting);
+  });
+
+  it('Revelación manual', async () => {
+    const play = await ok('/revelation', { manualRolls: [5] });
+    expect(rollOf(play)).toMatchObject({ action: 'revelation', entry: 5 });
+  });
+
+  it('sin Esperanza no se puede gastar', async () => {
+    await client.patch(torPath(`/heroes/${heroId}`), { state: { hope: 0 } });
+    const response = await playOn('/roll', { heroId, kind: 'valour', spendHope: true });
+    expect(response.statusCode).toBe(422);
+  });
+
+  it('un reintento con la misma Idempotency-Key no vuelve a tirar', async () => {
+    const key = 'tor-reintento-0001';
+    const payload = { chance: 'middling' };
+    const first = await playOn('/telling', payload, { 'idempotency-key': key });
+    const second = await playOn('/telling', payload, { 'idempotency-key': key });
+    expect(second.headers['idempotent-replayed']).toBe('true');
+    expect(second.json<Play>().events[0]?.id).toBe(first.json<Play>().events[0]?.id);
+  });
+
+  it('el registro firmado sigue siendo verificable', async () => {
+    const log = await client.json<z.infer<typeof AdventureLog>>(
+      client.get(api(`/adventures/${adventureId}/log`)),
+    );
+    const records = log.events.map((e) => ({
+      body: ledgerBodyOf(e),
+      prevHash: e.prevHash,
+      hash: e.hash,
+      signature: e.signature,
+    }));
+    const verification = await verifyChain(records, log.publicKey.spki);
+    expect(verification.problems).toEqual([]);
+    expect(log.events.some((e) => e.kind === 'systemRoll')).toBe(true);
+  });
+});
+
+describe('Compañía de varios héroes', () => {
+  it('con tres héroes pasa a reglas de Compañía', async () => {
+    await client.post(torPath('/heroes'), { playerName: 'Luis', build: hobbitBuild('Tom') });
+    const response = await client.post(torPath('/heroes'), {
+      playerName: 'Eva',
+      build: { ...hobbitBuild('Rosa'), experienceSkills: { lore: 1 } },
+    });
+    expect(response.statusCode, response.body).toBe(201);
+    const company = response.json<TorCompany>();
+    expect(company.mode).toBe('company');
+    expect(company.heroes).toHaveLength(3);
+    // Comunidad = héroes + Mecenas (Bilbo +2).
+    expect(company.fellowship.max).toBe(5);
+    // Reglas básicas: NO = 20 − atributo para todos.
+    expect(company.heroes.map((h) => h.sheet.mode)).toEqual(['company', 'company', 'company']);
+  });
+
+  it('borrar un héroe', async () => {
+    const company = await client.json<TorCompany>(client.get(torPath()));
+    const last = company.heroes[2]?.id ?? '';
+    const after = await client.json<TorCompany>(client.delete(torPath(`/heroes/${last}`)));
+    expect(after.heroes).toHaveLength(2);
+    expect(after.mode).toBe('pair');
+  });
+});

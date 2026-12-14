@@ -16,17 +16,18 @@ const started = () => json(200, { events: [], state: {} });
 
 function renderWizard() {
   const onDone = vi.fn();
+  const onTorDone = vi.fn();
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <OnboardingWizard onDone={onDone} />
+        <OnboardingWizard onDone={onDone} onTorDone={onTorDone} />
       </ToastProvider>
     </QueryClientProvider>,
   );
-  return { onDone, user: userEvent.setup() };
+  return { onDone, onTorDone, user: userEvent.setup() };
 }
 
 beforeEach(() => {
@@ -90,6 +91,7 @@ describe('onboarding', () => {
       rpgSystem: 'Mi sistema casero',
       genres: [],
       playMode: 'solo',
+      ruleset: 'generic',
       characters: [{ name: 'Ana', concept: 'Cazadora de reliquias' }],
       preset: 'narrative',
       suggestedMeaningTables: [],
@@ -101,6 +103,35 @@ describe('onboarding', () => {
     expect(first.method).toBe('POST');
     expect(first.body).toEqual({ strategy: 'idea', idea: 'Llego a la torre de noche' });
     expect(first.headers.get('idempotency-key')).toBeTruthy();
+  });
+
+  it('The One Ring sale el primero y lleva al creador de héroes', async () => {
+    const fetch = mockFetch(
+      () => json(201, { campaign: { id: 'c-tor' }, adventureId: ADVENTURE_ID }),
+      started,
+    );
+    const { onDone, onTorDone, user } = renderWizard();
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+    const rules = within(screen.getByRole('radiogroup', { name: 'Reglas' })).getAllByRole('radio');
+    expect(rules[0]).toHaveAccessibleName(/The One Ring — modo Strider \(sin GM\)/);
+    // Escribir el nombre también lo ofrece.
+    await user.type(screen.getByRole('textbox', { name: /Sistema de rol/ }), 'anillo');
+    await user.click(screen.getByRole('button', { name: 'The One Ring — modo Strider (sin GM)' }));
+    expect(screen.getByRole('textbox', { name: /Sistema de rol/ })).toHaveValue('The One Ring');
+    expect(screen.getByText(/Reglas incluidas: creador de personajes/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Empezar ya con valores por defecto' }));
+    await waitFor(() => {
+      expect(onTorDone).toHaveBeenCalledWith({ campaignId: 'c-tor', adventureId: ADVENTURE_ID });
+    });
+    expect(onDone).not.toHaveBeenCalled();
+    expect(requestOf(fetch, 0).body).toMatchObject({
+      ruleset: 'tor-strider',
+      rpgSystem: 'The One Ring',
+      genres: ['fantasy'],
+      characters: [],
+    });
   });
 
   it('"empezar ya" usa los valores por defecto', async () => {

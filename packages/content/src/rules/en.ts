@@ -1,3 +1,4 @@
+import { TOR_RULES_EN } from '../tor/rules.ts';
 import type { RuleCatalog } from './types.ts';
 
 /** Rule catalog in English (our own wording). */
@@ -337,4 +338,5 @@ export const RULES_EN: RuleCatalog = {
     explanation:
       'A generic roller for your own game’s dice (for example 1d20+5 or 4d6kh3). It is not an oracle rule, but it is logged like any other roll.',
   },
+  ...TOR_RULES_EN,
 };

@@ -26,3 +26,7 @@ Thumbs.db
 e2e/.results/
 e2e/test-results/
 e2e/.report/
+.neon
+
+# Worktrees de agentes de Claude Code (locales)
+.claude/worktrees/

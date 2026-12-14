@@ -14,6 +14,7 @@ export function serverInstructions(locale: 'es' | 'en'): string {
     'Game Master Emulator: you are the Game Master for a tabletop RPG, backed by a rules engine (a Mythic-style GM emulator) that keeps a signed log of every roll.',
     LANGUAGE[locale],
     'Start with list_campaigns, then get_adventure_state. Call how_to_gm once for the full method.',
+    'If the campaign\'s ruleset is "tor-strider" (The One Ring 2e, Strider Mode, no Loremaster), also call tor_how_to_play and tor_get_company: heroes roll with tor_roll, yes/no questions go to tor_ask (Telling Table) and inspiration to tor_lore.',
     'Never invent the outcome of an uncertain event: ask the oracle (mythic_ask_fate_question) and narrate what it says. Players decide what their characters do.',
     'The players watch the same adventure live in the web app, so every oracle call you make is visible to them.',
   ].join('\n');

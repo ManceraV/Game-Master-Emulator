@@ -3,7 +3,14 @@
  * un enlace de invitación, Beto lo abre sin sesión, entra y se une; lo que pregunta cada cual en
  * la Mesa le aparece al otro con su nombre.
  */
-import { type BrowserContextOptions, expect, type Page, test } from '@playwright/test';
+import {
+  type Browser,
+  type BrowserContextOptions,
+  expect,
+  type Page,
+  test,
+  type TestInfo,
+} from '@playwright/test';
 import { devLogin, dismissPlayGuide, expectFitsScreen, watchErrors } from './helpers.ts';
 
 /** Pregunta al GM desde la barra de la Mesa. */
@@ -20,9 +27,8 @@ const questionCard = (page: Page, question: string) =>
     .filter({ has: page.getByRole('article', { name: 'Pregunta de Destino' }) })
     .filter({ hasText: question });
 
-test('dos cuentas juegan juntas la misma campaña', async ({ page: ana, browser }, testInfo) => {
-  const anaErrors = watchErrors(ana);
-  // Beto usa otro contexto (otra "máquina"): mismas opciones de dispositivo, cookies aparte.
+/** Otra "máquina": mismo dispositivo que el proyecto, cookies y almacenamiento aparte. */
+async function otherBrowser(browser: Browser, testInfo: TestInfo) {
   const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, locale, baseURL } =
     testInfo.project.use;
   const options: BrowserContextOptions = {
@@ -34,8 +40,29 @@ test('dos cuentas juegan juntas la misma campaña', async ({ page: ana, browser 
     ...(locale !== undefined && { locale }),
     ...(baseURL !== undefined && { baseURL }),
   };
-  const betoContext = await browser.newContext(options);
-  const beto = await betoContext.newPage();
+  const context = await browser.newContext(options);
+  return { context, page: await context.newPage() };
+}
+
+/** Beto abre el enlace sin sesión, entra con su cuenta y acepta la invitación. */
+async function joinAs(page: Page, link: string, name: string, title: string): Promise<void> {
+  await page.goto(link);
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await expect(page.getByText('Inicia sesión para unirte a la mesa')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Nombre' }).fill(name);
+  await page.getByRole('button', { name: 'Entrar en modo desarrollo' }).click();
+  await expect(page.getByText('Ana te invita a jugar')).toBeVisible();
+  await expect(page.getByRole('heading', { name: `«${title}»` })).toBeVisible();
+  await expectFitsScreen(page, 'invitación');
+  await page.getByRole('button', { name: 'Unirme a la mesa' }).click();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await expect(page.getByText('Compartida por Ana')).toBeVisible();
+}
+
+test('dos cuentas juegan juntas la misma campaña', async ({ page: ana, browser }, testInfo) => {
+  const anaErrors = watchErrors(ana);
+  const { baseURL } = testInfo.project.use;
+  const { context: betoContext, page: beto } = await otherBrowser(browser, testInfo);
   const betoErrors = watchErrors(beto);
   const title = `La Torre Gris ${testInfo.project.name}`;
   let campaignId = '';
@@ -77,17 +104,7 @@ test('dos cuentas juegan juntas la misma campaña', async ({ page: ana, browser 
   });
 
   await test.step('Beto abre el enlace, entra con su cuenta y se une', async () => {
-    await beto.goto(link);
-    await expect(beto).toHaveURL(/\/login\?next=/);
-    await expect(beto.getByText('Inicia sesión para unirte a la mesa')).toBeVisible();
-    await beto.getByRole('textbox', { name: 'Nombre' }).fill('Beto');
-    await beto.getByRole('button', { name: 'Entrar en modo desarrollo' }).click();
-    await expect(beto.getByText('Ana te invita a jugar')).toBeVisible();
-    await expect(beto.getByRole('heading', { name: `«${title}»` })).toBeVisible();
-    await expectFitsScreen(beto, 'invitación');
-    await beto.getByRole('button', { name: 'Unirme a la mesa' }).click();
-    await expect(beto.getByRole('heading', { name: title })).toBeVisible();
-    await expect(beto.getByText('Compartida por Ana')).toBeVisible();
+    await joinAs(beto, link, 'Beto', title);
     // Beto no gestiona la campaña: ni reglas ni enlaces.
     await beto.getByRole('tab', { name: 'Reglas' }).click();
     await expect(beto.getByText('Solo Ana, que creó la campaña', { exact: false })).toBeVisible();
@@ -122,6 +139,103 @@ test('dos cuentas juegan juntas la misma campaña', async ({ page: ana, browser 
     await expect(seenByAna).toBeVisible();
     await expect(seenByAna).toContainText('Beto preguntó');
     await expectFitsScreen(beto, 'la Mesa compartida');
+  });
+
+  expect(anaErrors).toEqual([]);
+  expect(betoErrors).toEqual([]);
+  await betoContext.close();
+});
+
+/** Héroe válido (Hobbit Buscatesoros), como en los tests de la API. */
+const hobbit = (name: string) => ({
+  name,
+  culture: 'hobbits-of-the-shire',
+  attributeRow: 1,
+  cultureFavoured: 'stealth',
+  combatPrimary: 'bows',
+  combatSecondary: 'swords',
+  features: ['eager', 'merry'],
+  calling: 'treasure-hunter',
+  callingFavoured: ['explore', 'scan'],
+  experienceSkills: { lore: 2 },
+  experienceProficiencies: {},
+  weapons: ['short-sword', 'bow'],
+  armour: 'leather-shirt',
+  helm: false,
+  shield: null,
+  virtue: 'hardiness',
+  reward: 'close-fitting',
+  rewardTarget: 'armour',
+});
+
+test('The One Ring: quien se une tira por la Compañía', async ({
+  page: ana,
+  browser,
+}, testInfo) => {
+  const anaErrors = watchErrors(ana);
+  const { baseURL } = testInfo.project.use;
+  const headers = { origin: baseURL ?? '' };
+  const { context: betoContext, page: beto } = await otherBrowser(browser, testInfo);
+  const betoErrors = watchErrors(beto);
+  const title = `El Vado del Bruinen ${testInfo.project.name}`;
+  let adventureUrl = '';
+  let link = '';
+
+  await test.step('Ana prepara la Compañía y un enlace', async () => {
+    await devLogin(ana, 'Ana');
+    const created = await ana.request.post('/api/v1/campaigns', {
+      headers,
+      data: { kind: 'campaign', title, rpgSystem: 'The One Ring 2e', ruleset: 'tor-strider' },
+    });
+    expect(created.status()).toBe(201);
+    const body = (await created.json()) as { campaign: { id: string }; adventureId: string };
+    adventureUrl = `/adventures/${body.adventureId}`;
+    const hero = await ana.request.post(`/api/v1/campaigns/${body.campaign.id}/tor/heroes`, {
+      headers,
+      data: { playerName: 'Ana', build: hobbit('Pía Tallarrisas') },
+    });
+    expect(hero.status()).toBe(201);
+    const invite = await ana.request.post(`/api/v1/campaigns/${body.campaign.id}/invites`, {
+      headers,
+    });
+    expect(invite.status()).toBe(201);
+    link = `${baseURL ?? ''}/join/${((await invite.json()) as { token: string }).token}`;
+  });
+
+  await test.step('Beto se une y tira por la heroína de Ana', async () => {
+    await joinAs(beto, link, 'Beto', title);
+    await beto.goto(adventureUrl);
+    await dismissPlayGuide(beto);
+    // La aventura aún no ha empezado: Beto abre la primera escena.
+    await beto.getByRole('radio', { name: /^Sorpréndeme/ }).check();
+    await beto.getByRole('button', { name: 'Empezar la escena 1' }).click();
+    await expect(beto.getByRole('article', { name: 'Primera escena' })).toBeVisible();
+    await beto
+      .getByRole('button', { name: 'Tirada', exact: true })
+      .filter({ visible: true })
+      .click();
+    const dialog = beto.getByRole('dialog', { name: 'Tirada' });
+    await dialog.getByRole('radio', { name: /^Pía Tallarrisas/ }).click();
+    await dialog.getByRole('textbox', { name: 'Qué intenta (opcional)' }).fill('Cruzar el vado');
+    await dialog.getByRole('button', { name: 'Tirar', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    const roll = beto
+      .getByRole('log', { name: 'Registro de la escena' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Cruzar el vado' });
+    await expect(roll).toContainText(/Éxito|Fallo/);
+    await expect(roll).toContainText('Jugada de Beto');
+    await expectFitsScreen(beto, 'Mesa TOR compartida');
+  });
+
+  await test.step('Ana ve la tirada de Beto en su Mesa', async () => {
+    await ana.goto(adventureUrl);
+    await dismissPlayGuide(ana);
+    const roll = ana
+      .getByRole('log', { name: 'Registro de la escena' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Cruzar el vado' });
+    await expect(roll).toContainText('Jugada de Beto');
   });
 
   expect(anaErrors).toEqual([]);

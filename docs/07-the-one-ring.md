@@ -1,0 +1,155 @@
+# 07 · The One Ring 2e + Strider Mode
+
+Soporte para jugar a *The One Ring* (2ª edición) sin Maestro del Saber. Se puede jugar en solitario o con una Compañía de hasta 4 héroes en una misma pantalla. Se combinan:
+
+- las reglas de **Strider Mode**: Tabla de Respuestas, Tabla del Saber, Fortuna, sucesos de viaje, Ojo de Mordor;
+- el emulador **Mythic**, que sigue disponible para las escenas, el Caos y los eventos aleatorios.
+
+Una campaña usa TOR si se crea con `ruleset: 'tor-strider'`. Las campañas `generic` no cambian.
+
+## 1. Política de contenido (D1)
+
+- **Mecánicas y números exactos.** Esto incluye dados, umbrales, costes, bases, equipo y modificadores.
+- **Nombres del juego permitidos.** Se usan los nombres de culturas, vocaciones, habilidades, virtudes, recompensas, rasgos y equipo.
+- **Textos de redacción propia y breves, en español e inglés.** Son nuestros:
+  - las descripciones;
+  - las entradas de Fortuna, Mala Fortuna y Revelación;
+  - los detalles de los sucesos de viaje;
+  - las palabras de la Tabla del Saber, con la misma estructura y los mismos dados que el libro, pero con listas nuestras.
+- **El texto literal del libro no entra en el repositorio.** Vive solo en `content-private/tor/spec/`, que está en `.gitignore`. Esa carpeta es la especificación de la que salen los datos.
+
+## 2. Reglas según el tamaño de la Compañía
+
+Se sigue `content-private/tor/spec/company-gmless-proposal.md`. El modo lo decide el número de héroes:
+
+| | `solo` (1) | `pair` (2) | `company` (3-4) |
+|---|---|---|---|
+| NO | 18 − atributo | 18 − atributo | 20 − atributo |
+| Experiencia previa | 15 | 15 | 10 |
+| Comunidad | 3 + bonos | 3 + bonos | héroes + bonos |
+| Rasgo «Andariego» (Inspirado en tiradas de habilidad viajando) | sí | sí | no |
+| Ojo inicial | tabla de Strider (objeto famoso +1) | tabla básica (objeto famoso +2) | tabla básica |
+
+Notas:
+
+- Los bonos de Comunidad son la Sangre de Bree (+1 por héroe) y el Mecenas.
+- Si la Compañía crece y un héroe queda por encima del nuevo presupuesto de experiencia, no se bloquea. El héroe recibe avisos en `problems`.
+
+## 3. Arquitectura
+
+| Capa | Ficheros | Qué hace |
+|---|---|---|
+| Motor | `packages/engine/src/tor/` | Funciones puras sin efectos. `data.ts`: datos del juego. `dice.ts`: dado de Proeza y dados de Éxito, Favorecida/Desfavorecida, Fatigado, Abatido, Esperanza, éxito mágico. `strider.ts`: tablas de Strider, viaje, Ojo y Caza. `hero.ts`: validación del creador, hoja calculada y condiciones. |
+| Reglas citables | `TOR_RULE_IDS` en `tor/rules.ts` | Los ids se suman a `RULE_IDS`; cada paso de la traza tiene título y explicación en es/en. |
+| Contratos | `packages/contracts/src/tor.ts` y `api.ts` | Construcción del héroe, hoja, estado y Compañía. Evento `systemRoll`, cuya entrada y valor se distinguen por `action`. Endpoints. |
+| Contenido | `packages/content/src/tor/` | Nombres y descripciones (`torName`, `torDescription`), textos de tablas, mensajes del creador (`torProblemText`) y explicaciones de los eventos. |
+| API | `apps/api/src/modules/tor/` | Casos de uso compartidos por REST y MCP. |
+| MCP | `apps/api/src/modules/mcp/tools/tor.ts` | Tools `tor_*`. |
+
+**Datos guardados.** No hace falta migración nueva: se usan las columnas de la migración 0002.
+
+- La Compañía se guarda en `campaigns.system_state`.
+- Cada héroe es una fila de `player_characters`:
+  - `sheet = { build, state }`;
+  - `player_name`: quién lo lleva en la mesa;
+  - `sort_order`: el orden en la mesa.
+
+**Las tiradas usan la misma `play()` que Mythic.** Cada tirada:
+
+- bloquea la aventura y la campaña;
+- deja eventos `systemRoll` encadenados y firmados en el registro;
+- admite `Idempotency-Key`.
+
+Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortuna automática → Revelación.
+
+## 4. Endpoints (`/api/v1`)
+
+| Endpoint | Ruta | Notas |
+|---|---|---|
+| `getTorCompany` | `GET /campaigns/:campaignId/tor` | Compañía, héroes con su hoja calculada, Comunidad, Ojo y Umbral de Caza. |
+| `updateTorCompany` | `PATCH /campaigns/:campaignId/tor` | Pasar a Fase de Comunidad la rellena; volver a Aventuras reinicia el Ojo. |
+| `previewTorHero` | `POST /tor/heroes/preview` | Hoja y problemas, sin guardar nada. |
+| `createTorHero` | `POST /campaigns/:campaignId/tor/heroes` | Responde 201. Con errores, 422 `RULE_VIOLATION` con `details.problems`. Máximo 4 héroes. |
+| `updateTorHero` / `deleteTorHero` | `PATCH` / `DELETE …/tor/heroes/:heroId` | `state` parcial, recortado a la hoja. |
+| `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. |
+| `torTelling` | `POST …/tor/telling` | Tabla de Respuestas. |
+| `torLore` | `POST …/tor/lore` | Tabla del Saber. |
+| `torFortune` | `POST …/tor/fortune` | Fortuna o Mala Fortuna. |
+| `torJourneyEvent` | `POST …/tor/journey-event` | Suceso de viaje. |
+| `torEye` | `POST …/tor/eye` | Cambio o reinicio del Ojo. |
+| `torRevelation` | `POST …/tor/revelation` | Episodio de Revelación. |
+
+Las jugadas responden `PlayResponse` más la `company` actualizada. Todas admiten `manualRolls` para dados físicos: d12 de Proeza (11 = Ojo, 12 = runa) y d6 de Éxito, en orden de tirada.
+
+## 5. Decisiones de reglas
+
+Son las respuestas a las preguntas abiertas de `content-private/tor/spec/open-questions.md`.
+
+**Creación de héroes**
+
+- Una competencia va a rango 2 (una de las dos de la cultura) y otra **distinta** a rango 1.
+- Se permite un arma de pelea extra (daga, porra o garrote).
+- La armadura es opcional.
+- El +1 de los Montaraces (Reyes de los Hombres) se aplica antes de calcular los NO y los valores derivados.
+- Solo hay un arma por competencia.
+- El nivel de vida mínimo se aplica a armaduras y escudos. Hay prohibiciones por cultura: los Enanos no llevan gran arco, gran lanza ni gran escudo; los Hobbits tienen una lista cerrada de armas.
+
+**Tiradas**
+
+- La runa vale 10 en la suma y además es éxito automático.
+- Solo cuenta el dado de Proeza que se conserva: para el Ojo de Mordor y para Fortuna/Mala Fortuna.
+- **Ojo de Mordor:**
+  - Suma +1 por un Ojo en una tirada de habilidad fuera de combate.
+  - Suma los puntos de Sombra ganados fuera de combate.
+  - No suben el Ojo las tiradas de tablas: Respuestas, Saber, Fortuna, viaje y Revelación.
+  - No sube durante la Fase de Comunidad.
+- **Fortuna y Mala Fortuna** son automáticas si la Compañía las usa (`useFortuneTables`, activado por defecto):
+  - éxito con runa → Fortuna;
+  - fallo con Ojo → Mala Fortuna.
+  - El Ojo de la tabla de Fortuna da −1 al Ojo de Mordor; el de Mala Fortuna, +2.
+- **Caza:** al alcanzar el Umbral de Caza se tira la Revelación automáticamente y el Ojo vuelve a su valor inicial.
+- **Prueba de Sombra:** el Pavor se resiste con VALOR; la Codicia y la Hechicería, con SABIDURÍA. Un éxito quita 1 de la Sombra ganada, más 1 por cada icono.
+- **Protección:** el NO es la Herida del arma enemiga. Una armadura o un yelmo «Ajustado» restan 2 a ese NO, que equivale al +2 a la tirada.
+- **Condiciones automáticas:**
+  - Fatigado: Aguante ≤ Carga + Fatiga.
+  - Abatido: Sombra + cicatrices ≥ Esperanza.
+  - Desfavorecida en todo: Sombra ≥ Esperanza máxima.
+
+**Viaje**
+
+- La Fatiga de los sucesos de viaje **no** se aplica sola: se informa y la mesa la aplica con `updateTorHero`.
+- Si hay un viaje activo, el objetivo del suceso alterna entre héroes.
+
+## 6. Tools MCP
+
+Aparte de las tools de Mythic, que siguen disponibles:
+
+| Tool | Para qué |
+|---|---|
+| `tor_how_to_play` | Guía de juego para el modelo. |
+| `tor_get_company` | Estado de la Compañía. |
+| `tor_roll` | Tiradas del héroe. |
+| `tor_ask` | Tabla de Respuestas; admite probabilidades de Mythic. |
+| `tor_lore` | Tabla del Saber. |
+| `tor_journey_event` | Suceso de viaje. |
+| `tor_fortune` | Fortuna o Mala Fortuna. |
+| `tor_eye` | Cambiar o reiniciar el Ojo. |
+| `tor_revelation` | Episodio de Revelación. |
+| `tor_update_hero` | Marcadores del héroe. |
+| `tor_update_company` | Comunidad, región, fase y viaje. |
+| `tor_preview_hero` | Comprobar una construcción sin guardarla. |
+| `tor_create_hero` | Crear un héroe. |
+
+Cada resultado trae:
+
+- la explicación en el idioma del usuario;
+- una pista en inglés para que el modelo interprete el resultado;
+- la Compañía resumida.
+
+## 7. Pendiente
+
+- Combate completo: posturas, golpes perforantes, Odio/Resolución de los enemigos y adversarios automáticos según la propuesta.
+- Consejos y empresas.
+- Hitos de experiencia y Fase de Comunidad con mejoras.
+- Foco de Comunidad con efectos.
+- Tablas de riesgo.

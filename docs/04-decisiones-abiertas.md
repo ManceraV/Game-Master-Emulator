@@ -144,6 +144,7 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
 - **Invitación por enlace.** Quien creó la campaña (el dueño) genera un enlace `/join/<token>`. El token son 32 bytes aleatorios (base64url) y solo se guarda su SHA-256 en `campaign_invites`. El enlace vale **7 días** y admite **hasta 8 uniones** (reutilizable, para invitar a un grupo con un solo enlace), y el dueño puede anularlo antes. Como mucho hay 10 enlaces activos por campaña.
 - **Unirse.** Quien abre el enlace inicia sesión si hace falta (el login vuelve al enlace con `?next=`), ve «X te invita a «Campaña»» y entra como `player`. Volver a abrir el enlace siendo ya miembro no gasta una unión. Previsualizar y aceptar van por `POST` con el token en el cuerpo y con límite propio (20 y 10 por minuto e IP).
 - **Papeles.** `owner`: todo. `player`: juega igual que el dueño (preguntas, escenas, listas, dados, retcon, personajes, hilos, renombrar o cerrar la aventura, diario), pero no borra ni archiva la campaña, no cambia sus ajustes y no gestiona miembros ni enlaces. En el diario, cada cual edita sus notas; el dueño, todas. `viewer` existe en el modelo pero aún no se asigna desde la web.
+- **The One Ring.** La Compañía es de toda la mesa: `owner` y `player` crean héroes, editan o retiran cualquiera, llevan los marcadores de la Compañía y tiran por cualquier héroe; `viewer` solo mira.
 - **Salir y expulsar.** El dueño quita a un miembro; un miembro puede abandonar la campaña. El dueño no puede irse: si ya no la quiere, la borra.
 - **Autoría.** Eventos y notas llevan el nombre visible de quien jugó (`actorName`, `authorName`). En la Mesa se ve «Ana preguntó» o «Claude (vía Ana)» solo si la campaña tiene más de un miembro.
 - **Sincronización.** Sin websockets: con más de un miembro, la Mesa refresca aventura, feed, diario y listas cada 2,5 s (4 s en solitario) y solo con la pestaña visible. Los miembros se revisan cada 15 s.
@@ -151,7 +152,7 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
 **Consecuencias de seguridad:**
 - Quien no es miembro recibe 404 en todo lo que cuelga de la campaña, como antes (`authz.test.ts`). Un miembro sin el papel necesario recibe 403 con un mensaje claro.
 - Quien tenga el enlace mientras esté vivo puede unirse. Por eso el enlace se muestra una sola vez, caduca, tiene tope de usos y se puede anular; compártelo solo por un canal privado. El token no aparece en los registros de acceso de la API (`/join/***`) ni en URLs de la API.
-- La conexión MCP de cada miembro pasa por los mismos casos de uso, así que Claude hereda el papel de la persona que lo conectó. Al quitar a alguien, también su Claude pierde el acceso.
+- La conexión MCP de cada miembro pasa por los mismos casos de uso, así que Claude hereda el papel de la persona que lo conectó (`list_campaigns` incluye las campañas compartidas con `role` y `sharedBy`). Al quitar a alguien, también su Claude pierde el acceso.
 - El nombre del autor no entra en el cuerpo firmado del registro: el hash y la firma no cambian y un registro exportado sigue verificando. El registro conserva las jugadas de quien se fue.
 - Si el dueño borra su cuenta, se borran sus campañas, también para los demás miembros.
 

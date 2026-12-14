@@ -3,22 +3,14 @@
  * hacer ahora; para las preguntas, qué habría salido con otra probabilidad. El detalle técnico
  * (línea factual, pasos de la traza con página y glosario, tiradas) queda plegado.
  */
-import {
-  describeStep,
-  explainEvent,
-  label,
-  type Locale,
-  nextOf,
-  ruleText,
-  storyOf,
-  whyOf,
-} from '@gme/content';
+import { describeStep, label, type Locale, ruleText } from '@gme/content';
 import { askFateQuestion, type FateAnswer, ODDS, type Odds, scriptedRng } from '@gme/engine';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectField } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
+import { safeExplain, safeNext, safeStory, safeWhy } from '../lib/plain-safe.ts';
 import type { OracleEvent } from '../lib/types.ts';
 import type { ElementName } from './event-helpers.ts';
 
@@ -91,9 +83,9 @@ export function WhyPanel({
   if (!event) return <p className="text-sm text-muted">{t('table.why.empty')}</p>;
 
   const ctx = { elementName, ...(tableName ? { tableName } : {}) };
-  const story = storyOf(event, locale, ctx);
-  const reasons = whyOf(event, locale, ctx);
-  const next = nextOf(event, locale, ctx);
+  const story = safeStory(event, locale, ctx);
+  const reasons = safeWhy(event, locale, ctx);
+  const next = safeNext(event, locale, ctx);
   const steps = event.trace.filter((s) => s.rule !== 'DICE.ROLL');
   const headline =
     event.kind === 'fateQuestion' || event.kind === 'npcBehavior'
@@ -130,7 +122,7 @@ export function WhyPanel({
           </span>
           {t('table.why.technical')}
         </summary>
-        <p className="mt-2 text-sm text-muted">{explainEvent(event, locale, { elementName })}</p>
+        <p className="mt-2 text-sm text-muted">{safeExplain(event, locale, { elementName })}</p>
         {steps.length > 0 ? (
           <section className="mt-3 flex flex-col gap-2">
             <h4 className="text-sm font-semibold">{t('table.why.steps')}</h4>

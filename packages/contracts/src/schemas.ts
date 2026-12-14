@@ -335,4 +335,5 @@ export const OracleEventKind = z.enum([
   'trackProgress',
   'keyedTrigger',
   'perilSpent',
+  'systemRoll',
 ]);

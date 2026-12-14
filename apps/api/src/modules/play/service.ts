@@ -68,7 +68,7 @@ type PlayResult = z.input<typeof PlayResponse>;
 type SceneRow = typeof scenes.$inferSelect;
 type Body<T extends z.ZodType> = z.output<T>;
 
-interface PlayContext {
+export interface PlayContext {
   tx: Executor;
   deps: PlayDeps;
   actor: Actor;
@@ -82,14 +82,14 @@ interface PlayContext {
   patch: { chaosFactor?: number; lastFocusChoiceWindow?: number };
 }
 
-interface DiceSource {
+export interface DiceSource {
   rng: engine.Rng;
   source: 'server' | 'manual';
   /** Con dados físicos, falla si sobraron tiradas: el jugador esperaba otra cosa. */
   finish(): void;
 }
 
-function diceFor(deps: PlayDeps, manualRolls: readonly number[] | undefined): DiceSource {
+export function diceFor(deps: PlayDeps, manualRolls: readonly number[] | undefined): DiceSource {
   if (!manualRolls || manualRolls.length === 0) {
     return { rng: deps.rng(), source: 'server', finish: () => undefined };
   }
@@ -108,7 +108,7 @@ function diceFor(deps: PlayDeps, manualRolls: readonly number[] | undefined): Di
   };
 }
 
-function push(
+export function push(
   ctx: PlayContext,
   kind: OracleEventKind,
   input: unknown,
@@ -131,8 +131,11 @@ function push(
   return id;
 }
 
-/** Ejecuta una jugada en una transacción con la aventura bloqueada. */
-async function play(
+/**
+ * Ejecuta una jugada en una transacción con la aventura bloqueada. Exportada para los módulos de
+ * sistemas de juego (modules/tor), que añaden sus propios eventos `systemRoll`.
+ */
+export async function play(
   deps: PlayDeps,
   actor: Actor,
   adventureId: string,

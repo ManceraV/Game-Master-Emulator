@@ -5,6 +5,7 @@ import type { RuleId, TraceParam, TraceStep } from '@gme/engine';
 import { INTERNAL_LABEL_GROUPS, internalLabel, label, type InternalLabelGroup } from '../labels.ts';
 import { formatNumber, formatSigned, joinList, type Locale } from '../locale.ts';
 import { tableName } from '../packs/index.ts';
+import { formatTorParam, isTorFormat } from '../tor/format.ts';
 import { RULES_EN } from './en.ts';
 import { RULES_ES } from './es.ts';
 import { type ParamFormat, type Params, RULE_SHAPES } from './shapes.ts';
@@ -69,6 +70,7 @@ export function formatParam(
         locale,
       );
     default:
+      if (isTorFormat(format)) return formatTorParam(format, String(value), locale);
       return isInternalGroup(format)
         ? internalLabel(format, String(value), locale)
         : label(format, String(value), locale);

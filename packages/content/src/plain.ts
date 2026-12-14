@@ -21,6 +21,7 @@ import { type ExplainContext, explainEvent } from './explain.ts';
 import { label } from './labels.ts';
 import { formatNumber, formatSigned, joinList, type Locale } from './locale.ts';
 import { tableName as packTableName } from './packs/index.ts';
+import { torStory, torWhy } from './tor/explain.ts';
 
 export interface PlainContext extends ExplainContext {
   /** Nombre visible de una tabla de significado (incluye los packs privados). */
@@ -466,6 +467,8 @@ class Plain {
             ? 'Úsalo con las reglas de tu juego de rol.'
             : 'Use it with the rules of your roleplaying game.',
         };
+      case 'systemRoll':
+        return torStory(event, this.locale);
       case 'retcon':
         return {
           headline: es ? 'Jugada anulada' : 'Play undone',
@@ -641,6 +644,8 @@ class Plain {
             ? `Tiraste ${event.value.expression}: el servidor tiró los dados y los firmó para que nadie pueda cambiarlos.`
             : `You rolled ${event.value.expression}: the server rolled the dice and signed them so no one can change them.`,
         ];
+      case 'systemRoll':
+        return torWhy(event, this.locale);
       case 'retcon':
         return [
           es

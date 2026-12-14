@@ -24,6 +24,23 @@ export {
   type PlainStory,
 } from './plain.ts';
 
+// ── The One Ring + Strider Mode (docs/07) ──────────────────────────────────
+export {
+  TOR_NAME_GROUPS,
+  TOR_NAMES,
+  torDescription,
+  torName,
+  type TorNameGroup,
+} from './tor/names.ts';
+export {
+  fortuneText,
+  journeyDetailText,
+  loreWord,
+  loreWords,
+  revelationText,
+} from './tor/tables.ts';
+export { TOR_PROBLEM_CODES, torProblemText } from './tor/problems.ts';
+
 // ── Etiquetas de enumeraciones ─────────────────────────────────────────────
 export { label, LABEL_GROUPS, type LabelGroup } from './labels.ts';
 

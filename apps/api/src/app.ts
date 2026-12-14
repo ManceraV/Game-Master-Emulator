@@ -29,6 +29,7 @@ import { registerIdentityRoutes, sessionAuthenticator } from './modules/identity
 import { registerJournalRoutes } from './modules/journal/routes.ts';
 import { registerMcpRoutes } from './modules/mcp/routes.ts';
 import { registerPlayRoutes } from './modules/play/routes.ts';
+import { registerTorRoutes } from './modules/tor/routes.ts';
 import type { OracleSigner } from './modules/play/signer.ts';
 
 export interface AppDeps {
@@ -95,6 +96,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerCampaignRoutes(api, { db: deps.db, catalog: deps.catalog }, endpointDeps);
     registerSharingRoutes(api, { db: deps.db, now }, endpointDeps);
     registerPlayRoutes(
+      api,
+      { db: deps.db, catalog: deps.catalog, signer: deps.signer, rng, now },
+      endpointDeps,
+    );
+    registerTorRoutes(
       api,
       { db: deps.db, catalog: deps.catalog, signer: deps.signer, rng, now },
       endpointDeps,

@@ -110,10 +110,11 @@ Una campaña puede tener varios miembros, cada uno con su cuenta ([D14](04-decis
 | Ver campaña, aventuras, registro y diario | ✓ | ✓ | ✓ |
 | Jugadas, escenas, listas, dados, retcon | ✓ | ✓ | 403 |
 | Personajes, hilos y elementos; crear, renombrar o cerrar aventuras | ✓ | ✓ | 403 |
+| The One Ring: crear, editar o retirar cualquier héroe; marcadores de la Compañía; tiradas y oráculos `tor/*` | ✓ | ✓ | 403 |
 | Escribir en el diario; editar o borrar sus notas | ✓ | ✓ | 403 |
 | Editar o borrar notas de otros | ✓ | 403 | 403 |
 | Cambiar título, reglas o archivar; borrar la campaña | ✓ | 403 | 403 |
 | Invitar, anular enlaces, quitar miembros | ✓ | 403 | 403 |
 | Abandonar la campaña | 409 | ✓ | ✓ |
 
-**Autoría:** cada evento trae `actorName` y cada nota `authorName`, el nombre visible de la persona (`actorType: "mcpClient"` indica que jugó su Claude). `CampaignSummary` añade `role`, `memberCount` y `ownerName`.
+**Autoría:** cada evento trae `actorName` y cada nota `authorName`, el nombre visible de la persona (`actorType: "mcpClient"` indica que jugó su Claude). `CampaignSummary` añade `role`, `memberCount` y `ownerName`. Por MCP, `list_campaigns` devuelve también las campañas compartidas, con `role`, `sharedBy` y `memberCount`.

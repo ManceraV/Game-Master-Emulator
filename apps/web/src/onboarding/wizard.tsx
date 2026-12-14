@@ -24,8 +24,14 @@ import type {
   CreateCampaignRequest,
   FirstSceneStrategy,
   RuleSettings,
+  Ruleset,
   StartFirstSceneBody,
 } from '../lib/types.ts';
+
+/** Nombre del sistema que se guarda en las campañas de The One Ring. */
+export const TOR_SYSTEM_NAME = 'The One Ring';
+/** Lo que escribe alguien que busca The One Ring en el campo de sistema. */
+const TOR_QUERY = /one\s*ring|anillo|strider|tor\b|tolkien|tierra media|middle.?earth/i;
 
 export const STEPS = ['kind', 'system', 'characters', 'style', 'firstScene'] as const;
 const KINDS: readonly CampaignKind[] = ['oneShot', 'adventure', 'campaign'];
@@ -45,6 +51,8 @@ export interface OnboardingDraft {
   rpgSystem: string;
   genres: string[];
   playMode: 'solo' | 'group';
+  /** `tor-strider`: The One Ring con el modo Strider (creador de héroes y tiradas del juego). */
+  ruleset: Ruleset;
   characters: { name: string; concept: string }[];
   preset: RulePreset;
   /** Ajustes completos si el usuario eligió "Personalizar". */
@@ -62,6 +70,7 @@ export const initialDraft = (): OnboardingDraft => ({
   rpgSystem: '',
   genres: [],
   playMode: 'solo',
+  ruleset: 'generic',
   characters: [{ name: '', concept: '' }],
   preset: 'classic',
   customSettings: null,
@@ -77,15 +86,20 @@ export function buildCreateCampaign(
   draft: OnboardingDraft,
   defaults: { title: string; system: string },
 ): CreateCampaignRequest {
+  const tor = draft.ruleset === 'tor-strider';
   return {
     kind: draft.kind,
     title: draft.title.trim() || defaults.title,
-    rpgSystem: draft.rpgSystem.trim() || defaults.system,
+    rpgSystem: draft.rpgSystem.trim() || (tor ? TOR_SYSTEM_NAME : defaults.system),
     genres: draft.genres,
     playMode: draft.playMode,
-    characters: draft.characters
-      .filter((c) => c.name.trim())
-      .map((c) => ({ name: c.name.trim(), concept: c.concept.trim() })),
+    ruleset: draft.ruleset,
+    // En The One Ring los héroes salen del creador, después de crear la campaña.
+    characters: tor
+      ? []
+      : draft.characters
+          .filter((c) => c.name.trim())
+          .map((c) => ({ name: c.name.trim(), concept: c.concept.trim() })),
     preset: draft.preset,
     ...(draft.customSettings ? { ruleSettings: draft.customSettings } : {}),
     suggestedMeaningTables: [],
@@ -175,9 +189,41 @@ function SystemStep({ draft, set }: StepProps) {
     });
   };
   const genreLabel = (id: string) => GENRES.find((g) => g.id === id)?.labels[locale] ?? id;
+  const tor = draft.ruleset === 'tor-strider';
+  const chooseTor = () => {
+    set({
+      ruleset: 'tor-strider',
+      rpgSystem: TOR_SYSTEM_NAME,
+      genres: draft.genres.length > 0 ? draft.genres : ['fantasy'],
+    });
+  };
+  const chooseGeneric = () => {
+    set({
+      ruleset: 'generic',
+      ...(draft.rpgSystem === TOR_SYSTEM_NAME ? { rpgSystem: '' } : {}),
+    });
+  };
+  const torMatches = !tor && query !== '' && TOR_QUERY.test(query);
 
   return (
     <div className="flex flex-col gap-6">
+      <div
+        role="radiogroup"
+        aria-label={t('tor.system.label')}
+        className="grid gap-3 md:grid-cols-2"
+      >
+        <ChoiceCard
+          selected={tor}
+          onSelect={chooseTor}
+          title={t('tor.system.tor')}
+          badge={<Badge className="border-accent">{t('tor.system.rulesIncluded')}</Badge>}
+        >
+          {t('tor.system.torHint')}
+        </ChoiceCard>
+        <ChoiceCard selected={!tor} onSelect={chooseGeneric} title={t('tor.system.generic')}>
+          {t('tor.system.genericHint')}
+        </ChoiceCard>
+      </div>
       <TextField
         label={t('onboarding.system.title')}
         placeholder={t('onboarding.system.titlePlaceholder')}
@@ -191,7 +237,7 @@ function SystemStep({ draft, set }: StepProps) {
         <TextField
           label={t('onboarding.system.search')}
           placeholder={t('onboarding.system.searchPlaceholder')}
-          hint={t('onboarding.system.hint')}
+          hint={tor ? t('tor.system.includedHint') : t('onboarding.system.hint')}
           value={draft.rpgSystem}
           maxLength={80}
           onChange={(e) => {
@@ -199,6 +245,15 @@ function SystemStep({ draft, set }: StepProps) {
           }}
         />
         <div className="flex flex-wrap gap-2">
+          {torMatches ? (
+            <button
+              type="button"
+              onClick={chooseTor}
+              className="rounded-full border border-accent bg-raised px-3 py-1 text-sm font-medium hover:bg-accent hover:text-accent-ink"
+            >
+              {t('tor.system.tor')}
+            </button>
+          ) : null}
           {matches.map((system) => (
             <button
               key={system.id}
@@ -215,7 +270,7 @@ function SystemStep({ draft, set }: StepProps) {
               {system.name}
             </button>
           ))}
-          {query && !exact ? (
+          {query && !exact && !tor ? (
             <Badge className="border-accent text-ink">
               {t('onboarding.system.useCustom', { name: draft.rpgSystem.trim() })}
             </Badge>
@@ -274,6 +329,13 @@ function CharactersStep({ draft, set }: StepProps) {
   const update = (index: number, patch: Partial<{ name: string; concept: string }>) => {
     set({ characters: draft.characters.map((c, i) => (i === index ? { ...c, ...patch } : c)) });
   };
+  if (draft.ruleset === 'tor-strider') {
+    return (
+      <p className="gme-card border-accent px-5 py-4 text-sm leading-relaxed">
+        {t('tor.system.characters')}
+      </p>
+    );
+  }
   return (
     <div className="flex flex-col gap-6">
       <ul className="flex flex-col gap-3">
@@ -541,7 +603,14 @@ const STEP_COMPONENTS = {
   firstScene: FirstSceneStep,
 } as const;
 
-export function OnboardingWizard({ onDone }: { onDone: (adventureId: string) => void }) {
+export function OnboardingWizard({
+  onDone,
+  onTorDone,
+}: {
+  onDone: (adventureId: string) => void;
+  /** Campañas de The One Ring: tras crearla se pasa al creador de héroes. */
+  onTorDone?: (created: { campaignId: string; adventureId: string }) => void;
+}) {
   const { t } = useTranslation();
   const toast = useToast();
   const headingId = useId();
@@ -555,7 +624,10 @@ export function OnboardingWizard({ onDone }: { onDone: (adventureId: string) => 
     mutationFn: async (final: OnboardingDraft) => {
       const created = await api('createCampaign', {
         body: buildCreateCampaign(final, {
-          title: t('onboarding.system.defaultTitle'),
+          title:
+            final.ruleset === 'tor-strider'
+              ? t('tor.system.defaultTitle')
+              : t('onboarding.system.defaultTitle'),
           system: t('onboarding.system.defaultSystem'),
         }),
       });
@@ -568,10 +640,11 @@ export function OnboardingWizard({ onDone }: { onDone: (adventureId: string) => 
         // La campaña ya existe: la Mesa mostrará el panel de primera escena.
         toast.fail(error);
       }
-      return created.adventureId;
+      return { campaignId: created.campaign.id, adventureId: created.adventureId, final };
     },
-    onSuccess: (adventureId) => {
-      onDone(adventureId);
+    onSuccess: ({ campaignId, adventureId, final }) => {
+      if (final.ruleset === 'tor-strider' && onTorDone) onTorDone({ campaignId, adventureId });
+      else onDone(adventureId);
     },
     onError: toast.fail,
   });

@@ -77,6 +77,7 @@ function summaryDto(
     rpgSystem: row.rpgSystem,
     genres: row.genres,
     playMode: row.playMode,
+    ruleset: row.ruleset === 'tor-strider' ? 'tor-strider' : 'generic',
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     archivedAt: row.archivedAt?.toISOString() ?? null,
@@ -157,6 +158,7 @@ export async function createCampaign(
         rpgSystem: input.rpgSystem,
         genres: input.genres,
         playMode: input.playMode,
+        ruleset: input.ruleset,
         ruleSettings,
         suggestedMeaningTables: suggested,
       })

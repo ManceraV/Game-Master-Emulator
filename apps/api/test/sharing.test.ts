@@ -2,10 +2,11 @@
  * Mesa compartida (D14): invitar, unirse, jugar juntos y los límites de cada papel.
  */
 import { type LedgerBody, ledgerBodyOf, verifyChain } from '@gme/contracts';
-import { campaignInvites } from '@gme/db';
-import { eq } from 'drizzle-orm';
+import { campaignInvites, campaignMembers } from '@gme/db';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { api, Client, createTestApp, type TestApp } from './helpers.ts';
+import { hobbitBuild } from './tor-fixtures.ts';
 
 let t: TestApp;
 let ana: Client;
@@ -283,5 +284,100 @@ describe('Salir y expulsar', () => {
     );
     const own = me.members.find((m) => m.you)?.userId ?? '';
     expect((await ana.delete(api(`/campaigns/${campaignId}/members/${own}`))).statusCode).toBe(400);
+  });
+});
+
+describe('The One Ring compartido: una Compañía en la misma mesa', () => {
+  let torCampaign = '';
+  let torAdventure = '';
+  let anaHero = '';
+  let dani: Client;
+  let daniId = '';
+
+  interface Company {
+    heroes: { id: string; name: string; state: { fatigue: number } }[];
+  }
+  const company = (client: Client) => client.get(api(`/campaigns/${torCampaign}/tor`));
+  const heroPath = (heroId = '') =>
+    api(`/campaigns/${torCampaign}/tor/heroes${heroId ? `/${heroId}` : ''}`);
+  const roll = (client: Client) =>
+    client.post(api(`/adventures/${torAdventure}/tor/roll`), {
+      heroId: anaHero,
+      kind: 'skill',
+      skill: 'scan',
+      intent: 'Otear el camino',
+    });
+
+  beforeAll(async () => {
+    const created = await ana.json<{ campaign: { id: string }; adventureId: string }>(
+      ana.post(api('/campaigns'), {
+        kind: 'campaign',
+        title: 'El Camino Verde',
+        rpgSystem: 'The One Ring 2e',
+        ruleset: 'tor-strider',
+      }),
+    );
+    torCampaign = created.campaign.id;
+    torAdventure = created.adventureId;
+    const withHero = await ana.json<Company>(
+      ana.post(heroPath(), { playerName: 'Ana', build: hobbitBuild() }),
+    );
+    anaHero = withHero.heroes[0]?.id ?? '';
+    const link = await ana.json<Invite>(ana.post(api(`/campaigns/${torCampaign}/invites`)));
+    expect((await accept(beto, link.token)).statusCode).toBe(200);
+    dani = new Client(t.app);
+    daniId = (await dani.devLogin('Dani')).id;
+    expect((await accept(dani, link.token)).statusCode).toBe(200);
+    // Aún no hay forma de nombrar espectadores desde la web: se ajusta el papel en la base.
+    await t.handle.db
+      .update(campaignMembers)
+      .set({ role: 'viewer' })
+      .where(and(eq(campaignMembers.campaignId, torCampaign), eq(campaignMembers.userId, daniId)));
+  });
+
+  it('el jugador ve la Compañía, crea su héroe y edita el de otra', async () => {
+    expect((await company(beto)).statusCode).toBe(200);
+    const created = await beto.post(heroPath(), {
+      playerName: 'Beto',
+      build: hobbitBuild('Tom Hojarasca'),
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const edited = await beto.patch(heroPath(anaHero), { state: { fatigue: 1 } });
+    expect(edited.statusCode, edited.body).toBe(200);
+    expect(edited.json<Company>().heroes.find((h) => h.id === anaHero)?.state.fatigue).toBe(1);
+    const notes = await beto.patch(api(`/campaigns/${torCampaign}/tor`), {
+      notes: 'Rumbo al este',
+    });
+    expect(notes.statusCode, notes.body).toBe(200);
+  });
+
+  it('el jugador tira por un héroe y la tirada queda a su nombre', async () => {
+    const response = await roll(beto);
+    expect(response.statusCode, response.body).toBe(200);
+    const { events } = await ana.json<{ events: Event[] }>(
+      ana.get(api(`/adventures/${torAdventure}/events`)),
+    );
+    expect(events.find((e) => e.kind === 'systemRoll')).toMatchObject({ actorName: 'Beto' });
+  });
+
+  it('el espectador mira pero no juega (403)', async () => {
+    expect((await company(dani)).statusCode).toBe(200);
+    expect((await dani.get(api(`/adventures/${torAdventure}/events`))).statusCode).toBe(200);
+    const blocked = [
+      await roll(dani),
+      await dani.post(api(`/adventures/${torAdventure}/tor/lore`), {}),
+      await dani.post(heroPath(), { build: hobbitBuild('Intruso') }),
+      await dani.patch(heroPath(anaHero), { state: { fatigue: 2 } }),
+      await dani.delete(heroPath(anaHero)),
+      await dani.patch(api(`/campaigns/${torCampaign}/tor`), { notes: 'x' }),
+    ];
+    for (const response of blocked) {
+      expect(response.statusCode, response.body).toBe(403);
+    }
+  });
+
+  it('quien no es miembro no ve la Compañía (404)', async () => {
+    expect((await company(carla)).statusCode).toBe(404);
+    expect((await roll(carla)).statusCode).toBe(404);
   });
 });

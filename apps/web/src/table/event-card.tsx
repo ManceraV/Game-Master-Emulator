@@ -4,14 +4,17 @@
  * plegados en «Ver tiradas». Resultado con icono y texto (nunca solo color), sello de verificado,
  * marca de dados físicos y retcon.
  */
-import { explainEvent, label, type Locale, storyOf } from '@gme/content';
+import { label, type Locale } from '@gme/content';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, cx } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
 import { formatDate } from '../lib/format.ts';
+import { safeExplain, safeStory } from '../lib/plain-safe.ts';
 import type { JournalEntry, MeaningResult, OracleEvent } from '../lib/types.ts';
 import type { ElementName } from './event-helpers.ts';
+import { ListCitation } from './list-citation.tsx';
+import { TorDiceDetails, TorEventBody, torBorder } from './tor/tor-card.tsx';
 
 type FateQuestionResult = Extract<OracleEvent, { kind: 'fateQuestion' }>['value'];
 
@@ -127,6 +130,7 @@ function TechDetails({
         {tableId ? (
           <p className="text-xs">{t('table.cards.table', { table: tableName(tableId) })}</p>
         ) : null}
+        {event.kind === 'systemRoll' ? <TorDiceDetails event={event} /> : null}
         {event.rolls.length > 0 ? (
           <Mono>
             {event.rolls.map((r) => `d${String(r.sides)} = ${String(r.result)}`).join(' · ')}
@@ -183,7 +187,7 @@ function EventBody({
 }) {
   const { t } = useTranslation();
   const name = (id: string) => elementName(id) ?? t('table.cards.unknownElement');
-  const story = storyOf(event, locale, { elementName, tableName });
+  const story = safeStory(event, locale, { elementName, tableName });
 
   switch (event.kind) {
     case 'fateQuestion': {
@@ -219,6 +223,9 @@ function EventBody({
           </Tag>
           {event.input.context ? <p className="text-sm text-muted">{event.input.context}</p> : null}
           <p className="font-display text-xl leading-snug">{story.headline}</p>
+          {v.listKind && v.listPick ? (
+            <ListCitation list={v.listKind} pick={v.listPick} elementName={elementName} />
+          ) : null}
           {v.meaning ? <Words meaning={v.meaning} /> : null}
           <Hint label={t('table.cards.howTo')}>{story.hint}</Hint>
         </>
@@ -330,6 +337,7 @@ function EventBody({
         <>
           <Tag>{t('table.cards.listRoll', { list: label('list', event.input.list, locale) })}</Tag>
           <p className="font-display text-2xl">{story.headline}</p>
+          <ListCitation list={event.input.list} pick={event.value} elementName={elementName} />
           <Hint>{story.hint}</Hint>
         </>
       );
@@ -425,6 +433,8 @@ function EventBody({
         </>
       );
     }
+    case 'systemRoll':
+      return <TorEventBody event={event} story={story} />;
   }
 }
 
@@ -515,6 +525,8 @@ const borderFor = (event: OracleEvent): string => {
     case 'firstScene':
     case 'sceneEnd':
       return 'border-l-4 border-l-accent';
+    case 'systemRoll':
+      return torBorder(event);
     default:
       return '';
   }
@@ -596,7 +608,7 @@ export function EventCard({
         />
         <TechDetails
           event={event}
-          explanation={explainEvent(event, locale, { elementName })}
+          explanation={safeExplain(event, locale, { elementName })}
           tableName={tableName}
         />
       </div>
@@ -645,9 +657,17 @@ export function EventCard({
   );
 }
 
-export function NoteCard({ entry }: { entry: JournalEntry }) {
+export function NoteCard({
+  entry,
+  onCreateElement,
+}: {
+  entry: JournalEntry;
+  /** Lleva un nombre o una idea de la nota a una lista (de ahí eligen los eventos). */
+  onCreateElement?: (text: string, list: 'threads' | 'characters') => void;
+}) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const firstLine = entry.body.split('\n')[0]?.trim().slice(0, 200) ?? '';
   return (
     <article
       aria-label={t('table.cards.note')}
@@ -658,9 +678,33 @@ export function NoteCard({ entry }: { entry: JournalEntry }) {
         {t('table.cards.note')}
       </p>
       <p className="whitespace-pre-wrap">{entry.body}</p>
-      <time dateTime={entry.createdAt} className="text-xs text-muted">
-        {formatDate(entry.createdAt, locale)}
-      </time>
+      <footer className="flex flex-wrap items-center gap-2">
+        <time dateTime={entry.createdAt} className="text-xs text-muted">
+          {formatDate(entry.createdAt, locale)}
+        </time>
+        {onCreateElement ? (
+          <span className="ml-auto flex gap-1" title={t('table.note.toLists')}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                onCreateElement(firstLine, 'characters');
+              }}
+            >
+              {t('table.note.addCharacter')}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                onCreateElement(firstLine, 'threads');
+              }}
+            >
+              {t('table.note.addThread')}
+            </Button>
+          </span>
+        ) : null}
+      </footer>
     </article>
   );
 }
