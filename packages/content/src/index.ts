@@ -41,6 +41,20 @@ export {
 } from './tor/tables.ts';
 export { TOR_PROBLEM_CODES, torProblemText } from './tor/problems.ts';
 
+// ── Glosario de la Tierra Media (docs/07 §Glosario) ────────────────────────
+export {
+  findTolkienTerms,
+  searchTolkienGlossary,
+  TOLKIEN_CATEGORIES,
+  TOLKIEN_CATEGORY_NAMES,
+  tolkienCategoryCounts,
+  tolkienEntry,
+  tolkienGlossary,
+  type TolkienCategory,
+  type TolkienEntry,
+  type TolkienMatch,
+} from './tolkien/index.ts';
+
 // ── Etiquetas de enumeraciones ─────────────────────────────────────────────
 export { label, LABEL_GROUPS, type LabelGroup } from './labels.ts';
 
