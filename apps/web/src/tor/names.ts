@@ -3,6 +3,7 @@
  * redacción propia). Si cambia la fuente, solo se toca este archivo.
  */
 import {
+  foeName as contentFoeName,
   fortuneText as contentFortuneText,
   journeyDetailText as contentJourneyDetailText,
   type Locale,
@@ -14,7 +15,7 @@ import {
   type TorNameGroup,
   torProblemText as contentTorProblemText,
 } from '@gme/content';
-import type { JourneyEvent, LoreColumn } from '@gme/engine';
+import type { JourneyEvent, LoreColumn, TorAdversary } from '@gme/engine';
 
 export type { TorNameGroup };
 
@@ -31,6 +32,12 @@ export function torName(group: TorNameGroup, id: string, locale: Locale): string
 
 export const torDescription = (group: TorNameGroup, id: string, locale: Locale): string =>
   contentTorDescription(group, id, locale);
+
+/** «Soldado orco 2», o el nombre propio que le dio la mesa. */
+export const foeName = (
+  foe: { id: string; name: string; adversary: TorAdversary | null; ordinal: number },
+  locale: Locale,
+): string => contentFoeName(foe, locale);
 
 export const fortuneText = (
   table: 'fortune' | 'illFortune',

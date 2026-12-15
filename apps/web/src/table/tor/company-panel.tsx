@@ -12,7 +12,7 @@ import { keys } from '../../lib/queries.ts';
 import type { TorCompany } from '../../lib/types.ts';
 import { ConditionBadges, useTorNames } from '../../tor/ui.tsx';
 
-function Bar({
+export function Bar({
   label,
   value,
   max,
