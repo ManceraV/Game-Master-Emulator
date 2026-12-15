@@ -93,7 +93,10 @@ test('combate de The One Ring: empezar, atacar y terminar', async ({ page }) => 
     const last = dialog.getByRole('region', { name: 'Lo último que pasó' });
     await expect(last).toContainText('Bain ataca a Soldado orco');
     await expect(card).toContainText('Ya actuó');
-    await expect(dialog.getByText(/ahora es el turno de los enemigos/)).toBeVisible();
+    // Un Golpe Perforante con herida puede matar al orco de un golpe: entonces no hay turno enemigo.
+    await expect(
+      dialog.getByText(/ahora es el turno de los enemigos|No queda ningún enemigo en pie/),
+    ).toBeVisible();
   });
 
   await test.step('terminar el combate', async () => {
