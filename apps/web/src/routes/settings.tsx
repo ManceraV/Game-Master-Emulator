@@ -18,7 +18,9 @@ import { setLocale, useLocale } from '../i18n/index.ts';
 import {
   EFFECTS_SETTINGS,
   type EffectsSetting,
+  setAmbienceSetting,
   setEffectsSetting,
+  useAmbience3d,
   useEffects3d,
 } from '../three/effects.ts';
 import { api } from '../lib/api.ts';
@@ -90,24 +92,30 @@ function ConnectedApps() {
   );
 }
 
-/** Dados y efectos 3D (docs/09): Automático, Siempre o Nunca. */
-function EffectsField() {
+/** Una preferencia de efectos 3D (docs/09): Automático, Siempre o Nunca, y qué pasa con ella. */
+function EffectsSelect({
+  label,
+  setting,
+  onChange,
+  status,
+  testId,
+}: {
+  label: string;
+  setting: EffectsSetting;
+  onChange: (setting: EffectsSetting) => void;
+  status: string;
+  testId: string;
+}) {
   const { t } = useTranslation();
-  const effects = useEffects3d();
-  const status = effects.unsupported
-    ? t('settings.effectsUnsupported')
-    : effects.setting === 'auto' && !effects.active
-      ? t('settings.effectsReduced')
-      : t('settings.effectsHint');
   return (
     <div className="flex flex-col gap-1">
       <SelectField
-        label={t('settings.effects')}
-        value={effects.setting}
+        label={label}
+        value={setting}
         onChange={(e) => {
           const value = e.target.value;
           if ((EFFECTS_SETTINGS as readonly string[]).includes(value)) {
-            setEffectsSetting(value as EffectsSetting);
+            onChange(value as EffectsSetting);
           }
         }}
       >
@@ -117,10 +125,52 @@ function EffectsField() {
           </option>
         ))}
       </SelectField>
-      <p className="text-sm text-muted" data-testid="effects-status">
+      <p className="text-sm text-muted" data-testid={testId}>
         {status}
       </p>
     </div>
+  );
+}
+
+/** Dados 3D: cada tirada rueda en una bandeja. */
+function EffectsField() {
+  const { t } = useTranslation();
+  const effects = useEffects3d();
+  const status = effects.unsupported
+    ? t('settings.effectsUnsupported')
+    : effects.setting === 'auto' && !effects.active
+      ? t('settings.effectsReduced')
+      : t('settings.effectsHint');
+  return (
+    <EffectsSelect
+      label={t('settings.effects')}
+      setting={effects.setting}
+      onChange={setEffectsSetting}
+      status={status}
+      testId="effects-status"
+    />
+  );
+}
+
+/** Ambiente de mesa: la vela y la niebla detrás de la Mesa. */
+function AmbienceField() {
+  const { t } = useTranslation();
+  const ambience = useAmbience3d();
+  const status = ambience.unsupported
+    ? t('settings.effectsUnsupported')
+    : ambience.setting === 'auto' && !ambience.active
+      ? ambience.software
+        ? t('settings.ambienceSoftware')
+        : t('settings.ambienceReduced')
+      : t('settings.ambienceHint');
+  return (
+    <EffectsSelect
+      label={t('settings.ambience')}
+      setting={ambience.setting}
+      onChange={setAmbienceSetting}
+      status={status}
+      testId="ambience-status"
+    />
   );
 }
 
@@ -237,6 +287,7 @@ export function SettingsPage() {
             <span className="text-muted">{t('theme.toggle')}</span>
           </div>
           <EffectsField />
+          <AmbienceField />
         </Section>
 
         <Section title={t('settings.sessions')}>

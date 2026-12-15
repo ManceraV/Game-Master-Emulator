@@ -631,13 +631,20 @@ export const en: MessagesShape<typeof es> = {
     deleteAccount: 'Delete my account',
     deleteAccountHint: 'Your campaigns, journals and logs are deleted. This cannot be undone.',
     deleteAccountConfirm: 'Type DELETE to confirm',
-    effects: '3D dice and effects',
+    effects: '3D dice',
     effectsOptions: { auto: 'Automatic (recommended)', on: 'Always', off: 'Never' },
     effectsHint:
       'Every roll tumbles across a wooden tray. The server decides the result; the animation only shows it.',
     effectsReduced:
       'Your system asks for less motion, so Automatic keeps them off. Choose “Always” to see them.',
     effectsUnsupported: 'This browser has no WebGL 2, so 3D effects are not available.',
+    ambience: '3D ambience',
+    ambienceHint:
+      'Behind the Table, a candle lights the wood through the mist. The flame and the mist follow the Chaos Factor (in The One Ring, Eye Awareness) and react to what happens. It draws few frames per second and stops when the tab is hidden.',
+    ambienceReduced:
+      'Your system asks for less motion, so Automatic keeps it off. With “Always” it is shown still.',
+    ambienceSoftware:
+      'This device draws 3D without a graphics card, so Automatic keeps it off to save power. Choose “Always” to see it.',
   },
   // 3D dice over the Table (docs/09).
   dice: {

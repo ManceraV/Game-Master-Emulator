@@ -84,7 +84,7 @@ test('cada tirada rueda en la bandeja y cae en el resultado del servidor', async
   await test.step('en Ajustes, «Nunca» los apaga', async () => {
     const table = page.url();
     await page.goto('/settings');
-    const select = page.getByRole('combobox', { name: 'Dados y efectos 3D' });
+    const select = page.getByRole('combobox', { name: 'Dados 3D' });
     await expect(select).toHaveValue('auto');
     await select.selectOption('off');
     await page.goto(table);

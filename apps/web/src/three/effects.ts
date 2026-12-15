@@ -1,6 +1,7 @@
 /**
- * Preferencia de efectos 3D (docs/09): «auto» los enciende si el navegador tiene WebGL 2 y el
- * sistema no pide menos movimiento; «on» los fuerza (si hay WebGL); «off» los apaga.
+ * Preferencias de los efectos 3D (docs/09): una para los dados y otra para el ambiente de mesa.
+ * «auto» los enciende si el navegador tiene WebGL 2 y el sistema no pide menos movimiento (el
+ * ambiente, además, solo con tarjeta gráfica); «on» los fuerza (si hay WebGL); «off» los apaga.
  * Este módulo no importa Three.js: va en el paquete principal.
  */
 import { useSyncExternalStore } from 'react';
@@ -8,29 +9,43 @@ import { useMediaQuery } from '../lib/media.ts';
 
 export type EffectsSetting = 'auto' | 'on' | 'off';
 export const EFFECTS_KEY = 'gme-effects-3d';
+export const AMBIENCE_KEY = 'gme-ambience-3d';
 export const EFFECTS_SETTINGS: readonly EffectsSetting[] = ['auto', 'on', 'off'];
 
-const listeners = new Set<() => void>();
-let current: EffectsSetting | null = null;
-
-export function getEffectsSetting(): EffectsSetting {
-  if (current) return current;
-  const stored = localStorage.getItem(EFFECTS_KEY);
-  current = stored === 'on' || stored === 'off' ? stored : 'auto';
-  return current;
+/** Una preferencia guardada en localStorage, con su propia lista de suscriptores. */
+function settingStore(key: string) {
+  const listeners = new Set<() => void>();
+  let current: EffectsSetting | null = null;
+  return {
+    get: (): EffectsSetting => {
+      if (current) return current;
+      const stored = localStorage.getItem(key);
+      current = stored === 'on' || stored === 'off' ? stored : 'auto';
+      return current;
+    },
+    set: (setting: EffectsSetting): void => {
+      current = setting;
+      if (setting === 'auto') localStorage.removeItem(key);
+      else localStorage.setItem(key, setting);
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    reset: (): void => {
+      current = null;
+    },
+  };
 }
 
-export function setEffectsSetting(setting: EffectsSetting): void {
-  current = setting;
-  if (setting === 'auto') localStorage.removeItem(EFFECTS_KEY);
-  else localStorage.setItem(EFFECTS_KEY, setting);
-  for (const listener of listeners) listener();
-}
+const dice = settingStore(EFFECTS_KEY);
+const ambience = settingStore(AMBIENCE_KEY);
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const getEffectsSetting = dice.get;
+export const setEffectsSetting = dice.set;
+export const getAmbienceSetting = ambience.get;
+export const setAmbienceSetting = ambience.set;
 
 let webgl: boolean | null = null;
 let software = false;
@@ -71,10 +86,14 @@ export function softwareWebGl(): boolean {
 }
 
 /** Solo para tests: olvida la preferencia y la detección de WebGL. */
-export function resetEffectsForTests(webglAvailable: boolean | null = null): void {
-  current = null;
+export function resetEffectsForTests(
+  webglAvailable: boolean | null = null,
+  softwareRenderer = false,
+): void {
+  dice.reset();
+  ambience.reset();
   webgl = webglAvailable;
-  software = false;
+  software = softwareRenderer;
 }
 
 export interface Effects3d {
@@ -85,11 +104,33 @@ export interface Effects3d {
   unsupported: boolean;
 }
 
+/** Dados 3D: cada tirada nueva rueda en una bandeja. */
 export function useEffects3d(): Effects3d {
-  const setting = useSyncExternalStore(subscribe, getEffectsSetting, getEffectsSetting);
+  const setting = useSyncExternalStore(dice.subscribe, dice.get, dice.get);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const unsupported = setting !== 'off' && !hasWebGl2();
   const active =
     setting === 'on' ? !unsupported : setting === 'auto' && !reducedMotion && !unsupported;
   return { setting, active, unsupported };
+}
+
+export interface Ambience3d extends Effects3d {
+  /** Sin tarjeta gráfica: en Automático se queda apagado para no gastar. */
+  software: boolean;
+  /** Encendido con «Siempre» y menos movimiento: se pinta quieto, sin llama ni niebla que se muevan. */
+  still: boolean;
+}
+
+/**
+ * Ambiente de mesa: fondo que se pinta sin parar mientras la Mesa está abierta. Por eso, en
+ * Automático, tampoco se enciende con WebGL por software.
+ */
+export function useAmbience3d(): Ambience3d {
+  const setting = useSyncExternalStore(ambience.subscribe, ambience.get, ambience.get);
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const unsupported = setting !== 'off' && !hasWebGl2();
+  const slow = !unsupported && softwareWebGl();
+  const active =
+    setting === 'on' ? !unsupported : setting === 'auto' && !reducedMotion && !unsupported && !slow;
+  return { setting, active, unsupported, software: slow, still: active && reducedMotion };
 }

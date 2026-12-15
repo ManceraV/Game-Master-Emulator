@@ -17,6 +17,7 @@ import { Button, Dialog, Spinner, TextField } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
 import { api, type CallArgs } from '../lib/api.ts';
 import { useIsDesktop } from '../lib/media.ts';
+import { useTheme } from '../lib/theme.ts';
 import { safeExplain } from '../lib/plain-safe.ts';
 import {
   adventureQuery,
@@ -64,7 +65,9 @@ import {
   RollingCard,
   useDiceQueue,
 } from '../three/dice/dice-overlay.tsx';
-import { useEffects3d } from '../three/effects.ts';
+import { AmbienceLayer, useAmbiencePulses } from '../three/ambience/ambience-layer.tsx';
+import { isAccent, levelFromChaos, levelFromEye } from '../three/ambience/palette.ts';
+import { useAmbience3d, useEffects3d } from '../three/effects.ts';
 import { TolkienGlossaryButton } from '../tor/tolkien-glossary.tsx';
 import { QueryError } from './query-error.tsx';
 
@@ -211,6 +214,8 @@ export function TablePage() {
   const [combatOpen, setCombatOpen] = useState(false);
   const me = useQuery(sessionQuery).data;
   const effects = useEffects3d();
+  const ambience = useAmbience3d();
+  const theme = useTheme();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [whyOpen, setWhyOpen] = useState(false);
@@ -262,6 +267,13 @@ export function TablePage() {
       window.clearTimeout(timer);
     };
   }, [effects.active]);
+  // Ambiente de mesa (docs/09 §4): la llama reacciona a lo nuevo cuando su tarjeta ya se ve.
+  const pulse = useAmbiencePulses({
+    scope: adventureId,
+    events,
+    ready: eventsData.isSuccess,
+    veiled: dice.veiled,
+  });
 
   const { run: runPlay } = play;
   /** Lanza una jugada, anuncia el resultado y muestra los errores. */
@@ -509,8 +521,27 @@ export function TablePage() {
         },
       };
 
+  const accent = accentOf(state.campaign.genres);
+  // Tensión del ambiente: la Conciencia del Ojo en The One Ring; el Caos en el resto.
+  const tension = isTor
+    ? company.data
+      ? levelFromEye(company.data.eye)
+      : 0
+    : levelFromChaos(state.adventure.chaosFactor);
+
   return (
-    <div data-accent={accentOf(state.campaign.genres)} className="gme-paper flex h-dvh flex-col">
+    // `isolate`: el ambiente (z negativo) queda encima del fondo de la Mesa y debajo de todo lo demás.
+    <div data-accent={accent} className="gme-paper isolate flex h-dvh flex-col">
+      {ambience.active ? (
+        <AmbienceLayer
+          accent={isAccent(accent) ? accent : 'amber'}
+          theme={theme}
+          level={tension}
+          pulse={pulse}
+          still={ambience.still}
+          software={ambience.software}
+        />
+      ) : null}
       <a
         href="#question"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:rounded-md focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink"

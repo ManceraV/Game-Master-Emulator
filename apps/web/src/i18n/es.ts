@@ -637,13 +637,20 @@ export const es = {
     deleteAccount: 'Eliminar mi cuenta',
     deleteAccountHint: 'Se borran tus campañas, diarios y registros. No se puede deshacer.',
     deleteAccountConfirm: 'Escribe DELETE para confirmar',
-    effects: 'Dados y efectos 3D',
+    effects: 'Dados 3D',
     effectsOptions: { auto: 'Automático (recomendado)', on: 'Siempre', off: 'Nunca' },
     effectsHint:
       'Cada tirada rueda en una bandeja de madera. El resultado lo decide el servidor; la animación solo lo muestra.',
     effectsReduced:
       'Tu sistema pide menos movimiento, así que en Automático están apagados. Elige «Siempre» para verlos.',
     effectsUnsupported: 'Este navegador no tiene WebGL 2: los efectos 3D no están disponibles.',
+    ambience: 'Ambiente 3D',
+    ambienceHint:
+      'Detrás de la Mesa, una vela alumbra la madera entre la niebla. La llama y la niebla siguen al Caos (en The One Ring, a la Conciencia del Ojo) y reaccionan a lo que pasa. Se pinta a pocos fotogramas por segundo y se para con la pestaña oculta.',
+    ambienceReduced:
+      'Tu sistema pide menos movimiento, así que en Automático está apagado. Con «Siempre» se ve quieto.',
+    ambienceSoftware:
+      'Este equipo pinta el 3D sin tarjeta gráfica, así que en Automático está apagado para no gastar. Elige «Siempre» para verlo.',
   },
   // Dados 3D sobre la Mesa (docs/09).
   dice: {
