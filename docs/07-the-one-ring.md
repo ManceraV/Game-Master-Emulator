@@ -148,7 +148,7 @@ Cada resultado trae:
 
 ## 7. Pendiente
 
-- Combate en la web: panel con adversarios, posturas y botones de ataque (hoy se juega desde Claude por MCP o la API; la Mesa ya muestra cada acción como tarjeta).
+- Combate en la web: el panel 2D ya está en la Mesa (§9). Falta la vista 3D que sustituirá a `CombatStage`, y en el panel aún no se eligen adversarios con estadísticas propias, nombres, «Odio» a un pueblo, armas a dos manos ni el orden de los iconos.
 - Consejos y empresas.
 - Hitos de experiencia y Fase de Comunidad con mejoras.
 - Foco de Comunidad con efectos.
@@ -168,7 +168,7 @@ Para quien juega sin conocer el mundo de Tolkien: un glosario es/en de pueblos, 
 - **Nombres enlazados**: en las tarjetas TOR (pregunta, contexto y pistas), los nombres del glosario llevan subrayado punteado. Al pulsarlos se abre una ficha emergente con la frase corta y «Ver en el glosario» (`GlossaryText`). En el creador, el paso de cultura ofrece «¿Quiénes son los…?».
 - **MCP**: `tor_glossary` (query, category, locale, limit) es de solo lectura y devuelve las mismas entradas. Las instrucciones del servidor piden a Claude glosar en media frase, dentro de la narración, los nombres que un novato no conozca.
 
-## 9. Combate (motor, API y MCP)
+## 9. Combate (motor, API, MCP y web)
 
 El combate sigue el libro básico y el modo Strider: posturas, adversarios del libro con sus estadísticas y habilidades terribles, golpes perforantes, Odio o Determinación y huida.
 
@@ -176,3 +176,4 @@ El combate sigue el libro básico y el modo Strider: posturas, adversarios del l
 - **Registro**: ocho acciones `systemRoll` nuevas (`combatStart`, `combatStance`, `combatAttack`, `combatFoeAttack`, `combatFell`, `combatRound`, `combatTask`, `combatEnd`), firmadas como el resto. El contenido las explica en lenguaje llano (es/en) y la Mesa las muestra con la tarjeta genérica de TOR.
 - **Endpoints** (`/api/v1/adventures/:adventureId/tor/combat/…`): `start`, `stance`, `attack`, `foes` (actúan los adversarios), `task` (tareas de combate), `round` y `end`. Mismo `play()` que el resto: idempotencia, CSRF y roles de la mesa compartida.
 - **Tools MCP**: `tor_adversaries`, `tor_combat_start`, `tor_set_stance`, `tor_attack`, `tor_combat_task`, `tor_adversary_attack`, `tor_combat_round`, `tor_combat_status` y `tor_combat_end`. La guía de `tor_how_to_play` explica a Claude el orden de una ronda: posturas → héroes por orden de postura → adversarios → ronda siguiente.
+- **Web**: el botón «Combate» de la Mesa abre un panel (`apps/web/src/table/tor/combat-panel.tsx`) para empezar un combate con adversarios del libro y jugarlo entero (posturas, ataques, tareas, huida, turno de los enemigos, rondas y final), con una frase en cada control que explica qué hace. El campo de batalla 2D es un componente aparte (`CombatStage`) que solo recibe la foto del combate, para cambiarlo por una vista 3D sin tocar los controles.
