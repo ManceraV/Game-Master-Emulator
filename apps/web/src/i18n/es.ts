@@ -637,6 +637,23 @@ export const es = {
     deleteAccount: 'Eliminar mi cuenta',
     deleteAccountHint: 'Se borran tus campañas, diarios y registros. No se puede deshacer.',
     deleteAccountConfirm: 'Escribe DELETE para confirmar',
+    effects: 'Dados y efectos 3D',
+    effectsOptions: { auto: 'Automático (recomendado)', on: 'Siempre', off: 'Nunca' },
+    effectsHint:
+      'Cada tirada rueda en una bandeja de madera. El resultado lo decide el servidor; la animación solo lo muestra.',
+    effectsReduced:
+      'Tu sistema pide menos movimiento, así que en Automático están apagados. Elige «Siempre» para verlos.',
+    effectsUnsupported: 'Este navegador no tiene WebGL 2: los efectos 3D no están disponibles.',
+  },
+  // Dados 3D sobre la Mesa (docs/09).
+  dice: {
+    skip: 'Saltar',
+    rolling: 'Los dados ruedan…',
+    successDice: 'Dados de Éxito',
+    eye: 'Ojo',
+    rune: 'Runa',
+    hidden_one: '+{{count}} dado sin mostrar',
+    hidden_other: '+{{count}} dados sin mostrar',
   },
   glossary: {
     title: 'Glosario y guía de reglas',

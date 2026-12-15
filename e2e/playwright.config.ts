@@ -12,6 +12,9 @@ const BASE_URL = `http://localhost:${PORT}`;
 const channel =
   process.env['PLAYWRIGHT_CHANNEL'] ?? (process.platform === 'win32' ? 'msedge' : undefined);
 
+// Sin GPU (CI), Chromium solo da WebGL por software si se le pide.
+const launchOptions = { args: ['--enable-unsafe-swiftshader'] };
+
 export default defineConfig({
   testDir: './tests',
   outputDir: './.results',
@@ -29,10 +32,13 @@ export default defineConfig({
     locale: 'es-ES',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // Con «menos movimiento» los dados 3D (Automático) se apagan: las pruebas no los esperan.
+    // `dados-3d.spec.ts` lo cambia para probarlos.
+    reducedMotion: 'reduce',
   },
   projects: [
-    { name: 'ordenador', use: { ...devices['Desktop Chrome'], channel } },
-    { name: 'movil', use: { ...devices['Pixel 7'], channel } },
+    { name: 'ordenador', use: { ...devices['Desktop Chrome'], channel, launchOptions } },
+    { name: 'movil', use: { ...devices['Pixel 7'], channel, launchOptions } },
   ],
   webServer: {
     command: 'pnpm --filter @gme/web build && node src/main.ts',

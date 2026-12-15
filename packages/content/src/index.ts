@@ -57,7 +57,7 @@ export {
 } from './tolkien/index.ts';
 
 // ── Etiquetas de enumeraciones ─────────────────────────────────────────────
-export { label, LABEL_GROUPS, type LabelGroup } from './labels.ts';
+export { internalLabel, label, LABEL_GROUPS, type LabelGroup } from './labels.ts';
 
 // ── Ajustes de reglas (onboarding, "¿Qué significa?") ──────────────────────
 export { SETTING_KEYS, settingText, type SettingKey, type SettingText } from './settings.ts';

@@ -15,6 +15,12 @@ import {
   TextField,
 } from '../components/ui.tsx';
 import { setLocale, useLocale } from '../i18n/index.ts';
+import {
+  EFFECTS_SETTINGS,
+  type EffectsSetting,
+  setEffectsSetting,
+  useEffects3d,
+} from '../three/effects.ts';
 import { api } from '../lib/api.ts';
 import { describeUserAgent, formatDate } from '../lib/format.ts';
 import { keys, sessionQuery, sessionsQuery } from '../lib/queries.ts';
@@ -81,6 +87,40 @@ function ConnectedApps() {
         </ul>
       )}
     </Section>
+  );
+}
+
+/** Dados y efectos 3D (docs/09): Automático, Siempre o Nunca. */
+function EffectsField() {
+  const { t } = useTranslation();
+  const effects = useEffects3d();
+  const status = effects.unsupported
+    ? t('settings.effectsUnsupported')
+    : effects.setting === 'auto' && !effects.active
+      ? t('settings.effectsReduced')
+      : t('settings.effectsHint');
+  return (
+    <div className="flex flex-col gap-1">
+      <SelectField
+        label={t('settings.effects')}
+        value={effects.setting}
+        onChange={(e) => {
+          const value = e.target.value;
+          if ((EFFECTS_SETTINGS as readonly string[]).includes(value)) {
+            setEffectsSetting(value as EffectsSetting);
+          }
+        }}
+      >
+        {EFFECTS_SETTINGS.map((option) => (
+          <option key={option} value={option}>
+            {t(`settings.effectsOptions.${option}`)}
+          </option>
+        ))}
+      </SelectField>
+      <p className="text-sm text-muted" data-testid="effects-status">
+        {status}
+      </p>
+    </div>
   );
 }
 
@@ -196,6 +236,7 @@ export function SettingsPage() {
             <ThemeToggle />
             <span className="text-muted">{t('theme.toggle')}</span>
           </div>
+          <EffectsField />
         </Section>
 
         <Section title={t('settings.sessions')}>

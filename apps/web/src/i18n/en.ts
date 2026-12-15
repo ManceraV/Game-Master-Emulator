@@ -631,6 +631,23 @@ export const en: MessagesShape<typeof es> = {
     deleteAccount: 'Delete my account',
     deleteAccountHint: 'Your campaigns, journals and logs are deleted. This cannot be undone.',
     deleteAccountConfirm: 'Type DELETE to confirm',
+    effects: '3D dice and effects',
+    effectsOptions: { auto: 'Automatic (recommended)', on: 'Always', off: 'Never' },
+    effectsHint:
+      'Every roll tumbles across a wooden tray. The server decides the result; the animation only shows it.',
+    effectsReduced:
+      'Your system asks for less motion, so Automatic keeps them off. Choose “Always” to see them.',
+    effectsUnsupported: 'This browser has no WebGL 2, so 3D effects are not available.',
+  },
+  // 3D dice over the Table (docs/09).
+  dice: {
+    skip: 'Skip',
+    rolling: 'The dice are rolling…',
+    successDice: 'Success dice',
+    eye: 'Eye',
+    rune: 'Rune',
+    hidden_one: '+{{count}} die not shown',
+    hidden_other: '+{{count}} dice not shown',
   },
   glossary: {
     title: 'Glossary and rules guide',

@@ -2,6 +2,10 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
+/** Three.js y lo que solo usa la escena 3D: van en un paquete que se descarga aparte. */
+const THREE_LIBS =
+  /node_modules[\\/](three|@react-three|cannon-es|react-reconciler|its-fine|zustand|suspend-react|react-use-measure)[\\/]/;
+
 // En desarrollo la API corre en :3000; el proxy mantiene el mismo origen para las cookies de sesión.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -30,7 +34,14 @@ export default defineConfig({
               test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
               priority: 3,
             },
-            { name: 'vendor', test: /node_modules/, priority: 2 },
+            {
+              name: 'vendor',
+              test: (id: string) => id.includes('node_modules') && !THREE_LIBS.test(id),
+              priority: 2,
+            },
+            // Dados y efectos 3D (docs/09): con prioridad baja, para que no se lleve consigo
+            // dependencias compartidas (React) y la carga inicial no lo importe.
+            { name: 'three', test: THREE_LIBS, priority: 1 },
             { name: 'content', test: /packages[\\/]content[\\/]/, priority: 1 },
           ],
         },

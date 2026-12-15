@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14, ese mismo día. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -16,6 +16,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D10 | Biblioteca de autenticación | `arctic` para el login y sesiones propias; servidor OAuth propio para MCP en la fase 2 | Implementada, pendiente de revisión (2026-12-14) |
 | D11 | Base de datos en desarrollo y tests | PGlite (Postgres en WASM) sin Docker; Postgres 17 en producción | Implementada, pendiente de revisión (2026-12-14) |
 | D14 | Mesa compartida entre cuentas | Enlace de invitación; dueño y jugadores; la Mesa se refresca cada 2,5 s, sin websockets | Implementada, pendiente de revisión (2026-12-14) |
+| D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados implementados (2026-12-14); el resto, pendiente |
 
 ---
 
@@ -157,3 +158,24 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
 - Si el dueño borra su cuenta, se borran sus campañas, también para los demás miembros.
 
 **Estado:** implementada, pendiente de revisión (2026-12-14).
+
+<a id="d16"></a>
+## D16. Gráficos 3D
+
+**Contexto:** para jugar con más inmersión, sobre todo quien no conoce el juego, se quiere 3D en la web sin perder lo que ya funciona. Hasta ahora la web es rápida, con CSP estricta, y explica cada resolución.
+
+**Resolución** (respuestas del usuario, 2026-12-14):
+- **Piezas, en este orden:** dados 3D, ambiente de mesa, combate en 3D y mapa de viaje.
+- **Estilo:** artesanal realista: madera, fieltro, luz de vela y dados de resina o hueso.
+- **Mesa compartida:** todos ven rodar los dados de todos.
+- **Activación:** automática (WebGL 2 y sin «menos movimiento»), con interruptor en Ajustes.
+- **Técnica:** Three.js con React Three Fiber y cannon-es para la física, en un paquete que se descarga aparte. No se descarga nada de fuera (texturas pintadas en `canvas`) ni se cambia la CSP.
+
+**Consecuencias:**
+- La animación nunca decide nada. Los dados se simulan antes de pintarlos y se orientan con una simetría del poliedro para caer en la cara del registro firmado; e2e lo comprueba en el navegador.
+- La tarjeta de una tirada que rueda se tapa hasta que paran los dados (suspense); el anuncio para lectores de pantalla no espera.
+- El paquete `three` pesa unos 270 KB comprimidos y solo se descarga al abrir la Mesa con los efectos activos.
+- Los e2e corren con «menos movimiento» salvo `dados-3d.spec.ts`.
+- Detalle y pendientes: [doc 9](09-graficos-3d.md).
+
+**Estado:** dados implementados, pendientes de revisión (2026-12-14). Ambiente, combate y mapa, pendientes.

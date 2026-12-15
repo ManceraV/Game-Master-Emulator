@@ -27,6 +27,7 @@ import {
   keys,
   meaningTablesQuery,
   type PlayName,
+  sessionQuery,
   torCompanyQuery,
   usePlay,
 } from '../lib/queries.ts';
@@ -50,6 +51,13 @@ import {
   type TorTool,
   TorToolbar,
 } from '../table/tor/tor-tools.tsx';
+import {
+  DiceOverlay,
+  preloadDice,
+  RollingCard,
+  useDiceQueue,
+} from '../three/dice/dice-overlay.tsx';
+import { useEffects3d } from '../three/effects.ts';
 import { TolkienGlossaryButton } from '../tor/tolkien-glossary.tsx';
 import { QueryError } from './query-error.tsx';
 
@@ -188,6 +196,8 @@ export function TablePage() {
     enabled: isTor,
   });
   const [torTool, setTorTool] = useState<TorTool | null>(null);
+  const me = useQuery(sessionQuery).data;
+  const effects = useEffects3d();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [whyOpen, setWhyOpen] = useState(false);
@@ -222,6 +232,23 @@ export function TablePage() {
     [events, journal.data],
   );
   const selected = events.find((e) => e.id === selectedId) ?? events.at(-1) ?? null;
+
+  // Dados 3D (docs/09): cada tirada nueva, propia o de la mesa compartida, rueda en una bandeja.
+  const dice = useDiceQueue({
+    scope: adventureId,
+    events,
+    ready: eventsData.isSuccess,
+    active: effects.active,
+    meId: me?.id ?? null,
+  });
+  useEffect(() => {
+    if (!effects.active) return;
+    // Se descarga la escena en un momento tranquilo para que la primera tirada no espere.
+    const timer = window.setTimeout(preloadDice, 1500);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [effects.active]);
 
   const { run: runPlay } = play;
   /** Lanza una jugada, anuncia el resultado y muestra los errores. */
@@ -303,6 +330,13 @@ export function TablePage() {
     setDialog(kind);
   };
   const inScene = state.phase === 'inScene';
+  // Mientras ruedan los dados, la explicación tampoco adelanta el resultado.
+  const whyPanel =
+    selected && dice.veiled.has(selected.id) ? (
+      <p className="text-sm text-muted">{t('dice.rolling')}</p>
+    ) : (
+      <WhyPanel event={selected} elementName={elementName} tableName={tableNameOf} />
+    );
   const readOnly = state.phase === 'completed';
   const currentSceneEvents = state.currentScene ? sceneEvents(events, state.currentScene.id) : [];
 
@@ -507,7 +541,9 @@ export function TablePage() {
                   {sharing.shared && item.type === 'note' ? (
                     <AuthorLine name={item.entry.authorName} />
                   ) : null}
-                  {item.type === 'event' ? (
+                  {item.type === 'event' && dice.veiled.has(item.event.id) ? (
+                    <RollingCard />
+                  ) : item.type === 'event' ? (
                     <EventCard
                       event={item.event}
                       elementName={elementName}
@@ -680,7 +716,7 @@ export function TablePage() {
           >
             {t('table.why.title')}
           </h2>
-          <WhyPanel event={selected} elementName={elementName} tableName={tableNameOf} />
+          {whyPanel}
         </aside>
       </div>
 
@@ -702,7 +738,7 @@ export function TablePage() {
         title={t('table.why.title')}
         placement="bottom"
       >
-        <WhyPanel event={selected} elementName={elementName} tableName={tableNameOf} />
+        {whyPanel}
       </Dialog>
 
       <Dialog
@@ -803,6 +839,10 @@ export function TablePage() {
       ) : null}
 
       <PlayGuide open={guide.open} onClose={guide.close} />
+
+      {effects.active ? (
+        <DiceOverlay roll={dice.current} onDone={dice.next} onReveal={dice.reveal} />
+      ) : null}
 
       <CommandPalette
         open={paletteOpen}
