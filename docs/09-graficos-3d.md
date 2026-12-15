@@ -1,6 +1,6 @@
 # 9. Gráficos 3D
 
-Estado: **dados 3D, ambiente de mesa y combate en 3D hechos**; mapa de viaje pendiente · Actualizado: 2026-12-15
+Estado: **dados 3D, ambiente de mesa, combate y mapa de viaje en 3D hechos** · Actualizado: 2026-12-15
 
 El 3D está para sumergirse en la partida, no para jugar: cada resolución sigue en su tarjeta, con su explicación, y el 3D solo la pone en escena en los momentos que lo merecen. Decisión: [D16](04-decisiones-abiertas.md#d16).
 
@@ -11,13 +11,13 @@ El 3D está para sumergirse en la partida, no para jugar: cada resolución sigue
 | 1 | Dados 3D | Cada tirada nueva rueda en una bandeja de madera y cae en el resultado del servidor | Hecho |
 | 2 | Ambiente de mesa | Fondo vivo (vela, niebla, luz) que sigue al Caos de Mythic o a la Conciencia del Ojo en The One Ring y reacciona a los sucesos | Hecho |
 | 3 | Combate en 3D | Miniaturas talladas de héroes y enemigos en un tablero de franjas, según su postura, en el panel de combate de The One Ring | Hecho |
-| 4 | Mapa de viaje | Terreno de diseño propio con la ruta de la Compañía entre lugares del glosario | Pendiente; antes, coordenadas para los lugares |
+| 4 | Mapa de viaje | Maqueta tallada de Eriador, de diseño propio, con la ruta de la Compañía, su avance por Tiradas de Marcha y cada suceso donde ocurrió, en el panel «Viaje» de The One Ring | Hecho |
 
 ## 2. Reglas comunes
 
 - **El servidor decide.** Los resultados salen del registro firmado. La animación no tira nada: la física se simula antes de dibujar y el dado se orienta para caer en la cara que ya está en el registro (§3.2).
-- **No pesa en la carga inicial.** Three.js, React Three Fiber y cannon-es van en un paquete aparte (`three`, unos 270 KB comprimidos). Se descarga al abrir la Mesa con los efectos activos, un momento después de cargar. Cada escena es un trozo pequeño aparte (dados ~7 KB, ambiente ~6 KB y combate ~9 KB comprimidos). La carga inicial crece unos 8 KB en total.
-- **Se puede apagar.** En Ajustes hay dos opciones independientes, «Dados y combate 3D» y «Ambiente 3D», cada una con:
+- **No pesa en la carga inicial.** Three.js, React Three Fiber y cannon-es van en un paquete aparte (`three`, unos 270 KB comprimidos). Se descarga al abrir la Mesa con los efectos activos, un momento después de cargar. Cada escena es un trozo pequeño aparte (dados ~7 KB, ambiente ~6 KB, combate ~8 KB y mapa ~10 KB comprimidos; las miniaturas, ~2 KB, las comparten el combate y el mapa). La carga inicial crece unos 17 KB en total: el mapa añadió unos 9 KB, entre el panel «Viaje» y los lugares de Eriador.
+- **Se puede apagar.** En Ajustes hay dos opciones independientes, «Dados, combate y viajes en 3D» y «Ambiente 3D», cada una con:
   - **Automático** (por defecto): encendido si el navegador tiene WebGL 2 y el sistema no pide menos movimiento. El ambiente, que se pinta sin parar, además pide tarjeta gráfica: con WebGL por software se queda apagado.
   - **Siempre**: encendido también con menos movimiento o sin tarjeta gráfica (sin WebGL 2 no hay forma). El ambiente, con menos movimiento, se ve quieto.
   - **Nunca**.
@@ -167,7 +167,7 @@ La raíz de la Mesa lleva `isolate`: así la capa (con `z-index` negativo) queda
 
 ### 5.1 Qué se ve
 
-Con «Dados y combate 3D» encendido, el «Campo de batalla» del panel de combate de The One Ring es un tablero de roble con miniaturas talladas. Sin 3D (o mientras la escena carga, o si falla) se ve el escenario 2D de siempre.
+Con «Dados, combate y viajes en 3D» encendido, el «Campo de batalla» del panel de combate de The One Ring es un tablero de roble con miniaturas talladas. Sin 3D (o mientras la escena carga, o si falla) se ve el escenario 2D de siempre.
 
 - **Franjas.** De atrás adelante, en el mismo orden que el 2D de arriba abajo: los enemigos sin trabar (franja teñida de rojo), Adelantada, Abierta, Defensiva y Retaguardia. Escaramuza solo aparece si alguien la usa. Al final, si hay alguien, Fuera del combate. Los nombres van en una columna a la izquierda. Las franjas vacías se quedan estrechas.
 - **Grupos.** En cada franja, cada héroe tiene a su derecha los enemigos trabados con él, y se miran. Caben tres miniaturas por fila; si no, siguen en la fila siguiente. Así las etiquetas no se pisan, ni en el móvil.
@@ -246,7 +246,99 @@ El fondo del tablero (z = 0) no se mueve: si aparece la franja de Fuera del comb
   - mientras ruedan los dados del ataque, el tablero está quieto; cuando paran, se anima y vuelve a reposo.
 - `e2e/tests/combate-tor.spec.ts` comprueba que, con menos movimiento, el campo de batalla es el 2D.
 
-## 6. Pendiente
+## 6. Mapa de viaje en 3D
 
-- **Mapa de viaje:** coordenadas propias para los lugares del glosario, terreno estilizado de Eriador hecho por nosotros (no el mapa del libro) y la ruta del viaje en curso (`journey.from` / `journey.to`).
+### 6.1 Qué se ve
+
+La herramienta «Viaje» de The One Ring es un panel lateral, como el de combate. Arriba va una maqueta de Eriador, de las Montañas Azules a las Nubladas, de madera tallada y pintada:
+
+- relieve con montañas, colinas y bosques de arbolitos;
+- ríos, lagos y mar de resina azul;
+- caminos de tierra;
+- pueblos, ruinas, torres y puentes en miniatura.
+
+Lo que queda fuera (Erebor, el Bosque Negro, Rohan, Gondor, Mordor…) aparece como una flecha tallada en el borde, con su nombre.
+
+- **Sin viaje** se ve la maqueta entera. Al escribir el origen y el destino, la cámara encuadra la ruta.
+- **De viaje:**
+  - un cordón del color del acento marca lo andado, hasta la Compañía;
+  - lo que falta son puntos claros hasta un banderín en el destino;
+  - la Compañía es una miniatura de héroe en su peana;
+  - cada suceso queda como un alfiler donde ocurrió: verde si fue bueno, rojo si no.
+- **Nombres.** Son etiquetas HTML encima del lienzo. Si dos se pisan, queda el más importante: primero el origen y el destino, después los lugares de la ruta, las flechas y el resto por orden.
+- **Exagerado, como una maqueta.** El mapa mide unos 75 hexágonos y cabe en unos 450 px. A escala real, una casa o el cordón medirían un píxel. Por eso las miniaturas van 2,6 veces más grandes y la Compañía es mayor que un pueblo.
+
+Debajo de la maqueta está el resto del panel:
+
+1. La tira de la ruta: una raya con las paradas y la lista «Ruta del viaje».
+2. El estado: hexágono, días, etapa y qué toca ahora.
+3. «Lo último»: qué dijo la última tirada.
+4. La Tirada de Marcha, el suceso de viaje, la Fatiga de la llegada y «Corregir el viaje».
+
+En la Mesa, mientras dura el viaje, un aviso dice por dónde va la Compañía y abre el panel.
+
+### 6.2 Reglas del viaje
+
+Las coordenadas son propias, en hexágonos de 10 millas, con Bree en (0, 0) (`packages/content/src/tolkien/map.ts`). No es el mapa del libro: los lugares, los caminos y el relieve son de diseño propio.
+
+- **Ruta.** Entre dos lugares del mapa se elige la más corta en días (Dijkstra). Un hexágono de camino o de campo abierto cuesta un día; uno difícil, dos. Los caminos se prefieren un poco. Cada tramo mide la línea recta por un factor de rodeo: 1,05 por camino, 1,15 por campo abierto y 1,25 por terreno difícil.
+- **Fuera del mapa.** Si el origen o el destino no están en Eriador, se escriben a mano los hexágonos y cuántos son difíciles. La app reparte los difíciles a lo largo de la ruta.
+- **Etapas.** La ruta se parte en etapas iguales de 20 hexágonos como mucho. Si hay un lugar a 4 hexágonos o menos del corte, se corta en él.
+- **Tirada de Marcha.** Quien guía tira VIAJAR (`torRoll` con `march: true`):
+  - si falla, avanzan 2 hexágonos (1 en otoño o invierno);
+  - si tiene éxito, 3, y 1 más por icono.
+
+  Los días suman 1 por hexágono, o 2 si es difícil. Con el rasgo Andariego, la Esperanza da 2 dados.
+- **Suceso.** El suceso de viaje se tira en el hexágono donde está la Compañía, con el terreno que marca el mapa (se puede cambiar), y queda como parada.
+- **Fin de etapa y llegada.** Cada héroe tira VIAJAR para quitarse Fatiga: 1, y 1 más por icono. Al llegar, el viaje se termina en «Corregir el viaje».
+- **Corregir.** Los días, el hexágono y la estación se cambian a mano. Así se ajustan los Percances y los Atajos.
+
+### 6.3 Espera a los dados
+
+Como en el combate, mientras ruedan los dados de la Marcha el panel enseña el hexágono de antes y la maqueta no se mueve. Cuando paran, la Compañía avanza a saltitos (`shownJourney`). El alfiler de un suceso no aparece hasta que paran sus dados.
+
+### 6.4 Coste
+
+- Solo se pinta cuando algo cambia (`frameloop="demand"`).
+- El relieve son unos 32 000 triángulos planos con color por vértice. Se calcula una vez por sesión (~80 ms) y se reutiliza al reabrir el panel. Los árboles van en una sola malla instanciada; las casas, ruinas, puentes y flechas, en una sola geometría.
+- Hay una luz con sombras (2048 px). Sin tarjeta gráfica no hay sombras ni suavizado.
+- La escena (~10 KB comprimidos) y las miniaturas que comparte con el combate (~2 KB) se descargan al abrir el panel.
+
+### 6.5 Accesible
+
+La maqueta y sus nombres van con `aria-hidden`. La tira de la ruta es una lista con nombre, y el estado y «Lo último» lo cuentan en texto. Sin 3D (menos movimiento, sin WebGL 2 o «Nunca») no hay maqueta, y el panel funciona igual.
+
+Al probarlo salió un fallo de foco que afectaba a todos los diálogos. Si el botón pulsado se desactivaba mientras esperaba, el foco caía al `body` y Escape ya no cerraba el panel. Ahora el diálogo de encima recupera el foco.
+
+### 6.6 Código
+
+| Archivo | Qué hace |
+|---|---|
+| `packages/engine/src/tor/journey.ts` | Avance de la Marcha, etapas, días y terreno de cada hexágono |
+| `packages/content/src/tolkien/map.ts` | Lugares, caminos y lugares lejanos de Eriador; `findRoute` y `resolveMapPlace` |
+| `apps/api/src/modules/tor/journey.ts` | Planear, recontar y corregir el viaje |
+| `apps/web/src/table/tor/journey-state.ts` | El viaje que se ve (espera a los dados) y qué toca ahora |
+| `apps/web/src/table/tor/journey-panel.tsx` | El panel «Viaje» y el aviso en la Mesa |
+| `apps/web/src/three/map/terrain.ts` | El relieve: costa, montañas, colinas, ríos, lagos, bosques y pantanos (sin Three.js) |
+| `apps/web/src/three/map/route.ts` | La curva de la ruta, el punto de cada hexágono, el encuadre y las flechas del borde |
+| `apps/web/src/three/map/journey-map.tsx` | Elige si hay maqueta y carga la escena (paquete principal) |
+| `apps/web/src/three/map/map-scene.tsx` | `MapWorld`, la escena imperativa, y los nombres |
+
+### 6.7 Pruebas
+
+- `packages/engine/test/tor-journey.test.ts`: avance, etapas y días.
+- `packages/content/test/tolkien-map.test.ts`: rutas, nombres y alias.
+- `apps/api/test/tor.test.ts` (bloque «Viaje») y `apps/api/test/mcp-tor.test.ts`: planear, marchar, sucesos con su hexágono, corregir y terminar.
+- `apps/web/test/journey-map.test.ts`:
+  - lo que se ve mientras ruedan los dados y qué toca después;
+  - la ruta, el encuadre y las flechas del borde;
+  - que los lugares caigan en tierra y los vados y puentes, en un río.
+- `apps/web/test/dialog.test.tsx`: Escape cierra el diálogo de encima aunque el foco haya caído al `body`.
+- `e2e/tests/viaje-3d.spec.ts`, en ordenador y móvil:
+  - la maqueta; la ruta de Bree a Rivendel; la Marcha, que espera a los dados y luego anima; el suceso con su hexágono; el aviso en la Mesa;
+  - sin 3D, la tira lleva el viaje; corregir y terminar.
+
+## 7. Pendiente
+
+- **Viaje:** que los Percances y los Atajos cambien los días solos; viajar a caballo (la mitad de días); Zonas Peligrosas. Anular una tarjeta con «Retcon» no devuelve el avance del viaje. Los nombres de las regiones están colocados a ojo.
 - **Ideas para los dados:** sonido sintetizado al chocar (sin archivos; necesita su propio interruptor) y elegir los colores de los dados en Ajustes.

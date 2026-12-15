@@ -71,11 +71,11 @@ Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortun
 | `previewTorHero` | `POST /tor/heroes/preview` | Hoja y problemas, sin guardar nada. |
 | `createTorHero` | `POST /campaigns/:campaignId/tor/heroes` | Responde 201. Con errores, 422 `RULE_VIOLATION` con `details.problems`. Máximo 4 héroes. |
 | `updateTorHero` / `deleteTorHero` | `PATCH` / `DELETE …/tor/heroes/:heroId` | `state` parcial, recortado a la hoja. |
-| `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. |
+| `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. Con `march: true`, Tirada de Marcha: VIAJAR que hace avanzar el viaje. |
 | `torTelling` | `POST …/tor/telling` | Tabla de Respuestas. |
 | `torLore` | `POST …/tor/lore` | Tabla del Saber. |
 | `torFortune` | `POST …/tor/fortune` | Fortuna o Mala Fortuna. |
-| `torJourneyEvent` | `POST …/tor/journey-event` | Suceso de viaje. |
+| `torJourneyEvent` | `POST …/tor/journey-event` | Suceso de viaje. Con un viaje en marcha, ocurre en el hexágono de la Compañía y queda como parada. |
 | `torEye` | `POST …/tor/eye` | Cambio o reinicio del Ojo. |
 | `torRevelation` | `POST …/tor/revelation` | Episodio de Revelación. |
 
@@ -128,6 +128,11 @@ Son las respuestas a las preguntas abiertas de `content-private/tor/spec/open-qu
 
 - La Fatiga de los sucesos de viaje **no** se aplica sola: se informa y la mesa la aplica con `updateTorHero`.
 - Si hay un viaje activo, el objetivo del suceso alterna entre héroes.
+- **Planear.** `updateTorCompany` con `journey: { from, to, season }`. Entre dos lugares de Eriador, la API traza la ruta y cuenta los hexágonos. Si alguno no está en el mapa, se dan `hexes` y `hardHexes`. Cambiar el origen o el destino empieza el viaje de nuevo; `journey: null` lo termina.
+- **Tirada de Marcha.** Si falla, la Compañía avanza 2 hexágonos (1 en otoño o invierno); si tiene éxito, 3, y 1 más por icono. Los días suman 1 por hexágono, o 2 si es difícil. Sin viaje en marcha, o con el viaje terminado, responde 422.
+- **Etapas** de 20 hexágonos como mucho. Al final de cada una, y al llegar, cada héroe tira VIAJAR para quitarse Fatiga.
+- **A mano.** Los Percances y los Atajos se ajustan corrigiendo los días o el hexágono con `updateTorCompany`.
+- El mapa, la ruta y su maqueta 3D: [doc 9 §6](09-graficos-3d.md#6-mapa-de-viaje-en-3d).
 
 ## 6. Tools MCP
 
@@ -137,15 +142,15 @@ Aparte de las tools de Mythic, que siguen disponibles:
 |---|---|
 | `tor_how_to_play` | Guía de juego para el modelo. |
 | `tor_get_company` | Estado de la Compañía. |
-| `tor_roll` | Tiradas del héroe. |
+| `tor_roll` | Tiradas del héroe, también la Tirada de Marcha (`march`). |
 | `tor_ask` | Tabla de Respuestas; admite probabilidades de Mythic. |
 | `tor_lore` | Tabla del Saber. |
-| `tor_journey_event` | Suceso de viaje. |
+| `tor_journey_event` | Suceso de viaje, en el hexágono de la Compañía. |
 | `tor_fortune` | Fortuna o Mala Fortuna. |
 | `tor_eye` | Cambiar o reiniciar el Ojo. |
 | `tor_revelation` | Episodio de Revelación. |
 | `tor_update_hero` | Marcadores del héroe. |
-| `tor_update_company` | Comunidad, región, fase y viaje. |
+| `tor_update_company` | Comunidad, región, fase y viaje (planear, corregir o terminar). |
 | `tor_preview_hero` | Comprobar una construcción sin guardarla. |
 | `tor_create_hero` | Crear un héroe. |
 

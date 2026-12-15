@@ -16,7 +16,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D10 | Biblioteca de autenticación | `arctic` para el login y sesiones propias; servidor OAuth propio para MCP en la fase 2 | Implementada, pendiente de revisión (2026-12-14) |
 | D11 | Base de datos en desarrollo y tests | PGlite (Postgres en WASM) sin Docker; Postgres 17 en producción | Implementada, pendiente de revisión (2026-12-14) |
 | D14 | Mesa compartida entre cuentas | Enlace de invitación; dueño y jugadores; la Mesa se refresca cada 2,5 s, sin websockets | Implementada, pendiente de revisión (2026-12-14) |
-| D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados (2026-12-14), ambiente de mesa y combate (2026-12-15) implementados; mapa, pendiente |
+| D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados (2026-12-14), ambiente de mesa, combate y mapa de viaje (2026-12-15) implementados, pendientes de revisión |
 
 ---
 
@@ -181,14 +181,22 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
   - Animación: gestos cortos (embestida, golpe o esquive, flecha, salto) y luego el paso a la disposición nueva.
   - Vista 2D: el 3D la sustituye, con etiquetas de nombre y Aguante; el 2D queda para lectores de pantalla.
   - Sigue al interruptor de los dados, que pasa a llamarse «Dados y combate 3D».
+- **Mapa de viaje** (respuestas del usuario, 2026-12-15):
+  - Dónde: la herramienta «Evento de viaje» pasa a ser el panel lateral «Viaje», como el de combate: arriba el mapa; debajo la ruta, la marcha y los sucesos.
+  - Estilo: maqueta tallada de madera pintada, con montañas, arbolitos, ríos de resina azul y caminos marcados. La Compañía es una miniatura en su peana.
+  - Avance: por Tiradas de Marcha. Se eligen origen y destino, la app cuenta los hexágonos por los caminos y cada Marcha hace avanzar a la Compañía; cada suceso se marca donde ocurrió. Toca motor, API y MCP.
+  - Alcance: Eriador, de las Montañas Azules a las Nubladas. Los lugares lejanos son flechas en el borde.
+  - El interruptor pasa a llamarse «Dados, combate y viajes en 3D».
 
 **Consecuencias:**
 - La animación nunca decide nada. Los dados se simulan antes de pintarlos y se orientan con una simetría del poliedro para caer en la cara del registro firmado; e2e lo comprueba en el navegador.
 - La tarjeta de una tirada que rueda se tapa hasta que paran los dados (suspense); el anuncio para lectores de pantalla no espera.
 - El paquete `three` pesa unos 270 KB comprimidos y solo se descarga al abrir la Mesa con los efectos activos.
-- Los e2e corren con «menos movimiento» salvo `dados-3d.spec.ts`, `ambiente-3d.spec.ts`, `combate-3d.spec.ts` y el bloque «con dados 3D» de `combate-tor.spec.ts`.
+- Los e2e corren con «menos movimiento» salvo `dados-3d.spec.ts`, `ambiente-3d.spec.ts`, `combate-3d.spec.ts`, el bloque «con dados 3D» de `combate-tor.spec.ts` y el bloque «con los efectos 3D» de `viaje-3d.spec.ts`.
 - El ambiente se pinta siempre detrás del texto, así que pasa por una gama de dos colores que protege el contraste (4,5:1 para el texto normal); un test lo comprueba con los colores de `styles.css`. En Automático no se enciende sin tarjeta gráfica.
 - El tablero de combate espera a que paren los dados de cada jugada antes de mover las miniaturas: no adelanta si el golpe entra.
+- El mapa tampoco adelanta cuánto avanza la Compañía: espera a los dados de la Marcha.
+- El mapa de Eriador es de diseño propio (coordenadas, caminos y relieve), no el del libro (D1).
 - Detalle y pendientes: [doc 9](09-graficos-3d.md).
 
-**Estado:** dados (2026-12-14), ambiente de mesa y combate en 3D (2026-12-15) implementados, pendientes de revisión. Mapa de viaje, pendiente.
+**Estado:** dados (2026-12-14), ambiente de mesa, combate y mapa de viaje en 3D (2026-12-15) implementados, pendientes de revisión.
