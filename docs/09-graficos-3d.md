@@ -1,6 +1,6 @@
 # 9. Gráficos 3D
 
-Estado: **dados 3D y ambiente de mesa hechos**; combate y mapa de viaje pendientes · Actualizado: 2026-12-15
+Estado: **dados 3D, ambiente de mesa y combate en 3D hechos**; mapa de viaje pendiente · Actualizado: 2026-12-15
 
 El 3D está para sumergirse en la partida, no para jugar: cada resolución sigue en su tarjeta, con su explicación, y el 3D solo la pone en escena en los momentos que lo merecen. Decisión: [D16](04-decisiones-abiertas.md#d16).
 
@@ -10,14 +10,14 @@ El 3D está para sumergirse en la partida, no para jugar: cada resolución sigue
 |---|-------|--------|--------|
 | 1 | Dados 3D | Cada tirada nueva rueda en una bandeja de madera y cae en el resultado del servidor | Hecho |
 | 2 | Ambiente de mesa | Fondo vivo (vela, niebla, luz) que sigue al Caos de Mythic o a la Conciencia del Ojo en The One Ring y reacciona a los sucesos | Hecho |
-| 3 | Combate en 3D | Héroes y enemigos colocados según su postura, sobre el panel de combate de la web | Pendiente; el panel 2D ya está y su vista `CombatStage` es la que se sustituirá |
+| 3 | Combate en 3D | Miniaturas talladas de héroes y enemigos en un tablero de franjas, según su postura, en el panel de combate de The One Ring | Hecho |
 | 4 | Mapa de viaje | Terreno de diseño propio con la ruta de la Compañía entre lugares del glosario | Pendiente; antes, coordenadas para los lugares |
 
 ## 2. Reglas comunes
 
 - **El servidor decide.** Los resultados salen del registro firmado. La animación no tira nada: la física se simula antes de dibujar y el dado se orienta para caer en la cara que ya está en el registro (§3.2).
-- **No pesa en la carga inicial.** Three.js, React Three Fiber y cannon-es van en un paquete aparte (`three`, unos 270 KB comprimidos). Se descarga al abrir la Mesa con los efectos activos, un momento después de cargar. Cada escena es un trozo pequeño aparte (dados ~7 KB y ambiente ~6 KB comprimidos). La carga inicial crece unos 6 KB en total.
-- **Se puede apagar.** En Ajustes hay dos opciones independientes, «Dados 3D» y «Ambiente 3D», cada una con:
+- **No pesa en la carga inicial.** Three.js, React Three Fiber y cannon-es van en un paquete aparte (`three`, unos 270 KB comprimidos). Se descarga al abrir la Mesa con los efectos activos, un momento después de cargar. Cada escena es un trozo pequeño aparte (dados ~7 KB, ambiente ~6 KB y combate ~9 KB comprimidos). La carga inicial crece unos 8 KB en total.
+- **Se puede apagar.** En Ajustes hay dos opciones independientes, «Dados y combate 3D» y «Ambiente 3D», cada una con:
   - **Automático** (por defecto): encendido si el navegador tiene WebGL 2 y el sistema no pide menos movimiento. El ambiente, que se pinta sin parar, además pide tarjeta gráfica: con WebGL por software se queda apagado.
   - **Siempre**: encendido también con menos movimiento o sin tarjeta gráfica (sin WebGL 2 no hay forma). El ambiente, con menos movimiento, se ve quieto.
   - **Nunca**.
@@ -51,6 +51,8 @@ Caben 12 dados a la vez. Con más de 5, la bandeja se agranda para que no se amo
 2. `throwDice` simula todo el lanzamiento con cannon-es a 120 Hz y graba 60 fotogramas por segundo. Termina cuando los dados duermen o casi no se mueven; desde 1,8 s el fieltro frena cada vez más. Si un dado queda de canto, se repite el lanzamiento, como mucho 4 veces.
 3. Con la cara que quedó arriba en la simulación, `symmetryBetween` busca la rotación del grupo de simetría del poliedro que lleva la cara pedida a esa posición. Como la simetría deja la forma igual, girar así el dibujo no cambia la física: el dado rueda de forma natural y acaba mostrando la cara del servidor.
 4. Al terminar, la escena lee la cara que de verdad quedó arriba en el dibujo (`data-faces`), y la prueba e2e la compara con el registro (`data-expected`).
+
+**Lo que espera a los dados.** `useDiceQueue` devuelve `veiled`: los eventos cuyos dados aún ruedan. Lo calcula al pintar, no en un efecto, así que un evento nuevo ya está tapado en el mismo render en que llega. Todo lo que cuenta el resultado lo consulta: la tarjeta del feed, el panel «¿Por qué?», la vela del ambiente (§4) y las miniaturas del combate (§5).
 
 Una tirada típica dura de 1,5 a 3,5 s; simularla cuesta unos milisegundos (hasta ~0,2 s con 12 d12).
 
@@ -161,8 +163,90 @@ La raíz de la Mesa lleva `isolate`: así la capa (con `z-index` negativo) queda
   - con la pestaña oculta se pausa;
   - «Nunca» la quita.
 
-## 5. Pendiente
+## 5. Combate en 3D
 
-- **Combate en 3D:** sustituir `CombatStage` (`apps/web/src/table/tor/combat-stage.tsx`), que recibe solo la foto del combate (`CombatStageState`), por un anillo 3D con fichas de héroes y enemigos. Los dados ya ruedan por encima del panel de combate, y Escape solo los salta, sin cerrarlo.
+### 5.1 Qué se ve
+
+Con «Dados y combate 3D» encendido, el «Campo de batalla» del panel de combate de The One Ring es un tablero de roble con miniaturas talladas. Sin 3D (o mientras la escena carga, o si falla) se ve el escenario 2D de siempre.
+
+- **Franjas.** De atrás adelante, en el mismo orden que el 2D de arriba abajo: los enemigos sin trabar (franja teñida de rojo), Adelantada, Abierta, Defensiva y Retaguardia. Escaramuza solo aparece si alguien la usa. Al final, si hay alguien, Fuera del combate. Los nombres van en una columna a la izquierda. Las franjas vacías se quedan estrechas.
+- **Grupos.** En cada franja, cada héroe tiene a su derecha los enemigos trabados con él, y se miran. Caben tres miniaturas por fila; si no, siguen en la fila siguiente. Así las etiquetas no se pisan, ni en el móvil.
+- **Miniaturas.** Son figuras de pocas caras con sombreado plano, para que se noten los cortes de la talla. Los héroes son de madera clara, con capucha, escudo y espada. Los enemigos son de madera oscura, con una silueta por familia:
+  - hombres, con yelmo y lanza;
+  - rufianes, encapuchados y con porra;
+  - orcos, encorvados y con cimitarra;
+  - trolls, grandes y con garrote;
+  - muertos, pálidos y translúcidos, con ojos que brillan;
+  - lobos.
+
+  Un adversario inventado, sin familia, se talla como un hombre. La peana lleva el color del bando: el acento de la app para los héroes y el rojo para los enemigos.
+- **Posturas del cuerpo.** Un héroe sin Aguante, moribundo o dormido cae tumbado en su franja. Los enemigos derrotados caen tumbados en Fuera del combate. Quien huye, se rinde o deja el combate queda translúcido en esa misma franja.
+- **Etiquetas.** Bajo cada peana hay una etiqueta HTML con:
+  - el nombre;
+  - el Aguante, en número y en una raya en el borde inferior;
+  - la reserva del enemigo (◆);
+  - un arco si dispara desde lejos;
+  - el estado si hace falta: Herido, Moribundo, Dormido, Derrotado…
+
+### 5.2 Gestos
+
+| Suceso | Gesto |
+|---|---|
+| Ataque cuerpo a cuerpo (héroe o enemigo) | Embestida. Si acierta, el otro se sacude con un destello rojo; si falla, se aparta |
+| Ataque a distancia | Vuela una flecha; después, el mismo golpe o el mismo esquive |
+| Habilidad terrible | El enemigo crece y se oscurece; los héroes afectados se estremecen con un destello frío |
+| Tarea de combate | El héroe da un salto con un brillo del acento |
+| Huir | Un paso atrás |
+
+Después de los gestos, el tablero pasa en 0,6 s a la disposición nueva: cambios de postura, caídos, quien se va o llega.
+
+**Espera a los dados.** Mientras ruedan los dados de una jugada, el tablero se queda como estaba y no adelanta si el golpe entra. Cuando paran, llegan juntos los gestos y el estado nuevo (`useCombatPlayback`). Lo que ya había al abrir el combate no se anima. Si hay muchos gestos en cola (el turno de todos los enemigos), van más deprisa, hasta el doble.
+
+Con «Siempre» y menos movimiento no hay gestos: cada cambio salta a su sitio.
+
+### 5.3 Coste
+
+- Solo se pinta cuando algo se mueve (`frameloop="demand"`): un gesto, el paso a la disposición nueva o un cambio de tamaño. Quieto, no gasta nada.
+- Cada miniatura son dos llamadas de dibujo: una geometría con colores por vértice y su peana. Las geometrías se tallan una vez por familia.
+- Hay una luz con sombras (1024 px). Sin tarjeta gráfica no hay sombras ni suavizado, y la resolución es 1.
+- La escena (~9 KB comprimidos) se descarga al abrir el combate. Mientras tanto se ve el 2D.
+
+### 5.4 Accesible
+
+El escenario 2D sigue en la página, solo para lectores de pantalla (`sr-only`). Dice lo mismo, con sus franjas como grupos con nombre. El tablero y sus etiquetas van con `aria-hidden`.
+
+### 5.5 Código
+
+| Archivo | Qué hace |
+|---|---|
+| `apps/web/src/table/tor/combat-state.ts` | `CombatStageState`, la foto del combate que pintan el 2D y el 3D (ahora con la familia de cada enemigo) |
+| `apps/web/src/three/reveal.ts` | Eventos nuevos cuya tarjeta ya se ve (lo comparten el ambiente y el combate) |
+| `apps/web/src/three/combat/layout.ts` | Franjas, filas y sitio de cada miniatura; proporción del recuadro (sin Three.js) |
+| `apps/web/src/three/combat/gestures.ts` | Gestos de cada suceso y `useCombatPlayback` (paquete principal) |
+| `apps/web/src/three/combat/combat-board.tsx` | Elige 2D o 3D, carga la escena y deja el 2D para lectores de pantalla (paquete principal) |
+| `apps/web/src/three/combat/figures.ts` | Miniaturas talladas por familia y peanas |
+| `apps/web/src/three/combat/combat-scene.tsx` | `CombatWorld`, la escena imperativa (tablero, figuras, gestos, transición y cámara), y las etiquetas |
+
+El fondo del tablero (z = 0) no se mueve: si aparece la franja de Fuera del combate, las demás se quedan en su sitio.
+
+### 5.6 Pruebas
+
+- `apps/web/test/combat-3d.test.ts`:
+  - el orden de las franjas;
+  - los grupos que se miran;
+  - las filas que no se pisan;
+  - la postura de caídos y huidos;
+  - la familia de cada miniatura;
+  - que la franja de Fuera no mueva a nadie;
+  - la proporción del recuadro;
+  - los gestos de cada suceso;
+  - que el tablero espere a los dados.
+- `e2e/tests/combate-3d.spec.ts`, en ordenador y móvil, con un soldado orco y un lobo:
+  - el tablero con etiquetas sustituye al 2D, que sigue para lectores de pantalla;
+  - mientras ruedan los dados del ataque, el tablero está quieto; cuando paran, se anima y vuelve a reposo.
+- `e2e/tests/combate-tor.spec.ts` comprueba que, con menos movimiento, el campo de batalla es el 2D.
+
+## 6. Pendiente
+
 - **Mapa de viaje:** coordenadas propias para los lugares del glosario, terreno estilizado de Eriador hecho por nosotros (no el mapa del libro) y la ruta del viaje en curso (`journey.from` / `journey.to`).
 - **Ideas para los dados:** sonido sintetizado al chocar (sin archivos; necesita su propio interruptor) y elegir los colores de los dados en Ajustes.

@@ -16,7 +16,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D10 | Biblioteca de autenticación | `arctic` para el login y sesiones propias; servidor OAuth propio para MCP en la fase 2 | Implementada, pendiente de revisión (2026-12-14) |
 | D11 | Base de datos en desarrollo y tests | PGlite (Postgres en WASM) sin Docker; Postgres 17 en producción | Implementada, pendiente de revisión (2026-12-14) |
 | D14 | Mesa compartida entre cuentas | Enlace de invitación; dueño y jugadores; la Mesa se refresca cada 2,5 s, sin websockets | Implementada, pendiente de revisión (2026-12-14) |
-| D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados (2026-12-14) y ambiente de mesa (2026-12-15) implementados; combate y mapa, pendientes |
+| D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados (2026-12-14), ambiente de mesa y combate (2026-12-15) implementados; mapa, pendiente |
 
 ---
 
@@ -175,13 +175,20 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
   - En The One Ring lo oscurece la Conciencia del Ojo (hacia el umbral de Caza); en Mythic, el Caos.
   - Reacciona a los sucesos con pulsos breves (ráfaga, brasa, brillo).
   - Interruptor propio, «Ambiente 3D», encendido también en el móvil.
+- **Combate en 3D** (respuestas del usuario, 2026-12-15):
+  - Figuras: miniaturas talladas en madera, una silueta por familia de adversario.
+  - Tablero: franjas frente al enemigo, en el orden del escenario 2D, con cada héroe y sus enemigos trabados juntos.
+  - Animación: gestos cortos (embestida, golpe o esquive, flecha, salto) y luego el paso a la disposición nueva.
+  - Vista 2D: el 3D la sustituye, con etiquetas de nombre y Aguante; el 2D queda para lectores de pantalla.
+  - Sigue al interruptor de los dados, que pasa a llamarse «Dados y combate 3D».
 
 **Consecuencias:**
 - La animación nunca decide nada. Los dados se simulan antes de pintarlos y se orientan con una simetría del poliedro para caer en la cara del registro firmado; e2e lo comprueba en el navegador.
 - La tarjeta de una tirada que rueda se tapa hasta que paran los dados (suspense); el anuncio para lectores de pantalla no espera.
 - El paquete `three` pesa unos 270 KB comprimidos y solo se descarga al abrir la Mesa con los efectos activos.
-- Los e2e corren con «menos movimiento» salvo `dados-3d.spec.ts` y `ambiente-3d.spec.ts`.
+- Los e2e corren con «menos movimiento» salvo `dados-3d.spec.ts`, `ambiente-3d.spec.ts`, `combate-3d.spec.ts` y el bloque «con dados 3D» de `combate-tor.spec.ts`.
 - El ambiente se pinta siempre detrás del texto, así que pasa por una gama de dos colores que protege el contraste (4,5:1 para el texto normal); un test lo comprueba con los colores de `styles.css`. En Automático no se enciende sin tarjeta gráfica.
+- El tablero de combate espera a que paren los dados de cada jugada antes de mover las miniaturas: no adelanta si el golpe entra.
 - Detalle y pendientes: [doc 9](09-graficos-3d.md).
 
-**Estado:** dados (2026-12-14) y ambiente de mesa (2026-12-15) implementados, pendientes de revisión. Combate y mapa, pendientes.
+**Estado:** dados (2026-12-14), ambiente de mesa y combate en 3D (2026-12-15) implementados, pendientes de revisión. Mapa de viaje, pendiente.

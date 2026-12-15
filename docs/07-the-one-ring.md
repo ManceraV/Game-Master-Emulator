@@ -157,7 +157,7 @@ Cada resultado trae:
 
 ## 7. Pendiente
 
-- Combate en la web: el panel 2D ya está en la Mesa (§9). Falta la vista 3D que sustituirá a `CombatStage`, y en el panel aún no se eligen adversarios con estadísticas propias, nombres, «Odio» a un pueblo, armas a dos manos ni el orden de los iconos.
+- Combate en la web: el panel ya está en la Mesa (§9), con el campo de batalla en 2D o en 3D ([doc 9 §5](09-graficos-3d.md#5-combate-en-3d)). En el panel aún no se eligen adversarios con estadísticas propias, nombres, «Odio» a un pueblo, armas a dos manos ni el orden de los iconos.
 - Consejos y empresas.
 - Hitos de experiencia y Fase de Comunidad con mejoras.
 - Foco de Comunidad con efectos.
@@ -185,4 +185,4 @@ El combate sigue el libro básico y el modo Strider: posturas, adversarios del l
 - **Registro**: ocho acciones `systemRoll` nuevas (`combatStart`, `combatStance`, `combatAttack`, `combatFoeAttack`, `combatFell`, `combatRound`, `combatTask`, `combatEnd`), firmadas como el resto. El contenido las explica en lenguaje llano (es/en) y la Mesa las muestra con la tarjeta genérica de TOR.
 - **Endpoints** (`/api/v1/adventures/:adventureId/tor/combat/…`): `start`, `stance`, `attack`, `foes` (actúan los adversarios), `task` (tareas de combate), `round` y `end`. Mismo `play()` que el resto: idempotencia, CSRF y roles de la mesa compartida.
 - **Tools MCP**: `tor_adversaries`, `tor_combat_start`, `tor_set_stance`, `tor_attack`, `tor_combat_task`, `tor_adversary_attack`, `tor_combat_round`, `tor_combat_status` y `tor_combat_end`. La guía de `tor_how_to_play` explica a Claude el orden de una ronda: posturas → héroes por orden de postura → adversarios → ronda siguiente.
-- **Web**: el botón «Combate» de la Mesa abre un panel (`apps/web/src/table/tor/combat-panel.tsx`) para empezar un combate con adversarios del libro y jugarlo entero (posturas, ataques, tareas, huida, turno de los enemigos, rondas y final), con una frase en cada control que explica qué hace. El campo de batalla 2D es un componente aparte (`CombatStage`) que solo recibe la foto del combate, para cambiarlo por una vista 3D sin tocar los controles.
+- **Web**: el botón «Combate» de la Mesa abre un panel (`apps/web/src/table/tor/combat-panel.tsx`) para empezar un combate con adversarios del libro y jugarlo entero (posturas, ataques, tareas, huida, turno de los enemigos, rondas y final), con una frase en cada control que explica qué hace. El campo de batalla 2D es un componente aparte (`CombatStage`) que solo recibe la foto del combate. Con los efectos 3D encendidos, `CombatStageView` lo cambia por un tablero con miniaturas ([doc 9 §5](09-graficos-3d.md#5-combate-en-3d)) sin tocar los controles, y el 2D queda para los lectores de pantalla.
