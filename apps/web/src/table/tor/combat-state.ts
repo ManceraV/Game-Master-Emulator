@@ -17,6 +17,7 @@ import {
   type TorAdversary,
   type TorCombatOutcome,
   type TorCombatTask,
+  type TorFoeFamily,
   type TorFoePool,
   type TorFoeStatus,
   type TorStance,
@@ -29,7 +30,7 @@ export type TorCombat = NonNullable<TorCompany['combat']>;
 export type CombatFoe = TorCombat['foes'][number];
 export type CombatHeroStatus = TorCombat['heroes'][number];
 
-// ── Escenario: lo que se pinta (hoy en 2D) ─────────────────────────────────
+// ── Escenario: lo que se pinta (en 2D o en 3D) ─────────────────────────────────
 
 /** Cómo está un héroe en la pelea. */
 export type StageHeroState = 'fighting' | 'down' | 'dying' | 'asleep' | 'left';
@@ -51,8 +52,10 @@ export interface StageHero {
 export interface StageFoe {
   id: string;
   name: string;
-  /** Adversario del libro (`null` si es inventado): una vista 3D elegiría el modelo con esto. */
+  /** Adversario del libro (`null` si es inventado). */
   adversary: TorAdversary | null;
+  /** Familia (orcos, lobos…): la vista 3D elige la miniatura con esto. */
+  family: TorFoeFamily | null;
   status: TorFoeStatus;
   endurance: number;
   maxEndurance: number;
@@ -130,6 +133,7 @@ export function combatStageState(company: TorCompany, locale: Locale): CombatSta
       id: f.id,
       name: foeName(f, locale),
       adversary: f.adversary,
+      family: f.stats.family,
       status: f.status,
       endurance: f.endurance,
       maxEndurance: f.stats.endurance,

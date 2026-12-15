@@ -3,46 +3,9 @@
  * un soldado orco, el héroe ataca y la mesa termina el combate. Cada acción deja su tarjeta en el
  * feed. Todo cabe en la pantalla del ordenador y del móvil.
  */
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { devLogin, dismissPlayGuide, expectFitsScreen, watchErrors } from './helpers.ts';
-
-const next = (page: Page) => page.getByRole('button', { name: 'Siguiente' }).click();
-
-/** El mismo recorrido del creador que en the-one-ring.spec.ts, con una daga. */
-async function createHero(
-  page: Page,
-  hero: { culture: RegExp; row: number; name: string; player: string },
-): Promise<void> {
-  await expect(page.getByRole('heading', { name: 'Nuevo héroe' })).toBeVisible();
-  await page.getByRole('radio', { name: hero.culture }).click();
-  await next(page);
-  await page.getByRole('radio', { name: new RegExp(`^Fila ${String(hero.row)}`) }).click();
-  await next(page);
-  await next(page);
-  await next(page);
-  const features = page.getByRole('checkbox');
-  await features.nth(0).click();
-  await features.nth(1).click();
-  await next(page);
-  const favoured = page.getByRole('group', { name: /Habilidades favorecidas/ });
-  await favoured.getByRole('checkbox').nth(0).click();
-  await favoured.getByRole('checkbox').nth(1).click();
-  await next(page);
-  await next(page);
-  await page
-    .getByRole('group', { name: 'Armas (una por competencia)' })
-    .getByRole('checkbox')
-    .first()
-    .click();
-  await next(page);
-  await next(page);
-  await page.getByRole('textbox', { name: 'Nombre del héroe' }).fill(hero.name);
-  await page.getByRole('textbox', { name: 'Jugador' }).fill(hero.player);
-  await next(page);
-  await expect(page.getByText('Todo encaja con las reglas.')).toBeVisible();
-  await page.getByRole('button', { name: 'Crear héroe' }).click();
-  await expect(page.getByText(hero.name, { exact: true })).toBeVisible();
-}
+import { createHero, next } from './tor-helpers.ts';
 
 test('combate de The One Ring: empezar, atacar y terminar', async ({ page }) => {
   const errors = watchErrors(page);
@@ -78,6 +41,8 @@ test('combate de The One Ring: empezar, atacar y terminar', async ({ page }) => 
     await expect(dialog).toHaveAccessibleName('Combate · ronda 1');
     const field = dialog.getByRole('figure', { name: 'Campo de batalla' });
     await expect(field).toBeVisible();
+    // Con «menos movimiento», el campo de batalla es el 2D, sin tablero.
+    await expect(dialog.getByTestId('combat-board')).toHaveCount(0);
     await expect(field).toContainText('Oscuridad');
     await expect(field.getByRole('group', { name: 'Abierta' })).toContainText('Bain');
     await expect(field.getByRole('group', { name: 'Abierta' })).toContainText('Soldado orco');

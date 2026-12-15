@@ -637,10 +637,10 @@ export const es = {
     deleteAccount: 'Eliminar mi cuenta',
     deleteAccountHint: 'Se borran tus campañas, diarios y registros. No se puede deshacer.',
     deleteAccountConfirm: 'Escribe DELETE para confirmar',
-    effects: 'Dados 3D',
+    effects: 'Dados y combate 3D',
     effectsOptions: { auto: 'Automático (recomendado)', on: 'Siempre', off: 'Nunca' },
     effectsHint:
-      'Cada tirada rueda en una bandeja de madera. El resultado lo decide el servidor; la animación solo lo muestra.',
+      'Cada tirada rueda en una bandeja de madera, y en los combates de The One Ring luchan miniaturas talladas. El resultado lo decide el servidor; la animación solo lo muestra.',
     effectsReduced:
       'Tu sistema pide menos movimiento, así que en Automático están apagados. Elige «Siempre» para verlos.',
     effectsUnsupported: 'Este navegador no tiene WebGL 2: los efectos 3D no están disponibles.',

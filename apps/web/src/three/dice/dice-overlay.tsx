@@ -15,13 +15,13 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { actorText } from '../../campaign/sharing.tsx';
 import { useLocale } from '../../i18n/index.ts';
 import type { OracleEvent } from '../../lib/types.ts';
+import { topSeq } from '../reveal.ts';
 import { resinFor } from './palette.ts';
 import { type DicePlan, dieLabels, type PlannedGroup, planDice } from './plan.ts';
 
@@ -72,42 +72,52 @@ interface QueueOptions {
   meId: string | null;
 }
 
+/** Lo que lleva visto la cola: el último evento y las tiradas que esperan. */
+interface Tracked {
+  scope: string;
+  maxSeq: number;
+  queue: DiceRollView[];
+}
+
 /**
  * Cola de tiradas nuevas: las que llegan después de abrir la Mesa (propias o de la mesa
  * compartida). Los eventos de una misma llegada se tiran juntos.
+ *
+ * Se calcula al pintar (con lo visto la vez anterior), no en un efecto: así un evento nuevo ya
+ * está tapado en el mismo render en que llega, y nada que dependa de `veiled` (la tarjeta, la vela,
+ * las miniaturas del combate) lo ve antes de tiempo.
  */
 export function useDiceQueue({ scope, events, ready, active, meId }: QueueOptions) {
   const { t } = useTranslation();
-  const seen = useRef<{ scope: string; maxSeq: number } | null>(null);
-  const [queue, setQueue] = useState<DiceRollView[]>([]);
+  const [tracked, setTracked] = useState<Tracked | null>(null);
   /** Tirada en pantalla cuyos dados ya pararon: su tarjeta ya se puede ver. */
   const [revealed, setRevealed] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!ready) return;
-    const top = events.reduce((max, e) => Math.max(max, e.seq), -1);
-    if (seen.current?.scope !== scope) {
-      seen.current = { scope, maxSeq: top };
-      setQueue([]);
-      return;
+  if (ready) {
+    const top = topSeq(events);
+    if (tracked?.scope !== scope) {
+      setTracked({ scope, maxSeq: top, queue: [] });
+    } else if (top > tracked.maxSeq) {
+      const since = tracked.maxSeq;
+      const fresh = events.filter((e) => e.seq > since && e.rolls.length > 0);
+      let queue = tracked.queue;
+      if (active && fresh.length > 0) {
+        const other = fresh.find((e) => e.actorType === 'mcpClient' || e.actorId !== meId);
+        const view: DiceRollView = {
+          id: fresh.map((e) => e.id).join('+'),
+          eventIds: fresh.map((e) => e.id),
+          plan: planDice(fresh.flatMap((e) => e.rolls)),
+          who: other ? actorText(other, t) : null,
+        };
+        if (view.plan.dice.length > 0) queue = [...queue, view].slice(-MAX_QUEUE);
+      }
+      setTracked({ scope, maxSeq: top, queue });
     }
-    const since = seen.current.maxSeq;
-    seen.current.maxSeq = Math.max(since, top);
-    const fresh = events.filter((e) => e.seq > since && e.rolls.length > 0);
-    if (!active || fresh.length === 0) return;
-    const other = fresh.find((e) => e.actorType === 'mcpClient' || e.actorId !== meId);
-    const view: DiceRollView = {
-      id: fresh.map((e) => e.id).join('+'),
-      eventIds: fresh.map((e) => e.id),
-      plan: planDice(fresh.flatMap((e) => e.rolls)),
-      who: other ? actorText(other, t) : null,
-    };
-    if (view.plan.dice.length === 0) return;
-    setQueue((q) => [...q, view].slice(-MAX_QUEUE));
-  }, [scope, events, ready, active, meId, t]);
+  }
+  const queue = useMemo(() => (tracked?.scope === scope ? tracked.queue : []), [tracked, scope]);
 
   const next = useCallback(() => {
-    setQueue((q) => q.slice(1));
+    setTracked((s) => (s ? { ...s, queue: s.queue.slice(1) } : s));
   }, []);
   const reveal = useCallback((id: string) => {
     setRevealed(id);

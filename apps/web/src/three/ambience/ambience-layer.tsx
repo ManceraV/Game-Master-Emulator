@@ -17,6 +17,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import type { OracleEvent } from '../../lib/types.ts';
+import { revealedSince, topSeq } from '../reveal.ts';
 import { type PulseKind, strongestPulse } from './cues.ts';
 import type { Accent, AmbienceTheme } from './palette.ts';
 
@@ -41,21 +42,6 @@ interface PulseOptions {
   veiled: ReadonlySet<string>;
 }
 
-/** Eventos nuevos desde `since` cuya tarjeta ya se ve (se paran en el primero tapado). */
-function revealedSince(
-  events: readonly OracleEvent[],
-  since: number,
-  veiled: ReadonlySet<string>,
-): OracleEvent[] {
-  const fresh = events.filter((e) => e.seq > since).sort((a, b) => a.seq - b.seq);
-  const visible: OracleEvent[] = [];
-  for (const event of fresh) {
-    if (veiled.has(event.id)) break;
-    visible.push(event);
-  }
-  return visible;
-}
-
 /**
  * Pulsos de los eventos nuevos, en orden, cuando su tarjeta ya se ve: así la llama reacciona
  * al resultado y no antes de que paren los dados. Se calcula al pintar (con el estado de la
@@ -67,7 +53,7 @@ export function useAmbiencePulses({ scope, events, ready, veiled }: PulseOptions
   );
   if (ready) {
     if (seen?.scope !== scope) {
-      setSeen({ scope, maxSeq: events.reduce((max, e) => Math.max(max, e.seq), -1), pulse: null });
+      setSeen({ scope, maxSeq: topSeq(events), pulse: null });
     } else {
       const visible = revealedSince(events, seen.maxSeq, veiled);
       const last = visible.at(-1);

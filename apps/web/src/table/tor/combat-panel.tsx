@@ -25,9 +25,9 @@ import { Badge, Button, Checkbox, cx, Dialog, SelectField } from '../../componen
 import { useLocale } from '../../i18n/index.ts';
 import { safeExplain } from '../../lib/plain-safe.ts';
 import type { OracleEvent, TorCompany, TorHero } from '../../lib/types.ts';
+import { CombatStageView } from '../../three/combat/combat-board.tsx';
 import { foeName } from '../../tor/names.ts';
 import { ConditionBadges, useTorNames } from '../../tor/ui.tsx';
-import { CombatStage } from './combat-stage.tsx';
 import { StanceGuide, StancePicker } from './combat-stance.tsx';
 import { CombatStartForm } from './combat-start.tsx';
 import {
@@ -128,6 +128,7 @@ export function CombatDialog({
         <CombatPanel
           ctx={{ company, combat, adventureId, run: act, pending }}
           events={events}
+          veiled={veiled}
           last={last.lines}
           rolling={last.ids.some((id) => veiled.has(id))}
           onEnded={onClose}
@@ -1248,12 +1249,14 @@ function NextAndEnd({
 function CombatPanel({
   ctx,
   events,
+  veiled,
   last,
   rolling,
   onEnded,
 }: {
   ctx: Ctx;
   events: readonly OracleEvent[];
+  veiled: ReadonlySet<string>;
   last: readonly string[];
   rolling: boolean;
   onEnded: () => void;
@@ -1308,7 +1311,7 @@ function CombatPanel({
         }}
       />
       <LastResult lines={last} rolling={rolling} />
-      {stage ? <CombatStage state={stage} /> : null}
+      {stage ? <CombatStageView state={stage} events={events} veiled={veiled} /> : null}
 
       <section aria-labelledby={heroesId} className="flex flex-col gap-3">
         <h3 id={heroesId} className="font-display text-lg font-semibold">

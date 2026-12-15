@@ -1,7 +1,7 @@
 /**
- * Preferencias de los efectos 3D (docs/09): una para los dados y otra para el ambiente de mesa.
- * «auto» los enciende si el navegador tiene WebGL 2 y el sistema no pide menos movimiento (el
- * ambiente, además, solo con tarjeta gráfica); «on» los fuerza (si hay WebGL); «off» los apaga.
+ * Preferencias de los efectos 3D (docs/09): una para los dados y el combate, otra para el ambiente
+ * de mesa. «auto» los enciende si el navegador tiene WebGL 2 y el sistema no pide menos movimiento
+ * (el ambiente, además, solo con tarjeta gráfica); «on» los fuerza (si hay WebGL); «off» los apaga.
  * Este módulo no importa Three.js: va en el paquete principal.
  */
 import { useSyncExternalStore } from 'react';
@@ -104,7 +104,7 @@ export interface Effects3d {
   unsupported: boolean;
 }
 
-/** Dados 3D: cada tirada nueva rueda en una bandeja. */
+/** Dados y combate 3D: cada tirada nueva rueda en una bandeja; en TOR, luchan miniaturas. */
 export function useEffects3d(): Effects3d {
   const setting = useSyncExternalStore(dice.subscribe, dice.get, dice.get);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
