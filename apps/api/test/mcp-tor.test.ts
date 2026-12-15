@@ -116,6 +116,27 @@ describe('Claude dirige The One Ring por MCP', () => {
     const journey = await call('tor_journey_event', { adventureId, terrain: 'road' });
     expect(journey.text).toContain('Journey event');
 
+    const planned = await call('tor_update_company', {
+      campaignId,
+      journey: { from: 'Bree', to: 'Rivendell', season: 'winter' },
+    });
+    expect(planned.isError, planned.text).toBe(false);
+    expect(planned.text).toContain('Last Bridge (hex 20)');
+    expect(planned.text).toMatch(/Rivendell \(hex \d+\)/);
+    const marched = await call('tor_roll', {
+      adventureId,
+      heroId,
+      kind: 'skill',
+      skill: 'travel',
+      march: true,
+    });
+    expect(marched.isError, marched.text).toBe(false);
+    expect(marched.text).toContain('Marching Test');
+    expect(marched.text).toMatch(/advances \d+ hexes/);
+    const there = await call('tor_journey_event', { adventureId });
+    expect(there.text).toMatch(/at hex \d+/);
+    await call('tor_update_company', { campaignId, journey: null });
+
     const eye = await call('tor_eye', { adventureId, delta: 2, reason: 'Sombra en la ciénaga' });
     expect(eye.text).toContain('"eyeAwareness"');
 

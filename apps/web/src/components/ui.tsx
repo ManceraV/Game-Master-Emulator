@@ -235,6 +235,28 @@ function useFocusTrap(open: boolean, onClose: () => void) {
     };
   }, [open]);
 
+  // Si el botón pulsado se desactiva mientras espera (una tirada, por ejemplo), el foco cae al
+  // <body> y las teclas ya no llegan al diálogo. El de encima lo recupera: Escape lo cierra y
+  // Tab vuelve a recorrerlo.
+  useEffect(() => {
+    if (!open) return;
+    const onStrayKey = (event: globalThis.KeyboardEvent) => {
+      const node = ref.current;
+      if (!node || document.activeElement !== document.body) return;
+      const modals = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (modals[modals.length - 1] !== node) return;
+      node.focus();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+      }
+    };
+    document.addEventListener('keydown', onStrayKey);
+    return () => {
+      document.removeEventListener('keydown', onStrayKey);
+    };
+  }, [open]);
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       event.stopPropagation();

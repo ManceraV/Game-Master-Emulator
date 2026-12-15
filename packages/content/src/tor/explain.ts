@@ -65,12 +65,21 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
   const v = event.value;
   switch (v.action) {
     case 'roll': {
-      const title = rollTitle(event, locale);
+      const title = v.march
+        ? es
+          ? 'Tirada de Marcha'
+          : 'Marching Test'
+        : rollTitle(event, locale);
       const result = outcomeWord(v.success, v.degree, locale);
       const feat = v.feat ? face(v.feat.kept, locale) : es ? 'sin Proeza' : 'no Feat die';
+      const march = v.march
+        ? es
+          ? ` Avanza ${v.march.to - v.march.from} hexágonos (${v.march.to} de ${v.march.hexes}).`
+          : ` Advances ${v.march.to - v.march.from} hexes (${v.march.to} of ${v.march.hexes}).`
+        : '';
       return es
-        ? `${v.heroName}, ${title}: ${feat} + ${v.successDice.length} dados = ${v.total} contra NO ${v.tn} → ${result}.`
-        : `${v.heroName}, ${title}: ${feat} + ${v.successDice.length} dice = ${v.total} vs TN ${v.tn} → ${result}.`;
+        ? `${v.heroName}, ${title}: ${feat} + ${v.successDice.length} dados = ${v.total} contra NO ${v.tn} → ${result}.${march}`
+        : `${v.heroName}, ${title}: ${feat} + ${v.successDice.length} dice = ${v.total} vs TN ${v.tn} → ${result}.${march}`;
     }
     case 'telling': {
       const answer = v.answer === 'yes' ? (es ? 'Sí' : 'Yes') : 'No';
@@ -100,7 +109,8 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
         : es
           ? 'Encuentro Notable'
           : 'Noteworthy Encounter';
-      return `${name}: ${detail} (${how}, ${es ? 'Fatiga' : 'Fatigue'} ${v.fatigue}).`;
+      const at = v.hex !== null ? (es ? ` (hexágono ${v.hex})` : ` (hex ${v.hex})`) : '';
+      return `${name}${at}: ${detail} (${how}, ${es ? 'Fatiga' : 'Fatigue'} ${v.fatigue}).`;
     }
     case 'eye':
       return es
@@ -127,7 +137,10 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
   switch (v.action) {
     case 'roll': {
       const result = outcomeWord(v.success, v.degree, locale);
-      return { headline: `${v.heroName}: ${result}`, hint: rollMeaning(event, v, locale) };
+      return {
+        headline: `${v.heroName}: ${result}`,
+        hint: v.march ? marchMeaning(v.march, locale) : rollMeaning(event, v, locale),
+      };
     }
     case 'telling':
       return {
@@ -200,6 +213,28 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
   }
 }
 
+type March = NonNullable<RollValue['march']>;
+
+/** Qué significa una Tirada de Marcha: cuánto se avanza y qué toca. */
+function marchMeaning(m: March, locale: Locale): string {
+  const es = locale === 'es';
+  const moved = m.to - m.from;
+  const where = es
+    ? `La Compañía avanza ${moved === 1 ? '1 hexágono' : `${moved} hexágonos`} (va por el ${m.to} de ${m.hexes}, ${m.totalDays === 1 ? '1 día' : `${m.totalDays} días`} de camino).`
+    : `The Company advances ${moved === 1 ? '1 hex' : `${moved} hexes`} (hex ${m.to} of ${m.hexes}, ${m.totalDays === 1 ? '1 day' : `${m.totalDays} days`} on the road).`;
+  const arrival = es
+    ? 'Cada héroe tira VIAJAR: un éxito le quita 1 de Fatiga y 1 más por icono.'
+    : 'Each hero rolls TRAVEL: a success removes 1 Fatigue and 1 more per icon.';
+  if (m.finished) return es ? `${where} ¡Llegan! ${arrival}` : `${where} You arrive! ${arrival}`;
+  if (m.arrived)
+    return es
+      ? `${where} Termina esta etapa del viaje. ${arrival}`
+      : `${where} This leg of the journey ends. ${arrival}`;
+  return es
+    ? `${where} Aquí les espera un suceso de viaje.`
+    : `${where} A journey event awaits you here.`;
+}
+
 /** Qué significa el resultado de una tirada para la historia. */
 function rollMeaning(event: SystemRollEvent, v: RollValue, locale: Locale): string {
   const es = locale === 'es';
@@ -244,6 +279,16 @@ export function torNext(event: SystemRollEvent, locale: Locale): string | null {
   const v = event.value;
   switch (v.action) {
     case 'roll': {
+      if (v.march) {
+        if (!v.march.arrived) {
+          return es
+            ? 'Describe el camino hasta aquí y tira el suceso de viaje en el panel Viaje.'
+            : 'Describe the road so far and roll the journey event in the Journey panel.';
+        }
+        return es
+          ? 'Tira VIAJAR con cada héroe para la Fatiga de la llegada y apúntala en su ficha.'
+          : 'Roll TRAVEL for each hero for the arrival Fatigue and note it on their sheet.';
+      }
       if (v.kind !== 'skill') return null;
       if (v.success) {
         return v.icons > 0

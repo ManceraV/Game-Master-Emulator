@@ -104,7 +104,10 @@ export interface Effects3d {
   unsupported: boolean;
 }
 
-/** Dados y combate 3D: cada tirada nueva rueda en una bandeja; en TOR, luchan miniaturas. */
+/**
+ * Dados, combate y viajes en 3D: cada tirada nueva rueda en una bandeja;
+ * en TOR, luchan miniaturas y la Compañía recorre una maqueta.
+ */
 export function useEffects3d(): Effects3d {
   const setting = useSyncExternalStore(dice.subscribe, dice.get, dice.get);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');

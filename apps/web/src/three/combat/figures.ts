@@ -39,8 +39,8 @@ interface PartOptions {
   scale?: Vec;
 }
 
-/** Una pieza: la geometría colocada y pintada de un color. */
-function part(geometry: BufferGeometry, color: string, o: PartOptions = {}): BufferGeometry {
+/** Una pieza: la geometría colocada y pintada de un color (también la usan los pueblos del mapa). */
+export function part(geometry: BufferGeometry, color: string, o: PartOptions = {}): BufferGeometry {
   const [px, py, pz] = o.at ?? [0, 0, 0];
   const [rx, ry, rz] = o.rot ?? [0, 0, 0];
   const [sx, sy, sz] = o.scale ?? [1, 1, 1];

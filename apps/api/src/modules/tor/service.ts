@@ -25,6 +25,7 @@ import {
   TorHeroState,
   type TorJourneyEventRequest,
   type TorLoreRequest,
+  type TorMarch,
   type TorPlayResponse,
   type TorRevelationRequest,
   type TorRollRequest,
@@ -40,6 +41,7 @@ import { conflict, notFound, ruleViolation } from '../../http/errors.ts';
 import { ANY_ROLE, campaignFor, type CampaignRow, PLAY_ROLES } from '../campaigns/access.ts';
 import type { Actor } from '../identity/actor.ts';
 import { diceFor, play, type PlayContext, type PlayDeps, push } from '../play/service.ts';
+import { updateJourney } from './journey.ts';
 
 type Body<T extends z.ZodType> = z.output<T>;
 type HeroRow = typeof playerCharacters.$inferSelect;
@@ -201,7 +203,11 @@ export function updateTorCompany(
     const campaign = await lockCampaign(tx, campaignId);
     requireTor(campaign);
     const state = companyState(campaign);
-    const next: CompanyState = { ...state, ...stripUndefined(body) };
+    const { journey, ...rest } = body;
+    const next: CompanyState = { ...state, ...stripUndefined(rest) };
+    if (journey !== undefined) {
+      next.journey = journey === null ? null : updateJourney(state.journey, journey);
+    }
     if (body.phase === 'fellowship' && state.phase !== 'fellowship') {
       // Fase de Comunidad: la Comunidad se recupera entera.
       next.fellowship = null;
@@ -391,8 +397,8 @@ function pushValue(
   outcome: { rolls: engine.DiceRoll[]; trace: engine.TraceStep[] },
   value: z.input<typeof SystemRollValue>,
   source: 'server' | 'manual' = 'server',
-): void {
-  push(
+): string {
+  return push(
     t.ctx,
     'systemRoll',
     input,
@@ -497,7 +503,9 @@ export function torRoll(
     const sheet = engine.computeTorSheet(hero.build, d.mode);
     const conditions = engine.torConditions(sheet, hero.state);
     const plan = planRoll(body, sheet, hero.state, hero.build);
-    const inspired = body.inspired || (body.journey && sheet.strider && body.kind === 'skill');
+    const journey = body.march ? marchingJourney(t, body) : null;
+    const inspired =
+      body.inspired || ((body.journey || body.march) && sheet.strider && body.kind === 'skill');
     if (body.spendHope) {
       if (hero.state.hope < 1)
         throw ruleViolation(`${hero.build.name} no tiene Esperanza que gastar.`);
@@ -531,6 +539,16 @@ export function torRoll(
     const eyeDelta = counts ? (v.feat?.kept === 'eye' ? 1 : 0) + (shadowGained ?? 0) : 0;
     const eye = moveEye(t, eyeDelta);
 
+    // Tirada de Marcha: la Compañía avanza hasta el próximo suceso o llega (p. 110-111).
+    let march: z.input<typeof TorMarch> | null = null;
+    if (journey) {
+      const step = engine.marchStep(journey, v);
+      journey.progress = step.to;
+      journey.days = Math.min(365, journey.days + step.days);
+      t.dirtyCompany = true;
+      march = { ...step, hexes: journey.hexes, totalDays: journey.days };
+    }
+
     pushValue(
       t,
       { action: 'roll', ...body },
@@ -556,6 +574,7 @@ export function torRoll(
         miserable: conditions.miserable,
         shadowGained,
         eye: eye?.value ?? null,
+        march,
       },
       dice.source,
     );
@@ -581,6 +600,19 @@ export function torRoll(
       }
     }
   });
+}
+
+/** El viaje que avanza una Tirada de Marcha: tiene que haberlo y la tirada ser de VIAJAR. */
+function marchingJourney(t: TorContext, body: Body<typeof TorRollRequest>) {
+  if (body.kind !== 'skill' || body.skill !== 'travel') {
+    throw ruleViolation('La Tirada de Marcha es una tirada de VIAJAR.');
+  }
+  const journey = t.company.journey;
+  if (!journey || journey.hexes === 0) {
+    throw ruleViolation('Primero prepara el viaje: de dónde a dónde y cuántos hexágonos.');
+  }
+  if (journey.progress >= journey.hexes) throw ruleViolation('Este viaje ya terminó.');
+  return journey;
 }
 
 export function torTelling(
@@ -666,16 +698,25 @@ export function torJourneyEvent(
         t.dirtyCompany = true;
       }
     }
+    // En un viaje contado, el suceso ocurre donde va la Compañía y con el terreno de ese hexágono.
+    const journey = t.company.journey?.hexes ? t.company.journey : null;
+    const hex = journey ? journey.progress : null;
+    const here = journey ? engine.terrainAt(journey.terrain, journey.progress) : 'open';
+    const terrain = body.terrain !== undefined ? body.terrain : here === 'open' ? null : here;
     const dice = diceFor(deps, body.manualRolls);
-    const outcome = engine.journeyEvent(dice.rng, body.region ?? t.company.region, body.terrain);
+    const outcome = engine.journeyEvent(dice.rng, body.region ?? t.company.region, terrain);
     dice.finish();
-    pushValue(
+    const eventId = pushValue(
       t,
       { action: 'journeyEvent', ...body },
       outcome,
-      { action: 'journeyEvent', ...outcome.value, heroId },
+      { action: 'journeyEvent', ...outcome.value, heroId, hex },
       dice.source,
     );
+    if (journey && hex !== null) {
+      journey.stops = [...journey.stops, { hex, event: outcome.value.event, eventId }].slice(-60);
+      t.dirtyCompany = true;
+    }
   });
 }
 

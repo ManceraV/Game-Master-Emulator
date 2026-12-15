@@ -56,6 +56,22 @@ export {
   type TolkienEntry,
   type TolkienMatch,
 } from './tolkien/index.ts';
+export {
+  ERIADOR_BEYOND,
+  ERIADOR_BOUNDS,
+  ERIADOR_LINKS,
+  ERIADOR_PLACES,
+  findRoute,
+  linkHexes,
+  MAP_DESTINATIONS,
+  type MapLink,
+  mapPlace,
+  type MapPlace,
+  type MapPlaceKind,
+  mapPlaceName,
+  type MapRoute,
+  resolveMapPlace,
+} from './tolkien/map.ts';
 
 // ── Etiquetas de enumeraciones ─────────────────────────────────────────────
 export { internalLabel, label, LABEL_GROUPS, type LabelGroup } from './labels.ts';

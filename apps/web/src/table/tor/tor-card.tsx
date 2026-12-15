@@ -227,16 +227,30 @@ export function TorEventBody({
           : null,
         v.eye?.hunt ? t('tor.cards.hunt') : null,
       ].filter(Boolean);
-      const skillRoll = v.kind === 'skill';
+      // La Tirada de Marcha gasta sus iconos en avanzar: ni ventajas ni «intentarlo de otra forma».
+      const skillRoll = v.kind === 'skill' && !v.march;
       return (
         <>
-          <Tag>{t('tor.cards.roll', { hero: v.heroName, what })}</Tag>
+          <Tag>
+            {v.march
+              ? t('tor.cards.march', { hero: v.heroName })
+              : t('tor.cards.roll', { hero: v.heroName, what })}
+          </Tag>
           {input.action === 'roll' && input.intent ? (
             <p className="font-display text-lg">
               {t('tor.cards.intent', { intent: input.intent })}
             </p>
           ) : null}
           <Outcome success={v.success}>{degree}</Outcome>
+          {v.march ? (
+            <p className="font-display text-lg">
+              {t('tor.cards.marchLine', {
+                count: v.march.to - v.march.from,
+                to: v.march.to,
+                hexes: v.march.hexes,
+              })}
+            </p>
+          ) : null}
           <Hint>{story.hint}</Hint>
           {skillRoll && v.success && v.icons > 0 ? (
             <Advantages count={v.icons} heroId={v.heroId} />
@@ -319,6 +333,7 @@ export function TorEventBody({
         <>
           <Tag>
             {t('tor.cards.journey')} · {name('regions', v.region)}
+            {v.hex !== null ? ` · ${t('tor.cards.journeyAt', { hex: v.hex })}` : ''}
           </Tag>
           <p className="font-display text-xl">{story.headline}</p>
           <Hint>{story.hint}</Hint>

@@ -50,6 +50,7 @@ import { type ListActions, StatePanel } from '../table/side-panels.tsx';
 import { WhyPanel } from '../table/why-panel.tsx';
 import { StoryContext } from '../table/story-context.tsx';
 import { CombatBanner, CombatDialog } from '../table/tor/combat-panel.tsx';
+import { JourneyBanner, JourneyDialog } from '../table/tor/journey-panel.tsx';
 import { CompanyPanel } from '../table/tor/company-panel.tsx';
 import {
   type SkillPreset,
@@ -643,6 +644,16 @@ export function TablePage() {
                   }}
                 />
               ) : null}
+              {isTor && company.data && !readOnly && !company.data.combat ? (
+                <JourneyBanner
+                  company={company.data}
+                  events={events}
+                  veiled={dice.veiled}
+                  onOpen={() => {
+                    openTorTool('journey');
+                  }}
+                />
+              ) : null}
               {state.phase === 'needsFirstScene' ? (
                 <FirstScenePanel
                   tables={tables.data}
@@ -896,12 +907,26 @@ export function TablePage() {
 
       {isTor && company.data ? (
         <TorDialogs
-          open={torTool}
+          open={torTool === 'journey' ? null : torTool}
           onClose={() => {
             setTorTool(null);
           }}
           skillPreset={skillPreset}
           company={company.data}
+          adventureId={adventureId}
+          run={runTor}
+          pending={play.isPending}
+        />
+      ) : null}
+      {isTor && company.data ? (
+        <JourneyDialog
+          open={torTool === 'journey' && !readOnly}
+          onClose={() => {
+            setTorTool(null);
+          }}
+          company={company.data}
+          events={events}
+          veiled={dice.veiled}
           adventureId={adventureId}
           run={runTor}
           pending={play.isPending}

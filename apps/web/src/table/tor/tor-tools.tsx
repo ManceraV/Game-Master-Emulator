@@ -1,8 +1,8 @@
 /**
  * Herramientas de The One Ring en la Mesa: la pregunta al destino (Tabla de Respuestas, con sus 5
  * probabilidades en lugar de las 9 de Mythic) y la barra con tirada de habilidad, Tabla del Saber,
- * evento de viaje, Ojo y Caza, Fortuna y Combate. Cada herramienta abre un diálogo que explica qué
- * hace; el combate tiene su propio panel (combat-panel.tsx).
+ * viaje, Ojo y Caza, Fortuna y Combate. Cada herramienta abre un diálogo que explica qué hace; el
+ * viaje y el combate tienen su propio panel (journey-panel.tsx y combat-panel.tsx).
  */
 import {
   HUNT_MODIFIERS,
@@ -291,7 +291,7 @@ export interface SkillPreset {
 
 const RISKS: readonly TorRisk[] = ['standard', 'hazardous', 'foolish'];
 
-function HeroPicker({
+export function HeroPicker({
   company,
   value,
   onChange,
@@ -558,65 +558,6 @@ function LoreForm({ adventureId, run, pending, onDone }: DialogProps) {
   );
 }
 
-function JourneyForm({ company, adventureId, run, pending, onDone }: DialogProps) {
-  const { t } = useTranslation();
-  const { name } = useTorNames();
-  const [region, setRegion] = useState(company.region);
-  const [terrain, setTerrain] = useState<'normal' | 'hard' | 'road'>('normal');
-  const [heroId, setHeroId] = useState('');
-  return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void run('torJourneyEvent', {
-          params: { adventureId },
-          body: {
-            region,
-            terrain: terrain === 'normal' ? null : terrain,
-            ...(heroId ? { heroId } : {}),
-          },
-        }).then(onDone, () => undefined);
-      }}
-    >
-      <p className="text-sm text-muted">{t('tor.journey.explain')}</p>
-      <SelectField
-        label={t('tor.journey.region')}
-        value={region}
-        onChange={(e) => {
-          const next = TOR_REGIONS.find((r) => r === e.target.value);
-          if (next) setRegion(next);
-        }}
-      >
-        {TOR_REGIONS.map((r) => (
-          <option key={r} value={r}>
-            {name('regions', r)}
-          </option>
-        ))}
-      </SelectField>
-      <SelectField
-        label={t('tor.journey.terrain')}
-        value={terrain}
-        onChange={(e) => {
-          const value = e.target.value;
-          if (value === 'normal' || value === 'hard' || value === 'road') setTerrain(value);
-        }}
-      >
-        <option value="normal">{t('tor.journey.normal')}</option>
-        <option value="hard">{t('tor.journey.hard')}</option>
-        <option value="road">{t('tor.journey.road')}</option>
-      </SelectField>
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium">{t('tor.journey.hero')}</p>
-        <HeroPicker company={company} value={heroId} onChange={setHeroId} optional />
-      </div>
-      <Button type="submit" variant="primary" className="self-end" disabled={pending}>
-        {t('tor.journey.submit')}
-      </Button>
-    </form>
-  );
-}
-
 function EyeForm({ company, adventureId, run, pending, onDone }: DialogProps) {
   const { t } = useTranslation();
   const { name, description } = useTorNames();
@@ -802,7 +743,6 @@ export function TorDialogs({
     >
       {open === 'skill' ? <SkillRollForm {...formProps} preset={skillPreset} /> : null}
       {open === 'lore' ? <LoreForm {...formProps} /> : null}
-      {open === 'journey' ? <JourneyForm {...formProps} /> : null}
       {open === 'eye' ? <EyeForm {...formProps} /> : null}
       {open === 'fortune' ? <FortuneForm {...formProps} /> : null}
     </Dialog>

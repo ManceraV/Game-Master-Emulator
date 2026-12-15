@@ -287,6 +287,127 @@ describe('Tiradas', () => {
   });
 });
 
+describe('Viaje', () => {
+  const setJourney = (journey: unknown) =>
+    client.json<TorCompany>(client.patch(torPath(), { journey }));
+  /** Dados de una Tirada de VIAJAR: el de Proeza y tantos de Éxito como su nivel. */
+  async function travelDice(feat: number, success: number): Promise<number[]> {
+    const company = await client.json<TorCompany>(client.get(torPath()));
+    const rank = company.heroes[0]?.sheet.skills.travel.rank ?? 0;
+    return [feat, ...Array.from({ length: rank }, () => success)];
+  }
+  const march = async (feat: number, success: number) =>
+    ok('/roll', {
+      heroId,
+      kind: 'skill',
+      skill: 'travel',
+      march: true,
+      manualRolls: await travelDice(feat, success),
+    });
+
+  it('sin viaje no hay Tirada de Marcha', async () => {
+    await setJourney(null);
+    const response = await playOn('/roll', {
+      heroId,
+      kind: 'skill',
+      skill: 'travel',
+      march: true,
+      manualRolls: await travelDice(1, 1),
+    });
+    expect(response.statusCode).toBe(422);
+  });
+
+  it('de Bree a Rivendel: la ruta del mapa, en dos etapas', async () => {
+    const company = await setJourney({ from: 'Bree', to: 'Rivendel', season: 'winter' });
+    const journey = company.journey;
+    expect(journey).toMatchObject({ from: 'Bree', to: 'Rivendel', progress: 0, days: 0 });
+    expect(journey?.waypoints[0]).toEqual({ place: 'bree', hex: 0 });
+    expect(journey?.waypoints.at(-1)?.place).toBe('rivendell');
+    expect(journey?.hexes).toBe(journey?.terrain.length);
+    expect(journey?.legs).toHaveLength(2);
+  });
+
+  it('la Marcha es de VIAJAR', async () => {
+    const response = await playOn('/roll', {
+      heroId,
+      kind: 'skill',
+      skill: 'explore',
+      march: true,
+      manualRolls: [1, 1, 1, 1],
+    });
+    expect(response.statusCode).toBe(422);
+  });
+
+  it('un fallo en invierno avanza 1 hexágono; un éxito, 3 + iconos', async () => {
+    const failed = rollOf(await march(1, 1));
+    if (failed.action !== 'roll') throw new Error('roll');
+    expect(failed.success).toBe(false);
+    expect(failed.march).toMatchObject({ advance: 1, from: 0, to: 1, arrived: false, days: 1 });
+
+    const play = await march(12, 6);
+    const value = rollOf(play);
+    if (value.action !== 'roll') throw new Error('roll');
+    expect(value.success).toBe(true);
+    expect(value.march?.advance).toBe(3 + value.icons);
+    expect(play.company.journey?.progress).toBe(value.march?.to);
+    expect(play.company.journey?.days).toBe(value.march?.totalDays);
+  });
+
+  it('el suceso ocurre donde va la Compañía, con el terreno de ese hexágono', async () => {
+    const play = await ok('/journey-event', { manualRolls: [8, 2] });
+    const value = rollOf(play);
+    const progress = play.company.journey?.progress;
+    expect(value).toMatchObject({ action: 'journeyEvent', hex: progress, terrain: 'road' });
+    expect(play.company.journey?.stops).toEqual([
+      { hex: progress, event: 'short-cut', eventId: play.events[0]?.id },
+    ]);
+  });
+
+  it('se llega al final de cada etapa y, en la última, el viaje termina', async () => {
+    const before = await client.json<TorCompany>(client.get(torPath()));
+    const legs = before.journey?.legs ?? [];
+    const first = legs[0] ?? 0;
+    await setJourney({ progress: first - 1 });
+    const leg = rollOf(await march(12, 6));
+    if (leg.action !== 'roll') throw new Error('roll');
+    expect(leg.march).toMatchObject({ to: first, legEnd: first, arrived: true, finished: false });
+
+    const hexes = before.journey?.hexes ?? 0;
+    await setJourney({ progress: hexes - 1 });
+    const end = rollOf(await march(1, 1));
+    if (end.action !== 'roll') throw new Error('roll');
+    expect(end.march).toMatchObject({ to: hexes, arrived: true, finished: true });
+
+    const again = await playOn('/roll', {
+      heroId,
+      kind: 'skill',
+      skill: 'travel',
+      march: true,
+      manualRolls: await travelDice(1, 1),
+    });
+    expect(again.statusCode).toBe(422);
+  });
+
+  it('fuera del mapa, los hexágonos se cuentan a mano', async () => {
+    const company = await setJourney({
+      from: 'La cueva del oso',
+      to: 'El vado escondido',
+      hexes: 6,
+      hardHexes: 2,
+    });
+    expect(company.journey).toMatchObject({ waypoints: [], hexes: 6, legs: [6], progress: 0 });
+    expect(company.journey?.terrain.filter((t) => t === 'hard')).toHaveLength(2);
+    const recount = await setJourney({ hexes: 8 });
+    expect(recount.journey?.hexes).toBe(8);
+    expect(recount.journey?.terrain.filter((t) => t === 'hard')).toHaveLength(2);
+  });
+
+  it('terminar el viaje lo borra', async () => {
+    const company = await setJourney(null);
+    expect(company.journey).toBeNull();
+  });
+});
+
 describe('Combate', () => {
   const combat = (path: string, payload: unknown = {}) => ok(`/combat/${path}`, payload);
 

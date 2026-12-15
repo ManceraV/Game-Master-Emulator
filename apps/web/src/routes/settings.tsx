@@ -132,7 +132,10 @@ function EffectsSelect({
   );
 }
 
-/** Dados y combate 3D: cada tirada rueda en una bandeja; en TOR, luchan miniaturas. */
+/**
+ * Dados, combate y viajes en 3D: cada tirada rueda en una bandeja;
+ * en TOR, luchan miniaturas y la Compañía recorre una maqueta.
+ */
 function EffectsField() {
   const { t } = useTranslation();
   const effects = useEffects3d();

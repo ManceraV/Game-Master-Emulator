@@ -6,6 +6,7 @@
 import {
   HUNT_MODIFIERS,
   JOURNEY_EVENTS,
+  JOURNEY_MAX_HEXES,
   LORE_COLUMNS,
   TELLING_CHANCES,
   TOR_ADVERSARIES,
@@ -21,6 +22,7 @@ import {
   TOR_FOE_FAMILIES,
   TOR_FOE_SPECIALS,
   TOR_FOE_STATUSES,
+  TOR_HEX_TERRAINS,
   TOR_GENERAL_VIRTUES,
   TOR_HERO_SPECIALS,
   TOR_MAX_FOES,
@@ -29,6 +31,7 @@ import {
   TOR_REGIONS,
   TOR_REWARDS,
   TOR_ROUND_CHANGES,
+  TOR_SEASONS,
   TOR_SHIELDS,
   TOR_SKILLS,
   TOR_STANCES,
@@ -66,6 +69,9 @@ export const JourneyEvent = z.enum(JOURNEY_EVENTS);
 export const TorRulesMode = z.enum(['solo', 'pair', 'company']);
 export const TorPhase = z.enum(['adventuring', 'fellowship']);
 export const TorTerrain = z.enum(['hard', 'road']);
+/** Primavera y verano (`summer`) u otoño e invierno (`winter`). */
+export const TorSeason = z.enum(TOR_SEASONS);
+export const TorHexTerrain = z.enum(TOR_HEX_TERRAINS);
 /** Cara del dado de Proeza: 1-10, `eye` (Ojo de Sauron) o `rune` (runa de Gandalf). */
 export const FeatFace = z.union([z.literal('eye'), z.literal('rune'), z.int().min(1).max(10)]);
 export const FeatMode = z.enum(['normal', 'favoured', 'illFavoured']);
@@ -286,12 +292,52 @@ export type TorCombat = z.infer<typeof TorCombat>;
 
 // ── Compañía ───────────────────────────────────────────────────────────────
 
+const Hex = z.int().min(0).max(JOURNEY_MAX_HEXES);
+
+/** Suceso de viaje en un hexágono del camino (para marcarlo en el mapa). */
+export const TorJourneyStop = z.object({ hex: Hex, event: JourneyEvent, eventId: Id });
+
+/**
+ * Viaje en curso (reglas básicas p. 109-111): de dónde a dónde, el camino contado en hexágonos y
+ * por dónde va la Compañía. Con dos lugares del mapa de Eriador la ruta se calcula sola; si no, los
+ * hexágonos se cuentan a mano. Los campos nuevos tienen valor por defecto: un viaje guardado antes
+ * de la Tirada de Marcha sigue leyéndose (sin ruta).
+ */
 export const TorJourney = z.object({
   from: OptionalText(120),
   to: OptionalText(120),
+  /** Días de camino hasta ahora. */
   days: z.int().min(0).max(365),
   /** Pareja: a quién le toca el siguiente suceso (Strider Mode p. 19). */
   nextTargetIndex: z.int().min(0).max(3),
+  /** Lugares del mapa por los que pasa y su hexágono; vacío si el viaje no está en el mapa. */
+  waypoints: z
+    .array(z.object({ place: z.string().min(1).max(40), hex: Hex }))
+    .max(60)
+    .default([]),
+  /** Hexágonos del camino (la salida no cuenta); 0 = aún sin contar. */
+  hexes: Hex.default(0),
+  /** Terreno de cada hexágono, del 1 al último. */
+  terrain: z.array(TorHexTerrain).max(JOURNEY_MAX_HEXES).default([]),
+  /** Hexágono donde acaba cada etapa (20 como mucho); el último es `hexes`. */
+  legs: z.array(Hex).max(12).default([]),
+  /** Hexágono al que ha llegado la Compañía. */
+  progress: Hex.default(0),
+  season: TorSeason.default('summer'),
+  stops: z.array(TorJourneyStop).max(60).default([]),
+});
+
+/** Preparar o corregir el viaje: cambiar el origen o el destino lo vuelve a empezar. */
+export const TorJourneyUpdate = z.object({
+  from: OptionalText(120).optional(),
+  to: OptionalText(120).optional(),
+  /** Si los lugares no están en el mapa: hexágonos contados a mano, y cuántos son difíciles. */
+  hexes: Hex.optional(),
+  hardHexes: Hex.optional(),
+  season: TorSeason.optional(),
+  days: z.int().min(0).max(365).optional(),
+  /** Corrige dónde está la Compañía (se ajusta al camino). */
+  progress: Hex.optional(),
 });
 
 /** Lo que se guarda en `campaigns.system_state` para una campaña `tor-strider`. */
@@ -348,7 +394,8 @@ export const UpdateTorCompanyRequest = z.object({
   huntModifiers: z.array(HuntModifier).max(4).optional(),
   /** Pasar a Fase de Comunidad recupera la Comunidad; volver a la aventura reinicia el Ojo. */
   phase: TorPhase.optional(),
-  journey: TorJourney.nullable().optional(),
+  /** `null` termina el viaje. */
+  journey: TorJourneyUpdate.nullable().optional(),
   useFortuneTables: z.boolean().optional(),
   notes: OptionalText(4000).optional(),
 });
@@ -402,6 +449,8 @@ export const TorRollRequest = z.object({
   /** Inspirado: la Esperanza da 2 dados. En viaje con «Andariego» se aplica solo. */
   inspired: z.boolean().default(false),
   journey: z.boolean().default(false),
+  /** Tirada de Marcha (VIAJAR): hace avanzar el viaje en curso hasta el próximo suceso. */
+  march: z.boolean().default(false),
   inCombat: z.boolean().default(false),
   /** Dados extra netos (apoyo, objeto útil, terreno…). */
   modifierDice: z.int().min(-6).max(6).default(0),
@@ -430,7 +479,8 @@ export const TorFortuneRequest = z.object({
 export const TorJourneyEventRequest = z.object({
   /** Por defecto, la región de la Compañía. */
   region: TorRegion.optional(),
-  terrain: TorTerrain.nullable().default(null),
+  /** Sin él: el del hexágono donde va la Compañía si el viaje tiene ruta; si no, normal (`null`). */
+  terrain: TorTerrain.nullable().optional(),
   /** Héroe al que le pasa el suceso; en pareja, por defecto alterna. */
   heroId: Id.optional(),
   manualRolls: TorManualRolls.optional(),
@@ -538,6 +588,21 @@ const EyeChange = z.object({
   threshold: z.int(),
   hunt: z.boolean(),
 });
+/** Lo que avanzó una Tirada de Marcha. */
+export const TorMarch = z.object({
+  advance: z.int(),
+  from: z.int(),
+  to: z.int(),
+  hexes: z.int(),
+  legEnd: z.int(),
+  /** Llegó al final de la etapa (no hay suceso: toca la Fatiga de la llegada). */
+  arrived: z.boolean(),
+  /** Y era la última: el viaje termina. */
+  finished: z.boolean(),
+  /** Días de este tramo y días de viaje tras él. */
+  days: z.int(),
+  totalDays: z.int(),
+});
 
 export const TorRollValue = z.object({
   action: z.literal('roll'),
@@ -562,6 +627,8 @@ export const TorRollValue = z.object({
   shadowGained: z.int().nullable(),
   /** Cambio del Ojo que provocó la tirada (Ojo fuera de combate, Sombra ganada). */
   eye: EyeChange.nullable(),
+  /** Tirada de Marcha: cuánto avanzó el viaje. */
+  march: TorMarch.nullable().default(null),
 });
 export const TorTellingValue = z.object({
   action: z.literal('telling'),
@@ -603,6 +670,8 @@ export const TorJourneyEventValue = z.object({
   fatigue: z.int(),
   skillDiceModifier: z.int(),
   heroId: Id.nullable(),
+  /** Hexágono del viaje donde ocurre (si hay un viaje contado). */
+  hex: z.int().nullable().default(null),
 });
 export const TorEyeValue = z.object({
   action: z.literal('eye'),

@@ -7,6 +7,7 @@ import {
   fortuneText,
   journeyDetailText,
   loreWord,
+  mapPlaceName,
   revelationText,
   torDescription,
   torName,
@@ -38,6 +39,7 @@ import {
 import {
   adversaryStats,
   heroOrder,
+  terrainAt,
   TELLING_FOR_ODDS,
   TOR_ADVERSARIES,
   TOR_ADVERSARY_DATA,
@@ -112,10 +114,40 @@ function companySummary(company: Company) {
     fellowship: company.fellowship,
     eyeAwareness: company.eye,
     huntModifiers: company.huntModifiers,
-    journey: company.journey,
+    journey: journeySummary(company.journey),
     useFortuneTables: company.useFortuneTables,
     heroes: company.heroes.map(heroSummary),
     combat: combatSummary(company),
+  };
+}
+
+/** El viaje en curso: por dónde va la Compañía y qué toca ahora. */
+function journeySummary(j: Company['journey']) {
+  if (!j) return null;
+  const legEnd = j.legs.find((end) => end > j.progress) ?? j.hexes;
+  const next =
+    j.hexes === 0
+      ? 'Count the hexes first (tor_update_company journey.hexes), or use two Eriador places.'
+      : j.progress >= j.hexes
+        ? 'Arrived: the journey is over. End it with tor_update_company journey: null.'
+        : `Next: a Marching Test (tor_roll kind "skill", skill "travel", march: true). ${String(legEnd - j.progress)} hexes left in this leg.`;
+  return {
+    from: j.from,
+    to: j.to,
+    season: j.season === 'summer' ? 'spring/summer' : 'autumn/winter',
+    hexes: j.hexes,
+    progress: j.progress,
+    daysSoFar: j.days,
+    legEnds: j.legs,
+    terrainHere: j.hexes > 0 ? terrainAt(j.terrain, j.progress) : null,
+    route: j.waypoints.flatMap((w) => {
+      const name = mapPlaceName(w.place, 'en');
+      return name ? [`${name} (hex ${String(w.hex)})`] : [];
+    }),
+    events: j.stops.map(
+      (s) => `${torName('journeyEvents', s.event, 'en')} at hex ${String(s.hex)}`,
+    ),
+    next,
   };
 }
 
@@ -187,6 +219,19 @@ function combatSummary(company: Company) {
   };
 }
 
+type March = NonNullable<Extract<SystemRoll['value'], { action: 'roll' }>['march']>;
+
+function marchHint(m: March): string {
+  const moved = `The Company advances ${String(m.to - m.from)} hexes (hex ${String(m.to)} of ${String(m.hexes)}; ${String(m.totalDays)} days on the road).`;
+  const arrival =
+    'Arrival: each hero rolls TRAVEL (tor_roll, journey: true); a success removes 1 Fatigue + 1 per icon (tor_update_hero). Mounts remove their Vigour first.';
+  if (m.finished)
+    return `${moved} The journey ends. ${arrival} Then end the journey with tor_update_company journey: null.`;
+  if (m.arrived)
+    return `${moved} End of this leg. ${arrival} Then go on with the next Marching Test.`;
+  return `${moved} Now call tor_journey_event: the event happens here. Describe the road so far.`;
+}
+
 const face = (f: 'eye' | 'rune' | number) =>
   f === 'eye' ? 'Eye' : f === 'rune' ? 'Gandalf rune' : String(f);
 
@@ -204,6 +249,8 @@ function torHint(event: SystemRoll): string {
           : '';
       const shadow = v.shadowGained !== null ? ` The hero gains ${v.shadowGained} Shadow.` : '';
       const eye = v.eye ? ` Eye Awareness ${v.eye.from} → ${v.eye.to}.` : '';
+      if (v.march)
+        return `${v.heroName}: Marching Test, ${outcome.toLowerCase()} (${v.total} vs TN ${v.tn}).${eye} ${marchHint(v.march)}`;
       return `${v.heroName}: ${outcome} (${v.total} vs TN ${v.tn}, Feat die ${v.feat ? face(v.feat.kept) : '—'}).${icons}${shadow}${eye} Narrate the result; on a failure, complicate the situation rather than stopping the story.`;
     }
     case 'telling':
@@ -223,7 +270,8 @@ function torHint(event: SystemRoll): string {
       const how = v.skill
         ? `The target hero rolls ${v.skill.toUpperCase()} (tor_roll kind "skill"${v.skillDiceModifier ? `, modifierDice ${v.skillDiceModifier}` : ''}, journey true). ${torName('journeyEvents', v.event, 'en')}: the consequence applies on ${v.event === 'short-cut' || v.event === 'chance-meeting' || v.event === 'joyful-sight' ? 'a success' : 'a failure'}.`
         : 'Noteworthy Encounter: play it as a short scene with characters met on the road.';
-      return `Journey event "${name}" — ${detail}. Fatigue ${v.fatigue} for the target (apply with tor_update_hero). ${how}`;
+      const at = v.hex !== null ? ` at hex ${String(v.hex)}` : '';
+      return `Journey event "${name}"${at} — ${detail}. Fatigue ${v.fatigue} for the target (apply with tor_update_hero). ${how}`;
     }
     case 'eye':
       return v.eye.hunt
@@ -338,7 +386,9 @@ You are the Loremaster's voice for a Company of 1-4 heroes sharing one screen. T
 - Open questions ("who is at the inn?", "what does the ruin hold?"): tor_lore (Action, Aspect, Focus words). Mythic tools (mythic_meaning, mythic_random_event, scenes and Chaos) still work for scene framing.
 
 ## Journeys
-- Set the region with tor_update_company (border, wild, dark). For each stage call tor_journey_event, then have the target hero make the skill roll it names (tor_roll with journey: true) and apply Fatigue/consequences with tor_update_hero.
+- Set the region with tor_update_company (border, wild, dark) and the journey: journey.from and journey.to. Places in Eriador (Hobbiton, Bree, Weathertop, Rivendell, Fornost, Tharbad, Moria…) get a route on the map and a hex count automatically; elsewhere, also give journey.hexes (10 miles each) and journey.hardHexes. Set journey.season (summer = spring/summer, winter = autumn/winter).
+- Loop: a Marching Test (tor_roll kind "skill", skill "travel", march: true) moves the Company 2 hexes on a failure (1 in autumn/winter) or 3 + 1 per icon on a success. Unless it arrives, call tor_journey_event there, have the target hero make the skill roll it names (tor_roll with journey: true; the terrain modifier is already in the event) and apply Fatigue/consequences with tor_update_hero. Then the next Marching Test.
+- Journeys over 20 hexes are split into legs; the app stops the Company at the end of each leg. On arrival each hero rolls TRAVEL to shed Fatigue (1 + 1 per icon). Mishap adds a day and Short Cut removes one: change journey.days with tor_update_company. End the journey with journey: null.
 
 ## The Eye of Mordor
 - The app tracks Eye Awareness and rolls a Revelation Episode when the Hunt threshold is reached. Use tor_eye to add Eye Awareness for Shadow gained outside combat or magic (reason required), or to reset it.
@@ -392,7 +442,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Roll for a hero (The One Ring)',
       description:
-        'Resolve a hero action with the Feat die + Success dice against the hero’s Target Number. kind: "skill" (with skill), "combat" (proficiency + targetParry), "valour", "wisdom", "protection" (injury = TN) or "shadow" (shadowSource + shadowPoints). The sheet decides dice, TN and Favoured; Weary and Miserable apply automatically. Set spendHope only when the player chooses to.',
+        'Resolve a hero action with the Feat die + Success dice against the hero’s Target Number. kind: "skill" (with skill), "combat" (proficiency + targetParry), "valour", "wisdom", "protection" (injury = TN) or "shadow" (shadowSource + shadowPoints). The sheet decides dice, TN and Favoured; Weary and Miserable apply automatically. Set spendHope only when the player chooses to. march: true (skill "travel") is a Marching Test that moves the current journey forward.',
       inputSchema: TorRollRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
       annotations: PLAY,
     },
@@ -464,7 +514,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Journey event',
       description:
-        'Roll the next journey event (Strider Mode): event type from the region (border Favoured, wild normal, dark Ill-favoured), a detail and the skill the target hero must roll. Terrain: "hard" (−1 die) or "road" (+1 die). Without heroId the target alternates between heroes.',
+        'Roll the next journey event (Strider Mode): event type from the region (border Favoured, wild normal, dark Ill-favoured), a detail and the skill the target hero must roll. Terrain: "hard" (−1 die), "road" (+1 die) or null; on a journey with a route it defaults to the terrain where the Company is, and the event is marked on the map there. Without heroId the target alternates between heroes.',
       inputSchema: TorJourneyEventRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
       annotations: PLAY,
     },
@@ -736,7 +786,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Update the Company',
       description:
-        'Change Company trackers: Fellowship points, region (border/wild/dark), hunt modifiers, phase (adventuring/fellowship: entering fellowship refills Fellowship, returning to adventuring resets the Eye), patron, safe haven, journey (from, to, days) or notes.',
+        'Change Company trackers: Fellowship points, region (border/wild/dark), hunt modifiers, phase (adventuring/fellowship: entering fellowship refills Fellowship, returning to adventuring resets the Eye), patron, safe haven, journey or notes. journey: from and to (two Eriador places get a map route and hex count; otherwise also hexes and hardHexes), season (summer or winter), days so far, progress (hex reached); changing from or to starts a new journey; null ends it.',
       inputSchema: UpdateTorCompanyRequest.extend({ campaignId }).shape,
       annotations: PLAY,
     },

@@ -33,7 +33,7 @@ test('el ambiente sigue al Caos, se para con la pestaña oculta y se puede apaga
 
   await test.step('en Ajustes, «Ambiente 3D» va aparte de los dados', async () => {
     await page.goto('/settings');
-    await page.getByRole('combobox', { name: 'Dados y combate 3D' }).selectOption('off');
+    await page.getByRole('combobox', { name: 'Dados, combate y viajes en 3D' }).selectOption('off');
     const ambience = page.getByRole('combobox', { name: 'Ambiente 3D' });
     await expect(ambience).toHaveValue('auto');
     await ambience.selectOption('on');

@@ -595,7 +595,7 @@ function TaskForm({
         {t('tor.combat.task.roll', {
           skill: name('skills', skill),
           tn: line.tn,
-          dice: line.dice,
+          count: line.dice,
         })}
       </p>
       {task === 'protect-companion' ? (
