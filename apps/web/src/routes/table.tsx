@@ -43,6 +43,7 @@ import { FirstScenePanel, NextScenePanel, SceneBanner } from '../table/scene-pan
 import { type ListActions, StatePanel } from '../table/side-panels.tsx';
 import { WhyPanel } from '../table/why-panel.tsx';
 import { StoryContext } from '../table/story-context.tsx';
+import { CombatBanner, CombatDialog } from '../table/tor/combat-panel.tsx';
 import { CompanyPanel } from '../table/tor/company-panel.tsx';
 import {
   TellingBar,
@@ -196,6 +197,7 @@ export function TablePage() {
     enabled: isTor,
   });
   const [torTool, setTorTool] = useState<TorTool | null>(null);
+  const [combatOpen, setCombatOpen] = useState(false);
   const me = useQuery(sessionQuery).data;
   const effects = useEffects3d();
 
@@ -579,6 +581,14 @@ export function TablePage() {
 
           <section id="question" className="border-t border-line bg-surface/95 px-4 py-3">
             <div className="mx-auto flex max-w-3xl flex-col gap-3">
+              {isTor && company.data && !readOnly ? (
+                <CombatBanner
+                  company={company.data}
+                  onOpen={() => {
+                    setCombatOpen(true);
+                  }}
+                />
+              ) : null}
               {state.phase === 'needsFirstScene' ? (
                 <FirstScenePanel
                   tables={tables.data}
@@ -615,7 +625,12 @@ export function TablePage() {
                         run={runTor}
                         pending={play.isPending}
                       />
-                      <TorToolbar onOpen={setTorTool} />
+                      <TorToolbar
+                        onOpen={setTorTool}
+                        onCombat={() => {
+                          setCombatOpen(true);
+                        }}
+                      />
                       <TolkienGlossaryButton className="self-start" />
                     </>
                   ) : (
@@ -832,6 +847,20 @@ export function TablePage() {
             setTorTool(null);
           }}
           company={company.data}
+          adventureId={adventureId}
+          run={runTor}
+          pending={play.isPending}
+        />
+      ) : null}
+      {isTor && company.data ? (
+        <CombatDialog
+          open={combatOpen && !readOnly}
+          onClose={() => {
+            setCombatOpen(false);
+          }}
+          company={company.data}
+          events={events}
+          veiled={dice.veiled}
           adventureId={adventureId}
           run={runTor}
           pending={play.isPending}

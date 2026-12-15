@@ -239,13 +239,16 @@ export function DiceOverlay({
   useEffect(() => {
     if (!roll) return;
     const safety = window.setTimeout(onDone, SAFETY_MS);
+    // En captura y sin propagar: Escape salta los dados sin cerrar el diálogo de debajo.
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onDone();
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      onDone();
     };
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, { capture: true });
     return () => {
       window.clearTimeout(safety);
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, { capture: true });
     };
   }, [roll, onDone]);
 
@@ -290,7 +293,8 @@ export function DiceOverlay({
       data-state={roll ? (settled ? 'settled' : 'rolling') : 'idle'}
       data-expected={expected}
       data-faces={shown.faces?.join(' ') ?? ''}
-      className={`pointer-events-none fixed inset-0 z-40 flex items-center justify-center p-3 transition-opacity duration-300 ${
+      // Por encima de los diálogos (z-50: el panel de combate) y por debajo de los avisos (z-60).
+      className={`pointer-events-none fixed inset-0 z-[55] flex items-center justify-center p-3 transition-opacity duration-300 ${
         visible ? 'opacity-100' : 'opacity-0'
       } ${roll ? '' : 'invisible'}`}
     >

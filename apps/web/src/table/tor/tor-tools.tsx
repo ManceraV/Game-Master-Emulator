@@ -1,7 +1,8 @@
 /**
  * Herramientas de The One Ring en la Mesa: la pregunta al destino (Tabla de Respuestas, con sus 5
  * probabilidades en lugar de las 9 de Mythic) y la barra con tirada de habilidad, Tabla del Saber,
- * evento de viaje, Ojo y Caza, y Fortuna. Cada herramienta abre un diálogo que explica qué hace.
+ * evento de viaje, Ojo y Caza, Fortuna y Combate. Cada herramienta abre un diálogo que explica qué
+ * hace; el combate tiene su propio panel (combat-panel.tsx).
  */
 import {
   HUNT_MODIFIERS,
@@ -33,7 +34,14 @@ export type TorPlayName =
   | 'torFortune'
   | 'torJourneyEvent'
   | 'torEye'
-  | 'torRevelation';
+  | 'torRevelation'
+  | 'torCombatStart'
+  | 'torCombatStance'
+  | 'torCombatAttack'
+  | 'torCombatFoes'
+  | 'torCombatTask'
+  | 'torCombatRound'
+  | 'torCombatEnd';
 
 export type TorRun = <N extends TorPlayName>(
   name: N,
@@ -148,7 +156,7 @@ function ToolButton({
   onClick,
   wide = false,
 }: {
-  tool: TorTool;
+  tool: TorTool | 'combat';
   icon: string;
   onClick: () => void;
   wide?: boolean;
@@ -177,12 +185,21 @@ function ToolButton({
   );
 }
 
-export function TorToolbar({ onOpen }: { onOpen: (tool: TorTool) => void }) {
+const COMBAT_ICON = '⚔';
+
+export function TorToolbar({
+  onOpen,
+  onCombat,
+}: {
+  onOpen: (tool: TorTool) => void;
+  /** Abre el combate: el panel si hay uno en curso o el formulario para empezarlo. */
+  onCombat: () => void;
+}) {
   const { t } = useTranslation();
   const [sheetOpen, setSheetOpen] = useState(false);
   return (
     <div role="group" aria-label={t('tor.tools.label')} className="flex flex-col gap-2">
-      <div className="flex items-center gap-2 sm:hidden">
+      <div className="flex flex-wrap items-center gap-2 sm:hidden">
         <Button
           size="sm"
           aria-haspopup="dialog"
@@ -206,6 +223,12 @@ export function TorToolbar({ onOpen }: { onOpen: (tool: TorTool) => void }) {
           </span>
           {t('tor.tools.skill')}
         </Button>
+        <Button size="sm" aria-haspopup="dialog" onClick={onCombat}>
+          <span aria-hidden="true" className="text-accent">
+            {COMBAT_ICON}
+          </span>
+          {t('tor.tools.combat')}
+        </Button>
       </div>
       <div className="hidden flex-wrap items-center gap-2 sm:flex">
         <span className="text-xs text-muted">{t('tor.tools.intro')}</span>
@@ -219,6 +242,7 @@ export function TorToolbar({ onOpen }: { onOpen: (tool: TorTool) => void }) {
             }}
           />
         ))}
+        <ToolButton tool="combat" icon={COMBAT_ICON} onClick={onCombat} />
       </div>
       <Dialog
         open={sheetOpen}
