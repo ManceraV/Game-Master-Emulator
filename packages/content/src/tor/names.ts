@@ -33,6 +33,8 @@ export const TOR_NAME_GROUPS = [
   'modes',
   'phases',
   'degrees',
+  'risks',
+  'specialSuccesses',
   'strider',
   'stances',
   'combatTasks',
@@ -549,6 +551,22 @@ const EN: Table = {
     great: ['Great success', ''],
     extraordinary: ['Extraordinary success', ''],
     failure: ['Failure', ''],
+  },
+  risks: {
+    standard: [
+      'Standard',
+      'If it fails: it simply fails, or it succeeds with a setback (your call).',
+    ],
+    hazardous: ['Hazardous', 'If it fails: it fails and a new problem turns up.'],
+    foolish: ['Foolish', 'If it fails: disaster. Something grave happens and nothing can stop it.'],
+  },
+  specialSuccesses: {
+    insight: ['Learn something', 'You find out something more, even beyond the task at hand.'],
+    quiet: ['Unnoticed', 'You do it silently, without drawing attention.'],
+    haste: ['Quicker', 'It takes about half the time.'],
+    influence: ['Reach further', 'It affects one more person or group.'],
+    extra: ['One more success', 'If the task needs several successes, this one counts double.'],
+    rescue: ['Cover a companion', 'If several heroes rolled, one who failed succeeds instead.'],
   },
   strider: {
     strider: [
@@ -1286,6 +1304,22 @@ const ES: Table = {
     great: ['Gran éxito', ''],
     extraordinary: ['Éxito extraordinario', ''],
     failure: ['Fallo', ''],
+  },
+  risks: {
+    standard: ['Normal', 'Si falla: no lo logra, o lo logra con un contratiempo (a tu elección).'],
+    hazardous: ['Arriesgada', 'Si falla: no lo logra y además surge un problema nuevo.'],
+    foolish: ['Temeraria', 'Si falla: desastre. Pasa algo grave que ya no se puede evitar.'],
+  },
+  specialSuccesses: {
+    insight: ['Descubrir algo', 'Averiguas algo más, aunque no tenga que ver con la tarea.'],
+    quiet: ['Sin que lo noten', 'Lo haces en silencio, sin llamar la atención.'],
+    haste: ['Más rápido', 'Tardas más o menos la mitad.'],
+    influence: ['Llegar a más', 'Afecta a una persona o grupo más.'],
+    extra: ['Un éxito más', 'Si la tarea pide varios éxitos, este cuenta doble.'],
+    rescue: [
+      'Cubrir a un compañero',
+      'Si tiraron varios héroes, uno que falló pasa a tener éxito.',
+    ],
   },
   strider: {
     strider: [

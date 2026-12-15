@@ -11,7 +11,7 @@ import { ActionsMenu, Badge, Button, cx } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
 import { formatDate } from '../lib/format.ts';
 import { safeExplain, safeStory } from '../lib/plain-safe.ts';
-import type { JournalEntry, MeaningResult, OracleEvent } from '../lib/types.ts';
+import type { JournalEntry, MeaningResult, OracleEvent, SystemRollEventT } from '../lib/types.ts';
 import type { ElementName } from './event-helpers.ts';
 import { ListCitation } from './list-citation.tsx';
 import { TorDiceDetails, TorEventBody, torBorder } from './tor/tor-card.tsx';
@@ -178,12 +178,14 @@ function EventBody({
   locale,
   eventSeq,
   tableName,
+  onTorRetry,
 }: {
   event: OracleEvent;
   elementName: ElementName;
   locale: Locale;
   eventSeq: (id: string) => number | undefined;
   tableName: (id: string) => string;
+  onTorRetry?: ((event: SystemRollEventT) => void) | undefined;
 }) {
   const { t } = useTranslation();
   const name = (id: string) => elementName(id) ?? t('table.cards.unknownElement');
@@ -434,7 +436,13 @@ function EventBody({
       );
     }
     case 'systemRoll':
-      return <TorEventBody event={event} story={story} />;
+      return (
+        <TorEventBody
+          event={event}
+          story={story}
+          {...(onTorRetry ? { onRetry: onTorRetry } : {})}
+        />
+      );
   }
 }
 
@@ -449,6 +457,8 @@ export interface EventCardProps {
   onRetcon?: (event: OracleEvent) => void;
   onAddToJournal?: (event: OracleEvent) => void;
   onCreateElement?: (event: OracleEvent, list: 'threads' | 'characters') => void;
+  /** The One Ring: tras fallar una tirada de habilidad, abrir otra con otra habilidad. */
+  onTorRetry?: (event: SystemRollEventT) => void;
 }
 
 const borderFor = (event: OracleEvent): string => {
@@ -482,6 +492,7 @@ export function EventCard({
   onRetcon,
   onAddToJournal,
   onCreateElement,
+  onTorRetry,
 }: EventCardProps) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -544,6 +555,7 @@ export function EventCard({
           locale={locale}
           eventSeq={eventSeq}
           tableName={tableName}
+          onTorRetry={retconned ? undefined : onTorRetry}
         />
         <TechDetails
           event={event}

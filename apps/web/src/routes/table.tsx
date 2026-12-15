@@ -31,7 +31,12 @@ import {
   torCompanyQuery,
   usePlay,
 } from '../lib/queries.ts';
-import type { AdventureState, OracleEvent, TorPlayResponse } from '../lib/types.ts';
+import type {
+  AdventureState,
+  OracleEvent,
+  SystemRollEventT,
+  TorPlayResponse,
+} from '../lib/types.ts';
 import { EventCard, NoteCard } from '../table/event-card.tsx';
 import { buildFeed, cardTitle, elementNameLookup, sceneEvents } from '../table/event-helpers.ts';
 import { type DialogKind, type ElementDraft, PlayDialogs } from '../table/play-dialogs.tsx';
@@ -46,6 +51,7 @@ import { StoryContext } from '../table/story-context.tsx';
 import { CombatBanner, CombatDialog } from '../table/tor/combat-panel.tsx';
 import { CompanyPanel } from '../table/tor/company-panel.tsx';
 import {
+  type SkillPreset,
   TellingBar,
   TorDialogs,
   type TorRun,
@@ -197,6 +203,11 @@ export function TablePage() {
     enabled: isTor,
   });
   const [torTool, setTorTool] = useState<TorTool | null>(null);
+  const [skillPreset, setSkillPreset] = useState<SkillPreset | null>(null);
+  const openTorTool = (tool: TorTool) => {
+    setSkillPreset(null);
+    setTorTool(tool);
+  };
   const [combatOpen, setCombatOpen] = useState(false);
   const me = useQuery(sessionQuery).data;
   const effects = useEffects3d();
@@ -484,6 +495,18 @@ export function TablePage() {
           setElementDraft({ list, name: cardTitle(event, t, locale, elementName) });
           openDialog('element');
         },
+        onTorRetry: (event: SystemRollEventT) => {
+          const v = event.value;
+          const input = event.input;
+          if (v.action !== 'roll' || input.action !== 'roll') return;
+          setSkillPreset({
+            heroId: v.heroId,
+            ...(input.intent ? { intent: input.intent } : {}),
+            ...(input.skill ? { triedSkill: input.skill } : {}),
+            ...(input.risk ? { risk: input.risk } : {}),
+          });
+          setTorTool('skill');
+        },
       };
 
   return (
@@ -626,7 +649,7 @@ export function TablePage() {
                         pending={play.isPending}
                       />
                       <TorToolbar
-                        onOpen={setTorTool}
+                        onOpen={openTorTool}
                         onCombat={() => {
                           setCombatOpen(true);
                         }}
@@ -846,6 +869,7 @@ export function TablePage() {
           onClose={() => {
             setTorTool(null);
           }}
+          skillPreset={skillPreset}
           company={company.data}
           adventureId={adventureId}
           run={runTor}

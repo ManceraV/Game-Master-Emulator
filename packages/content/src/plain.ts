@@ -21,7 +21,7 @@ import { type ExplainContext, explainEvent } from './explain.ts';
 import { label } from './labels.ts';
 import { formatNumber, formatSigned, joinList, type Locale } from './locale.ts';
 import { tableName as packTableName } from './packs/index.ts';
-import { torStory, torWhy } from './tor/explain.ts';
+import { torNext, torStory, torWhy } from './tor/explain.ts';
 
 export interface PlainContext extends ExplainContext {
   /** Nombre visible de una tabla de significado (incluye los packs privados). */
@@ -835,11 +835,15 @@ class Plain {
         return es
           ? 'Describe lo que hace el personaje y cómo reacciona el tuyo.'
           : 'Describe what the character does and how yours reacts.';
-      default:
-        return es
-          ? 'Sigue jugando: pregunta al GM cuando dudes.'
-          : 'Keep playing: ask the GM when in doubt.';
+      case 'systemRoll': {
+        const tor = torNext(event, this.locale);
+        if (tor) return tor;
+        break;
+      }
     }
+    return es
+      ? 'Sigue jugando: pregunta al GM cuando dudes.'
+      : 'Keep playing: ask the GM when in doubt.';
   }
 }
 

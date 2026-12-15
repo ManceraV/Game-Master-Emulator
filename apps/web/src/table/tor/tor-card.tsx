@@ -1,8 +1,10 @@
 /**
  * Tarjetas de las tiradas de The One Ring (eventos `systemRoll`). Como las de Mythic: primero qué
- * pasa en la historia (titular y pista de @gme/content); los dados, en «Ver tiradas».
+ * pasa en la historia (titular y pista de @gme/content); los dados, en «Ver tiradas». Una tirada de
+ * habilidad dice además qué hacer con el resultado: las ventajas que compran los iconos, el giro
+ * de Fortuna que viene y, si falla, la opción de intentarlo de otra forma.
  */
-import type { PlainStory } from '@gme/content';
+import { type PlainStory, TOR_SPECIAL_SUCCESSES } from '@gme/content';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -96,6 +98,69 @@ function ApplyFatigue({ heroId, fatigue }: { heroId: string; fatigue: number }) 
   );
 }
 
+/** La Compañía del héroe, si ya está cargada en la Mesa. */
+function useCachedCompany(heroId: string): TorCompany | undefined {
+  const queryClient = useQueryClient();
+  return queryClient
+    .getQueriesData<TorCompany>({ queryKey: ['torCompany'] })
+    .map(([, company]) => company)
+    .find((company) => company?.heroes.some((hero) => hero.id === heroId));
+}
+
+/** Si la tirada trae detrás una tarjeta de Fortuna o de Mala Fortuna (la misma regla que la API). */
+function fortuneFollows(
+  event: SystemRollEventT,
+  enabled: boolean,
+): 'fortune' | 'illFortune' | null {
+  const v = event.value;
+  if (!enabled || v.action !== 'roll' || !v.feat) return null;
+  if (event.input.action === 'roll' && event.input.magical) return null;
+  if (v.success && v.feat.kept === 'rune') return 'fortune';
+  if (!v.success && v.feat.kept === 'eye') return 'illFortune';
+  return null;
+}
+
+/** Aviso de la tarjeta de Fortuna o Mala Fortuna que viene detrás, si la Compañía las usa. */
+function FortuneNext({ event, heroId }: { event: SystemRollEventT; heroId: string }) {
+  const { t } = useTranslation();
+  const company = useCachedCompany(heroId);
+  const follows = fortuneFollows(event, company?.useFortuneTables ?? false);
+  if (!follows) return null;
+  return (
+    <p className="text-sm font-medium">
+      {follows === 'fortune' ? t('tor.cards.fortuneNext') : t('tor.cards.illFortuneNext')}
+    </p>
+  );
+}
+
+/**
+ * Una ventaja por icono (reglas básicas, p. 19): se eligen al narrar, no se apuntan. Con un solo
+ * héroe no hay compañero al que cubrir.
+ */
+function Advantages({ count, heroId }: { count: number; heroId: string }) {
+  const { t } = useTranslation();
+  const { name, description } = useTorNames();
+  const company = useCachedCompany(heroId);
+  const ids =
+    company && company.heroes.length < 2
+      ? TOR_SPECIAL_SUCCESSES.filter((id) => id !== 'rescue')
+      : TOR_SPECIAL_SUCCESSES;
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border border-yes/40 bg-yes/5 px-3 py-2">
+      <p className="text-sm font-semibold">{t('tor.cards.advantages', { count })}</p>
+      <ul className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+        {ids.map((id) => (
+          <li key={id}>
+            <span className="font-medium">{name('specialSuccesses', id)}</span>
+            {': '}
+            <span className="text-ink/75">{description('specialSuccesses', id)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** Borde de la tarjeta según el resultado (nunca solo color: el texto lo dice). */
 export function torBorder(event: SystemRollEventT): string {
   const v = event.value;
@@ -118,7 +183,16 @@ export function torBorder(event: SystemRollEventT): string {
   }
 }
 
-export function TorEventBody({ event, story }: { event: SystemRollEventT; story: PlainStory }) {
+export function TorEventBody({
+  event,
+  story,
+  onRetry,
+}: {
+  event: SystemRollEventT;
+  story: PlainStory;
+  /** «Intentarlo de otra forma» tras fallar una tirada de habilidad. */
+  onRetry?: (event: SystemRollEventT) => void;
+}) {
   const { t } = useTranslation();
   const { name } = useTorNames();
   const v = event.value;
@@ -153,6 +227,7 @@ export function TorEventBody({ event, story }: { event: SystemRollEventT; story:
           : null,
         v.eye?.hunt ? t('tor.cards.hunt') : null,
       ].filter(Boolean);
+      const skillRoll = v.kind === 'skill';
       return (
         <>
           <Tag>{t('tor.cards.roll', { hero: v.heroName, what })}</Tag>
@@ -163,6 +238,9 @@ export function TorEventBody({ event, story }: { event: SystemRollEventT; story:
           ) : null}
           <Outcome success={v.success}>{degree}</Outcome>
           <Hint>{story.hint}</Hint>
+          {skillRoll && v.success && v.icons > 0 ? (
+            <Advantages count={v.icons} heroId={v.heroId} />
+          ) : null}
           {notes.length > 0 ? (
             <ul className="flex flex-col gap-0.5 text-sm">
               {notes.map((note) => (
@@ -170,7 +248,19 @@ export function TorEventBody({ event, story }: { event: SystemRollEventT; story:
               ))}
             </ul>
           ) : null}
+          <FortuneNext event={event} heroId={v.heroId} />
           <p className="text-xs text-muted">{t('tor.cards.total', { total: v.total, tn: v.tn })}</p>
+          {skillRoll && !v.success && onRetry ? (
+            <Button
+              size="sm"
+              className="self-start"
+              onClick={() => {
+                onRetry(event);
+              }}
+            >
+              {t('tor.cards.retry')}
+            </Button>
+          ) : null}
         </>
       );
     }
@@ -215,6 +305,11 @@ export function TorEventBody({ event, story }: { event: SystemRollEventT; story:
       return (
         <>
           <Tag>{v.table === 'fortune' ? t('tor.cards.fortune') : t('tor.cards.illFortune')}</Tag>
+          {input.action === 'fortune' && input.automatic ? (
+            <p className="text-sm text-muted">
+              {v.table === 'fortune' ? t('tor.cards.fortuneAuto') : t('tor.cards.illFortuneAuto')}
+            </p>
+          ) : null}
           <p className="font-display text-xl">{story.headline}</p>
           <Hint>{story.hint}</Hint>
         </>

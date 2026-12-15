@@ -109,6 +109,15 @@ Son las respuestas a las preguntas abiertas de `content-private/tor/spec/open-qu
   - El Ojo de la tabla de Fortuna da −1 al Ojo de Mordor; el de Mala Fortuna, +2.
 - **Caza:** al alcanzar el Umbral de Caza se tira la Revelación automáticamente y el Ojo vuelve a su valor inicial.
 - **Prueba de Sombra:** el Pavor se resiste con VALOR; la Codicia y la Hechicería, con SABIDURÍA. Un éxito quita 1 de la Sombra ganada, más 1 por cada icono.
+- **Qué hacer con el resultado de una tirada de habilidad** (reglas básicas, pp. 17-19 y 130). La tirada no aplica nada más a la hoja: el resultado se narra. La tarjeta y el panel «¿Por qué?» lo dicen así:
+  - **Éxito:** lo consigue. No hace falta preguntar nada más.
+  - **Iconos:** cada uno compra una ventaja. La tarjeta las lista: descubrir algo, sin que lo noten, más rápido, llegar a más, un éxito más y cubrir a un compañero. La última se oculta si la Compañía tiene un solo héroe. Las ventajas se eligen al narrar; no se guardan.
+  - **Fallo:** depende del **riesgo**, que se elige antes de tirar (`risk`; si falta, cuenta como normal):
+    - normal: fallo sin más, o éxito con un contratiempo (a elección de quien juega);
+    - arriesgada: fallo y además un problema nuevo;
+    - temeraria: desastre.
+  - Tras un fallo, «Intentarlo de otra forma» abre otra tirada con el mismo héroe y el mismo objetivo. Pide otra habilidad: es otro enfoque, y lo que salió mal sigue ahí.
+  - Si viene detrás una Fortuna o una Mala Fortuna automática, la tarjeta de la tirada lo avisa, y la de Fortuna dice de qué tirada viene.
 - **Protección:** el NO es la Herida del arma enemiga. Una armadura o un yelmo «Ajustado» restan 2 a ese NO, que equivale al +2 a la tirada.
 - **Condiciones automáticas:**
   - Fatigado: Aguante ≤ Carga + Fatiga.

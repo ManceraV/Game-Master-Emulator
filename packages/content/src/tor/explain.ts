@@ -2,7 +2,7 @@
  * Explicación en lenguaje llano de los eventos `systemRoll` de The One Ring: una línea (nivel 1),
  * la historia (titular + pista) y el porqué. La usan explain.ts y plain.ts.
  */
-import type { OracleEvent } from '@gme/contracts';
+import type { OracleEvent, TorRisk } from '@gme/contracts';
 import { featIndex, type FeatFace } from '@gme/engine';
 import type { Locale } from '../locale.ts';
 import { combatLine, combatStory, combatWhy } from './combat-explain.ts';
@@ -10,6 +10,21 @@ import { torName } from './names.ts';
 import { fortuneText, journeyDetailText, loreWord, revelationText } from './tables.ts';
 
 type SystemRollEvent = Extract<OracleEvent, { kind: 'systemRoll' }>;
+type RollValue = Extract<SystemRollEvent['value'], { action: 'roll' }>;
+
+/** Ventajas que compra cada icono de una tirada de habilidad con éxito (reglas básicas, p. 19). */
+export const TOR_SPECIAL_SUCCESSES = [
+  'insight',
+  'quiet',
+  'haste',
+  'influence',
+  'extra',
+  'rescue',
+] as const;
+
+/** Riesgo con el que se juzga el fallo; las tiradas sin él son de riesgo normal. */
+export const rollRisk = (event: SystemRollEvent): TorRisk =>
+  event.input.action === 'roll' ? (event.input.risk ?? 'standard') : 'standard';
 
 export interface TorStory {
   headline: string;
@@ -112,18 +127,7 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
   switch (v.action) {
     case 'roll': {
       const result = outcomeWord(v.success, v.degree, locale);
-      const hint = v.success
-        ? v.icons > 0
-          ? es
-            ? 'Cada icono te deja añadir un efecto extra: hazlo más rápido, mejor o con algo a favor.'
-            : 'Each icon lets you add an extra effect: faster, better or with something in your favour.'
-          : es
-            ? 'Lo consigues. Cuenta cómo.'
-            : 'You manage it. Describe how.'
-        : es
-          ? 'No sale como esperabas: decide qué se complica y sigue.'
-          : 'It does not go as hoped: decide what gets harder and go on.';
-      return { headline: `${v.heroName}: ${result}`, hint };
+      return { headline: `${v.heroName}: ${result}`, hint: rollMeaning(event, v, locale) };
     }
     case 'telling':
       return {
@@ -193,6 +197,126 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
           ? 'La Sombra mueve ficha: decide cómo os afecta. El Ojo vuelve a su valor inicial.'
           : 'The Shadow makes its move: decide how it affects you. The Eye returns to its starting value.',
       };
+  }
+}
+
+/** Qué significa el resultado de una tirada para la historia. */
+function rollMeaning(event: SystemRollEvent, v: RollValue, locale: Locale): string {
+  const es = locale === 'es';
+  if (v.kind !== 'skill') {
+    return v.success
+      ? es
+        ? 'Lo consigues. Cuenta cómo.'
+        : 'You manage it. Describe how.'
+      : es
+        ? 'No sale como esperabas: decide qué se complica y sigue.'
+        : 'It does not go as hoped: decide what gets harder and go on.';
+  }
+  if (v.success) {
+    if (v.icons === 0) {
+      return es
+        ? 'Lo consigue, sin nada extra. Cuenta cómo lo hace y sigue con la escena.'
+        : 'It works, nothing more. Describe how and go on with the scene.';
+    }
+    return es
+      ? `Lo consigue y, además, elige ${v.icons === 1 ? '1 ventaja' : `${v.icons} ventajas`} (una por icono).`
+      : `It works and, on top of that, pick ${v.icons === 1 ? '1 advantage' : `${v.icons} advantages`} (one per icon).`;
+  }
+  switch (rollRisk(event)) {
+    case 'standard':
+      return es
+        ? 'No lo consigue. Con riesgo normal eliges tú: o simplemente no lo logra (se pierde tiempo o la ocasión), o lo logra con un contratiempo.'
+        : 'It does not work. At standard risk you choose: it simply fails (time or the chance is lost), or it succeeds with a setback.';
+    case 'hazardous':
+      return es
+        ? 'No lo consigue y, como era arriesgado, además surge un problema nuevo que habrá que atender.'
+        : 'It does not work and, as it was hazardous, a new problem turns up that must be dealt with.';
+    case 'foolish':
+      return es
+        ? '¡Desastre! No lo consigue y, como era temerario, pasa algo grave que ya no se puede evitar.'
+        : 'Disaster! It does not work and, as it was foolish, something grave happens that nothing can stop.';
+  }
+}
+
+/** Qué hacer ahora (panel «¿Por qué?»); `null` deja el consejo general. */
+export function torNext(event: SystemRollEvent, locale: Locale): string | null {
+  const es = locale === 'es';
+  const v = event.value;
+  switch (v.action) {
+    case 'roll': {
+      if (v.kind !== 'skill') return null;
+      if (v.success) {
+        return v.icons > 0
+          ? es
+            ? `Elige ${v.icons === 1 ? 'la ventaja' : `las ${v.icons} ventajas`} en la tarjeta y nárralo todo junto. Después sigue con la escena: no hace falta preguntar nada más.`
+            : `Pick ${v.icons === 1 ? 'the advantage' : `the ${v.icons} advantages`} on the card and narrate it all together. Then go on with the scene: there is nothing else to ask.`
+          : es
+            ? 'Narra cómo lo consigue y sigue con la escena: no hace falta preguntar nada más.'
+            : 'Narrate how it works and go on with the scene: there is nothing else to ask.';
+      }
+      const narrate = {
+        standard: es
+          ? 'Elige entre fallar sin más o lograrlo con un contratiempo, y nárralo.'
+          : 'Choose between a plain failure and a success with a setback, and narrate it.',
+        hazardous: es
+          ? 'Narra el fallo y el problema nuevo que aparece.'
+          : 'Narrate the failure and the new problem that turns up.',
+        foolish: es
+          ? 'Narra el desastre: algo grave pasa y nadie lo puede evitar.'
+          : 'Narrate the disaster: something grave happens and no one can stop it.',
+      }[rollRisk(event)];
+      return es
+        ? `${narrate} Si no sabes qué se complica, pregunta al destino (por ejemplo, «¿Nos ha oído alguien?») o tira en la Tabla del Saber. También puedes intentarlo de otra forma, con otra habilidad.`
+        : `${narrate} If you are unsure what goes wrong, ask fate (for example, “Did anyone hear us?”) or roll on the Lore Table. You can also try another way, with another skill.`;
+    }
+    case 'telling':
+      return v.answer === 'yes'
+        ? v.extreme
+          ? es
+            ? 'Tómalo como cierto, añade algo a tu favor y sigue narrando.'
+            : 'Take it as true, add something in your favour and keep narrating.'
+          : es
+            ? 'Tómalo como cierto y sigue narrando.'
+            : 'Take it as true and keep narrating.'
+        : v.extreme
+          ? es
+            ? 'Tómalo como falso, añade una complicación y sigue narrando.'
+            : 'Take it as false, add a complication and keep narrating.'
+          : es
+            ? 'Tómalo como falso y busca otro camino.'
+            : 'Take it as false and look for another way.';
+    case 'lore':
+      return es
+        ? 'Escribe en una nota la idea que te dieron las palabras y sigue con la escena.'
+        : 'Write the idea the words gave you in a note and go on with the scene.';
+    case 'fortune':
+      return v.table === 'fortune'
+        ? es
+          ? 'Haz que el giro a favor ocurra ya en la escena.'
+          : 'Make the twist in your favour happen in the scene right now.'
+        : es
+          ? 'Haz que el giro en contra ocurra ya en la escena y que tu héroe reaccione.'
+          : 'Make the twist against you happen in the scene right now and have your hero react.';
+    case 'journeyEvent':
+      return v.skill
+        ? es
+          ? 'Haz la tirada que pide la tarjeta (botón «Tirada», marcando «Estamos de viaje») y narra el suceso según salga.'
+          : 'Make the roll the card asks for ("Roll" button, ticking "We are journeying") and narrate the event as it turns out.'
+        : es
+          ? 'Juega el encuentro como una escena y pregunta al destino cuando dudes.'
+          : 'Play the encounter as a scene and ask fate when in doubt.';
+    case 'eye':
+      return v.eye.hunt
+        ? es
+          ? 'Mira la tarjeta siguiente: la Revelación que provoca el Ojo.'
+          : 'Look at the next card: the Revelation the Eye brings.'
+        : null;
+    case 'revelation':
+      return es
+        ? 'Narra cómo actúa la Sombra y cómo afecta a la Compañía; luego sigue con la escena.'
+        : 'Narrate how the Shadow acts and how it affects the Company; then go on with the scene.';
+    default:
+      return null;
   }
 }
 

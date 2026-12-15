@@ -377,6 +377,9 @@ export const PreviewTorHeroResponse = z.object({
 
 export const TorRollKind = z.enum(['skill', 'combat', 'valour', 'wisdom', 'protection', 'shadow']);
 export const ShadowSource = z.enum(['dread', 'greed', 'sorcery']);
+/** Nivel de riesgo de una tirada de habilidad: qué pasa si falla (reglas básicas, p. 130). */
+export const TorRisk = z.enum(['standard', 'hazardous', 'foolish']);
+export type TorRisk = z.infer<typeof TorRisk>;
 
 export const TorRollRequest = z.object({
   heroId: Id,
@@ -393,6 +396,8 @@ export const TorRollRequest = z.object({
   shadowPoints: z.int().min(0).max(10).optional(),
   /** Qué intenta el héroe (para el registro). */
   intent: OptionalText(300).optional(),
+  /** `skill`: qué pasa si falla. Sin él se juzga como riesgo normal. */
+  risk: TorRisk.optional(),
   spendHope: z.boolean().default(false),
   /** Inspirado: la Esperanza da 2 dados. En viaje con «Andariego» se aplica solo. */
   inspired: z.boolean().default(false),

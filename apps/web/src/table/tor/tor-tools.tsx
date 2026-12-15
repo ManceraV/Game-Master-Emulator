@@ -24,7 +24,7 @@ import { Button, Checkbox, cx, Dialog, SelectField, TextField } from '../../comp
 import type { CallArgs } from '../../lib/api.ts';
 import { api } from '../../lib/api.ts';
 import { keys } from '../../lib/queries.ts';
-import type { TorCompany, TorPlayResponse } from '../../lib/types.ts';
+import type { TorCompany, TorPlayResponse, TorRisk } from '../../lib/types.ts';
 import { OptionCard, useTorNames } from '../../tor/ui.tsx';
 
 export type TorPlayName =
@@ -281,6 +281,16 @@ interface DialogProps {
   onDone: () => void;
 }
 
+/** «Intentarlo de otra forma» tras un fallo: mismo héroe y mismo objetivo, otra habilidad. */
+export interface SkillPreset {
+  heroId: string;
+  intent?: string;
+  triedSkill?: (typeof TOR_SKILLS)[number];
+  risk?: TorRisk;
+}
+
+const RISKS: readonly TorRisk[] = ['standard', 'hazardous', 'foolish'];
+
 function HeroPicker({
   company,
   value,
@@ -322,15 +332,25 @@ function HeroPicker({
 
 type RollKind = 'skill' | 'valour' | 'wisdom';
 
-function SkillRollForm({ company, adventureId, run, pending, onDone }: DialogProps) {
+function SkillRollForm({
+  company,
+  adventureId,
+  run,
+  pending,
+  onDone,
+  preset,
+}: DialogProps & { preset?: SkillPreset | null }) {
   const { t } = useTranslation();
-  const { name } = useTorNames();
-  const [heroId, setHeroId] = useState(company.heroes[0]?.id ?? '');
+  const { name, description } = useTorNames();
+  const [heroId, setHeroId] = useState(preset?.heroId ?? company.heroes[0]?.id ?? '');
   const [kind, setKind] = useState<RollKind>('skill');
-  const [skill, setSkill] = useState<(typeof TOR_SKILLS)[number]>('awareness');
+  const [skill, setSkill] = useState<(typeof TOR_SKILLS)[number]>(
+    preset?.triedSkill === 'awareness' ? 'insight' : 'awareness',
+  );
+  const [risk, setRisk] = useState<TorRisk>(preset?.risk ?? 'standard');
   const [spendHope, setSpendHope] = useState(false);
   const [journey, setJourney] = useState(false);
-  const [intent, setIntent] = useState('');
+  const [intent, setIntent] = useState(preset?.intent ?? '');
   const hero = company.heroes.find((h) => h.id === heroId) ?? company.heroes[0];
 
   if (!hero) return <p className="text-sm text-muted">{t('tor.roll.noHeroes')}</p>;
@@ -346,7 +366,7 @@ function SkillRollForm({ company, adventureId, run, pending, onDone }: DialogPro
       body: {
         heroId: hero.id,
         kind,
-        ...(kind === 'skill' ? { skill } : {}),
+        ...(kind === 'skill' ? { skill, risk } : {}),
         spendHope,
         journey,
         ...(intent.trim() ? { intent: intent.trim() } : {}),
@@ -356,6 +376,13 @@ function SkillRollForm({ company, adventureId, run, pending, onDone }: DialogPro
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      {preset?.triedSkill ? (
+        <p className="rounded-lg border border-line bg-raised px-3 py-2 text-sm">
+          {t('tor.roll.retryFrom', { skill: name('skills', preset.triedSkill) })}
+        </p>
+      ) : (
+        <p className="text-sm text-muted">{t('tor.roll.whenToRoll')}</p>
+      )}
       <HeroPicker company={company} value={hero.id} onChange={setHeroId} />
       <div role="radiogroup" aria-label={t('tor.roll.kind')} className="flex flex-wrap gap-2">
         {(['skill', 'valour', 'wisdom'] as const).map((k) => (
@@ -409,6 +436,38 @@ function SkillRollForm({ company, adventureId, run, pending, onDone }: DialogPro
           </div>
         </>
       ) : null}
+      <TextField
+        label={t('tor.roll.intent')}
+        placeholder={t('tor.roll.intentPlaceholder')}
+        hint={t('tor.roll.intentHint')}
+        value={intent}
+        maxLength={300}
+        onChange={(e) => {
+          setIntent(e.target.value);
+        }}
+      />
+      {kind === 'skill' ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium">{t('tor.roll.risk')}</legend>
+          <div role="radiogroup" aria-label={t('tor.roll.risk')} className="flex flex-wrap gap-2">
+            {RISKS.map((r) => (
+              <button
+                key={r}
+                type="button"
+                role="radio"
+                aria-checked={risk === r}
+                onClick={() => {
+                  setRisk(r);
+                }}
+                className="rounded-lg border border-line px-3 py-1.5 text-sm hover:border-accent aria-checked:border-accent aria-checked:bg-raised"
+              >
+                {name('risks', r)}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted">{description('risks', risk)}</p>
+        </fieldset>
+      ) : null}
       {conditions.length > 0 ? (
         <p className="text-sm text-no">
           {t('tor.roll.conditions', {
@@ -435,15 +494,6 @@ function SkillRollForm({ company, adventureId, run, pending, onDone }: DialogPro
         checked={journey}
         onChange={(e) => {
           setJourney(e.target.checked);
-        }}
-      />
-      <TextField
-        label={t('tor.roll.intent')}
-        placeholder={t('tor.roll.intentPlaceholder')}
-        value={intent}
-        maxLength={300}
-        onChange={(e) => {
-          setIntent(e.target.value);
         }}
       />
       <Button type="submit" variant="primary" className="self-end" disabled={pending}>
@@ -733,8 +783,14 @@ const TITLES: Record<
 export function TorDialogs({
   open,
   onClose,
+  skillPreset = null,
   ...props
-}: Omit<DialogProps, 'onDone'> & { open: TorTool | null; onClose: () => void }) {
+}: Omit<DialogProps, 'onDone'> & {
+  open: TorTool | null;
+  onClose: () => void;
+  /** Tirada que abre «Intentarlo de otra forma». */
+  skillPreset?: SkillPreset | null;
+}) {
   const { t } = useTranslation();
   const formProps = { ...props, onDone: onClose };
   return (
@@ -744,7 +800,7 @@ export function TorDialogs({
       title={open ? t(TITLES[open]) : ''}
       placement="side"
     >
-      {open === 'skill' ? <SkillRollForm {...formProps} /> : null}
+      {open === 'skill' ? <SkillRollForm {...formProps} preset={skillPreset} /> : null}
       {open === 'lore' ? <LoreForm {...formProps} /> : null}
       {open === 'journey' ? <JourneyForm {...formProps} /> : null}
       {open === 'eye' ? <EyeForm {...formProps} /> : null}

@@ -122,6 +122,12 @@ test('una Compañía de The One Ring: héroes, tirada y Tabla de Respuestas', as
     await dialog
       .getByRole('textbox', { name: 'Qué intenta (opcional)' })
       .fill('Oír tras la puerta');
+    // El riesgo dice antes de tirar qué pasará si falla.
+    await dialog.getByRole('radio', { name: 'Arriesgada' }).click();
+    await expect(
+      dialog.getByText('Si falla: no lo logra y además surge un problema nuevo.'),
+    ).toBeVisible();
+    await expectFitsScreen(page, 'diálogo de tirada');
     await dialog.getByRole('button', { name: 'Tirar', exact: true }).click();
     await expect(dialog).toBeHidden();
     const log = page.getByRole('log', { name: 'Registro de la escena' });
@@ -130,8 +136,20 @@ test('una Compañía de The One Ring: héroes, tirada y Tabla de Respuestas', as
     });
     await expect(roll).toContainText('Lindir');
     await expect(roll).toContainText(/Éxito|Fallo/);
+    // La tarjeta dice qué significa: lo consigue (y las ventajas, si hay iconos) o el fallo arriesgado.
+    await expect(roll).toContainText(/Lo consigue|surge un problema nuevo/);
     await roll.getByText('Ver tiradas').click();
     await expect(roll.getByText(/Dado de Proeza:/)).toBeVisible();
+    if (await roll.getByText(/surge un problema nuevo/).isVisible()) {
+      // Tras un fallo se puede intentar de otra forma: mismo héroe y objetivo, otra habilidad.
+      await roll.getByRole('button', { name: 'Intentarlo de otra forma' }).click();
+      await expect(dialog.getByText(/Antes probó con Alerta y falló/)).toBeVisible();
+      await expect(dialog.getByRole('textbox', { name: 'Qué intenta (opcional)' })).toHaveValue(
+        'Oír tras la puerta',
+      );
+      await dialog.getByRole('button', { name: 'Cerrar' }).click();
+      await expect(dialog).toBeHidden();
+    }
   });
 
   await test.step('abrir la hoja de un héroe desde la Compañía', async () => {
