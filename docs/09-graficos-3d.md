@@ -54,6 +54,8 @@ Caben 12 dados a la vez. Con más de 5, la bandeja se agranda para que no se amo
 
 Una tirada típica dura de 1,5 a 3,5 s; simularla cuesta unos milisegundos (hasta ~0,2 s con 12 d12).
 
+**En equipos lentos.** La reproducción sigue el reloj: cada fotograma avanza lo que pasó desde el anterior, hasta 0,25 s. Desde 4 fotogramas por segundo, la tirada dura lo mismo que en la simulación. Sin tarjeta gráfica (WebGL por software: SwiftShader, llvmpipe…), la escena se pinta a resolución 1, sin sombras y sin antialiasing. Si algo se atasca, la capa se va sola: 12 s como mucho para cargar y 10 s desde que los dados empiezan a rodar.
+
 ### 3.3 Código
 
 | Archivo | Qué hace |
