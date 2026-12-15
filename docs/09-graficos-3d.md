@@ -10,7 +10,7 @@ El 3D está para sumergirse en la partida, no para jugar: cada resolución sigue
 |---|-------|--------|--------|
 | 1 | Dados 3D | Cada tirada nueva rueda en una bandeja de madera y cae en el resultado del servidor | Hecho |
 | 2 | Ambiente de mesa | Fondo vivo (vela, niebla, luz) que cambia con el Caos de Mythic o la Sombra en The One Ring | Pendiente |
-| 3 | Combate en 3D | Héroes y enemigos colocados según su postura, sobre el panel de combate de la web | Pendiente; antes, el panel de combate 2D |
+| 3 | Combate en 3D | Héroes y enemigos colocados según su postura, sobre el panel de combate de la web | Pendiente; el panel 2D ya está y su vista `CombatStage` es la que se sustituirá |
 | 4 | Mapa de viaje | Terreno de diseño propio con la ruta de la Compañía entre lugares del glosario | Pendiente; antes, coordenadas para los lugares |
 
 ## 2. Reglas comunes
@@ -90,6 +90,6 @@ Una tirada típica dura de 1,5 a 3,5 s; simularla cuesta unos milisegundos (hast
 ## 4. Pendiente
 
 - **Ambiente de mesa:** un fondo 3D tenue detrás de la Mesa (vela que parpadea, niebla) cuya intensidad siga al Caos o a la Sombra. Debe gastar poco: pintar a pocos fotogramas por segundo y parar con la pestaña oculta.
-- **Combate en 3D:** sustituir la vista de posturas del panel de combate por un anillo 3D con fichas de héroes y enemigos.
+- **Combate en 3D:** sustituir `CombatStage` (`apps/web/src/table/tor/combat-stage.tsx`), que recibe solo la foto del combate (`CombatStageState`), por un anillo 3D con fichas de héroes y enemigos. Los dados ya ruedan por encima del panel de combate, y Escape solo los salta, sin cerrarlo.
 - **Mapa de viaje:** coordenadas propias para los lugares del glosario, terreno estilizado de Eriador hecho por nosotros (no el mapa del libro) y la ruta del viaje en curso (`journey.from` / `journey.to`).
 - **Ideas para los dados:** sonido sintetizado al chocar (sin archivos; necesita su propio interruptor) y elegir los colores de los dados en Ajustes.
