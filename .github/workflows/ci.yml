@@ -55,4 +55,6 @@ jobs:
           path: |
             e2e/.report
             e2e/.results
+          # Las carpetas empiezan por punto: sin esto, upload-artifact v4 las ignora.
+          include-hidden-files: true
           retention-days: 7

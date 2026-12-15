@@ -33,6 +33,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 let webgl: boolean | null = null;
+let software = false;
 
 /** ¿Hay WebGL 2? Three.js ya no admite WebGL 1. Se comprueba una vez y se libera el contexto. */
 export function hasWebGl2(): boolean {
@@ -43,6 +44,7 @@ export function hasWebGl2(): boolean {
   try {
     const gl = document.createElement('canvas').getContext('webgl2');
     webgl = gl !== null;
+    if (gl) software = isSoftware(gl);
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
   } catch {
     webgl = false;
@@ -50,10 +52,29 @@ export function hasWebGl2(): boolean {
   return webgl;
 }
 
+/** Nombre del que pinta: Chrome lo esconde tras una extensión; Firefox ya lo da en RENDERER. */
+function isSoftware(gl: WebGL2RenderingContext): boolean {
+  let renderer = String(gl.getParameter(gl.RENDERER));
+  if (renderer === 'WebKit WebGL') {
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    if (info) renderer = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+  }
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer);
+}
+
+/**
+ * WebGL sin tarjeta gráfica (SwiftShader, llvmpipe…): funciona, pero cada píxel cuesta. La escena
+ * baja entonces la resolución y quita las sombras.
+ */
+export function softwareWebGl(): boolean {
+  return hasWebGl2() && software;
+}
+
 /** Solo para tests: olvida la preferencia y la detección de WebGL. */
 export function resetEffectsForTests(webglAvailable: boolean | null = null): void {
   current = null;
   webgl = webglAvailable;
+  software = false;
 }
 
 export interface Effects3d {

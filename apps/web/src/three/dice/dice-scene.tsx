@@ -17,6 +17,7 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { softwareWebGl } from '../effects.ts';
 import { FPS, type ThrowResult, throwDice, TRAY, type Tray as TraySize } from './physics.ts';
 import { type DicePlan, dieLabels } from './plan.ts';
 import { type DieShape, dieGeometry, dieShape, upReadout } from './shapes.ts';
@@ -26,9 +27,17 @@ import { dieTextures } from './textures.ts';
 export interface DiceSceneProps {
   /** Tirada a mostrar; `null` deja la escena quieta (sin pintar) hasta la siguiente. */
   roll: { id: string; plan: DicePlan } | null;
+  /** Primer fotograma de la tirada: ya cargó todo y empiezan a rodar. */
+  onStart: () => void;
   /** Cuando todos los dados se paran: etiqueta que quedó arriba en cada uno. */
   onSettled: (faces: string[]) => void;
 }
+
+/**
+ * Paso máximo por fotograma. Solo frena los saltos enormes (p. ej. al volver a la pestaña): con
+ * 4 fotogramas por segundo o más, la tirada dura lo mismo que en la simulación.
+ */
+const MAX_STEP = 0.25;
 
 // ── Texturas procedurales de la bandeja (sin descargas) ─────────────────────
 
@@ -234,10 +243,12 @@ interface Throw extends ThrowResult {
 function Dice({
   roll,
   result,
+  onStart,
   onSettled,
 }: {
   roll: { id: string; plan: DicePlan };
   result: Throw;
+  onStart: () => void;
   onSettled: (faces: string[]) => void;
 }) {
   const { plan } = roll;
@@ -245,15 +256,22 @@ function Dice({
   const meshes = useRef<(Mesh | null)[]>([]);
   const time = useRef(0);
   const settled = useRef(false);
+  const started = useRef(false);
   const scratch = useMemo(() => new Quaternion(), []);
 
   useEffect(() => {
     time.current = 0;
     settled.current = false;
+    started.current = false;
   }, [result]);
 
   useFrame((_, delta) => {
-    time.current += Math.min(delta, 0.05);
+    if (!started.current) {
+      started.current = true;
+      onStart();
+    } else {
+      time.current += Math.min(delta, MAX_STEP);
+    }
     const last = result.frames.length - 1;
     const index = Math.min(last, Math.floor(time.current * FPS));
     const frame = result.frames[index];
@@ -299,7 +317,7 @@ function Dice({
   );
 }
 
-function Scene({ roll, onSettled }: DiceSceneProps) {
+function Scene({ roll, onStart, onSettled }: DiceSceneProps) {
   const size = useThree((s) => s.size);
   const portrait = size.width < size.height * 0.95;
   const result = useMemo<Throw | null>(() => {
@@ -337,24 +355,28 @@ function Scene({ roll, onSettled }: DiceSceneProps) {
       />
       <group rotation={[0, portrait ? Math.PI / 2 : 0, 0]}>
         <TrayModel tray={tray} />
-        {roll && result ? <Dice roll={roll} result={result} onSettled={onSettled} /> : null}
+        {roll && result ? (
+          <Dice roll={roll} result={result} onStart={onStart} onSettled={onSettled} />
+        ) : null}
       </group>
     </>
   );
 }
 
-export default function DiceScene({ roll, onSettled }: DiceSceneProps) {
+export default function DiceScene({ roll, onStart, onSettled }: DiceSceneProps) {
+  // Sin tarjeta gráfica, menos píxeles y sin sombras: si no, la tirada se arrastra.
+  const software = softwareWebGl();
   return (
     <Canvas
-      shadows
-      dpr={[1, 2]}
+      shadows={!software}
+      dpr={software ? 1 : [1, 2]}
       frameloop={roll ? 'always' : 'never'}
-      gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: !software, alpha: true, powerPreference: 'high-performance' }}
       camera={{ fov: 30, near: 0.5, far: 120, position: [0, 14, 6] }}
       scene={{ environmentIntensity: 0.45 }}
       aria-hidden="true"
     >
-      <Scene roll={roll} onSettled={onSettled} />
+      <Scene roll={roll} onStart={onStart} onSettled={onSettled} />
     </Canvas>
   );
 }

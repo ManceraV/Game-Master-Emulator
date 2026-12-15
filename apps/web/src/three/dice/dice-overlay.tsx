@@ -43,8 +43,13 @@ export function preloadDice(): void {
 /** Cuánto se quedan los dados quietos a la vista antes de irse, y cuánto dura el fundido. */
 const HOLD_MS = 1600;
 const FADE_MS = 300;
-/** Por si algo se atasca (WebGL perdido, pestaña en segundo plano…): la capa nunca se queda. */
-const SAFETY_MS = 12_000;
+/**
+ * Por si algo se atasca (WebGL perdido, pestaña en segundo plano…): la capa nunca se queda. Hay un
+ * plazo para cargar (Three.js, la fuente y la física) y otro, desde que ruedan, para pararse: una
+ * tirada dura 5 s como mucho, más margen para los equipos lentos.
+ */
+const LOAD_SAFETY_MS = 12_000;
+const PLAY_SAFETY_MS = 10_000;
 /** Tiradas en espera como mucho; si llegan más (mesa compartida), se descartan las viejas. */
 const MAX_QUEUE = 3;
 
@@ -220,13 +225,17 @@ export function DiceOverlay({
   const [failed, setFailed] = useState(false);
   const [shown, setShown] = useState<{
     id: string | null;
+    playing: boolean;
     faces: string[] | null;
     leaving: boolean;
-  }>({ id: null, faces: null, leaving: false });
+  }>({ id: null, playing: false, faces: null, leaving: false });
   if (roll && !mounted && !failed) setMounted(true);
   if ((roll?.id ?? null) !== shown.id)
-    setShown({ id: roll?.id ?? null, faces: null, leaving: false });
+    setShown({ id: roll?.id ?? null, playing: false, faces: null, leaving: false });
 
+  const onStart = useCallback(() => {
+    setShown((s) => (s.playing ? s : { ...s, playing: true }));
+  }, []);
   const onSettled = useCallback((faces: string[]) => {
     setShown((s) => ({ ...s, faces }));
   }, []);
@@ -236,9 +245,19 @@ export function DiceOverlay({
     onDone();
   }, [onDone]);
 
+  const settled = shown.faces !== null;
+  const playing = shown.playing;
+  const leaving = shown.leaving;
+  useEffect(() => {
+    if (!roll || settled) return;
+    const safety = window.setTimeout(onDone, playing ? PLAY_SAFETY_MS : LOAD_SAFETY_MS);
+    return () => {
+      window.clearTimeout(safety);
+    };
+  }, [roll, playing, settled, onDone]);
+
   useEffect(() => {
     if (!roll) return;
-    const safety = window.setTimeout(onDone, SAFETY_MS);
     // En captura y sin propagar: Escape salta los dados sin cerrar el diálogo de debajo.
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return;
@@ -247,13 +266,10 @@ export function DiceOverlay({
     };
     window.addEventListener('keydown', onKey, { capture: true });
     return () => {
-      window.clearTimeout(safety);
       window.removeEventListener('keydown', onKey, { capture: true });
     };
   }, [roll, onDone]);
 
-  const settled = shown.faces !== null;
-  const leaving = shown.leaving;
   useEffect(() => {
     if (settled && shown.id) onReveal(shown.id);
   }, [settled, shown.id, onReveal]);
@@ -303,7 +319,7 @@ export function DiceOverlay({
         <div className="relative mx-auto aspect-[4/5] max-h-[64dvh] w-full sm:aspect-[16/10]">
           <SceneBoundary onError={onError}>
             <Suspense fallback={null}>
-              <DiceScene roll={roll} onSettled={onSettled} />
+              <DiceScene roll={roll} onStart={onStart} onSettled={onSettled} />
             </Suspense>
           </SceneBoundary>
           {roll ? (

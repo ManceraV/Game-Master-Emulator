@@ -41,9 +41,9 @@ test('cada tirada rueda en la bandeja y cae en el resultado del servidor', async
     await expect(overlay).toHaveAttribute('data-state', 'rolling');
     // Mientras ruedan, ni el pie ni la tarjeta adelantan el resultado.
     await expect(overlay.getByText(/La Tabla del Destino/)).toBeHidden();
-    await expect(log.getByText('Los dados ruedan…')).toBeVisible();
+    // Si la pregunta provoca además un evento sorpresa, hay dos tarjetas veladas: una por tirada.
+    await expect(log.getByText('Los dados ruedan…').first()).toBeVisible();
     await expect(overlay).toHaveAttribute('data-state', 'settled', { timeout: 20_000 });
-    await expect(log.getByText('Los dados ruedan…')).toHaveCount(0);
     await expect(log.getByRole('article', { name: 'Pregunta de Destino' }).last()).toContainText(
       '¿Nos esperan en el puente?',
     );
@@ -52,8 +52,9 @@ test('cada tirada rueda en la bandeja y cae en el resultado del servidor', async
     await expect(overlay).toHaveAttribute('data-faces', expected);
     await expect(overlay.getByText(/La Tabla del Destino: \d+/)).toBeVisible();
     await expectFitsScreen(page, 'dados');
-    // Se va sola tras unos segundos.
-    await expect(overlay).toHaveAttribute('data-state', 'idle', { timeout: 10_000 });
+    // Se va sola tras unos segundos (tras el evento sorpresa, si lo hubo: también rueda).
+    await expect(overlay).toHaveAttribute('data-state', 'idle', { timeout: 30_000 });
+    await expect(log.getByText('Los dados ruedan…')).toHaveCount(0);
   });
 
   await test.step('dados del sistema: tres d6 con puntos', async () => {
