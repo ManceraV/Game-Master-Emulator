@@ -59,6 +59,15 @@ A keyed scene is an "if X happens, then Y" rule the players set up to make sure 
 - A triggered keyed scene happens at the start of the next scene, whatever its type, usually shaped by a random event with Current Context focus. Weave it in; do not skip it.
 - op "trigger" fires one by hand, "done" retires one that already happened on its own, "remove" deletes it. Repeatable ones re-arm after happening. Keyed scenes belong to the adventure: they do not carry over to the next one.
 
+## Prepared adventures (optional)
+When the players run a published adventure or module, the book gives the structure and the emulator only tweaks it. get_adventure_state → preparedAdventure is there when these rules are on; turn them on with create_campaign, start_adventure or update_adventure.
+- The players own the book. Ask them to share only what their characters meet next, and keep to one detail at a time. Never reproduce long passages: narrate in your own words.
+- Seed the lists from the book's introduction: threads, characters and features. A feature is something special from the book that could happen as an encounter: "Wandering monster", "The vampire attacks", "The poison gets worse". Add more as they come up (mythic_update_list, list "features").
+- Diminisher: the book expects a whole group. If it says 1/3, scale its challenges to about a third: fewer enemies, or fewer hit points and less damage each. It is a rule of thumb; round as it feels right.
+- First scene: strategy "idea" with the book's opening. Later scenes: expect what the book has next, or simply "We go on".
+- Scenes are never altered or interrupted. Inside the Chaos Factor, the expected scene happens and a random event is added to it. Random events use their own focus table, which can pick a feature.
+- When a result contradicts the book, the result wins: what is written there is only potential until it happens in play.
+
 ## Sessions and Peril Points
 - When the players sit down to play, call mythic_session (op "start") and recap where the story stands; when they stop, mythic_session (op "end"). get_adventure_state → session shows the current one.
 - If the campaign uses Peril Points (get_adventure_state → perilPoints), the players can spend one with mythic_spend_peril_point when the adventure is about to end and they do not want it to: a killing blow, certain doom. Something less serious happens instead. Offer it when it fits, but let the players decide: they are few on purpose. Depending on the settings, they come back at the start of each session or never.

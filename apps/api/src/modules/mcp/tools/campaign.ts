@@ -8,6 +8,7 @@ import {
   CreateCampaignRequest,
   EventsPage,
   PlayerCharacterInput,
+  PreparedAdventure,
   RetconBody,
   UpdateJournalEntryRequest,
   UpdatePlayerCharacterRequest,
@@ -42,6 +43,16 @@ import {
 const adventureId = z.uuid().describe('Adventure id (from list_campaigns or get_adventure_state).');
 const campaignId = z.uuid().describe('Campaign id (from list_campaigns).');
 const TOR_SYSTEM = 'The One Ring';
+const prepared = PreparedAdventure.extend({
+  diminisher: z
+    .string()
+    .max(20)
+    .nullable()
+    .default(null)
+    .describe(
+      'How much to scale the book’s challenges down for a party smaller than it expects: "1/2", "1/3", "1/4", "1/5", or null.',
+    ),
+});
 
 export const campaignTools: McpToolModule = (server, ctx) => {
   const { deps, actor, locale } = ctx;
@@ -54,7 +65,7 @@ export const campaignTools: McpToolModule = (server, ctx) => {
     {
       title: 'Create a campaign',
       description:
-        'Create a new campaign with its first adventure, when the players want to start something new from the chat. ruleset "generic" = any RPG with the Mythic emulator (give rpgSystem, genres and the player characters); "tor-strider" = The One Ring 2e in Strider Mode (heroes are created afterwards with tor_preview_hero and tor_create_hero, or in the web app). Seed the first adventure with a few threads (goals) and NPCs if the players already have ideas.',
+        'Create a new campaign with its first adventure, when the players want to start something new from the chat. ruleset "generic" = any RPG with the Mythic emulator (give rpgSystem, genres and the player characters); "tor-strider" = The One Ring 2e in Strider Mode (heroes are created afterwards with tor_preview_hero and tor_create_hero, or in the web app). Seed the first adventure with a few threads (goals) and NPCs if the players already have ideas. If they will play a published adventure or module, set firstAdventure.preparedAdventure and seed its features too (see how_to_gm → "Prepared adventures").',
       inputSchema: {
         title: z.string().min(1).max(120),
         ruleset: z.enum(['generic', 'tor-strider']).default('generic'),
@@ -86,8 +97,18 @@ export const campaignTools: McpToolModule = (server, ctx) => {
             title: z.string().min(1).max(120).optional(),
             threads: z.array(z.string().min(1).max(200)).max(10).default([]),
             characters: z.array(z.string().min(1).max(200)).max(10).default([]),
+            features: z
+              .array(z.string().min(1).max(200))
+              .max(25)
+              .default([])
+              .describe(
+                'Prepared adventures only: special things from the book that could happen as an encounter ("Wandering monster", "The vampire attacks").',
+              ),
+            preparedAdventure: prepared
+              .optional()
+              .describe('Set it when the players run a published adventure or module.'),
           })
-          .default({ threads: [], characters: [] }),
+          .default({ threads: [], characters: [], features: [] }),
       },
       annotations: PLAY,
     },
@@ -119,6 +140,10 @@ export const campaignTools: McpToolModule = (server, ctx) => {
               ...(args.firstAdventure.title && { title: args.firstAdventure.title }),
               threads: args.firstAdventure.threads,
               characters: args.firstAdventure.characters,
+              features: args.firstAdventure.features,
+              ...(args.firstAdventure.preparedAdventure && {
+                preparedAdventure: args.firstAdventure.preparedAdventure,
+              }),
             },
           }),
         );
@@ -153,6 +178,9 @@ export const campaignTools: McpToolModule = (server, ctx) => {
           .boolean()
           .default(true)
           .describe('Mark the adventures still active as completed.'),
+        preparedAdventure: prepared
+          .optional()
+          .describe('Set it when the new adventure is a published one or a module.'),
       },
       annotations: PLAY,
     },
@@ -170,6 +198,7 @@ export const campaignTools: McpToolModule = (server, ctx) => {
           await createAdventure(db, actor, args.campaignId, {
             carryOver: args.carryOver,
             ...(args.title && { title: args.title }),
+            ...(args.preparedAdventure && { preparedAdventure: args.preparedAdventure }),
           }),
         );
         return ok(
@@ -186,11 +215,12 @@ export const campaignTools: McpToolModule = (server, ctx) => {
     {
       title: 'Rename, finish or reopen an adventure',
       description:
-        'status "completed" finishes the adventure when its story is told (the web shows it read-only; start the next one with start_adventure). status "active" reopens it. title renames it.',
+        'status "completed" finishes the adventure when its story is told (the web shows it read-only; start the next one with start_adventure). status "active" reopens it. title renames it. preparedAdventure turns the rules for published adventures on or off for this adventure, with its Diminisher.',
       inputSchema: {
         adventureId,
         title: z.string().min(1).max(120).optional(),
         status: z.enum(['active', 'completed']).optional(),
+        preparedAdventure: prepared.optional(),
       },
       annotations: { ...PLAY, idempotentHint: true },
     },
@@ -200,6 +230,7 @@ export const campaignTools: McpToolModule = (server, ctx) => {
           await updateAdventure(db, actor, args.adventureId, {
             ...(args.title && { title: args.title }),
             ...(args.status && { status: args.status }),
+            ...(args.preparedAdventure && { preparedAdventure: args.preparedAdventure }),
           }),
         );
         return ok(

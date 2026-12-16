@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PreparedFields } from '../components/prepared-fields.tsx';
 import { RuleSettingsEditor } from '../components/rule-settings-editor.tsx';
 import { useToast } from '../components/toast.tsx';
 import {
@@ -44,12 +45,17 @@ function AdventuresTab({ campaign }: { campaign: Campaign }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [carryOver, setCarryOver] = useState(true);
+  const [prepared, setPrepared] = useState(campaign.ruleSettings.preparedAdventure);
 
   const create = useMutation({
     mutationFn: () =>
       api('createAdventure', {
         params: { campaignId: campaign.id },
-        body: { carryOver, ...(title.trim() ? { title: title.trim() } : {}) },
+        body: {
+          carryOver,
+          preparedAdventure: prepared,
+          ...(title.trim() ? { title: title.trim() } : {}),
+        },
       }),
     onSuccess: async (state) => {
       queryClient.setQueryData(keys.adventure(state.adventure.id), state);
@@ -138,6 +144,7 @@ function AdventuresTab({ campaign }: { campaign: Campaign }) {
               }}
             />
           ) : null}
+          <PreparedFields value={prepared} onChange={setPrepared} />
           <Button type="submit" variant="primary" disabled={create.isPending} className="self-end">
             {t('app.create')}
           </Button>

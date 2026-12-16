@@ -36,6 +36,7 @@ import type {
   AdventureState,
   OracleEvent,
   SystemRollEventT,
+  PreparedAdventure,
   TorPlayResponse,
 } from '../lib/types.ts';
 import { EventCard, NoteCard } from '../table/event-card.tsx';
@@ -44,6 +45,7 @@ import { type DialogKind, type ElementDraft, PlayDialogs } from '../table/play-d
 import { GmTools } from '../table/gm-tools.tsx';
 import type { KeyedActions } from '../table/keyed-panel.tsx';
 import type { PerilActions } from '../table/peril-panel.tsx';
+import { PreparedDialog } from '../table/prepared-panel.tsx';
 import { PlayGuide, usePlayGuide } from '../table/play-guide.tsx';
 import { QuestionBar } from '../table/question-bar.tsx';
 import { SceneClosePanel } from '../table/scene-close.tsx';
@@ -249,6 +251,7 @@ export function TablePage() {
   const [noteSelection, setNoteSelection] = useState('');
   const [announcement, setAnnouncement] = useState('');
   const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [editingPrepared, setEditingPrepared] = useState(false);
   const guide = usePlayGuide();
   const feedEnd = useRef<HTMLDivElement>(null);
   const questionRef = useRef<HTMLInputElement>(null);
@@ -353,6 +356,16 @@ export function TablePage() {
     onError: toast.fail,
   });
 
+  const savePrepared = useMutation({
+    mutationFn: (preparedAdventure: PreparedAdventure) =>
+      api('updateAdventure', { params: { adventureId }, body: { preparedAdventure } }),
+    onSuccess: (next) => {
+      queryClient.setQueryData(keys.adventure(adventureId), next);
+      setEditingPrepared(false);
+    },
+    onError: toast.fail,
+  });
+
   const finish = useMutation({
     mutationFn: (status: 'active' | 'completed') =>
       api('updateAdventure', { params: { adventureId }, body: { status } }),
@@ -391,6 +404,7 @@ export function TablePage() {
       <WhyPanel event={selected} elementName={elementName} tableName={tableNameOf} />
     );
   const readOnly = state.phase === 'completed';
+  const prepared = state.ruleSettings.preparedAdventure;
   const currentSceneEvents = state.currentScene ? sceneEvents(events, state.currentScene.id) : [];
 
   const listActions: ListActions = {
@@ -528,6 +542,18 @@ export function TablePage() {
             },
           },
         ]),
+    ...(readOnly
+      ? []
+      : [
+          {
+            id: 'prepared',
+            label: t('palette.commands.prepared'),
+            keywords: 'preparada libro módulo disminuidor prepared module book diminisher',
+            run: () => {
+              setEditingPrepared(true);
+            },
+          },
+        ]),
     {
       id: 'journal',
       label: t('palette.commands.journal'),
@@ -547,6 +573,9 @@ export function TablePage() {
         trackActions={trackActions}
         keyedActions={keyedActions}
         perilActions={perilActions}
+        onEditPrepared={() => {
+          setEditingPrepared(true);
+        }}
         pending={play.isPending}
         onOverrideChaos={(chaosFactor, reason) =>
           run('overrideChaos', {
@@ -783,6 +812,7 @@ export function TablePage() {
                 ) : null}
                 {state.phase === 'needsFirstScene' ? (
                   <FirstScenePanel
+                    prepared={prepared.enabled}
                     tables={tables.data}
                     pending={play.isPending}
                     onStart={(body) => {
@@ -792,6 +822,7 @@ export function TablePage() {
                 ) : null}
                 {state.phase === 'betweenScenes' ? (
                   <NextScenePanel
+                    prepared={prepared.enabled}
                     pending={play.isPending}
                     onStart={(expectedScene) =>
                       run('startScene', { params, body: { expectedScene } })
@@ -1139,6 +1170,19 @@ export function TablePage() {
             adventureId={adventureId}
             run={runTor}
             pending={play.isPending}
+          />
+        ) : null}
+
+        {editingPrepared && !readOnly ? (
+          <PreparedDialog
+            value={prepared}
+            pending={savePrepared.isPending}
+            onClose={() => {
+              setEditingPrepared(false);
+            }}
+            onSave={(value) => {
+              savePrepared.mutate(value);
+            }}
           />
         ) : null}
 

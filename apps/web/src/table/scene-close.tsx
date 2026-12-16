@@ -46,6 +46,8 @@ export interface SceneCloseDraft {
   choices: Record<string, ElementChoice>;
   newThreads: string;
   newCharacters: string;
+  /** Solo en aventuras preparadas. */
+  newFeatures?: string;
   pcInControl: boolean | null;
   tracks?: Record<string, TrackDraft>;
   /** Cambio del contador de cada escena programada (+1 si su condición pasó en la escena). */
@@ -127,6 +129,7 @@ export function buildEndSceneBody(state: AdventureState, draft: SceneCloseDraft)
   };
   create('threads', draft.newThreads);
   create('characters', draft.newCharacters);
+  create('features', draft.newFeatures ?? '');
 
   const trackProgress = Object.entries(draft.tracks ?? {}).flatMap(([trackId, change]) => {
     const track = state.tracks.find((tr) => tr.id === trackId);
@@ -249,11 +252,14 @@ export function SceneClosePanel({
     return [...ids].filter((id) => listOfElement(state, id) !== null);
   }, [events, state]);
 
+  const prepared = state.ruleSettings.preparedAdventure.enabled;
   const others = useMemo(
     () =>
-      [...liveElements(state.lists.threads), ...liveElements(state.lists.characters)].filter(
-        (id) => !appeared.includes(id),
-      ),
+      [
+        ...liveElements(state.lists.threads),
+        ...liveElements(state.lists.characters),
+        ...liveElements(state.lists.features),
+      ].filter((id) => !appeared.includes(id)),
     [state, appeared],
   );
 
@@ -387,6 +393,17 @@ export function SceneClosePanel({
               setDraft((d) => ({ ...d, newCharacters: e.target.value }));
             }}
           />
+          {prepared ? (
+            <TextArea
+              className="sm:col-span-2"
+              label={t('sceneClose.newFeature')}
+              placeholder={t('sceneClose.newPlaceholder')}
+              value={draft.newFeatures ?? ''}
+              onChange={(e) => {
+                setDraft((d) => ({ ...d, newFeatures: e.target.value }));
+              }}
+            />
+          ) : null}
         </div>
       </section>
 

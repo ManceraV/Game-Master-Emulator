@@ -118,6 +118,15 @@ export const en: MessagesShape<typeof es> = {
       adventure: 'A story with a beginning and an end; it can grow into a campaign.',
       campaign: 'Several linked adventures; threads and characters carry over.',
     },
+    source: {
+      title: 'Where does the story come from?',
+      improvised: 'We make it up as we play',
+      improvisedHint:
+        'Nobody knows what will happen: the GM improvises with your ideas and the dice.',
+      prepared: 'From a published adventure',
+      preparedHint:
+        'You have a book or module with its story and maps. The GM respects it and adds surprises.',
+    },
     system: {
       title: 'Title',
       titlePlaceholder: 'The Ebony Crypt',
@@ -171,6 +180,10 @@ export const en: MessagesShape<typeof es> = {
       seedCharacters: 'Starting characters',
       seedPlaceholder: 'One per line',
       seedHint: 'Seed the lists before you start (you can leave them empty).',
+      seedFeatures: 'Adventure features',
+      seedFeaturesPlaceholder: 'Wandering monster\nThe vampire attacks\nThe poison gets worse',
+      seedFeaturesHint:
+        'Anything special in this book that could cross your path, one per line. Surprise events will use them.',
     },
   },
   settingsEditor: {
@@ -179,8 +192,6 @@ export const en: MessagesShape<typeof es> = {
     perilEnabled: 'Peril Points',
     perilQuantity: 'Amount',
     perilReplenish: 'Replenish every session',
-    preparedEnabled: 'Prepared adventure',
-    preparedDiminisher: 'Diminisher',
     phase3: 'Its interface comes later; the setting is saved.',
   },
   campaign: {
@@ -247,7 +258,8 @@ export const en: MessagesShape<typeof es> = {
         'No threads yet. Threads are your goals: what your character wants to achieve or solve.',
       characters:
         'No characters yet. Add the important people in the story: the GM uses them in surprise events.',
-      features: 'No features yet: important places, objects or factions in the adventure.',
+      features:
+        'No features yet: anything special in this adventure that could cross your path ("Wandering monster", "The vampire attacks").',
     },
     chaosHint:
       'How out of control the story is: the higher, the more surprises and the more “Yes”.',
@@ -504,6 +516,7 @@ export const en: MessagesShape<typeof es> = {
     },
     context: {
       title: 'What the GM takes into account · Threads: {{threads}} · Characters: {{characters}}',
+      features: ' · Features: {{count}}',
       none: 'none',
       more: '+{{count}} more',
       empty:
@@ -582,6 +595,7 @@ export const en: MessagesShape<typeof es> = {
     maxed: 'Already has 3 entries',
     newThread: 'New thread',
     newCharacter: 'New character',
+    newFeature: 'New adventure feature',
     newPlaceholder: 'One per line',
     control: 'Was your PC in control of the scene?',
     controlHint:
@@ -683,6 +697,31 @@ export const en: MessagesShape<typeof es> = {
     spendSubmit_one: 'Spend ({{remaining}} will be left)',
     spendSubmit_other: 'Spend ({{remaining}} will be left)',
   },
+  prepared: {
+    title: 'Prepared adventure',
+    edit: 'Change',
+    enabled: 'Prepared adventure',
+    enabledHint:
+      'The story comes from a book or module: scenes are not altered and surprise events use its Features.',
+    diminisher: 'Diminisher',
+    diminisherHint:
+      'Books are written for a group. Compare your character’s strength with the group the book expects, and scale its challenges down to that share.',
+    full: 'No scaling (a full group plays)',
+    other: 'Other…',
+    otherLabel: 'Other value',
+    otherInvalid: 'Write a fraction smaller than 1, such as 2/3.',
+    apply:
+      'Scale the book’s challenges down to {{diminisher}}: fewer enemies, or the same ones with less health and damage.',
+    noDiminisher:
+      'Challenges are played exactly as the book has them. If you play alone, a Diminisher brings them down to your size.',
+    inBook: 'In the book',
+    scope: 'This applies to this adventure only. The campaign setting does not change.',
+    firstSceneIntro:
+      'The book already says how it starts: tell it in your own words. Read only what you need, so you do not spoil the surprises.',
+    nextSceneHint:
+      'Say what the book has next, or just "I go on". The scene will happen as you expect; sometimes the GM adds a surprise event.',
+    nextScenePlaceholder: 'I go on down the hall…',
+  },
   keyed: {
     title: 'Keyed Scenes',
     empty:
@@ -777,6 +816,7 @@ export const en: MessagesShape<typeof es> = {
       closeScene: 'End scene',
       startSession: 'Start a play session',
       endSession: 'End session {{number}}',
+      prepared: 'Play a published adventure (Diminisher and Features)',
       explain: 'Explain: {{term}}',
       journal: 'Go to the journal',
       home: 'Go to campaigns',

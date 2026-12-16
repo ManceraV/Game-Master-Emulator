@@ -17,13 +17,16 @@ export function FirstScenePanel({
   onStart,
   pending,
   tables,
+  prepared = false,
 }: {
   onStart: (body: StartFirstSceneBody) => void;
   pending: boolean;
   tables: MeaningTables | undefined;
+  /** Aventura preparada: el libro ya dice cómo empieza. */
+  prepared?: boolean;
 }) {
   const { t } = useTranslation();
-  const [strategy, setStrategy] = useState<FirstSceneStrategy>('randomEvent');
+  const [strategy, setStrategy] = useState<FirstSceneStrategy>(prepared ? 'idea' : 'randomEvent');
   const [idea, setIdea] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -39,7 +42,9 @@ export function FirstScenePanel({
     <form onSubmit={submit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="font-display text-2xl font-semibold">{t('table.firstScene.title')}</h2>
-        <p className="text-sm text-muted">{t('table.firstScene.intro')}</p>
+        <p className="text-sm text-muted">
+          {prepared ? t('prepared.firstSceneIntro') : t('table.firstScene.intro')}
+        </p>
       </div>
       <div
         role="radiogroup"
@@ -110,9 +115,12 @@ export function FirstScenePanel({
 export function NextScenePanel({
   onStart,
   pending,
+  prepared = false,
 }: {
   onStart: (expectedScene: string) => Promise<unknown>;
   pending: boolean;
+  /** Aventura preparada: la escena no se altera ni se interrumpe (p. 162). */
+  prepared?: boolean;
 }) {
   const { t } = useTranslation();
   const [text, setText] = useState('');
@@ -130,8 +138,10 @@ export function NextScenePanel({
     <form onSubmit={submit} className="flex flex-col gap-3">
       <TextArea
         label={t('table.nextScene.title')}
-        hint={t('table.nextScene.hint')}
-        placeholder={t('table.nextScene.placeholder')}
+        hint={prepared ? t('prepared.nextSceneHint') : t('table.nextScene.hint')}
+        placeholder={
+          prepared ? t('prepared.nextScenePlaceholder') : t('table.nextScene.placeholder')
+        }
         value={text}
         maxLength={2000}
         required

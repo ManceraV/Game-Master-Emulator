@@ -8,6 +8,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../i18n/index.ts';
 import type { RuleSettings } from '../lib/types.ts';
+import { PreparedFields } from './prepared-fields.tsx';
 import { Explain } from './explain.tsx';
 import { Checkbox, SelectField, TextField } from './ui.tsx';
 
@@ -158,34 +159,14 @@ export function RuleSettingsEditor({
           </div>
           <div className="flex flex-col gap-2">
             <div className="flex items-start justify-between gap-2">
-              <Checkbox
-                label={t('settingsEditor.preparedEnabled')}
-                checked={value.preparedAdventure.enabled}
-                onChange={(e) => {
-                  onChange({
-                    ...value,
-                    preparedAdventure: { ...value.preparedAdventure, enabled: e.target.checked },
-                  });
+              <PreparedFields
+                value={value.preparedAdventure}
+                onChange={(preparedAdventure) => {
+                  onChange({ ...value, preparedAdventure });
                 }}
               />
               <SettingExplain setting="preparedAdventure" />
             </div>
-            {value.preparedAdventure.enabled ? (
-              <TextField
-                label={t('settingsEditor.preparedDiminisher')}
-                maxLength={20}
-                value={value.preparedAdventure.diminisher ?? ''}
-                onChange={(e) => {
-                  onChange({
-                    ...value,
-                    preparedAdventure: {
-                      ...value.preparedAdventure,
-                      diminisher: e.target.value || null,
-                    },
-                  });
-                }}
-              />
-            ) : null}
           </div>
         </div>
       </details>

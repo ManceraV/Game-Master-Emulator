@@ -75,6 +75,7 @@ import {
   RandomEventResult,
   RollDiceRequest,
   RollMeaningRequest,
+  PreparedAdventure,
   RulePreset,
   RuleSettings,
   SceneAdjustmentResult,
@@ -276,6 +277,9 @@ export const CreateCampaignRequest = z.object({
       /** Hilos y personajes para sembrar las listas antes de la primera escena. */
       threads: z.array(Text(200)).max(10).default([]),
       characters: z.array(Text(200)).max(10).default([]),
+      /** Rasgos de la aventura escrita: encuentros y peligros que pueden salir (p. 158–160). */
+      features: z.array(Text(200)).max(25).default([]),
+      preparedAdventure: PreparedAdventure.optional(),
     })
     .prefault({}),
 });
@@ -430,10 +434,14 @@ export const CreateAdventureRequest = z.object({
   title: Text(120).optional(),
   /** Arrastra listas y Factor de Caos de la aventura anterior (p. 113–114). */
   carryOver: z.boolean().default(true),
+  /** Si esta aventura sale de un libro; sin decirlo, vale el ajuste de la campaña. */
+  preparedAdventure: PreparedAdventure.optional(),
 });
 export const UpdateAdventureRequest = z.object({
   title: Text(120).optional(),
   status: AdventureStatus.optional(),
+  /** Solo para esta aventura: manda sobre el ajuste de la campaña. */
+  preparedAdventure: PreparedAdventure.optional(),
 });
 
 // ── Cuerpos REST de las jugadas (el `adventureId` va en la ruta) ───────────

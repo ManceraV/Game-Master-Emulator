@@ -180,6 +180,32 @@ describe('Claude lleva la campaña de principio a fin', () => {
     expect(finished.text).toContain('start_adventure');
   });
 
+  it('una aventura preparada: Rasgos, Disminuidor y ajuste por aventura', async () => {
+    const created = await call('create_campaign', {
+      title: 'El Templo Verde',
+      rpgSystem: 'D&D 5e',
+      firstAdventure: {
+        features: ['Monstruo errante'],
+        preparedAdventure: { enabled: true, diminisher: '1/4' },
+      },
+    });
+    expect(created.isError).toBe(false);
+    const adventureId = created.data['adventureId'] as string;
+    const state = await call('get_adventure_state', { adventureId });
+    expect(state.data['preparedAdventure']).toEqual({ diminisher: '1/4' });
+    expect(state.data['features']).toMatchObject([{ name: 'Monstruo errante' }]);
+    const off = await call('update_adventure', {
+      adventureId,
+      preparedAdventure: { enabled: false },
+    });
+    expect(off.data).not.toHaveProperty('preparedAdventure');
+    const next = await call('start_adventure', {
+      campaignId: created.data['campaignId'],
+      preparedAdventure: { enabled: true, diminisher: '1/2' },
+    });
+    expect(next.data['preparedAdventure']).toEqual({ diminisher: '1/2' });
+  });
+
   it('una campaña de The One Ring: héroes aparte, retcon de las tablas y retirar', async () => {
     const created = await call('create_campaign', {
       title: 'El Camino Verde',

@@ -24,6 +24,7 @@ export type CreateCampaignRequest = z.input<typeof C.CreateCampaignRequest>;
 export type StartFirstSceneBody = z.input<typeof C.StartFirstSceneBody>;
 export type FirstSceneStrategy = z.infer<typeof C.FirstSceneStrategy>;
 export type RuleSettings = z.infer<typeof C.RuleSettings>;
+export type PreparedAdventure = RuleSettings['preparedAdventure'];
 export type JournalEntry = z.infer<typeof C.JournalEntry>;
 export type MeaningTableInfo = z.infer<typeof C.MeaningTableInfo>;
 export type MeaningTables = z.infer<typeof C.MeaningTablesResponse>;

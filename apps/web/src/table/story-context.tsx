@@ -38,7 +38,9 @@ export function StoryContext({
   const [open, setOpen] = useState<boolean | null>(null);
   const threads = liveElements(state.lists.threads);
   const characters = liveElements(state.lists.characters);
-  const empty = threads.length === 0 && characters.length === 0;
+  const features = liveElements(state.lists.features);
+  const showFeatures = state.ruleSettings.preparedAdventure.enabled || features.length > 0;
+  const empty = threads.length === 0 && characters.length === 0 && features.length === 0;
 
   return (
     <details
@@ -56,6 +58,7 @@ export function StoryContext({
           ▸
         </span>
         {t('table.context.title', { threads: threads.length, characters: characters.length })}
+        {showFeatures ? t('table.context.features', { count: features.length }) : null}
       </summary>
       <div className="mt-1 flex min-w-0 flex-col gap-1 break-words">
         {empty ? (
@@ -70,6 +73,14 @@ export function StoryContext({
             <dd>
               <Names ids={characters} elementName={elementName} />
             </dd>
+            {showFeatures ? (
+              <>
+                <dt className="text-xs text-muted">{t('table.lists.features')}</dt>
+                <dd>
+                  <Names ids={features} elementName={elementName} />
+                </dd>
+              </>
+            ) : null}
           </dl>
         )}
         <p className="text-xs text-muted">

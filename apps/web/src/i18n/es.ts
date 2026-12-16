@@ -119,6 +119,14 @@ export const es = {
       adventure: 'Una historia con principio y final; puede convertirse en campaña.',
       campaign: 'Varias aventuras encadenadas; los hilos y personajes pasan de una a otra.',
     },
+    source: {
+      title: '¿De dónde sale la historia?',
+      improvised: 'La creamos jugando',
+      improvisedHint: 'Nadie sabe qué va a pasar: el GM improvisa con tus ideas y los dados.',
+      prepared: 'De una aventura ya escrita',
+      preparedHint:
+        'Tienes un libro o módulo con su historia y sus mapas. El GM lo respeta y añade sorpresas.',
+    },
     system: {
       title: 'Título',
       titlePlaceholder: 'La Cripta de Ébano',
@@ -175,6 +183,10 @@ export const es = {
       seedCharacters: 'Personajes iniciales',
       seedPlaceholder: 'Uno por línea',
       seedHint: 'Siembra las listas antes de empezar (puedes dejarlo vacío).',
+      seedFeatures: 'Rasgos de la aventura',
+      seedFeaturesPlaceholder: 'Monstruo errante\nEl vampiro ataca\nEl veneno avanza',
+      seedFeaturesHint:
+        'Lo especial de este libro que podría salirte al paso, uno por línea. Los eventos sorpresa lo usarán.',
     },
   },
   settingsEditor: {
@@ -183,8 +195,6 @@ export const es = {
     perilEnabled: 'Puntos de Peligro',
     perilQuantity: 'Cantidad',
     perilReplenish: 'Reponer en cada sesión',
-    preparedEnabled: 'Aventura preparada',
-    preparedDiminisher: 'Disminuidor',
     phase3: 'Su interfaz llega más adelante; el ajuste se guarda.',
   },
   campaign: {
@@ -251,7 +261,8 @@ export const es = {
         'Aún no hay hilos. Los hilos son tus objetivos: lo que tu personaje quiere conseguir o resolver.',
       characters:
         'Aún no hay personajes. Añade a las personas importantes de la historia: el GM las usa en los eventos sorpresa.',
-      features: 'Aún no hay rasgos: lugares, objetos o facciones importantes de la aventura.',
+      features:
+        'Aún no hay rasgos: lo especial de esta aventura que podría salirte al paso («Monstruo errante», «El vampiro ataca»).',
     },
     chaosHint:
       'Mide lo descontrolada que está la historia: cuanto más alto, más sorpresas y más «Sí».',
@@ -509,6 +520,7 @@ export const es = {
     },
     context: {
       title: 'Lo que el GM tiene en cuenta · Hilos: {{threads}} · Personajes: {{characters}}',
+      features: ' · Rasgos: {{count}}',
       none: 'ninguno',
       more: '+{{count}} más',
       empty:
@@ -588,6 +600,7 @@ export const es = {
     maxed: 'Ya tiene 3 entradas',
     newThread: 'Nuevo hilo',
     newCharacter: 'Nuevo personaje',
+    newFeature: 'Nuevo rasgo de la aventura',
     newPlaceholder: 'Uno por línea',
     control: '¿Tuvo tu PJ el control de la escena?',
     controlHint:
@@ -691,6 +704,31 @@ export const es = {
     spendSubmit_one: 'Gastar (quedará {{remaining}})',
     spendSubmit_other: 'Gastar (quedarán {{remaining}})',
   },
+  prepared: {
+    title: 'Aventura preparada',
+    edit: 'Cambiar',
+    enabled: 'Aventura preparada',
+    enabledHint:
+      'La historia sale de un libro o módulo: las escenas no se alteran y los eventos sorpresa usan sus Rasgos.',
+    diminisher: 'Disminuidor',
+    diminisherHint:
+      'Los libros se escriben para un grupo. Compara la fuerza de tu personaje con la del grupo que pide el libro y reduce los retos a esa parte.',
+    full: 'Sin reducir (juega un grupo completo)',
+    other: 'Otro…',
+    otherLabel: 'Otro valor',
+    otherInvalid: 'Escribe una fracción menor que 1, como 2/3.',
+    apply:
+      'Reduce los retos del libro a {{diminisher}}: menos enemigos, o los mismos con menos vida y menos daño.',
+    noDiminisher:
+      'Los retos se juegan tal como están en el libro. Si vas en solitario, un Disminuidor los pone a tu medida.',
+    inBook: 'En el libro',
+    scope: 'Se aplica solo a esta aventura. El ajuste de la campaña no cambia.',
+    firstSceneIntro:
+      'El libro ya propone cómo empieza: cuéntalo con tus palabras. Lee solo lo necesario para no arruinarte las sorpresas.',
+    nextSceneHint:
+      'Di qué sigue según el libro, o solo «sigo adelante». La escena pasará como esperas; a veces el GM le añade un evento sorpresa.',
+    nextScenePlaceholder: 'Sigo por el pasillo…',
+  },
   keyed: {
     title: 'Escenas programadas',
     empty:
@@ -786,6 +824,7 @@ export const es = {
       closeScene: 'Cerrar escena',
       startSession: 'Empezar sesión de juego',
       endSession: 'Terminar la sesión {{number}}',
+      prepared: 'Jugar una aventura escrita (Disminuidor y Rasgos)',
       explain: 'Explicar: {{term}}',
       journal: 'Ir al diario',
       home: 'Ir a campañas',

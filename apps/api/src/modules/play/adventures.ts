@@ -59,6 +59,9 @@ interface NewAdventure {
   chaosFactor: number;
   seedThreads: readonly string[];
   seedCharacters: readonly string[];
+  seedFeatures?: readonly string[];
+  /** Ajustes propios de esta aventura, encima de los de la campaña. */
+  ruleOverrides?: Partial<RuleSettings>;
   /** Listas de la aventura anterior (ya limpiadas) o `null`. */
   carriedLists: AdventureLists | null;
   /** Marcadores que siguen abiertos en la aventura anterior. */
@@ -76,6 +79,7 @@ export async function createAdventureRecords(tx: Executor, input: NewAdventure):
       title: input.title,
       chaosFactor: input.chaosFactor,
       advanced: input.advanced ?? {},
+      ruleOverrides: input.ruleOverrides ?? {},
     })
     .returning({ id: adventures.id });
   if (!adventure) throw new Error('No se pudo crear la aventura.');
@@ -85,9 +89,10 @@ export async function createAdventureRecords(tx: Executor, input: NewAdventure):
     characters: createList('characters'),
     features: createList('features'),
   };
-  const seeds: [ListKind, 'thread' | 'character', readonly string[]][] = [
+  const seeds: [ListKind, 'thread' | 'character' | 'feature', readonly string[]][] = [
     ['threads', 'thread', input.seedThreads],
     ['characters', 'character', input.seedCharacters],
+    ['features', 'feature', input.seedFeatures ?? []],
   ];
   for (const [list, kind, names] of seeds) {
     for (const name of names) {
@@ -374,12 +379,14 @@ export async function createAdventure(
     let carriedLists: AdventureLists | null = null;
     let chaosFactor: number = campaign.ruleSettings.startingChaosFactor;
     let advanced: AdventureAdvanced = {};
+    const prepared = input.preparedAdventure ?? campaign.ruleSettings.preparedAdventure;
     if (previous && input.carryOver) {
       const old = await loadLists(tx, previous.id);
       carriedLists = {
         threads: cleanupList(old.threads).value.list,
         characters: cleanupList(old.characters).value.list,
-        features: cleanupList(old.features).value.list,
+        // Los Rasgos son de una aventura escrita: sin otra, no tienen a dónde ir.
+        features: prepared.enabled ? cleanupList(old.features).value.list : createList('features'),
       };
       chaosFactor = previous.chaosFactor;
     }
@@ -394,6 +401,7 @@ export async function createAdventure(
       seedCharacters: [],
       carriedLists,
       advanced,
+      ruleOverrides: input.preparedAdventure ? { preparedAdventure: prepared } : {},
     });
     await tx.update(campaigns).set({ updatedAt: new Date() }).where(eq(campaigns.id, campaignId));
     return adventureState(tx, await adventureFor(tx, actor, adventureId));
@@ -413,12 +421,22 @@ export async function updateAdventure(
       .set({
         ...(input.title !== undefined && { title: input.title }),
         ...(input.status !== undefined && { status: input.status }),
+        ...(input.preparedAdventure !== undefined && {
+          ruleOverrides: {
+            ...loaded.adventure.ruleOverrides,
+            preparedAdventure: input.preparedAdventure,
+          },
+        }),
         version: loaded.adventure.version + 1,
         updatedAt: new Date(),
       })
       .where(eq(adventures.id, adventureId))
       .returning();
     if (!row) throw notFound('La aventura');
-    return adventureState(tx, { ...loaded, adventure: row });
+    return adventureState(tx, {
+      ...loaded,
+      adventure: row,
+      settings: mergeSettings(loaded.campaign.ruleSettings, row.ruleOverrides),
+    });
   });
 }

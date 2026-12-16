@@ -6,6 +6,7 @@ import type { AdventureState, ListKind } from '../lib/types.ts';
 import { type ElementName, entryCount, liveElements } from './event-helpers.ts';
 import { type KeyedActions, KeyedPanel } from './keyed-panel.tsx';
 import { type PerilActions, PerilPanel } from './peril-panel.tsx';
+import { PreparedPanel } from './prepared-panel.tsx';
 import { protectedThreads, type TrackActions, TracksPanel } from './tracks-panel.tsx';
 
 const CHAOS_COLORS = [
@@ -241,6 +242,7 @@ export function StatePanel({
   trackActions,
   keyedActions,
   perilActions,
+  onEditPrepared,
   pending = false,
   onOverrideChaos,
 }: {
@@ -253,16 +255,23 @@ export function StatePanel({
   keyedActions?: KeyedActions;
   /** Puntos de Peligro y sesión de juego (si están activados en los ajustes). */
   perilActions?: PerilActions;
+  /** Ajustar las reglas de aventura preparada de esta aventura. */
+  onEditPrepared?: () => void;
   pending?: boolean;
   onOverrideChaos: (chaosFactor: number, reason: string) => Promise<unknown>;
 }) {
   const readOnly = state.phase === 'completed';
-  const showFeatures = liveElements(state.lists.features).length > 0;
+  const showFeatures =
+    state.ruleSettings.preparedAdventure.enabled || liveElements(state.lists.features).length > 0;
   return (
     <div className="flex flex-col gap-6">
       <ChaosMeter
         value={state.adventure.chaosFactor}
         {...(readOnly ? {} : { onOverride: onOverrideChaos })}
+      />
+      <PreparedPanel
+        state={state}
+        {...(readOnly || !onEditPrepared ? {} : { onEdit: onEditPrepared })}
       />
       {perilActions ? <PerilPanel state={state} actions={perilActions} pending={pending} /> : null}
       <ListPanel

@@ -179,6 +179,10 @@ export async function createCampaign(
       chaosFactor: ruleSettings.startingChaosFactor,
       seedThreads: input.firstAdventure.threads,
       seedCharacters: input.firstAdventure.characters,
+      seedFeatures: input.firstAdventure.features,
+      ruleOverrides: input.firstAdventure.preparedAdventure
+        ? { preparedAdventure: input.firstAdventure.preparedAdventure }
+        : {},
       carriedLists: null,
     });
     return { campaign: await campaignDto(tx, campaign, actor.userId), adventureId };

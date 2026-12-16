@@ -80,6 +80,12 @@ export const outcome = <T extends z.ZodType>(value: T) =>
 
 // ── Ajustes de reglas ──────────────────────────────────────────────────────
 
+/** Aventura escrita de antemano (p. 156–165): con su Disminuidor («1/3»), si lo hay. */
+export const PreparedAdventure = z.object({
+  enabled: z.boolean(),
+  diminisher: z.string().max(20).nullable(),
+});
+
 export const RuleSettings = z.object({
   fateMethod: FateMethod,
   chaosFlavor: ChaosFlavor,
@@ -92,7 +98,7 @@ export const RuleSettings = z.object({
     quantity: z.int().min(0).max(10),
     replenishEachSession: z.boolean(),
   }),
-  preparedAdventure: z.object({ enabled: z.boolean(), diminisher: z.string().max(20).nullable() }),
+  preparedAdventure: PreparedAdventure,
   startingChaosFactor: ChaosFactor,
 });
 

@@ -13,6 +13,7 @@ import {
   settingValueLabel,
 } from '../components/rule-settings-editor.tsx';
 import { Explain } from '../components/explain.tsx';
+import { DiminisherField, NOT_PREPARED } from '../components/prepared-fields.tsx';
 import { useToast } from '../components/toast.tsx';
 import { Badge, Button, Checkbox, cx, TextArea, TextField } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
@@ -23,6 +24,7 @@ import type {
   CampaignKind,
   CreateCampaignRequest,
   FirstSceneStrategy,
+  PreparedAdventure,
   RuleSettings,
   Ruleset,
   StartFirstSceneBody,
@@ -62,6 +64,9 @@ export interface OnboardingDraft {
   meaningTableIds: string[];
   seedThreads: string;
   seedCharacters: string;
+  /** La historia sale de una aventura ya escrita (p. 156). */
+  prepared: PreparedAdventure;
+  seedFeatures: string;
 }
 
 export const initialDraft = (): OnboardingDraft => ({
@@ -79,6 +84,8 @@ export const initialDraft = (): OnboardingDraft => ({
   meaningTableIds: [],
   seedThreads: '',
   seedCharacters: '',
+  prepared: NOT_PREPARED,
+  seedFeatures: '',
 });
 
 /** Petición de creación a partir del borrador (los vacíos toman el valor por defecto). */
@@ -103,7 +110,19 @@ export function buildCreateCampaign(
     preset: draft.preset,
     ...(draft.customSettings ? { ruleSettings: draft.customSettings } : {}),
     suggestedMeaningTables: [],
-    firstAdventure: { threads: lines(draft.seedThreads), characters: lines(draft.seedCharacters) },
+    firstAdventure: {
+      threads: lines(draft.seedThreads),
+      characters: lines(draft.seedCharacters),
+      ...(draft.prepared.enabled
+        ? {
+            features: lines(draft.seedFeatures),
+            preparedAdventure: {
+              enabled: true,
+              diminisher: draft.prepared.diminisher?.trim() || null,
+            },
+          }
+        : {}),
+    },
   };
 }
 
@@ -152,24 +171,68 @@ function ChoiceCard({
 function KindStep({ draft, set }: StepProps) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const { prepared } = draft;
   return (
-    <div
-      role="radiogroup"
-      aria-label={t('onboarding.steps.kind')}
-      className="grid gap-4 md:grid-cols-3"
-    >
-      {KINDS.map((kind) => (
-        <ChoiceCard
-          key={kind}
-          selected={draft.kind === kind}
-          onSelect={() => {
-            set({ kind });
-          }}
-          title={label('campaignKind', kind, locale)}
-        >
-          {t(`onboarding.kinds.${kind}`)}
-        </ChoiceCard>
-      ))}
+    <div className="flex flex-col gap-8">
+      <div
+        role="radiogroup"
+        aria-label={t('onboarding.steps.kind')}
+        className="grid gap-4 md:grid-cols-3"
+      >
+        {KINDS.map((kind) => (
+          <ChoiceCard
+            key={kind}
+            selected={draft.kind === kind}
+            onSelect={() => {
+              set({ kind });
+            }}
+            title={label('campaignKind', kind, locale)}
+          >
+            {t(`onboarding.kinds.${kind}`)}
+          </ChoiceCard>
+        ))}
+      </div>
+      <div className="flex flex-col gap-3">
+        <h2 id="story-source" className="font-display text-xl font-semibold">
+          {t('onboarding.source.title')}
+        </h2>
+        <div role="radiogroup" aria-labelledby="story-source" className="grid gap-4 md:grid-cols-2">
+          <ChoiceCard
+            selected={!prepared.enabled}
+            onSelect={() => {
+              set({
+                prepared: NOT_PREPARED,
+                ...(draft.strategy === 'idea' && !draft.idea
+                  ? { strategy: initialDraft().strategy }
+                  : {}),
+              });
+            }}
+            title={t('onboarding.source.improvised')}
+          >
+            {t('onboarding.source.improvisedHint')}
+          </ChoiceCard>
+          <ChoiceCard
+            selected={prepared.enabled}
+            onSelect={() => {
+              // El libro ya dice cómo empieza: la primera escena parte de ahí (p. 159).
+              set({ prepared: { ...prepared, enabled: true }, strategy: 'idea' });
+            }}
+            title={t('onboarding.source.prepared')}
+          >
+            {t('onboarding.source.preparedHint')}
+          </ChoiceCard>
+        </div>
+        {prepared.enabled ? (
+          <div className="max-w-md">
+            <DiminisherField
+              value={prepared.diminisher}
+              onChange={(diminisher) => {
+                set({ prepared: { ...prepared, diminisher } });
+              }}
+            />
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -511,8 +574,10 @@ function FirstSceneStep({ draft, set }: StepProps) {
         : [...draft.meaningTableIds, id].slice(0, 4),
     });
   };
+  const prepared = draft.prepared.enabled;
   return (
     <div className="flex flex-col gap-6">
+      {prepared ? <p className="text-sm text-muted">{t('prepared.firstSceneIntro')}</p> : null}
       <div
         role="radiogroup"
         aria-label={t('onboarding.steps.firstScene')}
@@ -585,6 +650,18 @@ function FirstSceneStep({ draft, set }: StepProps) {
             set({ seedCharacters: e.target.value });
           }}
         />
+        {prepared ? (
+          <TextArea
+            className="sm:col-span-2"
+            label={t('onboarding.firstScene.seedFeatures')}
+            placeholder={t('onboarding.firstScene.seedFeaturesPlaceholder')}
+            hint={t('onboarding.firstScene.seedFeaturesHint')}
+            value={draft.seedFeatures}
+            onChange={(e) => {
+              set({ seedFeatures: e.target.value });
+            }}
+          />
+        ) : null}
       </div>
     </div>
   );

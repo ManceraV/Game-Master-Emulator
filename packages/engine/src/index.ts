@@ -8,6 +8,7 @@ export * from './lists.ts';
 export * from './meaning.ts';
 export * from './npc.ts';
 export * from './peril.ts';
+export * from './prepared.ts';
 export * from './rng.ts';
 export * from './rules.ts';
 export * from './scenes.ts';

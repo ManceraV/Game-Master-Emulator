@@ -81,7 +81,8 @@ const FOCUS_HINTS: Readonly<Record<string, string>> = {
   pcNegative: 'Something bad happens to a player character.',
   pcPositive: 'Something good happens to a player character.',
   currentContext: 'The current situation itself shifts; no specific person or thread is targeted.',
-  adventureFeature: 'A feature of the prepared adventure (Features list) comes into play.',
+  adventureFeature:
+    'A feature of the prepared adventure (Features list) comes into play. If it already says what happens, the meaning words are optional: use them only to see how it shows up.',
 };
 
 const ANSWER_HINTS: Readonly<Record<string, string>> = {
@@ -186,7 +187,9 @@ export function interpretationHint(event: OracleEvent, names: Map<string, string
     case 'sceneTest':
       return event.value.roll === null
         ? 'Not tested: a progress track reached its Conclusion at the end of the last scene, so the expected scene happens and the Conclusion random event follows. Build the scene around resolving that thread.'
-        : (SCENE_HINTS[event.value.type] ?? null);
+        : event.value.type === 'expected' && event.value.startsWithRandomEvent
+          ? 'Prepared adventure: the expected scene from the book happens, and the random event that follows is added to it as an extra, at its start or a little later.'
+          : (SCENE_HINTS[event.value.type] ?? null);
     case 'trackUpdate':
       return event.value.op === 'create'
         ? `Progress track opened for ${thread(names, event.value.threadId)} (${String(event.value.length)} points). Record meaningful steps with mythic_track_progress; when the players are stuck on it, use mythic_discovery_check. The thread cannot be crossed out before its Conclusion.`
@@ -400,6 +403,9 @@ export function summarizeState(state: State) {
     threads: listLines(state, 'threads'),
     characters: listLines(state, 'characters'),
     features: listLines(state, 'features'),
+    ...(state.ruleSettings.preparedAdventure.enabled && {
+      preparedAdventure: { diminisher: state.ruleSettings.preparedAdventure.diminisher },
+    }),
     ...(state.tracks.length > 0 && { progressTracks: progressTracks(state) }),
     ...(state.keyedScenes.length > 0 && { keyedScenes: keyedScenes(state) }),
     ...(state.perilPoints && { perilPoints: state.perilPoints }),

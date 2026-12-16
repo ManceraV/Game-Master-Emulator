@@ -451,8 +451,10 @@ En el cierre de cada escena la UI pregunta por los contadores relevantes (+1/−
 
 ## 2.12 Aventuras preparadas (p. 156–165)
 
-- **Diminisher** (1/2, 1/3…): dato informativo que la UI muestra al consultar estadísticas.
-- Lista adicional **Adventure Features**.
+- Se activa por aventura (`ruleOverrides.preparedAdventure`): al crear la campaña, al empezar otra aventura o desde la Mesa. El ajuste de la campaña es solo el valor por defecto.
+- **Diminisher** (1/2, 1/3…): guía para reducir los retos del libro. No entra en ninguna tirada: la Mesa lo tiene siempre a la vista con una calculadora (`parseDiminisher` y `scaleDown`: redondea y nunca baja de 1).
+- Lista adicional **Adventure Features**: se siembra al crear la aventura y se amplía en el cierre de escena. Solo se arrastra a otra aventura también preparada.
+- La primera escena parte de la idea del libro (estrategia `idea`).
 - Prueba de escena modificada (§2.7) y tabla de foco propia (§2.4).
 
 Fuera de alcance: integración con *The Adventure Crafter* (p. 171–175), que es otro producto.
