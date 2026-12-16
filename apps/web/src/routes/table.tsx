@@ -514,7 +514,7 @@ export function TablePage() {
           },
         ]
       : []),
-    ...(readOnly
+    ...(readOnly && !state.session.active
       ? []
       : [
           {

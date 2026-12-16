@@ -88,7 +88,9 @@ export async function recordProgress(
   trackId: string,
   change: { kind: engine.ProgressKind; points: number },
   options: { atSceneEnd?: boolean } = {},
-): Promise<string> {
+): Promise<{ concluded: boolean }> {
+  // Entre escenas no hay dónde ocurrir: lo que provoque espera a la siguiente, como en el cierre.
+  const later = options.atSceneEnd === true || ctx.scene === null;
   const track = trackOf(ctx, trackId);
   const outcome = engine.addProgress(track, change);
   const update = outcome.value;
@@ -99,7 +101,7 @@ export async function recordProgress(
       trackId,
       kind: change.kind,
       points: change.points,
-      ...(options.atSceneEnd === true && { atSceneEnd: true }),
+      ...(later && { atSceneEnd: true }),
     },
     {
       value: {
@@ -115,8 +117,8 @@ export async function recordProgress(
       trace: outcome.trace,
     },
   );
-  await settle(ctx, track, update.track, update, id, options.atSceneEnd === true);
-  return id;
+  await settle(ctx, track, update.track, update, id, later);
+  return { concluded: update.concluded };
 }
 
 /** Guarda el marcador tras un cambio y hace ocurrir (o deja pendiente) lo que dispara. */
@@ -126,9 +128,8 @@ async function settle(
   after: engine.ProgressTrack,
   fired: { triggeredFlashpointPhases: readonly number[]; concluded: boolean },
   causeEventId: string,
-  atSceneEnd: boolean,
+  later: boolean,
 ): Promise<void> {
-  const later = atSceneEnd || ctx.scene === null;
   const next: StoredTrack = {
     ...before,
     ...after,

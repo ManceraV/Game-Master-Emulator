@@ -157,10 +157,11 @@ export async function play(
   actor: Actor,
   adventureId: string,
   run: (ctx: PlayContext) => Promise<void> | void,
+  options: { allowCompleted?: boolean } = {},
 ): Promise<PlayResult> {
   return deps.db.transaction(async (tx) => {
     const loaded = await adventureFor(tx, actor, adventureId, { lock: true, roles: PLAY_ROLES });
-    if (loaded.adventure.status === 'completed') {
+    if (loaded.adventure.status === 'completed' && options.allowCompleted !== true) {
       throw conflict('La aventura está terminada; reábrela para seguir jugando.');
     }
     const chaos = loaded.adventure.chaosFactor;
@@ -613,8 +614,12 @@ export function endScene(
       throw ruleViolation('Indica si tu PJ tuvo el control de la escena.');
     }
     // El progreso anotado al cerrar dispara sus Puntos críticos en la escena siguiente (p. 135).
+    // Lo que sobra cuando el marcador se llena en este mismo cierre no cuenta.
+    const filled = new Set<string>();
     for (const change of body.trackProgress) {
-      await recordProgress(ctx, change.trackId, change, { atSceneEnd: true });
+      if (filled.has(change.trackId)) continue;
+      const { concluded } = await recordProgress(ctx, change.trackId, change, { atSceneEnd: true });
+      if (concluded) filled.add(change.trackId);
     }
     const trace: engine.TraceStep[] = [];
     const listChanges: z.input<typeof ListChange>[] = [];

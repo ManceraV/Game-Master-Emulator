@@ -1072,8 +1072,8 @@ class Plain {
     ) {
       out.push(
         es
-          ? 'Como lo anotaste al cerrar la escena, ocurre al empezar la siguiente.'
-          : 'Since you recorded it while closing the scene, it happens at the start of the next one.',
+          ? 'La escena ya había terminado, así que ocurre al empezar la siguiente.'
+          : 'The scene was already over, so it happens at the start of the next one.',
       );
     }
     return out;
@@ -1369,6 +1369,11 @@ class Plain {
           : null;
       case 'keyedUpdate':
         if (event.input.op !== 'create') return null;
+        if (event.input.threshold !== undefined && event.input.everyScene) {
+          return es
+            ? 'Juega como siempre: el contador suma 1 solo al cerrar cada escena.'
+            : 'Play as usual: the counter adds 1 by itself when closing each scene.';
+        }
         return event.input.threshold !== undefined
           ? es
             ? 'Juega como siempre. Al cerrar cada escena, suma al contador si se cumplió la condición.'

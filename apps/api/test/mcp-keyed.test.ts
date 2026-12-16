@@ -75,6 +75,20 @@ describe('Escenas programadas por MCP', () => {
     expect(made.data.events[0]?.interpretation).toContain('keyedCounters');
   });
 
+  it('la que cuenta cada escena avisa de que no hay que subir el contador', async () => {
+    const made = await call('mythic_keyed_scene', {
+      op: 'create',
+      event: 'La luna llena',
+      trigger: 'Pasan 9 escenas',
+      threshold: 9,
+      everyScene: true,
+    });
+    expect(made.isError).toBe(false);
+    expect(made.data.events[0]?.interpretation).toContain('do not raise it');
+    const moon = made.data.state.keyedScenes?.find((k) => k.event === 'La luna llena');
+    await call('mythic_keyed_scene', { op: 'remove', keyedId: moon?.keyedId });
+  });
+
   it('rechaza una tirada que no puede fallar', async () => {
     const bad = await call('mythic_keyed_scene', {
       op: 'create',

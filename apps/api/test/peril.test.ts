@@ -108,6 +108,19 @@ describe('Puntos de Peligro', () => {
     expect(state.session).toMatchObject({ number: 2, active: true });
   });
 
+  it('la sesión se termina aunque la aventura ya haya acabado', async () => {
+    const done = await client.patch(api(`/adventures/${adventureId}`), { status: 'completed' });
+    expect(done.statusCode).toBe(200);
+    expect((await playOn('/session', { op: 'start' })).statusCode).toBe(409);
+    expect((await playOn('/peril')).statusCode).toBe(409);
+    const { state } = await ok('/session', { op: 'end' });
+    expect(state.phase).toBe('completed');
+    expect(state.session).toMatchObject({ number: 2, active: false });
+
+    await client.patch(api(`/adventures/${adventureId}`), { status: 'active' });
+    await ok('/session', { op: 'start' });
+  });
+
   it('apagados en los ajustes no se pueden gastar', async () => {
     await client.patch(api(`/campaigns/${campaignId}`), {
       ruleSettings: { ...settings, perilPoints: { ...settings.perilPoints, enabled: false } },

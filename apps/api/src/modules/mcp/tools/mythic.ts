@@ -420,7 +420,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
           ),
         trackProgress: z
           .array(TrackProgressChange)
-          .max(10)
+          .max(100)
           .default([])
           .describe(
             'Progress tracks: {trackId, kind:"progress"|"flashpoint", points:1-3 (default 2)}.',

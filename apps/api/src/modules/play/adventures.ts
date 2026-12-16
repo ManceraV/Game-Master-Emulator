@@ -229,8 +229,8 @@ const NO_SESSION = { number: 0, active: false, startedAt: null, endedAt: null } 
 
 /**
  * Lo que pasa a la aventura siguiente. Siempre: los Puntos de Peligro y la sesión de juego, que son
- * de quien juega y no de la historia. Con arrastre (`threads`): los marcadores abiertos cuyo hilo
- * sigue en la lista (p. 113–114). Las escenas programadas son reglas de cada aventura (p. 149) y
+ * de quien juega y no de la historia. Con arrastre (`threads`): los marcadores abiertos, o con la
+ * Conclusión pendiente, cuyo hilo sigue en la lista (p. 113–114). Las escenas programadas son reglas de cada aventura (p. 149) y
  * no pasan.
  */
 function carriedAdvanced(
@@ -243,7 +243,7 @@ function carriedAdvanced(
       .map((s) => s.elementId),
   );
   const tracks = (previous.tracks ?? [])
-    .filter((t) => t.status === 'active' && live.has(t.threadId))
+    .filter((t) => (t.status === 'active' || t.pendingConclusion) && live.has(t.threadId))
     .map((t) => ({ ...t, discoveryBlockedThisScene: false }));
   return {
     ...(tracks.length > 0 && { tracks }),

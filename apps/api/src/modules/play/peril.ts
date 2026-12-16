@@ -44,14 +44,17 @@ export function spendPerilPoint(
   });
 }
 
-/** Empieza o termina una sesión de juego; al empezar, repone los Puntos de Peligro si toca. */
+/**
+ * Empieza o termina una sesión de juego; al empezar, repone los Puntos de Peligro si toca. La sesión
+ * puede terminarse aunque la aventura ya haya acabado: es lo normal al jugar su última escena.
+ */
 export function playSession(
   deps: PlayDeps,
   actor: Actor,
   adventureId: string,
   body: Body<typeof PlaySessionBody>,
 ) {
-  return play(deps, actor, adventureId, (ctx) => {
+  const run = (ctx: PlayContext) => {
     const session = ctx.advanced.session ?? {
       number: 0,
       active: false,
@@ -95,5 +98,6 @@ export function playSession(
       rolls: [],
       trace: replenished?.trace ?? [],
     });
-  });
+  };
+  return play(deps, actor, adventureId, run, { allowCompleted: body.op === 'end' });
 }

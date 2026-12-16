@@ -182,9 +182,10 @@ describe('Marcadores de progreso', () => {
   });
 
   it('el progreso del cierre espera a la escena siguiente', async () => {
+    // El marcador se llena con el primero: el avance que sobra no impide cerrar la escena.
     const { events, state } = await ok('/scenes/current/end', {
       pcInControl: true,
-      trackProgress: [{ trackId: traitorTrack, points: 3 }],
+      trackProgress: [{ trackId: traitorTrack, points: 3 }, { trackId: traitorTrack }],
     });
     expect(kinds(events)).toEqual(['trackProgress', 'sceneEnd']);
     expect(events[0]?.input).toMatchObject({ atSceneEnd: true });
@@ -228,6 +229,11 @@ describe('Marcadores de progreso', () => {
     });
     const done = await playOn('/tracks/progress', { trackId: traitorTrack });
     expect(done.statusCode).toBe(409);
+    const late = await playOn('/scenes/current/end', {
+      pcInControl: true,
+      trackProgress: [{ trackId: traitorTrack }],
+    });
+    expect(late.statusCode).toBe(409);
     // Tras la Conclusión, el hilo ya puede cerrarse.
     await ok('/lists', { op: 'remove', list: 'threads', elementId: traitor });
   });
@@ -264,6 +270,8 @@ describe('Marcadores de progreso', () => {
 });
 
 describe('Nueva aventura de la campaña', () => {
+  let nextAdventureId: string;
+
   it('arrastra los marcadores activos de hilos que siguen en la lista', async () => {
     const created = await client.post(api(`/campaigns/${campaignId}/adventures`), {});
     expect(created.statusCode).toBe(201);
@@ -271,5 +279,25 @@ describe('Nueva aventura de la campaña', () => {
     expect(state.tracks).toHaveLength(1);
     expect(state.tracks[0]).toMatchObject({ threadId: escape, points: 13, status: 'active' });
     expect(state.tracks[0]?.id).toBe(escapeTrack);
+    nextAdventureId = state.adventure.id;
+  });
+
+  it('lo que se anota entre escenas espera a la siguiente y pasa de aventura', async () => {
+    const filled = await client.post(api(`/adventures/${nextAdventureId}/tracks/progress`), {
+      trackId: escapeTrack,
+      points: 3,
+    });
+    expect(filled.statusCode).toBe(200);
+    const { events, state } = filled.json<Play>();
+    // Sin escena abierta no hay Conclusión todavía, y la tarjeta lo sabe.
+    expect(kinds(events)).toEqual(['trackProgress']);
+    expect(events[0]?.input).toMatchObject({ atSceneEnd: true });
+    expect(events[0]?.value).toMatchObject({ concluded: true });
+    expect(trackIn(state, escapeTrack)).toMatchObject({ pendingConclusion: true });
+
+    const next = await client.post(api(`/campaigns/${campaignId}/adventures`), {});
+    expect(next.json<State>().tracks).toMatchObject([
+      { id: escapeTrack, status: 'concluded', pendingConclusion: true },
+    ]);
   });
 });

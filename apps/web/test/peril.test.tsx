@@ -59,6 +59,18 @@ describe('Puntos de Peligro', () => {
     );
   });
 
+  it('con la aventura terminada solo deja cerrar la sesión', () => {
+    renderState(
+      makeState({
+        phase: 'completed',
+        perilPoints: { quantity: 2, remaining: 1, replenishEachSession: true },
+        session: { number: 3, active: true, startedAt: '2026-08-03T18:00:00.000Z', endedAt: null },
+      }),
+    );
+    expect(screen.queryByRole('button', { name: 'Gastar uno' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Terminar sesión' })).toBeEnabled();
+  });
+
   it('empieza y termina la sesión de juego', async () => {
     const { actions, user } = renderState(withPeril(1, true));
     expect(screen.getByText('Sin sesión abierta')).toBeInTheDocument();

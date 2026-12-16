@@ -115,14 +115,30 @@ const DISCOVERY_HINTS: Readonly<Record<string, string>> = {
 };
 
 const KEYED_UPDATE_HINTS: Readonly<
-  Record<'create' | 'trigger' | 'done' | 'remove', (event: string) => string>
+  Record<'trigger' | 'done' | 'remove', (event: string) => string>
 > = {
-  create: (e) =>
-    `Keyed Scene armed: "${e}". Raise its counter in mythic_end_scene (keyedCounters) when its condition happens in a scene; dice and counters are checked at every scene close.`,
   trigger: (e) => `Keyed Scene triggered by hand: "${e}" happens at the start of the next scene.`,
   done: (e) => `Keyed Scene retired: "${e}" already happened on its own.`,
   remove: (e) => `Keyed Scene removed: "${e}" will not happen.`,
 };
+
+type KeyedCreateInput = Extract<
+  Extract<OracleEvent, { kind: 'keyedUpdate' }>['input'],
+  { op: 'create' }
+>;
+
+/** Qué hacer con una escena programada recién creada, según cómo se comprueba. */
+function keyedCreateHint(input: KeyedCreateInput) {
+  const check =
+    input.threshold !== undefined
+      ? input.everyScene
+        ? 'Its counter adds 1 by itself at every scene close: do not raise it in mythic_end_scene.'
+        : 'Raise its counter in mythic_end_scene (keyedCounters) when its condition happens in a scene; counters are checked at every scene close.'
+      : input.diceCheck
+        ? 'Its die is rolled at every scene close.'
+        : 'When its condition is met, trigger it with mythic_keyed_scene (op "trigger").';
+  return `Keyed Scene armed: "${input.event}". ${check}`;
+}
 
 const thread = (names: Map<string, string>, id: string) => `"${names.get(id) ?? 'the thread'}"`;
 
@@ -205,7 +221,10 @@ export function interpretationHint(event: OracleEvent, names: Map<string, string
       return `Something is discovered: ${finds}. Track ${String(v.before)} → ${String(v.track.points)} of ${String(v.track.length)}. Interpret the find with the meaning words that follow${v.discoveries.length > 1 ? ', combining both results' : ''}.`;
     }
     case 'keyedUpdate':
-      return KEYED_UPDATE_HINTS[event.value.op](event.value.event);
+      if (event.input.op === 'create') return keyedCreateHint(event.input);
+      return event.value.op === 'create'
+        ? null
+        : KEYED_UPDATE_HINTS[event.value.op](event.value.event);
     case 'keyedTrigger': {
       const v = event.value;
       if (v.phase === 'occurs') {

@@ -187,6 +187,19 @@ describe('Marcadores en el cierre de escena', () => {
         progress: 1,
         flashpoint: false,
       }),
-    ).toEqual({ points: 10, flashpoints: 0, concluded: true });
+    ).toMatchObject({ points: 10, flashpoints: 0, concluded: true });
+  });
+
+  it('no envía los avances que sobran cuando el marcador ya se llenó', () => {
+    const state = makeState({ tracks: [track({ points: 8, flashpointInPhase: [true] })] });
+    const body = buildEndSceneBody(state, {
+      summary: '',
+      choices: {},
+      newThreads: '',
+      newCharacters: '',
+      pcInControl: true,
+      tracks: { [TRACK_ID]: { progress: 3, flashpoint: false } },
+    });
+    expect(body.trackProgress).toEqual([{ trackId: TRACK_ID, kind: 'progress', points: 2 }]);
   });
 });

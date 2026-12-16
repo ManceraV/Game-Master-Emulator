@@ -157,6 +157,17 @@ describe('marcadores de progreso', () => {
   });
 });
 
+describe('escenas programadas', () => {
+  it('la que cuenta cada escena no pide sumar al contador', () => {
+    const [counted, everyScene] = SAMPLES.keyedUpdate;
+    if (!counted || !everyScene) throw new Error('faltan las muestras');
+    expect(nextOf(counted, 'es')).toContain('suma al contador');
+    expect(nextOf(everyScene, 'es')).toBe(
+      'Juega como siempre: el contador suma 1 solo al cerrar cada escena.',
+    );
+  });
+});
+
 describe('Puntos de Peligro y sesiones', () => {
   it('el Punto de Peligro cuenta lo que cambia y cuántos quedan', () => {
     const [withNote, last] = SAMPLES.perilSpent;

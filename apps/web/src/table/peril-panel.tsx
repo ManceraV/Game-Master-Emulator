@@ -91,7 +91,8 @@ export function PerilPanel({
             ? t('peril.sessionActive', { number: session.number })
             : t('peril.sessionNone')}
         </span>
-        {!readOnly ? (
+        {/* La sesión se puede terminar aunque la aventura ya haya acabado. */}
+        {!readOnly || session.active ? (
           <Button
             size="sm"
             variant="ghost"

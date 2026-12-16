@@ -170,7 +170,7 @@ export const EndSceneRequest = AdventureScoped.extend({
   /** Obligatorio salvo con ajuste de caos aleatorio. */
   pcInControl: z.boolean().optional(),
   listUpdates: z.array(ListUpdate).max(50).default([]),
-  trackProgress: z.array(TrackProgressChange).max(10).default([]),
+  trackProgress: z.array(TrackProgressChange).max(100).default([]),
   keyedCounters: z.array(KeyedCounterChange).max(20).default([]),
 });
 

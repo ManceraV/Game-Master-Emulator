@@ -87,19 +87,24 @@ export function trackChanges(trackId: string, draft: TrackDraft) {
   ];
 }
 
-/** Lo que dejaría el cierre en un marcador: puntos y lo que provoca en la escena siguiente. */
+/**
+ * Lo que dejaría el cierre en un marcador: puntos y lo que provoca en la escena siguiente. `changes`
+ * son los cambios que caben: los que siguen al final del marcador no cuentan.
+ */
 export function previewTrack(track: AdventureState['tracks'][number], draft: TrackDraft) {
   let current: ProgressTrack = track;
   let flashpoints = 0;
   let concluded = false;
+  const changes: ReturnType<typeof trackChanges> = [];
   for (const change of trackChanges(track.id, draft)) {
     if (current.status === 'concluded') break;
+    changes.push(change);
     const update = addProgress(current, change).value;
     current = update.track;
     flashpoints += update.triggeredFlashpointPhases.length;
     concluded ||= update.concluded;
   }
-  return { points: current.points, flashpoints, concluded };
+  return { points: current.points, flashpoints, concluded, changes };
 }
 
 /** Cuerpo de `endScene` a partir del borrador. */
@@ -123,9 +128,10 @@ export function buildEndSceneBody(state: AdventureState, draft: SceneCloseDraft)
   create('threads', draft.newThreads);
   create('characters', draft.newCharacters);
 
-  const trackProgress = Object.entries(draft.tracks ?? {})
-    .filter(([trackId]) => state.tracks.some((tr) => tr.id === trackId && tr.status === 'active'))
-    .flatMap(([trackId, change]) => trackChanges(trackId, change));
+  const trackProgress = Object.entries(draft.tracks ?? {}).flatMap(([trackId, change]) => {
+    const track = state.tracks.find((tr) => tr.id === trackId);
+    return track ? previewTrack(track, change).changes : [];
+  });
 
   const keyedCounters = Object.entries(draft.keyed ?? {})
     .filter(

@@ -794,6 +794,19 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
       'keyedUpdate',
       {
         op: 'create',
+        event: 'La luna llena',
+        trigger: 'Pasan 5 escenas',
+        threshold: 5,
+        everyScene: true,
+        repeatable: false,
+        randomEvent: true,
+      },
+      { value: { op: 'create', keyedId: uuid(712), event: 'La luna llena', status: 'armed' } },
+    ),
+    event(
+      'keyedUpdate',
+      {
+        op: 'create',
         event: 'Una reliquia extraña',
         trigger: 'Cuando lo decida',
         everyScene: false,
