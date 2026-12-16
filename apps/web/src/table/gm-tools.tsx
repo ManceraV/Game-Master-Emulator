@@ -5,6 +5,7 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, cx, Dialog } from '../components/ui.tsx';
+import { CorrectButton } from './corrections.tsx';
 import type { DialogKind } from './play-dialogs.tsx';
 
 type Tool = Extract<DialogKind, 'event' | 'meaning' | 'npc' | 'list' | 'dice'>;
@@ -56,9 +57,12 @@ function ToolCard({
 
 export function GmTools({
   onOpen,
+  onCorrect,
   onCloseScene,
 }: {
   onOpen: (tool: Tool) => void;
+  /** Corregir al GM o volver atrás (D24). */
+  onCorrect: () => void;
   onCloseScene: () => void;
 }) {
   const { t } = useTranslation();
@@ -82,10 +86,10 @@ export function GmTools({
           </span>
           {t('table.actions.more')}
         </Button>
+        <CorrectButton className="ml-auto" onClick={onCorrect} />
         <Button
           size="sm"
           variant="primary"
-          className="ml-auto"
           title={t('table.actions.closeSceneHint')}
           onClick={onCloseScene}
         >

@@ -103,6 +103,8 @@ Móvil: el feed ocupa la pantalla; Caos y listas están en una hoja inferior des
 
 **Al día sola** ([D23](04-decisiones-abiertas.md#d23)): lo que hacen los demás y Claude aparece al momento, sin botones ni avisos. Si se corta la conexión, lo que hay en pantalla se queda y se pone al día al volver.
 
+**Corregir** ([D24](04-decisiones-abiertas.md#d24)): «↶ Corregir» está junto a «Cerrar escena» y también entre escenas. Abre un diálogo con dos caminos: decirle al GM qué cambiar, o volver atrás, con una vista previa de lo que se deshace antes de confirmar. Lo pendiente para el GM se ve encima de la barra de pregunta. Lo deshecho queda plegado en una línea («4 jugadas deshechas · motivo»), y la tarjeta de la vuelta atrás ofrece recuperarlo.
+
 **Barra de pregunta**
 
 - Selector de probabilidad como control segmentado de 9 posiciones, con 50/50 por defecto. Atajos: `1`–`9` o `←`/`→`; `Enter` tira.
@@ -115,7 +117,7 @@ Móvil: el feed ocupa la pantalla; Caos y listas están en una hoja inferior des
 - **Evento Aleatorio**: foco, elemento de lista (enlazado), par de palabras y botones "Otra tabla" y "Ver ideas". "Ver ideas" solo existe si hay narrador IA ([D2](04-decisiones-abiertas.md#d2)).
 - **Significado**, **PNJ**, **Descubrimiento**, **Tirada de dados** y **Nota** del jugador.
 - Cada tarjeta generada por el servidor lleva un sello de **verificado** que muestra su hash al pasar el cursor. Las tiradas manuales llevan la marca "dados físicos".
-- Acciones por tarjeta: añadir al diario, crear un hilo o personaje a partir de ella, y "Retcon", que pide motivo y deja la tarjeta tachada sin borrarla.
+- Acciones por tarjeta: añadir al diario, crear un hilo o personaje a partir de ella, "Corregir al GM…", "Volver a antes de esto…" y, en las que no cambiaron nada de la partida, "Retcon", que pide motivo y deja la tarjeta tachada sin borrarla.
 
 **Paleta de comandos (`Ctrl/⌘K`)**: "evento", "tabla mazmorra", "lista personajes", "caos +1", "cerrar escena", "explicar fate chart"…
 

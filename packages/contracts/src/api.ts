@@ -410,6 +410,17 @@ export const PlaySessionDto = z.object({
 });
 
 /** Todo lo que necesita la Mesa en una sola lectura. */
+export const CorrectionDto = z.object({
+  id: Id,
+  /** `note`: algo que el GM contó mal. `backtrack`: alguien volvió atrás desde la web. */
+  kind: z.enum(['note', 'backtrack']),
+  text: z.string(),
+  /** La tarjeta a la que se refiere. */
+  targetEventId: Id.nullable(),
+  by: z.string().nullable(),
+  createdAt: Timestamp,
+});
+
 export const AdventureState = z.object({
   adventure: AdventureSummary.extend({ version: z.int().nonnegative() }),
   campaign: CampaignSummary.pick({
@@ -445,6 +456,8 @@ export const AdventureState = z.object({
   /** Puntos de Peligro; `null` si el ajuste está apagado. */
   perilPoints: PerilDto.nullable(),
   session: PlaySessionDto,
+  /** Lo que la mesa le corrigió al GM y aún no está resuelto (D24). */
+  corrections: z.array(CorrectionDto),
 });
 
 export const CreateAdventureRequest = z.object({
@@ -472,7 +485,39 @@ export const EndSceneBody = EndSceneRequest.omit({ adventureId: true });
 export const NpcBehaviorBody = NpcBehaviorRequest.omit({ adventureId: true });
 export const NpcStatisticBody = NpcStatisticRequest.omit({ adventureId: true });
 export const RollDiceBody = RollDiceRequest.omit({ adventureId: true });
-export const NarrateBody = NarrateRequest.omit({ adventureId: true });
+export const NarrateBody = NarrateRequest.omit({ adventureId: true }).extend({
+  /** Narración que esta sustituye: queda tachada y su corrección, resuelta (D24). */
+  replaces: Id.optional(),
+});
+/** Hasta dónde volver (D24). El punto elegido y todo lo posterior quedan deshechos. */
+export const BacktrackTarget = z.discriminatedUnion('to', [
+  z.object({ to: z.literal('event'), eventId: Id }),
+  /** La última jugada, con lo que trajo consigo. */
+  z.object({ to: z.literal('lastPlay') }),
+  /** Justo después de abrir la escena actual. */
+  z.object({ to: z.literal('sceneStart') }),
+]);
+const BacktrackReason = z.string().trim().max(500).optional();
+export const BacktrackBody = z.discriminatedUnion('to', [
+  BacktrackTarget.options[0].extend({ reason: BacktrackReason }),
+  BacktrackTarget.options[1].extend({ reason: BacktrackReason }),
+  BacktrackTarget.options[2].extend({ reason: BacktrackReason }),
+]);
+const SceneAt = z.object({ number: z.int().positive(), open: z.boolean() });
+export const BacktrackPreview = z.object({
+  /** Primera jugada que se deshace y cuántas son. */
+  fromSeq: z.int().nonnegative(),
+  undone: z.int().positive(),
+  /** Escena en la que queda la aventura; `null` si vuelve a antes de la primera. */
+  scene: SceneAt.nullable(),
+  chaos: z.object({ before: ChaosFactor, after: ChaosFactor }),
+  /** Jugadas con estado (escenas, listas, héroes…) que se restauran. */
+  restores: z.boolean(),
+});
+export const GmCorrectionBody = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('add'), text: Text(1000), targetEventId: Id.optional() }),
+  z.object({ op: z.literal('resolve'), correctionId: Id }),
+]);
 export const SceneAdjustmentBody = z.object({ manualRolls: ManualRolls.optional() });
 export const ListRollBody = z.object({ list: ListKind, manualRolls: ManualRolls.optional() });
 export const ListUpdateBody = ListUpdate;
@@ -586,7 +631,14 @@ const EventBase = z.object({
   /** Firma Ed25519 en base64 (ver `ledger.ts`). */
   signature: z.string(),
   /** Si un evento posterior lo anuló; el evento sigue en el registro. */
-  retconnedBy: z.object({ eventId: Id, reason: z.string() }).nullable(),
+  retconnedBy: z
+    .object({
+      eventId: Id,
+      reason: z.string(),
+      /** Se deshizo al volver a un punto anterior, con todo lo que vino después (D24). */
+      backtrack: z.boolean().optional(),
+    })
+    .nullable(),
 });
 
 const event = <K extends string, I extends z.ZodType, V extends z.ZodType>(
@@ -672,6 +724,22 @@ export const RetconEvent = event(
   'retcon',
   RetconBody.extend({ targetEventId: Id }),
   z.object({ targetEventId: Id }),
+);
+
+export const BacktrackEvent = event(
+  'backtrack',
+  z.object({
+    to: z.enum(['event', 'lastPlay', 'sceneStart']),
+    /** Primera jugada deshecha. */
+    targetEventId: Id,
+    reason: z.string().optional(),
+  }),
+  BacktrackPreview,
+);
+export const GmCorrectionEvent = event(
+  'gmCorrection',
+  GmCorrectionBody,
+  z.object({ correctionId: Id, text: z.string() }),
 );
 
 /** Tirada propia de un sistema de juego (hoy, The One Ring: ver tor.ts). */
@@ -773,6 +841,8 @@ export const OracleEvent = z.discriminatedUnion('kind', [
   RetconEvent,
   SystemRollEvent,
   NarrationEvent,
+  BacktrackEvent,
+  GmCorrectionEvent,
   TrackUpdateEvent,
   TrackProgressEvent,
   DiscoveryCheckEvent,
@@ -1249,6 +1319,31 @@ export const endpoints = {
     path: '/events/:eventId/retcon',
     params: EventParams,
     body: RetconBody,
+    response: PlayResponse,
+    play: true,
+  }),
+  /** Vuelve a un punto anterior de la aventura; lo deshecho sigue en el registro, tachado (D24). */
+  backtrack: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/backtrack',
+    params: AdventureParams,
+    body: BacktrackBody,
+    response: PlayResponse,
+    play: true,
+  }),
+  /** Qué pasaría al volver a ese punto, sin hacerlo. */
+  previewBacktrack: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/backtrack/preview',
+    params: AdventureParams,
+    body: BacktrackTarget,
+    response: BacktrackPreview,
+  }),
+  correctGm: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/corrections',
+    params: AdventureParams,
+    body: GmCorrectionBody,
     response: PlayResponse,
     play: true,
   }),

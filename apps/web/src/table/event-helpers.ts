@@ -111,6 +111,8 @@ export function cardTitle(
       return `${event.input.label ?? event.value.expression} = ${String(event.value.total)}`;
     case 'retcon':
       return event.input.reason;
+    case 'gmCorrection':
+      return event.value.text;
     case 'systemRoll':
       return safeStory(event, locale, { elementName }).headline;
     case 'narration': {
@@ -125,6 +127,7 @@ export function cardTitle(
     case 'perilSpent':
     case 'playSession':
     case 'listSet':
+    case 'backtrack':
       return safeStory(event, locale, { elementName }).headline;
   }
 }
@@ -132,6 +135,41 @@ export function cardTitle(
 export type FeedItem =
   | { type: 'event'; id: string; at: string; event: OracleEvent }
   | { type: 'note'; id: string; at: string; entry: JournalEntry };
+
+/** Las jugadas que deshizo una misma vuelta atrás, juntas y plegadas (D24). */
+export interface UndoneItem {
+  type: 'undone';
+  id: string;
+  reason: string;
+  items: Extract<FeedItem, { type: 'event' }>[];
+}
+
+/** Recoge lo deshecho donde empezó: entre medias solo quedan las notas, que siguen valiendo. */
+export function foldUndone(feed: readonly FeedItem[]): (FeedItem | UndoneItem)[] {
+  const groups = new Map<string, UndoneItem>();
+  const out: (FeedItem | UndoneItem)[] = [];
+  for (const item of feed) {
+    const by = item.type === 'event' ? item.event.retconnedBy : null;
+    if (item.type !== 'event' || !by?.backtrack) {
+      out.push(item);
+      continue;
+    }
+    const group = groups.get(by.eventId);
+    if (group) {
+      group.items.push(item);
+      continue;
+    }
+    const started: UndoneItem = {
+      type: 'undone',
+      id: `undone-${by.eventId}`,
+      reason: by.reason,
+      items: [item],
+    };
+    groups.set(by.eventId, started);
+    out.push(started);
+  }
+  return out;
+}
 
 /** Eventos y notas del diario intercalados por fecha (las notas van tras los eventos del mismo instante). */
 export function buildFeed(

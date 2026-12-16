@@ -170,6 +170,9 @@ const SAMPLE_BODIES = {
   playSession: { op: 'start' },
   updateListSet: { op: 'create', kinds: ['threads'], label: 'Mazmorra' },
   getVoice: undefined,
+  backtrack: { to: 'lastPlay' },
+  previewBacktrack: { to: 'sceneStart' },
+  correctGm: { op: 'add', text: 'La puerta estaba abierta.' },
 } satisfies Record<EndpointName, unknown>;
 
 const scoped = (Object.keys(endpoints) as EndpointName[]).filter((name) =>

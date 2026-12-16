@@ -1,6 +1,6 @@
-/** Quién ejecuta un caso de uso. En la fase 2 se añade `mcpClient` (token OAuth de Claude). */
+/** Quién ejecuta un caso de uso: una persona en la web o Claude en su nombre (token OAuth del MCP). */
 export interface Actor {
-  type: 'user';
+  type: 'user' | 'mcpClient';
   userId: string;
   sessionId: string;
   locale: 'es' | 'en';

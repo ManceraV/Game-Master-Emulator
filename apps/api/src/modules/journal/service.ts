@@ -11,7 +11,7 @@ import { badRequest, forbidden, notFound } from '../../http/errors.ts';
 import { PLAY_ROLES } from '../campaigns/access.ts';
 import { displayNames } from '../campaigns/members.ts';
 import type { Actor } from '../identity/actor.ts';
-import { adventureFor } from '../play/adventures.ts';
+import { adventureFor, sceneCounts } from '../play/adventures.ts';
 
 type EntryRow = typeof journalEntries.$inferSelect;
 
@@ -52,7 +52,7 @@ export async function createJournalEntry(
     const [scene] = await db
       .select({ id: scenes.id })
       .from(scenes)
-      .where(and(eq(scenes.id, input.sceneId), eq(scenes.adventureId, adventureId)))
+      .where(and(eq(scenes.id, input.sceneId), sceneCounts(adventureId)))
       .limit(1);
     if (!scene) throw badRequest('La escena no pertenece a esta aventura.');
   }

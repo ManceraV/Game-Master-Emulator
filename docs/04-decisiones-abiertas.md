@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D23, el 2026-12-16. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D24, el 2026-12-16. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -25,6 +25,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D21 | The One Ring: viaje y combate a fondo | Viaje a caballo, Zonas Peligrosas y sucesos que cambian los días; adversarios propios, nombres, «Odio», armas a dos manos e iconos en orden | Implementada, pendiente de revisión (2026-12-16) |
 | D22 | Listas múltiples de Mythic | Hasta 8 listas por tipo, con una en uso; se cambia al empezar la escena | Implementada, pendiente de revisión (2026-12-16) |
 | D23 | Tiempo real | Un canal SSE por campaña que solo avisa de que algo cambió; el sondeo queda de respaldo | Implementada, pendiente de revisión (2026-12-16) |
+| D24 | Corregir al GM y volver atrás | Notas de corrección que Claude atiende, y vuelta a un punto anterior con puntos de retorno guardados; nada se borra y se puede deshacer | Implementada, pendiente de revisión (2026-12-16) |
 
 ---
 
@@ -308,7 +309,7 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 
 **Consecuencias:**
 - Cada tool usa los mismos casos de uso que REST: misma autorización, mismo registro firmado.
-- Retcon en The One Ring: las tiradas de los héroes, el combate y el Ojo cambian la Compañía, así que no se cancelan; esos marcadores se corrigen a mano.
+- Retcon en The One Ring: las tiradas de los héroes, el combate y el Ojo cambian la Compañía, así que no se cancelan; para deshacerlas se vuelve atrás ([D24](#d24)).
 - El consejo en curso vive en `system_state.council`. Sus tiradas son tiradas de habilidad normales (`torRoll` con `council: true`): siguen contando para el Ojo y la Fortuna.
 - La misión de Mecenas en curso vive en `system_state.quest`, y las cumplidas en `system_state.questsDone`. Pedir y terminar una misión son eventos del registro.
 - Los papeles de viaje viven en `system_state.journeyRoles`; el Foco de cada héroe, en su `state.fellowshipFocus`. La Sombra por el Foco es un evento del registro (`focusShadow`).
@@ -412,5 +413,36 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - Con `pnpm dev` (HTTP/1.1) el navegador admite 6 conexiones por sitio: con más de 5 pestañas de la app abiertas, las demás esperan. En producción, con HTTP/2, no pasa.
 
 **De paso:** si un refresco en segundo plano falla por un corte o un despliegue, la página ya no se cambia por una pantalla de error. Perder el acceso, sí.
+
+**Estado:** implementada, pendiente de revisión (2026-12-16).
+
+<a id="d24"></a>
+## D24. Corregir al GM y volver atrás
+
+**Contexto:** Claude se equivoca: cambia un nombre, hace actuar al personaje por su cuenta o entiende mal una regla y la historia sigue desde ahí. El retcon solo anula jugadas sueltas sin efectos, así que no servía para deshacer una escena cerrada, una herida o un tramo de viaje.
+
+**Resolución:** dos formas de corregir, en la web («↶ Corregir», en el menú de cada tarjeta y en la paleta) y por MCP.
+
+1. **Decírselo al GM.** Una nota, suelta o sobre una tarjeta, que no cambia nada de la partida. Queda pendiente en la Mesa y en el estado que lee Claude, que la atiende en su siguiente jugada. Si Claude vuelve a narrar esa parte (`gm_narrate` con `replaces`), la narración vieja se anula y la nota se da por resuelta sola. También se puede cerrar con «Ya está».
+2. **Volver atrás**, a justo antes de una tarjeta, de la última jugada o al principio de la escena. Antes de hacerlo dice cuántas jugadas se deshacen y cómo queda la partida.
+
+**Cómo funciona:**
+- Cada jugada que cambia el estado guarda antes un **punto de retorno**: escenas, listas, Caos, marcadores, escenas programadas, Puntos de Peligro y, en The One Ring, la Compañía entera con sus héroes, el viaje, el consejo y el combate.
+- **El registro firmado no se toca.** Volver atrás añade un evento `backtrack`, y lo deshecho queda marcado y plegado en la Mesa.
+- **Se puede deshacer:** volver a antes del propio evento `backtrack` recupera lo que había.
+- Una jugada se deshace entera, aunque haya dejado varias tarjetas.
+- Si se vuelve atrás desde la web en una partida que lleva Claude, queda un aviso pendiente para que no siga contando lo que ya no pasó.
+- Claude pide permiso: la guía le indica que enseñe primero la vista previa y espere el visto bueno de la mesa.
+
+**Qué no vuelve atrás (a revisar):**
+- Las notas del diario. Los resúmenes automáticos de las escenas deshechas sí se quitan.
+- La sesión de juego y las correcciones pendientes: son de la mesa, no de la historia.
+- Los hilos y personajes creados en lo deshecho siguen en la campaña, pero sin estar en ninguna lista.
+
+**Límites:**
+- Se guardan los últimos **150** puntos de retorno por aventura. Más atrás, o en lo jugado antes de esta versión, responde 409.
+- En The One Ring, los cambios hechos a mano en la hoja de un héroe después de ese punto también se deshacen.
+- Si la Compañía ya empezó otra aventura, no se puede volver atrás en la anterior: cambiaría a sus héroes.
+- En una aventura terminada hay que reabrirla antes.
 
 **Estado:** implementada, pendiente de revisión (2026-12-16).

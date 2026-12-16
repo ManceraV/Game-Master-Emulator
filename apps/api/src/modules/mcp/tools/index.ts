@@ -15,6 +15,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { advancedTools } from './advanced.ts';
 import { campaignTools } from './campaign.ts';
+import { correctionTools } from './corrections.ts';
 import type { McpToolContext, McpToolModule } from './kit.ts';
 import { mythicTools } from './mythic.ts';
 import { tolkienTools } from './tolkien.ts';
@@ -30,6 +31,7 @@ export const TOOL_MODULES: readonly McpToolModule[] = [
   torTools,
   tolkienTools,
   voiceTools,
+  correctionTools,
 ];
 
 export function registerAllTools(server: McpServer, ctx: McpToolContext): void {

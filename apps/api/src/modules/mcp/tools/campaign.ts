@@ -279,7 +279,7 @@ export const campaignTools: McpToolModule = (server, ctx) => {
     {
       title: 'Cancel a mistaken oracle call',
       description:
-        'Cancel an event that was a mistake (wrong question or odds, asked twice, the players changed their mind). It is not deleted: it stays in the log marked as cancelled. Only calls that changed nothing can be cancelled: fate questions, random events, meaning words, scene adjustments, list rolls, NPC checks, dice and, in The One Ring, Telling and Lore Table rolls. Ask the players first. eventId comes from read_events or get_adventure_state.',
+        'Cancel a single event that was a mistake (wrong question or odds, asked twice, the players changed their mind), leaving everything after it in place. It is not deleted: it stays in the log marked as cancelled. Only calls that changed nothing can be cancelled this way: fate questions, random events, meaning words, scene adjustments, list rolls, NPC checks, dice, narrations and, in The One Ring, Telling and Lore Table rolls. For anything else, or to undo what came after it too, use gm_backtrack. Ask the players first. eventId comes from read_events or get_adventure_state.',
       inputSchema: {
         eventId: z.uuid(),
         reason: z.string().min(1).max(500).describe('Why it is cancelled, for the log.'),

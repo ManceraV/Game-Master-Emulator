@@ -73,6 +73,10 @@ export const oracleEventKind = pgEnum('oracle_event_kind', [
   'playSession',
   /** Crear, usar o quitar una lista, o pasar elementos de una a otra (docs/02 §2.6). */
   'listSet',
+  /** Volver a un punto anterior de la aventura (D24). */
+  'backtrack',
+  /** Lo que la mesa le corrige al GM (D24). */
+  'gmCorrection',
 ]);
 
 // ── Identidad ──────────────────────────────────────────────────────────────
@@ -253,6 +257,16 @@ export interface StoredPlaySession {
   endedAt: string | null;
 }
 
+/** Algo que la mesa le corrige al GM, o un aviso de que alguien volvió atrás (D24). */
+export interface StoredCorrection {
+  id: string;
+  kind: 'note' | 'backtrack';
+  text: string;
+  targetEventId: string | null;
+  userId: string;
+  createdAt: string;
+}
+
 export interface AdventureAdvanced {
   tracks?: StoredTrack[];
   keyedScenes?: StoredKeyedScene[];
@@ -260,6 +274,8 @@ export interface AdventureAdvanced {
   session?: StoredPlaySession;
   /** Lista en uso de cada tipo; sin guardar, la principal (`lists.isDefault`). */
   listsInUse?: Partial<Record<'threads' | 'characters' | 'features', string>>;
+  /** Correcciones que el GM aún no ha atendido. */
+  corrections?: StoredCorrection[];
 }
 
 export const adventures = pgTable(
@@ -334,8 +350,61 @@ export const scenes = pgTable(
     chaosAfter: smallint(),
     startedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     endedAt: timestamp({ withTimezone: true }),
+    /** Se volvió a un punto anterior a esta escena: ya no cuenta, pero sus eventos la citan (D24). */
+    undoneAt: timestamp({ withTimezone: true }),
   },
-  (t) => [unique().on(t.adventureId, t.number)],
+  (t) => [
+    uniqueIndex()
+      .on(t.adventureId, t.number)
+      .where(sql`undone_at is null`),
+  ],
+);
+
+/** Lo que hace falta para dejar la aventura como estaba en un punto (D24). */
+export interface CheckpointState {
+  chaosFactor: number;
+  lastFocusChoiceWindow: number | null;
+  advanced: AdventureAdvanced;
+  lists: {
+    id: string;
+    kind: 'threads' | 'characters' | 'features';
+    label: string | null;
+    isDefault: boolean;
+    slots: ListSlotRow[];
+  }[];
+  /** Las escenas que contaban, en orden, con lo que cambia al cerrarlas. */
+  scenes: {
+    id: string;
+    number: number;
+    summary: string | null;
+    pcInControl: boolean | null;
+    chaosAfter: number | null;
+    endedAt: string | null;
+  }[];
+  /** Solo en The One Ring: la Compañía y las hojas de sus héroes. */
+  tor?: {
+    systemState: Record<string, unknown>;
+    heroes: { id: string; sheet: Record<string, unknown> }[];
+  };
+}
+
+/**
+ * Puntos a los que se puede volver: el estado de la aventura justo antes de cada jugada que lo
+ * cambia. Se conservan los últimos (`CHECKPOINTS_KEPT`).
+ */
+export const adventureCheckpoints = pgTable(
+  'adventure_checkpoints',
+  {
+    adventureId: uuid()
+      .notNull()
+      .references(() => adventures.id, { onDelete: 'cascade' }),
+    /** `seq` del primer evento de la jugada, y el siguiente al último. */
+    seq: integer().notNull(),
+    endSeq: integer().notNull(),
+    state: jsonb().$type<CheckpointState>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.adventureId, t.seq] })],
 );
 
 // ── Registro del oráculo (solo inserción, docs/01 §1.8.2) ──────────────────

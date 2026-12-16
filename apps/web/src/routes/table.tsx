@@ -40,7 +40,21 @@ import type {
   TorPlayResponse,
 } from '../lib/types.ts';
 import { EventCard, NoteCard } from '../table/event-card.tsx';
-import { buildFeed, cardTitle, elementNameLookup, sceneEvents } from '../table/event-helpers.ts';
+import {
+  CorrectButton,
+  CorrectionDialog,
+  type CorrectionDraft,
+  CorrectionsBanner,
+  UndoneGroup,
+} from '../table/corrections.tsx';
+import {
+  buildFeed,
+  cardTitle,
+  elementNameLookup,
+  type FeedItem,
+  foldUndone,
+  sceneEvents,
+} from '../table/event-helpers.ts';
 import { type DialogKind, type ElementDraft, PlayDialogs } from '../table/play-dialogs.tsx';
 import { GmTools } from '../table/gm-tools.tsx';
 import type { KeyedActions } from '../table/keyed-panel.tsx';
@@ -245,6 +259,7 @@ export function TablePage() {
   const [elementDraft, setElementDraft] = useState<ElementDraft>({ list: 'threads', name: '' });
   const [retconTarget, setRetconTarget] = useState<OracleEvent | null>(null);
   const [retconReason, setRetconReason] = useState('');
+  const [correction, setCorrection] = useState<CorrectionDraft | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [note, setNote] = useState('');
   /** Texto seleccionado en la nota, para llevarlo a una lista. */
@@ -267,7 +282,7 @@ export function TablePage() {
   );
   const tableNameOf = useCallback((id: string) => tableNames.get(id), [tableNames]);
   const feed = useMemo(
-    () => buildFeed(events, journal.data?.entries ?? []),
+    () => foldUndone(buildFeed(events, journal.data?.entries ?? [])),
     [events, journal.data],
   );
   const selected = events.find((e) => e.id === selectedId) ?? events.at(-1) ?? null;
@@ -406,6 +421,8 @@ export function TablePage() {
     );
   const readOnly = state.phase === 'completed';
   const prepared = state.ruleSettings.preparedAdventure;
+  // Con Claude al otro lado, lo primero es decírselo; jugando solo en la web, volver atrás.
+  const claudePlays = events.some((e) => e.actorType === 'mcpClient');
   const currentSceneEvents = state.currentScene ? sceneEvents(events, state.currentScene.id) : [];
 
   const runListSet = (body: ListSetRequest) => run('updateListSet', { params, body });
@@ -556,6 +573,22 @@ export function TablePage() {
       ? []
       : [
           {
+            id: 'correct',
+            label: t('palette.commands.correct'),
+            keywords: 'corregir corrección gm historia correct fix story',
+            run: () => {
+              setCorrection({ way: 'note' });
+            },
+          },
+          {
+            id: 'go-back',
+            label: t('palette.commands.goBack'),
+            keywords: 'deshacer volver atrás backtrack undo back',
+            run: () => {
+              setCorrection({ way: 'back' });
+            },
+          },
+          {
             id: 'list-sets',
             label: t('palette.commands.listSets'),
             keywords: 'listas lists hilos personajes threads characters',
@@ -611,6 +644,9 @@ export function TablePage() {
         onRetcon: (event: OracleEvent) => {
           setRetconTarget(event);
         },
+        onCorrect: (event: OracleEvent, way: CorrectionDraft['way']) => {
+          setCorrection({ way, event });
+        },
         onAddToJournal: (event: OracleEvent) => {
           addNote.mutate(
             {
@@ -659,6 +695,39 @@ export function TablePage() {
             }
           : {}),
       };
+
+  const renderItem = (item: FeedItem) => (
+    <li key={item.id}>
+      {sharing.shared && item.type === 'event' ? <ActorLine event={item.event} /> : null}
+      {sharing.shared && item.type === 'note' ? <AuthorLine name={item.entry.authorName} /> : null}
+      {item.type === 'event' && dice.veiled.has(item.event.id) ? (
+        <RollingCard />
+      ) : item.type === 'event' ? (
+        <EventCard
+          event={item.event}
+          elementName={elementName}
+          eventSeq={(id) => seqById.get(id)}
+          tableName={(id) => tableNames.get(id) ?? id}
+          selected={selected?.id === item.event.id}
+          fresh={freshIds.has(item.event.id)}
+          onWhy={onWhy}
+          {...cardHandlers}
+        />
+      ) : (
+        <NoteCard
+          entry={item.entry}
+          {...(readOnly
+            ? {}
+            : {
+                onCreateElement: (text: string, list: 'threads' | 'characters') => {
+                  setElementDraft({ list, name: text });
+                  openDialog('element');
+                },
+              })}
+        />
+      )}
+    </li>
+  );
 
   const accent = accentOf(state.campaign.genres);
   // Tensión del ambiente: la Conciencia del Ojo en The One Ring; el Caos en el resto.
@@ -730,42 +799,17 @@ export function TablePage() {
                 <p className="py-10 text-center text-muted">{t('table.feed.empty')}</p>
               ) : null}
               <ol className="mx-auto flex max-w-3xl flex-col gap-3">
-                {feed.map((item) => (
-                  <li key={item.id}>
-                    {sharing.shared && item.type === 'event' ? (
-                      <ActorLine event={item.event} />
-                    ) : null}
-                    {sharing.shared && item.type === 'note' ? (
-                      <AuthorLine name={item.entry.authorName} />
-                    ) : null}
-                    {item.type === 'event' && dice.veiled.has(item.event.id) ? (
-                      <RollingCard />
-                    ) : item.type === 'event' ? (
-                      <EventCard
-                        event={item.event}
-                        elementName={elementName}
-                        eventSeq={(id) => seqById.get(id)}
-                        tableName={(id) => tableNames.get(id) ?? id}
-                        selected={selected?.id === item.event.id}
-                        fresh={freshIds.has(item.event.id)}
-                        onWhy={onWhy}
-                        {...cardHandlers}
-                      />
-                    ) : (
-                      <NoteCard
-                        entry={item.entry}
-                        {...(readOnly
-                          ? {}
-                          : {
-                              onCreateElement: (text: string, list: 'threads' | 'characters') => {
-                                setElementDraft({ list, name: text });
-                                openDialog('element');
-                              },
-                            })}
-                      />
-                    )}
-                  </li>
-                ))}
+                {feed.map((item) =>
+                  item.type === 'undone' ? (
+                    <li key={item.id}>
+                      <UndoneGroup count={item.items.length} reason={item.reason}>
+                        {item.items.map(renderItem)}
+                      </UndoneGroup>
+                    </li>
+                  ) : (
+                    renderItem(item)
+                  ),
+                )}
               </ol>
               <div ref={feedEnd} />
             </div>
@@ -776,6 +820,18 @@ export function TablePage() {
 
             <section id="question" className="border-t border-line bg-surface/95 px-4 py-3">
               <div className="mx-auto flex max-w-3xl flex-col gap-3">
+                {readOnly ? null : (
+                  <CorrectionsBanner
+                    state={state}
+                    pending={play.isPending}
+                    onResolve={(correctionId) => {
+                      void run('correctGm', {
+                        params,
+                        body: { op: 'resolve', correctionId },
+                      }).catch(() => undefined);
+                    }}
+                  />
+                )}
                 {isTor && company.data && !readOnly ? (
                   <CombatBanner
                     company={company.data}
@@ -852,6 +908,14 @@ export function TablePage() {
                   />
                 ) : null}
                 {readOnly ? <p className="text-sm text-muted">{t('table.completed')}</p> : null}
+                {!readOnly && !inScene && events.length > 0 ? (
+                  <CorrectButton
+                    className="self-end"
+                    onClick={() => {
+                      setCorrection({ way: 'back' });
+                    }}
+                  />
+                ) : null}
                 {inScene && state.currentScene ? (
                   <>
                     <SceneBanner
@@ -892,6 +956,9 @@ export function TablePage() {
                     <GmTools
                       onOpen={(tool) => {
                         openDialog(tool);
+                      }}
+                      onCorrect={() => {
+                        setCorrection({ way: claudePlays ? 'note' : 'back' });
                       }}
                       onCloseScene={() => {
                         setClosing(true);
@@ -1072,6 +1139,25 @@ export function TablePage() {
             </Button>
           </form>
         </Dialog>
+
+        <CorrectionDialog
+          draft={readOnly ? null : correction}
+          onClose={() => {
+            setCorrection(null);
+          }}
+          state={state}
+          titleOf={(event) => cardTitle(event, t, locale, elementName)}
+          pending={play.isPending}
+          onNote={(text, targetEventId) =>
+            run('correctGm', {
+              params,
+              body: { op: 'add', text, ...(targetEventId ? { targetEventId } : {}) },
+            })
+          }
+          onBack={(target, reason) =>
+            run('backtrack', { params, body: { ...target, ...(reason ? { reason } : {}) } })
+          }
+        />
 
         <PlayDialogs
           open={dialog}

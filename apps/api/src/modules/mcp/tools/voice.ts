@@ -26,6 +26,12 @@ export const voiceTools: McpToolModule = (server, ctx) => {
           .min(1)
           .max(NARRATION_MAX)
           .describe('The narration, with optional voice marks.'),
+        replaces: z
+          .uuid()
+          .optional()
+          .describe(
+            'Event id of an earlier narration that this one corrects: it is crossed out, and the players’ correction about it is settled.',
+          ),
       },
       annotations: PLAY,
     },
@@ -33,6 +39,7 @@ export const voiceTools: McpToolModule = (server, ctx) => {
       run(async () => {
         const result = await narrate(deps, deps.voice, actor, args.adventureId, {
           text: args.text,
+          ...(args.replaces && { replaces: args.replaces }),
         });
         const voice = await deps.voice.status();
         const how = voice.available

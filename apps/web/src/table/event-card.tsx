@@ -5,6 +5,7 @@
  * marca de dados físicos y retcon.
  */
 import { internalLabel, label, type Locale } from '@gme/content';
+import { isRetconnable } from '@gme/contracts';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu, Badge, Button, cx } from '../components/ui.tsx';
@@ -456,6 +457,39 @@ function EventBody({
         </>
       );
     }
+    case 'backtrack':
+      return (
+        <>
+          <Tag>
+            <span aria-hidden="true">↶ </span>
+            {t('table.cards.backtrack')}
+          </Tag>
+          <p className="font-display text-lg leading-snug">{story.headline}</p>
+          {event.input.reason ? <p>«{event.input.reason}»</p> : null}
+          <Hint>{story.hint}</Hint>
+        </>
+      );
+    case 'gmCorrection': {
+      const seq =
+        event.input.op === 'add' && event.input.targetEventId
+          ? eventSeq(event.input.targetEventId)
+          : undefined;
+      return (
+        <>
+          <Tag>
+            <span aria-hidden="true">✎ </span>
+            {event.input.op === 'add'
+              ? t('table.cards.gmCorrection')
+              : t('table.cards.gmCorrectionSettled')}
+          </Tag>
+          <p className="text-lg leading-snug">{event.value.text}</p>
+          {seq !== undefined ? (
+            <p className="text-sm text-muted">{t('table.cards.aboutCard', { seq })}</p>
+          ) : null}
+          <Hint>{story.hint}</Hint>
+        </>
+      );
+    }
     case 'systemRoll':
       return (
         <TorEventBody
@@ -627,6 +661,8 @@ export interface EventCardProps {
   fresh?: boolean;
   onWhy?: (event: OracleEvent) => void;
   onRetcon?: (event: OracleEvent) => void;
+  /** Corregir al GM (`note`) o volver a antes de esta tarjeta (`back`). */
+  onCorrect?: (event: OracleEvent, way: 'note' | 'back') => void;
   onAddToJournal?: (event: OracleEvent) => void;
   onCreateElement?: (event: OracleEvent, list: 'threads' | 'characters') => void;
   /** The One Ring: tras fallar una tirada de habilidad, abrir otra con otra habilidad. */
@@ -666,10 +702,22 @@ const borderFor = (event: OracleEvent): string => {
       return torBorder(event);
     case 'narration':
       return 'border-l-4 border-l-accent';
+    case 'backtrack':
+    case 'gmCorrection':
+      return 'border-l-4 border-l-event';
     default:
       return '';
   }
 };
+
+/** Tarjetas sobre cómo va la mesa, no sobre la historia: no hay nada que corregirle al GM. */
+const ABOUT_THE_TABLE: ReadonlySet<OracleEvent['kind']> = new Set([
+  'retcon',
+  'backtrack',
+  'gmCorrection',
+  'playSession',
+  'listSet',
+]);
 
 export function EventCard({
   event,
@@ -680,6 +728,7 @@ export function EventCard({
   fresh = false,
   onWhy,
   onRetcon,
+  onCorrect,
   onAddToJournal,
   onCreateElement,
   onTorRetry,
@@ -716,7 +765,28 @@ export function EventCard({
           },
         ]
       : []),
-    ...(onRetcon && !retconned && event.kind !== 'retcon'
+    ...(onCorrect && !retconned && !ABOUT_THE_TABLE.has(event.kind)
+      ? [
+          {
+            label: t('corrections.menuNote'),
+            run: () => {
+              onCorrect(event, 'note');
+            },
+          },
+        ]
+      : []),
+    ...(onCorrect && !retconned
+      ? [
+          {
+            label:
+              event.kind === 'backtrack' ? t('corrections.menuRedo') : t('corrections.menuBack'),
+            run: () => {
+              onCorrect(event, 'back');
+            },
+          },
+        ]
+      : []),
+    ...(onRetcon && !retconned && isRetconnable(event)
       ? [
           {
             label: t('table.feed.retcon'),
@@ -751,15 +821,19 @@ export function EventCard({
           onTorQuest={retconned ? undefined : onTorQuest}
           torMilestones={retconned ? undefined : torMilestones}
         />
-        <TechDetails
-          event={event}
-          explanation={safeExplain(event, locale, { elementName })}
-          tableName={tableName}
-        />
+        {event.kind === 'backtrack' || event.kind === 'gmCorrection' ? null : (
+          <TechDetails
+            event={event}
+            explanation={safeExplain(event, locale, { elementName })}
+            tableName={tableName}
+          />
+        )}
       </div>
       {retconned ? (
         <p className="text-sm font-medium text-no">
-          {t('table.feed.retconned', { reason: retconned.reason })}
+          {retconned.backtrack
+            ? t('corrections.undone')
+            : t('table.feed.retconned', { reason: retconned.reason })}
         </p>
       ) : null}
       <footer className="flex flex-wrap items-center gap-2 pt-1">

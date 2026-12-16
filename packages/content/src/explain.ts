@@ -456,6 +456,42 @@ class Explainer {
       : `Retcon of an earlier play: ${reason}.`;
   }
 
+  backtrack(event: EventOf<'backtrack'>): string {
+    const { undone, scene, chaos } = event.value;
+    const es = this.locale === 'es';
+    const where = scene
+      ? es
+        ? `La aventura queda en la escena ${scene.number}${scene.open ? '' : ', ya cerrada'}`
+        : `The adventure is back at scene ${scene.number}${scene.open ? '' : ', already closed'}`
+      : es
+        ? 'La aventura queda sin empezar'
+        : 'The adventure has not started yet';
+    const caos =
+      chaos.before === chaos.after
+        ? ''
+        : es
+          ? `, con el Caos en ${chaos.after}`
+          : `, with Chaos at ${chaos.after}`;
+    const count = es
+      ? `${undone} ${undone === 1 ? 'jugada deshecha' : 'jugadas deshechas'}`
+      : `${undone} ${undone === 1 ? 'play' : 'plays'} undone`;
+    const { reason } = event.input;
+    const why = reason ? ` ${es ? 'Motivo' : 'Reason'}: ${truncate(reason)}.` : '';
+    return `${count}. ${where}${caos}.${why}`;
+  }
+
+  gmCorrection(event: EventOf<'gmCorrection'>): string {
+    const text = truncate(event.value.text);
+    if (event.input.op === 'resolve') {
+      return this.locale === 'es'
+        ? `Corrección resuelta: ${text}.`
+        : `Correction settled: ${text}.`;
+    }
+    return this.locale === 'es'
+      ? `Corrección para el GM: ${text}.`
+      : `Correction for the GM: ${text}.`;
+  }
+
   trackUpdate(event: EventOf<'trackUpdate'>): string {
     const v = event.value;
     const thread = this.thread(v.threadId);
@@ -655,6 +691,10 @@ class Explainer {
         return this.dice(event);
       case 'retcon':
         return this.retcon(event);
+      case 'backtrack':
+        return this.backtrack(event);
+      case 'gmCorrection':
+        return this.gmCorrection(event);
       case 'systemRoll':
         return torEventLine(event, this.locale);
       case 'narration':

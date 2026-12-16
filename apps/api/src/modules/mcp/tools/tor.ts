@@ -80,6 +80,7 @@ import {
   type McpToolModule,
   ok,
   PLAY,
+  pendingCorrections,
   READ_ONLY,
   run,
 } from './kit.ts';
@@ -621,6 +622,7 @@ function playResult(ctx: McpToolContext, raw: unknown, lead?: string) {
       interpretation,
     })),
     company: companySummary(company),
+    ...pendingCorrections(state),
   });
 }
 

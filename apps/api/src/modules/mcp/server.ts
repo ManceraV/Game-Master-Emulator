@@ -13,19 +13,14 @@ import type { McpPrincipal } from './oauth.ts';
 import type { McpDeps } from './routes.ts';
 import { registerAllTools } from './tools/index.ts';
 
-/**
- * Actor de los casos de uso para un cliente MCP. `Actor` aún solo declara `type: 'user'`; el
- * registro escribe `actor.type` tal cual y la columna admite `mcpClient` (docs/01 §1.8.2).
- * TODO: ampliar `Actor['type']` en identity/actor.ts y quitar esta conversión.
- */
+/** Actor de los casos de uso para un cliente MCP: el registro guarda que jugó Claude (docs/01 §1.8.2). */
 export function mcpActor(principal: McpPrincipal): Actor {
-  const actor = {
-    type: 'mcpClient' as const,
+  return {
+    type: 'mcpClient',
     userId: principal.userId,
     sessionId: `mcp:${principal.grantId}`,
     locale: principal.locale,
   };
-  return actor as unknown as Actor;
 }
 
 export function buildMcpServer(deps: McpDeps, principal: McpPrincipal): McpServer {

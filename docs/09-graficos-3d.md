@@ -344,5 +344,5 @@ Al probarlo salió un fallo de foco que afectaba a todos los diálogos. Si el bo
 
 ## 7. Pendiente
 
-- **Viaje:** la marcha forzada (p. 111); pintar las Zonas Peligrosas en la maqueta. Anular una tarjeta con «Retcon» no devuelve el avance del viaje. Los nombres de las regiones están colocados a ojo.
+- **Viaje:** la marcha forzada (p. 111); pintar las Zonas Peligrosas en la maqueta. Los nombres de las regiones están colocados a ojo.
 - **Ideas para los dados:** sonido sintetizado al chocar (sin archivos; necesita su propio interruptor) y elegir los colores de los dados en Ajustes.

@@ -285,6 +285,14 @@ export function interpretationHint(event: OracleEvent, names: Map<string, string
       return `Chaos Factor set by hand: ${String(event.value.before)} → ${String(event.value.after)}.`;
     case 'retcon':
       return 'The targeted event no longer counts: narrate as if it never happened.';
+    case 'backtrack': {
+      const { undone, fromSeq, scene } = event.value;
+      return `${String(undone)} event(s) undone, from #${String(fromSeq)} on: they never happened. The adventure is ${scene ? `at scene ${String(scene.number)} (${scene.open ? 'open' : 'closed'})` : 'not started'}.${event.input.reason ? ` The players said: "${event.input.reason}".` : ''}`;
+    }
+    case 'gmCorrection':
+      return event.input.op === 'add'
+        ? 'The table has the last word on the story: accept it without arguing and tell that part again.'
+        : 'Settled.';
     case 'dice':
       return `Total: ${event.value.total}.`;
     default:
@@ -411,6 +419,26 @@ const NEXT_STEP: Readonly<Record<State['phase'], string>> = {
     'This adventure is finished. Start the next one with start_adventure, or reopen this one with update_adventure (status "active").',
 };
 
+/**
+ * Lo que la mesa corrigió y el GM aún no ha atendido (D24). Va en la respuesta de cada jugada: el
+ * modelo no se entera de otra forma de lo que se escribe en la web.
+ */
+export function pendingCorrections(state: State) {
+  if (state.corrections.length === 0) return {};
+  return {
+    corrections: state.corrections.map((c) => ({
+      correctionId: c.id,
+      kind: c.kind,
+      text: c.text,
+      ...(c.targetEventId && { eventId: c.targetEventId }),
+      by: c.by,
+    })),
+    correctionsHint: state.corrections.some((c) => c.kind === 'backtrack')
+      ? 'The players went back to an earlier point in the web app: what came after it no longer counts, whatever you remember. Call get_adventure_state, then narrate from there with gm_narrate.'
+      : 'The players corrected you. Deal with this before anything else: tell that part again the way they want (gm_narrate with replaces = eventId if it is a narration), or go back with gm_backtrack if the story already built on it. If it does not change the narration, settle it with gm_correction (op "resolve").',
+  };
+}
+
 /** Vista compacta del estado para el modelo. */
 export function summarizeState(state: State) {
   const several = namedLists(state);
@@ -462,6 +490,7 @@ export function summarizeState(state: State) {
       concept: c.concept,
       ...(c.notes && { notes: c.notes }),
     })),
+    ...pendingCorrections(state),
     nextStep: NEXT_STEP[state.phase],
   };
 }

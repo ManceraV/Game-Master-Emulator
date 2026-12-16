@@ -12,7 +12,7 @@ Las cifras de precios son del 2026-12-14 y salen de las páginas oficiales citad
 
 ### 0.1 Cómo funciona
 
-1. Claude llama a `gm_narrate` con el texto de la narración (hasta 2 000 caracteres). Queda como evento `narration` del registro firmado y aparece en la Mesa como tarjeta «🎙 Narración del GM», sin las marcas. No tira dados ni cambia la partida; se puede anular con un retcon.
+1. Claude llama a `gm_narrate` con el texto de la narración (hasta 2 000 caracteres). Queda como evento `narration` del registro firmado y aparece en la Mesa como tarjeta «🎙 Narración del GM», sin las marcas. No tira dados ni cambia la partida; se puede anular con un retcon, o contar de nuevo con `replaces`, que anula la anterior.
 2. Si la voz del servidor está configurada y quedan créditos del mes, el servidor empieza a generar el audio con ElevenLabs en ese momento, antes de que la Mesa lo pida.
 3. Cada pantalla con «Narrar en esta pantalla» activado lee sola las narraciones nuevas cuando llegan (al momento, por el canal en vivo de [D23](04-decisiones-abiertas.md#d23), también con la pestaña en segundo plano). Si la opción «Usar la voz del servidor» está activada y hay audio, lo reproduce; si no, o si falla, lee con la voz del navegador.
 4. El historial no se lee al abrir la Mesa. Cualquier tarjeta se puede oír con «▶ Escuchar».

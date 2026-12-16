@@ -4,6 +4,7 @@ import { PLAY_ROLES } from '../campaigns/access.ts';
 import { adventureFor } from './adventures.ts';
 import { eventsPage, exportLog } from './ledger.ts';
 import * as play from './service.ts';
+import * as corrections from './backtrack.ts';
 import * as keyed from './keyed.ts';
 import * as listSets from './list-sets.ts';
 import * as peril from './peril.ts';
@@ -53,6 +54,15 @@ export function registerPlayRoutes(
     play.overrideChaos(deps, actor, params.adventureId, body),
   );
   on('retcon', ({ actor, params, body }) => play.retcon(deps, actor, params.eventId, body));
+  on('backtrack', ({ actor, params, body }) =>
+    corrections.backtrack(deps, actor, params.adventureId, body),
+  );
+  on('previewBacktrack', ({ actor, params, body }) =>
+    corrections.previewBacktrack(deps, actor, params.adventureId, body),
+  );
+  on('correctGm', ({ actor, params, body }) =>
+    corrections.correctGm(deps, actor, params.adventureId, body),
+  );
   on('updateTrack', ({ actor, params, body }) =>
     tracks.updateTrack(deps, actor, params.adventureId, body),
   );

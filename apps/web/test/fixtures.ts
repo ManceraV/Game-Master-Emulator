@@ -96,6 +96,7 @@ export function makeState(overrides: Partial<AdventureState> = {}): AdventureSta
     keyedScenes: [],
     perilPoints: null,
     session: { number: 0, active: false, startedAt: null, endedAt: null },
+    corrections: [],
     ...overrides,
   };
 }
@@ -160,4 +161,33 @@ export function requestOf(fn: ReturnType<typeof mockFetch>, index = 0) {
   const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : init?.body;
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input?.url;
   return { url, method: init?.method, headers, body, init };
+}
+
+type BacktrackEvent = Extract<OracleEvent, { kind: 'backtrack' }>;
+
+/** Vuelta atrás a la escena 1, abierta, con el Caos como estaba. */
+export function backtrackEvent(at: {
+  seq: number;
+  fromSeq: number;
+  reason?: string;
+}): BacktrackEvent {
+  return {
+    ...fateEvent(),
+    id: `back-${at.seq}`,
+    seq: at.seq,
+    rolls: [],
+    kind: 'backtrack',
+    input: {
+      to: 'event',
+      targetEventId: `e${at.fromSeq}`,
+      ...(at.reason ? { reason: at.reason } : {}),
+    },
+    value: {
+      fromSeq: at.fromSeq,
+      undone: at.seq - at.fromSeq,
+      scene: { number: 1, open: true },
+      chaos: { before: 6, after: 5 },
+      restores: true,
+    },
+  };
 }

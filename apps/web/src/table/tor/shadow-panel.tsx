@@ -110,7 +110,7 @@ export function lastShadowSource(
 ): TorMadnessSource | null {
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i];
-    if (event?.kind !== 'systemRoll') continue;
+    if (event?.kind !== 'systemRoll' || event.retconnedBy) continue;
     const input = event.input;
     if (input.action === 'roll' && input.heroId === heroId && input.shadowSource) {
       return input.shadowSource;

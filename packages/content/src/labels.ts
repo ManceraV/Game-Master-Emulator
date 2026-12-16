@@ -191,6 +191,8 @@ const ES: LabelTable = {
     keyedUpdate: 'Cambio de escena programada',
     playSession: 'Sesión de juego',
     listSet: 'Varias listas',
+    backtrack: 'Vuelta atrás',
+    gmCorrection: 'Corrección al GM',
   },
   meaningFamily: { actions: 'Acciones', descriptions: 'Descripciones', elements: 'Elementos' },
   firstSceneStrategy: {
@@ -322,6 +324,8 @@ const EN: LabelTable = {
     keyedUpdate: 'Keyed Scene change',
     playSession: 'Play session',
     listSet: 'Several lists',
+    backtrack: 'Going back',
+    gmCorrection: 'Correction to the GM',
   },
   meaningFamily: { actions: 'Actions', descriptions: 'Descriptions', elements: 'Elements' },
   firstSceneStrategy: {

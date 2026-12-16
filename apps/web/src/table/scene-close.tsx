@@ -116,6 +116,8 @@ const NOT_IN_SUMMARY: ReadonlySet<OracleEvent['kind']> = new Set([
   'firstScene',
   'listSet',
   'playSession',
+  'backtrack',
+  'gmCorrection',
 ]);
 
 /** Cuerpo de `endScene` a partir del borrador. */

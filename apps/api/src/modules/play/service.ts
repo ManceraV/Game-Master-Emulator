@@ -13,6 +13,7 @@ import {
   ELEMENT_KIND_BY_LIST,
   type EndSceneBody,
   type GenerateRandomEventBody,
+  isRetconnable,
   type ListChange,
   type ListRollBody,
   type ListUpdateBody,
@@ -34,6 +35,7 @@ import {
   type Executor,
   journalEntries,
   scenes,
+  type StoredCorrection,
 } from '@gme/db';
 import * as engine from '@gme/engine';
 import { and, eq } from 'drizzle-orm';
@@ -62,6 +64,7 @@ import {
   type PendingEvent,
   saveHead,
 } from './ledger.ts';
+import { saveCheckpoint, takeCheckpoint } from './checkpoints.ts';
 import { checkKeyedScenes, occurKeyedScenes } from './keyed.ts';
 import { pushListsInUse, useLists } from './list-sets.ts';
 import type { OracleSigner } from './signer.ts';
@@ -102,7 +105,11 @@ export interface PlayContext {
   events: PendingEvent[];
   /** Reglas avanzadas de la aventura (marcadores…); se guardan si cambian (`patch.advanced`). */
   advanced: AdventureAdvanced;
-  patch: { chaosFactor?: number; lastFocusChoiceWindow?: number; advanced?: AdventureAdvanced };
+  patch: {
+    chaosFactor?: number;
+    lastFocusChoiceWindow?: number | null;
+    advanced?: AdventureAdvanced;
+  };
 }
 
 export interface DiceSource {
@@ -188,6 +195,7 @@ export async function play(
       advanced: loaded.adventure.advanced,
       patch: {},
     };
+    const before = await takeCheckpoint(tx, loaded, storedLists);
     await run(ctx);
 
     const active = listsInUse(ctx.storedLists, ctx.advanced);
@@ -202,11 +210,21 @@ export async function play(
       deps.now,
     );
     await saveHead(tx, head, adventure.version, ctx.patch);
+    if (changesState(ctx)) {
+      const range = { seq: adventure.nextSeq, endSeq: head.nextSeq };
+      await saveCheckpoint(tx, adventureId, range, before);
+    }
     const events = await eventDtos(tx, rows);
     const state = await adventureState(tx, await adventureFor(tx, actor, adventureId));
     return { events, state };
   });
 }
+
+/** ¿Hace falta un punto de retorno para deshacer esta jugada? (D24) */
+const changesState = (ctx: PlayContext): boolean =>
+  ctx.dirtyLists.size > 0 ||
+  Object.keys(ctx.patch).length > 0 ||
+  ctx.events.some((e) => e.kind !== 'retcon' && !isRetconnable(e));
 
 // ── Piezas comunes ─────────────────────────────────────────────────────────
 
@@ -819,30 +837,13 @@ export function overrideChaos(
   });
 }
 
-/** Lo que se puede anular sin deshacer estado (escenas y cierres se corrigen de otra forma). */
-const RETCONNABLE: ReadonlySet<OracleEventKind> = new Set([
-  'fateQuestion',
-  'randomEvent',
-  'meaning',
-  'fourW',
-  'sceneAdjustment',
-  'listRoll',
-  'npcBehavior',
-  'npcStatistic',
-  'dice',
-  // Una narración del GM (D15) no cambia nada: anularla solo la tacha en la Mesa.
-  'narration',
-]);
-
-/** Tablas de The One Ring que no cambian nada: la de Respuestas y la del Saber (docs/07 §5). */
-const RETCONNABLE_SYSTEM_ROLLS: ReadonlySet<string> = new Set(['telling', 'lore']);
-
-function retconnable(row: { kind: string; input: unknown }): boolean {
-  if (RETCONNABLE.has(row.kind as OracleEventKind)) return true;
-  if (row.kind !== 'systemRoll' || typeof row.input !== 'object' || row.input === null)
-    return false;
-  const action = (row.input as { action?: unknown }).action;
-  return typeof action === 'string' && RETCONNABLE_SYSTEM_ROLLS.has(action);
+/** Da por atendidas las correcciones al GM que cumplen la condición (D24). */
+export function dropCorrections(ctx: PlayContext, done: (c: StoredCorrection) => boolean): void {
+  const pending = ctx.advanced.corrections ?? [];
+  const left = pending.filter((c) => !done(c));
+  if (left.length === pending.length) return;
+  ctx.advanced = { ...ctx.advanced, corrections: left };
+  ctx.patch.advanced = ctx.advanced;
 }
 
 /** Retcon: no borra; añade un evento que anula al anterior (docs/01 §1.7). */
@@ -855,13 +856,15 @@ export async function retcon(
   const target = await eventRow(deps.db, eventId);
   if (!target) throw notFound('El evento');
   return play(deps, actor, target.adventureId, async (ctx) => {
-    if (!retconnable(target)) {
-      throw conflict('Este tipo de evento no se puede anular con un retcon.', {
-        kind: target.kind,
-      });
+    if (!isRetconnable(target)) {
+      throw conflict(
+        'Esta jugada cambió la partida y no se puede anular suelta: vuelve a un punto anterior.',
+        { kind: target.kind },
+      );
     }
     const [existing] = await eventDtos(ctx.tx, [target]);
-    if (existing?.retconnedBy) throw conflict('Ese evento ya tiene un retcon.');
+    if (existing?.retconnedBy) throw conflict('Ese evento ya está anulado.');
+    dropCorrections(ctx, (c) => c.targetEventId === target.id);
     push(
       ctx,
       'retcon',

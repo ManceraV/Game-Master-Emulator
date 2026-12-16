@@ -126,15 +126,64 @@ export async function saveHead(
 
 // ── Lectura ────────────────────────────────────────────────────────────────
 
-async function retconsFor(db: Executor, ids: readonly string[]) {
+/** Tramo `[fromSeq, toSeq)` que deshizo una vuelta atrás que sigue en pie (D24). */
+export interface UndoneRange {
+  eventId: string;
+  fromSeq: number;
+  toSeq: number;
+  reason: string;
+}
+
+/**
+ * Lo que está deshecho en la aventura. Cada vuelta atrás deshace hasta sí misma; si otra posterior
+ * la deshizo a ella, no cuenta: lo suyo vuelve a valer.
+ */
+export async function undoneRanges(db: Executor, adventureId: string): Promise<UndoneRange[]> {
+  const rows = await db
+    .select({
+      id: oracleEvents.id,
+      seq: oracleEvents.seq,
+      input: oracleEvents.input,
+      value: oracleEvents.value,
+    })
+    .from(oracleEvents)
+    .where(and(eq(oracleEvents.adventureId, adventureId), eq(oracleEvents.kind, 'backtrack')))
+    .orderBy(desc(oracleEvents.seq));
+  const ranges: UndoneRange[] = [];
+  let undoneFrom = Infinity;
+  for (const row of rows) {
+    if (row.seq >= undoneFrom) continue;
+    const { fromSeq } = row.value as { fromSeq: number };
+    const { reason } = row.input as { reason?: string };
+    ranges.push({ eventId: row.id, fromSeq, toSeq: row.seq, reason: reason ?? '' });
+    undoneFrom = fromSeq;
+  }
+  return ranges;
+}
+
+export const undoneBy = (ranges: readonly UndoneRange[], seq: number): UndoneRange | undefined =>
+  ranges.find((r) => seq >= r.fromSeq && seq < r.toSeq);
+
+async function retconsFor(
+  db: Executor,
+  ids: readonly string[],
+  undone: (row: { adventureId: string; seq: number }) => UndoneRange | undefined,
+) {
   if (ids.length === 0) return new Map<string, { eventId: string; reason: string }>();
   const rows = await db
-    .select({ id: oracleEvents.id, retconOf: oracleEvents.retconOf, input: oracleEvents.input })
+    .select({
+      id: oracleEvents.id,
+      adventureId: oracleEvents.adventureId,
+      seq: oracleEvents.seq,
+      retconOf: oracleEvents.retconOf,
+      input: oracleEvents.input,
+    })
     .from(oracleEvents)
     .where(inArray(oracleEvents.retconOf, [...ids]));
   const map = new Map<string, { eventId: string; reason: string }>();
   for (const row of rows) {
-    if (row.retconOf === null) continue;
+    // Si también se deshizo el retcon, la tarjeta vuelve a valer.
+    if (row.retconOf === null || undone(row)) continue;
     const reason = (row.input as { reason?: unknown }).reason;
     map.set(row.retconOf, { eventId: row.id, reason: typeof reason === 'string' ? reason : '' });
   }
@@ -146,10 +195,23 @@ export async function eventDtos(
   db: Executor,
   rows: readonly EventRow[],
 ): Promise<OracleEventDto[]> {
+  const ranges = new Map<string, UndoneRange[]>();
+  for (const adventureId of new Set(rows.map((r) => r.adventureId))) {
+    ranges.set(adventureId, await undoneRanges(db, adventureId));
+  }
+  const undone = (row: { adventureId: string; seq: number }) =>
+    undoneBy(ranges.get(row.adventureId) ?? [], row.seq);
   const retcons = await retconsFor(
     db,
     rows.map((r) => r.id),
+    undone,
   );
+  const cancelled = (row: EventRow) => {
+    const range = undone(row);
+    return range
+      ? { eventId: range.eventId, reason: range.reason, backtrack: true }
+      : (retcons.get(row.id) ?? null);
+  };
   // Autoría para la mesa compartida (D14); va en el DTO, nunca en el cuerpo firmado.
   const names = await displayNames(
     db,
@@ -176,7 +238,7 @@ export async function eventDtos(
       prevHash: row.prevHash,
       hash: row.hash,
       signature: row.signature,
-      retconnedBy: retcons.get(row.id) ?? null,
+      retconnedBy: cancelled(row),
     }),
   );
 }

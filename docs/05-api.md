@@ -87,7 +87,9 @@ pnpm verify-log registro.json
 
 El script recalcula cada hash, comprueba el encadenamiento y las firmas, y sale con código 1 si encuentra algún problema: `seqGap` (falta un evento), `brokenLink` (el `prevHash` no apunta al anterior), `hashMismatch` (el evento se modificó) o `badSignature`. La misma función, `verifyChain`, funciona en el navegador con Web Crypto.
 
-**Retcon:** corregir no borra. Un evento `retcon` apunta al evento que anula, y este aparece con `retconnedBy`. Solo se pueden anular jugadas sin efectos de estado: preguntas de destino, Eventos Aleatorios, tiradas de significado y 4W, ajustes de escena, tiradas en listas, PNJ y dados. En The One Ring, también la Tabla de Respuestas y la del Saber (`systemRoll` con `action` `telling` o `lore`). Para lo que cambió el estado, como cerrar una escena o mover el Caos, se hace otra jugada que lo corrija.
+**Retcon:** corregir no borra. Un evento `retcon` apunta al evento que anula, y este aparece con `retconnedBy`. Solo se pueden anular jugadas sin efectos de estado: preguntas de destino, Eventos Aleatorios, tiradas de significado y 4W, ajustes de escena, tiradas en listas, PNJ y dados. En The One Ring, también la Tabla de Respuestas y la del Saber (`systemRoll` con `action` `telling` o `lore`). `isRetconnable()` (`packages/contracts`) lo decide para la API y la web. Para lo que cambió el estado, como cerrar una escena o mover el Caos, se vuelve atrás.
+
+**Volver atrás** ([D24](04-decisiones-abiertas.md#d24)): un evento `backtrack` deshace todos los eventos vivos desde `value.fromSeq` hasta él. Esos eventos salen con `retconnedBy: { eventId, reason, backtrack: true }`. Como también puede deshacer a otro `backtrack`, para saber qué vale hay que leerlos en orden: cada uno cambia lo anterior a él.
 
 ## 5.7 Mesa compartida
 
@@ -136,6 +138,16 @@ Jugadas (`play: true`) de las reglas del capítulo *Variations* ([D19](04-decisi
 `endScene` acepta además `trackProgress` (avances de los marcadores) y `keyedCounters` (`{keyedId, delta}` de −5 a 5). El estado de la aventura trae `tracks`, `keyedScenes`, `perilPoints` (`null` si están apagados) y `session`.
 
 Con varias listas por tipo, `startScene` acepta `useLists` (se aplica antes de la prueba) y quitar un elemento acepta `everywhere: true` para tacharlo en todas; sin él, solo en la lista en uso.
+
+Para corregir la partida ([D24](04-decisiones-abiertas.md#d24)), también bajo `/api/v1/adventures/:adventureId`:
+
+| Endpoint | Ruta | Cuerpo |
+|----------|------|--------|
+| `previewBacktrack` | `POST /backtrack/preview` | `{to: "event", eventId}`, `{to: "lastPlay"}` o `{to: "sceneStart"}`. No cambia nada: responde `{fromSeq, undone, scene, chaos, restores}` |
+| `backtrack` (jugada) | `POST /backtrack` | Lo mismo y `reason?`. 409 si ese punto ya está deshecho, queda demasiado atrás o la Compañía de The One Ring ya empezó otra aventura |
+| `correctGm` (jugada) | `POST /corrections` | `{op: "add", text, targetEventId?}` o `{op: "resolve", correctionId}` |
+
+El estado de la aventura trae `corrections`, lo que el GM aún no ha atendido.
 
 ## 5.9 Canal en vivo
 

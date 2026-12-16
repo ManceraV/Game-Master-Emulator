@@ -510,7 +510,49 @@ class Plain {
             ? 'La tarjeta anulada queda tachada, pero no se borra del registro.'
             : 'The undone card is crossed out, but it stays in the log.',
         };
+      case 'backtrack':
+        return this.backtrackStory(event);
+      case 'gmCorrection':
+        return event.input.op === 'resolve'
+          ? {
+              headline: es ? 'Corrección resuelta' : 'Correction settled',
+              hint: null,
+            }
+          : {
+              headline: es ? 'Corrección para el GM' : 'Correction for the GM',
+              hint: es
+                ? 'Si Claude dirige la partida, la verá en su próxima jugada y contará de nuevo esa parte.'
+                : 'If Claude runs the game, it will see it on its next play and tell that part again.',
+            };
     }
+  }
+
+  backtrackStory(event: EventOf<'backtrack'>): PlainStory {
+    const es = this.es;
+    const { scene, chaos } = event.value;
+    const headline = !scene
+      ? es
+        ? 'La historia vuelve al principio'
+        : 'The story goes back to the beginning'
+      : scene.open
+        ? es
+          ? `La historia vuelve a un punto anterior de la escena ${this.n(scene.number)}`
+          : `The story goes back to an earlier point of scene ${this.n(scene.number)}`
+        : es
+          ? `La historia vuelve al final de la escena ${this.n(scene.number)}`
+          : `The story goes back to the end of scene ${this.n(scene.number)}`;
+    const caos =
+      chaos.before === chaos.after
+        ? ''
+        : es
+          ? ` El Caos vuelve a ${this.n(chaos.after)}.`
+          : ` Chaos goes back to ${this.n(chaos.after)}.`;
+    return {
+      headline,
+      hint: es
+        ? `Lo que pasó después ya no cuenta.${caos} Sigan desde aquí.`
+        : `What happened after it no longer counts.${caos} Play on from here.`,
+    };
   }
 
   randomEventStory(event: EventOf<'randomEvent'>): PlainStory {
@@ -960,6 +1002,21 @@ class Plain {
           es
             ? `Anulaste una jugada: «${event.input.reason}». Nada se borra: el registro sigue siendo verificable.`
             : `You undid a play: "${event.input.reason}". Nothing is deleted: the log stays verifiable.`,
+        ];
+      case 'backtrack':
+        return [
+          es
+            ? 'Volver atrás deja la partida como estaba antes de esa jugada: escenas, listas, Caos y, en The One Ring, la Compañía. Las notas del diario se conservan.'
+            : 'Going back leaves the game as it was before that play: scenes, lists, Chaos and, in The One Ring, the Company. Journal notes are kept.',
+          es
+            ? 'Nada se borra: lo deshecho sigue en el registro, plegado, y esta vuelta atrás también se puede deshacer.'
+            : 'Nothing is deleted: what was undone stays in the log, folded away, and this step back can be undone too.',
+        ];
+      case 'gmCorrection':
+        return [
+          es
+            ? 'La mesa tiene la última palabra sobre la historia: si el GM contó algo que no encaja, se lo dices y lo cambia. No tira dados ni cambia nada de la partida.'
+            : 'The table has the last word on the story: if the GM told something that does not fit, you say so and they change it. It rolls no dice and changes nothing in the game.',
         ];
     }
   }

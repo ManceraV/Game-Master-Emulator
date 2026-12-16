@@ -35,7 +35,7 @@ import {
   type PerilState,
   type RuleSettings,
 } from '@gme/engine';
-import { asc, count, desc, eq, max } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNull, max } from 'drizzle-orm';
 import type { z } from 'zod';
 import { notFound } from '../../http/errors.ts';
 import {
@@ -46,6 +46,7 @@ import {
   PLAY_ROLES,
   type Role,
 } from '../campaigns/access.ts';
+import { displayNames } from '../campaigns/members.ts';
 import type { Actor } from '../identity/actor.ts';
 
 type AdventureRow = typeof adventures.$inferSelect;
@@ -215,11 +216,15 @@ export async function saveList(db: Executor, listId: string, list: AdventureList
   await db.update(lists).set({ slots, updatedAt: new Date() }).where(eq(lists.id, listId));
 }
 
+/** Las escenas de la aventura, sin las que se deshicieron al volver atrás (D24). */
+export const sceneCounts = (adventureId: string) =>
+  and(eq(scenes.adventureId, adventureId), isNull(scenes.undoneAt));
+
 export async function currentScene(db: Executor, adventureId: string): Promise<SceneRow | null> {
   const [row] = await db
     .select()
     .from(scenes)
-    .where(eq(scenes.adventureId, adventureId))
+    .where(sceneCounts(adventureId))
     .orderBy(desc(scenes.number))
     .limit(1);
   return row && row.endedAt === null ? row : null;
@@ -229,7 +234,7 @@ export async function lastSceneNumber(db: Executor, adventureId: string): Promis
   const [row] = await db
     .select({ n: max(scenes.number) })
     .from(scenes)
-    .where(eq(scenes.adventureId, adventureId));
+    .where(sceneCounts(adventureId));
   return row?.n ?? 0;
 }
 
@@ -320,6 +325,15 @@ function summaryDto(row: AdventureRow, sceneCount: number): z.input<typeof Adven
   };
 }
 
+async function correctionDtos(db: Executor, advanced: AdventureAdvanced) {
+  const corrections = advanced.corrections ?? [];
+  const names = await displayNames(
+    db,
+    corrections.map((c) => c.userId),
+  );
+  return corrections.map(({ userId, ...c }) => ({ ...c, by: names.get(userId) ?? null }));
+}
+
 /** Todo lo que necesita la Mesa (contrato `AdventureState`). */
 export async function adventureState(
   db: Executor,
@@ -329,7 +343,7 @@ export async function adventureState(
   const sceneRows = await db
     .select()
     .from(scenes)
-    .where(eq(scenes.adventureId, adventure.id))
+    .where(sceneCounts(adventure.id))
     .orderBy(asc(scenes.number));
   const open = sceneRows.at(-1)?.endedAt === null ? (sceneRows.at(-1) ?? null) : null;
   const elementRows = await db
@@ -395,6 +409,7 @@ export async function adventureState(
     })),
     perilPoints: perilState(settings, adventure.advanced),
     session: { ...(adventure.advanced.session ?? NO_SESSION) },
+    corrections: await correctionDtos(db, adventure.advanced),
   };
 }
 
@@ -405,7 +420,7 @@ export async function listAdventures(db: Database, actor: Actor, campaignId: str
   const rows = await db
     .select({ adventure: adventures, scenes: count(scenes.id) })
     .from(adventures)
-    .leftJoin(scenes, eq(scenes.adventureId, adventures.id))
+    .leftJoin(scenes, and(eq(scenes.adventureId, adventures.id), isNull(scenes.undoneAt)))
     .where(eq(adventures.campaignId, campaignId))
     .groupBy(adventures.id)
     .orderBy(asc(adventures.number));

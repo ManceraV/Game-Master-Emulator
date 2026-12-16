@@ -156,7 +156,7 @@ export function flattenEvents(data: EventsData | undefined): OracleEvent[] {
 
 /**
  * Añade eventos nuevos a la página más reciente (sin duplicar: un reintento idempotente devuelve
- * los mismos) y marca como anulados los objetivos de los retcon.
+ * los mismos) y marca como anulado lo que anula un retcon o deshace una vuelta atrás.
  */
 export function mergeEvents(data: EventsData | undefined, events: OracleEvent[]): EventsData {
   const base: EventsData = data ?? {
@@ -165,13 +165,18 @@ export function mergeEvents(data: EventsData | undefined, events: OracleEvent[])
   };
   const known = new Set(base.pages.flatMap((p) => p.events.map((e) => e.id)));
   const fresh = events.filter((e) => !known.has(e.id));
-  const retcons = new Map<string, { eventId: string; reason: string }>();
+  const retcons = new Map<string, NonNullable<OracleEvent['retconnedBy']>>();
+  const back = events.find((e) => e.kind === 'backtrack');
   for (const e of events) {
     if (e.kind === 'retcon')
       retcons.set(e.input.targetEventId, { eventId: e.id, reason: e.input.reason });
   }
   const pages = base.pages.map((page, index) => {
     let pageEvents = page.events.map((e) => {
+      if (back && e.seq >= back.value.fromSeq && e.seq < back.seq) {
+        const reason = back.input.reason ?? '';
+        return { ...e, retconnedBy: { eventId: back.id, reason, backtrack: true } };
+      }
       const retcon = retcons.get(e.id);
       return retcon ? { ...e, retconnedBy: retcon } : e;
     });
@@ -194,6 +199,12 @@ export function applyPlayResponse(
   // La lista de aventuras (Caos, escenas) y los elementos de la campaña pueden haber cambiado.
   void queryClient.invalidateQueries({ queryKey: keys.adventures(response.state.campaign.id) });
   void queryClient.invalidateQueries({ queryKey: keys.elements(response.state.campaign.id) });
+  // Volver atrás cambia el diario, la Compañía y, si deshace otra vuelta atrás, tarjetas viejas.
+  if (response.events.some((event) => event.kind === 'backtrack')) {
+    void queryClient.invalidateQueries({ queryKey: keys.events(adventureId) });
+    void queryClient.invalidateQueries({ queryKey: keys.journal(adventureId) });
+    void queryClient.invalidateQueries({ queryKey: keys.torCompany(response.state.campaign.id) });
+  }
   // Cerrar una escena guarda su resumen en el diario desde el servidor.
   if (response.events.some((event) => event.kind === 'sceneEnd')) {
     void queryClient.invalidateQueries({ queryKey: keys.journal(adventureId) });

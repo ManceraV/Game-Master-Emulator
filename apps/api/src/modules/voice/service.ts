@@ -12,7 +12,8 @@ import type { z } from 'zod';
 import { badRequest, conflict, notFound } from '../../http/errors.ts';
 import type { Actor } from '../identity/actor.ts';
 import { adventureFor } from '../play/adventures.ts';
-import { type PlayDeps, play, push } from '../play/service.ts';
+import { eventDtos, eventRow } from '../play/ledger.ts';
+import { dropCorrections, type PlayContext, type PlayDeps, play, push } from '../play/service.ts';
 import { type TtsAudio, TtsError, type TtsProvider } from './provider.ts';
 
 /** Días que se guarda el audio de una narración. */
@@ -173,6 +174,25 @@ export function createVoiceService(deps: VoiceDeps): VoiceService {
   };
 }
 
+/** Tacha la narración que se corrige y da por atendidas las correcciones que la señalaban (D24). */
+async function replaceNarration(ctx: PlayContext, eventId: string): Promise<void> {
+  const target = await eventRow(ctx.tx, eventId);
+  if (target?.adventureId !== ctx.loaded.adventure.id || target.kind !== 'narration') {
+    throw notFound('La narración');
+  }
+  const [known] = await eventDtos(ctx.tx, [target]);
+  if (known?.retconnedBy) throw conflict('Esa narración ya está anulada.');
+  dropCorrections(ctx, (c) => c.targetEventId === eventId);
+  const reason = ctx.actor.locale === 'en' ? 'Corrected narration' : 'Narración corregida';
+  push(
+    ctx,
+    'retcon',
+    { reason, targetEventId: eventId },
+    { value: { targetEventId: eventId }, rolls: [], trace: [] },
+    { retconOf: eventId },
+  );
+}
+
 /** Publica una narración del GM en el registro y empieza a generar su audio. */
 export async function narrate(
   deps: PlayDeps,
@@ -183,14 +203,18 @@ export async function narrate(
 ) {
   const plain = plainNarration(body.text);
   if (!plain) throw badRequest('La narración solo tiene marcas: falta el texto que se lee.');
-  const result = await play(deps, actor, adventureId, (ctx) => {
+  const result = await play(deps, actor, adventureId, async (ctx) => {
+    const { replaces } = body;
+    if (replaces !== undefined) await replaceNarration(ctx, replaces);
+    // Al volver a narrar, el GM ya sabe que la mesa volvió atrás (D24).
+    if (actor.type === 'mcpClient') dropCorrections(ctx, (c) => c.kind === 'backtrack');
     push(ctx, 'narration', body, {
       value: { plain, characters: plain.length },
       rolls: [],
       trace: [],
     });
   });
-  const event = result.events[0];
+  const event = result.events.at(-1);
   if (event) voice.warm(event.id, body.text);
   return result;
 }

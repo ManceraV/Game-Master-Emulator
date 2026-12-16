@@ -411,4 +411,37 @@ export const OracleEventKind = z.enum([
   'systemRoll',
   /** Narración del GM para leer en voz alta en la Mesa (D15). */
   'narration',
+  /** Volver a un punto anterior: deshace todas las jugadas desde él (D24). */
+  'backtrack',
+  /** Lo que la mesa le corrige al GM, y cuando queda resuelto (D24). */
+  'gmCorrection',
 ]);
+
+/**
+ * Jugadas que no cambian el estado de la partida: se pueden anular sueltas con un retcon. Las demás
+ * (escenas, listas, Caos…) se deshacen volviendo a un punto anterior (D24).
+ */
+const STATELESS_KINDS: ReadonlySet<string> = new Set([
+  'fateQuestion',
+  'randomEvent',
+  'meaning',
+  'fourW',
+  'sceneAdjustment',
+  'listRoll',
+  'npcBehavior',
+  'npcStatistic',
+  'dice',
+  // Una narración del GM (D15) no cambia nada: anularla solo la tacha en la Mesa.
+  'narration',
+] satisfies z.infer<typeof OracleEventKind>[]);
+/** Tablas de The One Ring que no cambian nada: la de Respuestas y la del Saber (docs/07 §5). */
+const STATELESS_SYSTEM_ROLLS: ReadonlySet<string> = new Set(['telling', 'lore']);
+
+/** ¿Se puede anular este evento suelto, sin tocar nada más? */
+export function isRetconnable(event: { kind: string; input: unknown }): boolean {
+  if (STATELESS_KINDS.has(event.kind)) return true;
+  if (event.kind !== 'systemRoll' || typeof event.input !== 'object' || event.input === null)
+    return false;
+  const { action } = event.input as { action?: unknown };
+  return typeof action === 'string' && STATELESS_SYSTEM_ROLLS.has(action);
+}

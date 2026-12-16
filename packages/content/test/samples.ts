@@ -868,6 +868,59 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
       { value: { targetEventId: uuid(1) } },
     ),
   ],
+  backtrack: [
+    event(
+      'backtrack',
+      { to: 'event', targetEventId: uuid(1), reason: 'Mi personaje no haría eso' },
+      {
+        value: {
+          fromSeq: 4,
+          undone: 6,
+          scene: { number: 2, open: true },
+          chaos: { before: 6, after: 5 },
+          restores: true,
+        },
+      },
+    ),
+    event(
+      'backtrack',
+      { to: 'lastPlay', targetEventId: uuid(1) },
+      {
+        value: {
+          fromSeq: 9,
+          undone: 1,
+          scene: { number: 3, open: false },
+          chaos: { before: 5, after: 5 },
+          restores: false,
+        },
+      },
+    ),
+    event(
+      'backtrack',
+      { to: 'event', targetEventId: uuid(1) },
+      {
+        value: {
+          fromSeq: 0,
+          undone: 12,
+          scene: null,
+          chaos: { before: 5, after: 5 },
+          restores: true,
+        },
+      },
+    ),
+  ],
+  gmCorrection: [
+    event(
+      'gmCorrection',
+      { op: 'add', text: 'El puente ya estaba roto', targetEventId: uuid(1) },
+      { value: { correctionId: uuid(900), text: 'El puente ya estaba roto' } },
+    ),
+    event(
+      'gmCorrection',
+      { op: 'resolve', correctionId: uuid(900) },
+      { value: { correctionId: uuid(900), text: 'El puente ya estaba roto' } },
+    ),
+  ],
   trackUpdate: [
     event(
       'trackUpdate',
