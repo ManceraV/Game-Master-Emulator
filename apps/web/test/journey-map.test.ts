@@ -45,6 +45,10 @@ const journey = (over: Partial<Journey> = {}): Journey => ({
   progress: 0,
   season: 'summer',
   stops: [],
+  mounted: false,
+  halfDay: false,
+  perils: [],
+  pending: null,
   ...over,
 });
 
@@ -91,6 +95,36 @@ describe('viaje: lo que se enseña mientras ruedan los dados', () => {
     const events = [tor({ action: 'journeyEvent', event: 'short-cut' }, 3)];
     expect(shownJourney(j, events, new Set([id(3)])).stops.map((s) => s.hex)).toEqual([2]);
   });
+
+  it('ni los días, ni el suceso por resolver, ni la Zona Peligrosa se adelantan', () => {
+    const area = { name: 'Las Ciénagas', from: 4, to: 6, rating: 2, left: 1 };
+    const j = journey({
+      progress: 4,
+      days: 5,
+      perils: [area],
+      stops: [{ hex: 4, event: 'short-cut', eventId: id(3) }],
+      pending: {
+        eventId: id(3),
+        event: 'short-cut',
+        skill: 'explore',
+        dice: -1,
+        heroId: null,
+        targets: [],
+      },
+    });
+    const rolling = shownJourney(
+      j,
+      [tor({ action: 'journeyEvent', event: 'short-cut', hex: 4 }, 3)],
+      new Set([id(3)]),
+    );
+    expect(rolling).toMatchObject({ pending: null, stops: [], perils: [{ left: 2 }] });
+
+    const resolved = { eventId: id(3), event: 'short-cut', applies: true, days: -1, totalDays: 4 };
+    const solved = journey({ progress: 4, days: 4 });
+    const roll = tor({ action: 'roll', march: null, journeyEvent: resolved }, 5);
+    expect(shownJourney(solved, [roll], new Set([id(5)])).days).toBe(5);
+    expect(shownJourney(solved, [roll], new Set()).days).toBe(4);
+  });
 });
 
 describe('viaje: qué toca ahora', () => {
@@ -103,6 +137,24 @@ describe('viaje: qué toca ahora', () => {
     ).toBe('road');
     expect(journeyStep(journey({ progress: route.legs[0] ?? 0 }))).toBe('legEnd');
     expect(journeyStep(journey({ progress: route.hexes }))).toBe('arrived');
+  });
+
+  it('una Zona Peligrosa pide todos sus sucesos, y cada suceso su tirada', () => {
+    const area = { name: '', from: 3, to: 5, rating: 2, left: 1 };
+    const stops = [{ hex: 3, event: 'mishap' as const, eventId: id(1) }];
+    expect(journeyStep(journey({ progress: 3, stops, perils: [area] }))).toBe('event');
+    expect(journeyStep(journey({ progress: 3, stops, perils: [{ ...area, left: 0 }] }))).toBe(
+      'road',
+    );
+    const pending = {
+      eventId: id(1),
+      event: 'mishap' as const,
+      skill: 'explore' as const,
+      dice: 0,
+      heroId: null,
+      targets: [],
+    };
+    expect(journeyStep(journey({ progress: 3, stops, perils: [area], pending }))).toBe('resolve');
   });
 
   it('dice en qué etapa va', () => {

@@ -39,6 +39,7 @@ import {
   TorHeroState,
   type TorJourneyEventRequest,
   type TorLoreRequest,
+  type TorJourneyEventOutcome,
   type TorMarch,
   type TorPlayResponse,
   type TorRevelationRequest,
@@ -751,12 +752,14 @@ export function torRoll(
     const conditions = engine.torConditions(sheet, hero.state);
     const plan = planRoll(body, sheet, hero);
     const journey = body.march ? marchingJourney(t, body) : null;
+    const resolving = body.resolveEvent ? pendingEvent(t, body, hero) : null;
     const council = body.council ? councilOf(t, body) : null;
     if (body.flaw && !hero.state.flaws.includes(body.flaw)) {
       throw ruleViolation(`${hero.build.name} no tiene el Defecto «${body.flaw}».`);
     }
     const inspired =
-      body.inspired || ((body.journey || body.march) && sheet.strider && body.kind === 'skill');
+      body.inspired ||
+      ((body.journey || body.march || body.resolveEvent) && sheet.strider && body.kind === 'skill');
     // Con papeles de viaje, la Tirada de Marcha la hace el Guía (p. 110).
     if (journey && d.mode === 'company') {
       const guide = journeyRolesOf(t).guide[0];
@@ -796,6 +799,8 @@ export function torRoll(
       modifierDice:
         body.modifierDice +
         (council ? engine.councilDice(council) : 0) +
+        // El terreno del suceso de viaje: +1 por camino, −1 si es difícil (p. 113).
+        (resolving?.pending.dice ?? 0) +
         (support?.outcome.value.dice ?? 0),
       hope: body.spendHope ? (inspired ? 'inspired' : 'hope') : 'none',
       tn: body.tn ?? plan.tn,
@@ -824,11 +829,38 @@ export function torRoll(
     // Tirada de Marcha: la Compañía avanza hasta el próximo suceso o llega (p. 110-111).
     let march: z.input<typeof TorMarch> | null = null;
     if (journey) {
-      const step = engine.marchStep(journey, v);
+      const { halfDay, ...step } = engine.marchStep(journey, v);
       journey.progress = step.to;
       journey.days = Math.min(365, journey.days + step.days);
+      journey.halfDay = halfDay;
+      journey.pending = null;
       t.dirtyCompany = true;
-      march = { ...step, hexes: journey.hexes, totalDays: journey.days };
+      march = {
+        ...step,
+        hexes: journey.hexes,
+        totalDays: journey.days,
+        mounted: journey.mounted,
+      };
+    }
+
+    // Suceso de viaje: el Percance suma un día y el Atajo lo quita (p. 112).
+    let journeyEvent: z.input<typeof TorJourneyEventOutcome> | null = null;
+    if (resolving) {
+      const { pending, journey: trip } = resolving;
+      const resolution = engine.resolveJourneyEvent(pending.event, v.success, d.mode);
+      const days = Math.min(365, Math.max(0, trip.days + resolution.days));
+      journeyEvent = {
+        eventId: pending.eventId,
+        event: pending.event,
+        ...resolution,
+        days: days - trip.days,
+        totalDays: days,
+        everyone:
+          d.mode !== 'solo' && (pending.event === 'despair' || pending.event === 'joyful-sight'),
+      };
+      trip.days = days;
+      trip.pending = null;
+      t.dirtyCompany = true;
     }
 
     // Consejo: la Presentación fija el tiempo; la Interacción suma éxitos (pp. 106-107).
@@ -872,6 +904,7 @@ export function torRoll(
         shadowGained,
         eye: eye?.value ?? null,
         march,
+        journeyEvent,
         council: counsel?.value.progress ?? null,
         support: support
           ? {
@@ -921,7 +954,32 @@ function marchingJourney(t: TorContext, body: Body<typeof TorRollRequest>) {
     throw ruleViolation('Primero prepara el viaje: de dónde a dónde y cuántos hexágonos.');
   }
   if (journey.progress >= journey.hexes) throw ruleViolation('Este viaje ya terminó.');
+  const area = engine.holdingPeril(journey.perils, journey.progress);
+  if (area) {
+    const left = area.left === 1 ? 'falta 1 suceso' : `faltan ${String(area.left)} sucesos`;
+    throw ruleViolation(
+      `La Compañía no puede salir de la Zona Peligrosa${area.name ? ` «${area.name}»` : ''}: ${left}.`,
+    );
+  }
   return journey;
+}
+
+/** El suceso de viaje que resuelve esta tirada: su habilidad y el héroe al que le toca. */
+function pendingEvent(t: TorContext, body: Body<typeof TorRollRequest>, hero: LoadedHero) {
+  const journey = t.company.journey;
+  const pending = journey?.pending;
+  if (!journey || !pending) throw ruleViolation('No hay ningún suceso de viaje por resolver.');
+  if (body.kind !== 'skill' || body.skill !== pending.skill) {
+    throw ruleViolation('El suceso de viaje se resuelve con la habilidad que pide su tarjeta.', {
+      skill: pending.skill,
+    });
+  }
+  const who = pending.targets.length > 0 ? pending.targets : pending.heroId ? [pending.heroId] : [];
+  if (who.length > 0 && !who.includes(hero.row.id)) {
+    const names = t.heroes.filter((h) => who.includes(h.row.id)).map((h) => h.build.name);
+    throw ruleViolation(`Este suceso le toca a ${names.join(' o ')}.`);
+  }
+  return { journey, pending };
 }
 
 export function torTelling(
@@ -1013,7 +1071,9 @@ export function torJourneyEvent(
     // En un viaje contado, el suceso ocurre donde va la Compañía y con el terreno de ese hexágono.
     const journey = t.company.journey?.hexes ? t.company.journey : null;
     const hex = journey ? journey.progress : null;
-    const here = journey ? engine.terrainAt(journey.terrain, journey.progress) : 'open';
+    const here = journey
+      ? engine.terrainAt(journey.terrain, journey.progress, journey.perils)
+      : 'open';
     const terrain = body.terrain !== undefined ? body.terrain : here === 'open' ? null : here;
     const dice = diceFor(deps, body.manualRolls);
     // «Estudiar mapas»: +1 al dado de Proeza hasta la próxima Fase de Comunidad.
@@ -1036,6 +1096,11 @@ export function torJourneyEvent(
       dice.source,
     );
     if (journey && hex !== null) {
+      const { skill, event, skillDiceModifier } = outcome.value;
+      journey.perils = engine.countPerilEvent(journey.perils, hex);
+      journey.pending = skill
+        ? { eventId, event, skill, dice: skillDiceModifier, heroId, targets }
+        : null;
       journey.stops = [...journey.stops, { hex, event: outcome.value.event, eventId }].slice(-60);
       t.dirtyCompany = true;
     }

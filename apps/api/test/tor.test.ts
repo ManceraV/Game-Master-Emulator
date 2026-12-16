@@ -363,6 +363,86 @@ describe('Viaje', () => {
     ]);
   });
 
+  /** La tirada que pide el suceso pendiente, con los dados de la ficha más los del terreno. */
+  async function resolve(feat: number, success: number, skill: string, terrainDice: number) {
+    const company = await client.json<TorCompany>(client.get(torPath()));
+    const rank =
+      company.heroes[0]?.sheet.skills[skill as 'explore' | 'hunting' | 'awareness'].rank ?? 0;
+    return playOn('/roll', {
+      heroId,
+      kind: 'skill',
+      skill,
+      resolveEvent: true,
+      manualRolls: [
+        feat,
+        ...Array.from({ length: Math.max(0, rank + terrainDice) }, () => success),
+      ],
+    });
+  }
+
+  it('el Atajo acorta el viaje un día al resolverlo con su habilidad', async () => {
+    const before = await client.json<TorCompany>(client.get(torPath()));
+    const days = before.journey?.days ?? 0;
+    expect(before.journey?.pending).toMatchObject({
+      event: 'short-cut',
+      skill: 'explore',
+      dice: 1,
+    });
+
+    const wrong = await playOn('/roll', {
+      heroId,
+      kind: 'skill',
+      skill: 'awe',
+      resolveEvent: true,
+      manualRolls: [1, 1, 1, 1],
+    });
+    expect(wrong.statusCode).toBe(422);
+
+    const response = await resolve(12, 6, 'explore', 1);
+    expect(response.statusCode, response.body).toBe(200);
+    const play = response.json<Play>();
+    const value = rollOf(play);
+    if (value.action !== 'roll') throw new Error('roll');
+    expect(value.journeyEvent).toMatchObject({
+      event: 'short-cut',
+      applies: true,
+      days: -1,
+      totalDays: days - 1,
+    });
+    expect(play.company.journey).toMatchObject({ days: days - 1, pending: null });
+
+    const again = await resolve(12, 6, 'explore', 1);
+    expect(again.statusCode).toBe(422);
+  });
+
+  it('el Contratiempo lo alarga si la tirada falla; si sale bien, no pasa nada', async () => {
+    const before = await client.json<TorCompany>(client.get(torPath()));
+    const days = before.journey?.days ?? 0;
+    // Cara 7: Contratiempo; fila 1: CAZA.
+    await ok('/journey-event', { manualRolls: [7, 1] });
+    const failed = (await resolve(1, 1, 'hunting', 1)).json<Play>();
+    const value = rollOf(failed);
+    if (value.action !== 'roll') throw new Error('roll');
+    expect(value.journeyEvent).toMatchObject({
+      event: 'mishap',
+      applies: true,
+      days: 1,
+      effect: 'fatigue',
+    });
+    expect(failed.company.journey?.days).toBe(days + 1);
+
+    await ok('/journey-event', { manualRolls: [7, 1] });
+    const fine = (await resolve(12, 6, 'hunting', 1)).json<Play>();
+    expect(fine.company.journey).toMatchObject({ days: days + 1, pending: null });
+  });
+
+  it('seguir la marcha deja atrás el suceso pendiente', async () => {
+    const play = await ok('/journey-event', { manualRolls: [7, 1] });
+    expect(play.company.journey?.pending).not.toBeNull();
+    const marched = await march(1, 1);
+    expect(marched.company.journey?.pending).toBeNull();
+  });
+
   it('se llega al final de cada etapa y, en la última, el viaje termina', async () => {
     const before = await client.json<TorCompany>(client.get(torPath()));
     const legs = before.journey?.legs ?? [];
@@ -400,6 +480,82 @@ describe('Viaje', () => {
     const recount = await setJourney({ hexes: 8 });
     expect(recount.journey?.hexes).toBe(8);
     expect(recount.journey?.terrain.filter((t) => t === 'hard')).toHaveLength(2);
+  });
+
+  it('a caballo, la mitad de días', async () => {
+    const company = await setJourney({
+      from: 'El claro',
+      to: 'La torre',
+      hexes: 12,
+      mounted: true,
+    });
+    expect(company.journey).toMatchObject({ mounted: true, days: 0, halfDay: false });
+    const play = await march(12, 1);
+    const value = rollOf(play);
+    if (value.action !== 'roll') throw new Error('roll');
+    expect(value.march).toMatchObject({ advance: 3, to: 3, days: 2, mounted: true });
+    expect(play.company.journey).toMatchObject({ days: 2, halfDay: true });
+    // Con los 3 siguientes se completan 6 hexágonos: 3 días justos.
+    const next = await march(12, 1);
+    expect(next.company.journey).toMatchObject({ progress: 6, days: 3, halfDay: false });
+    // Corregir los días a mano olvida el medio día.
+    const fixed = await setJourney({ days: 5 });
+    expect(fixed.journey).toMatchObject({ days: 5, halfDay: false });
+  });
+
+  it('una Zona Peligrosa detiene a la Compañía hasta vivir sus sucesos', async () => {
+    const overlap = await client.patch(torPath(), {
+      journey: {
+        perils: [
+          { name: 'A', from: 2, to: 5, rating: 1 },
+          { name: 'B', from: 5, to: 6, rating: 1 },
+        ],
+      },
+    });
+    expect(overlap.statusCode).toBe(422);
+
+    await setJourney({
+      from: 'El vado',
+      to: 'La ciudad',
+      hexes: 15,
+      mounted: false,
+      perils: [{ name: 'Las Ciénagas', from: 2, to: 4, rating: 2 }],
+    });
+    const entered = await march(12, 1);
+    const value = rollOf(entered);
+    if (value.action !== 'roll') throw new Error('roll');
+    expect(value.march).toMatchObject({
+      advance: 3,
+      to: 2,
+      peril: { name: 'Las Ciénagas', left: 2 },
+    });
+
+    const stuck = await playOn('/roll', {
+      heroId,
+      kind: 'skill',
+      skill: 'travel',
+      march: true,
+      manualRolls: await travelDice(12, 1),
+    });
+    expect(stuck.statusCode).toBe(422);
+    expect(stuck.json<{ error: { message: string } }>().error.message).toContain('Las Ciénagas');
+
+    // El terreno de la zona es difícil: −1 dado.
+    const first = await ok('/journey-event', { manualRolls: [8, 2] });
+    expect(rollOf(first)).toMatchObject({ terrain: 'hard', skillDiceModifier: -1 });
+    expect(first.company.journey?.perils[0]?.left).toBe(1);
+    // Volver a guardar la misma zona no borra lo vivido.
+    const same = await setJourney({
+      perils: [{ name: 'Las Ciénagas Muertas', from: 2, to: 4, rating: 2 }],
+    });
+    expect(same.journey?.perils).toEqual([
+      { name: 'Las Ciénagas Muertas', from: 2, to: 4, rating: 2, left: 1 },
+    ]);
+    await ok('/journey-event', { manualRolls: [8, 2] });
+
+    const out = await march(1, 1);
+    // Al salir se cuenta desde el hexágono 5, el primero de fuera (en invierno, 1 por fallo).
+    expect(out.company.journey?.progress).toBe(6);
   });
 
   it('terminar el viaje lo borra', async () => {

@@ -279,6 +279,48 @@ function questSamples(): OracleEvent[] {
   ];
 }
 
+/** Viaje: una marcha que entra en una Zona Peligrosa y las tiradas que resuelven sucesos. */
+function journeySamples(): OracleEvent[] {
+  const outcome = { eventId: uuid(720), effect: null, amount: 0, everyone: false, totalDays: 6 };
+  const roll = (dice: number[], value: Record<string, unknown>) =>
+    torRoll('skill', dice, { baseDice: 2, tn: 14 }, value);
+  const peril = { name: 'Las Ciénagas', from: 6, to: 8, rating: 2, left: 2 };
+  const march = { advance: 4, from: 3, to: 6, legEnd: 12, hexes: 12, days: 2, totalDays: 4 };
+  return [
+    roll([8, 6, 4], {
+      march: { ...march, arrived: false, finished: false, peril, mounted: true },
+    }),
+    roll([3, 1, 1], {
+      journeyEvent: {
+        ...outcome,
+        event: 'mishap',
+        applies: true,
+        days: 1,
+        effect: 'fatigue',
+        amount: 1,
+      },
+    }),
+    roll([8, 6, 4], {
+      journeyEvent: { ...outcome, event: 'short-cut', applies: true, days: -1, totalDays: 1 },
+    }),
+    roll([3, 1, 1], {
+      journeyEvent: {
+        ...outcome,
+        event: 'despair',
+        applies: true,
+        days: 0,
+        effect: 'shadow',
+        amount: 1,
+        everyone: true,
+      },
+    }),
+    roll([8, 6, 4], { journeyEvent: { ...outcome, event: 'mishap', applies: false, days: 0 } }),
+    roll([3, 1, 1], {
+      journeyEvent: { ...outcome, event: 'joyful-sight', applies: false, days: 0 },
+    }),
+  ];
+}
+
 /** Foco de Comunidad y papeles: tirada con apoyo, suceso con papel y Sombra por el Foco. */
 function focusSamples(): OracleEvent[] {
   const friend = uuid(701);
@@ -724,6 +766,7 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
     ...shadowSamples(),
     ...questSamples(),
     ...focusSamples(),
+    ...journeySamples(),
     event(
       'systemRoll',
       { action: 'revelation' },

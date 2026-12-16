@@ -206,6 +206,41 @@ export function journeyEventFor(face: FeatFace): JourneyEvent {
   return 'chance-meeting';
 }
 
+/** Lo que le pasa a quien hizo la tirada, además de los días. */
+export type JourneyEventEffect = 'wound' | 'shadow' | 'fatigue' | 'noFatigue' | 'hope';
+
+export interface JourneyEventResolution {
+  /** Se cumple la consecuencia de la tabla (p. 112). */
+  applies: boolean;
+  /** Días que suma (Percance) o quita (Atajo) al viaje. */
+  days: number;
+  effect: JourneyEventEffect | null;
+  /** Cantidad del efecto: Sombra, Fatiga o Esperanza. */
+  amount: number;
+}
+
+/** Consecuencia de la tirada de habilidad que resuelve un suceso de viaje. */
+export function resolveJourneyEvent(
+  event: JourneyEvent,
+  success: boolean,
+  mode: TorRulesMode = 'solo',
+): JourneyEventResolution {
+  const data = JOURNEY_EVENT_DATA[event];
+  const applies = success === (data.trigger === 'success');
+  if (!applies) return { applies, days: 0, effect: null, amount: 0 };
+  const days = data.journeyDays ?? 0;
+  if (data.wounded) return { applies, days, effect: 'wound', amount: 1 };
+  if (data.shadow) {
+    // La Desesperanza da 2 de Sombra en solitario y 1 a cada uno en grupo (Strider Mode p. 17 y 20).
+    const amount = mode !== 'solo' && event === 'despair' ? 1 : data.shadow;
+    return { applies, days, effect: 'shadow', amount };
+  }
+  if (data.extraFatigue) return { applies, days, effect: 'fatigue', amount: data.extraFatigue };
+  if (data.hope) return { applies, days, effect: 'hope', amount: data.hope };
+  if (data.cancelFatigue) return { applies, days, effect: 'noFatigue', amount: 0 };
+  return { applies, days, effect: null, amount: 0 };
+}
+
 export interface JourneyEventResult {
   /**
    * En grupo (2+ héroes) se usa la tabla básica: la Fatiga es para todos, la Desesperanza da 1 de

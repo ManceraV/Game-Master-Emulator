@@ -17,16 +17,19 @@ import {
   type MapRoute,
   resolveMapPlace,
 } from '@gme/content';
-import { skillRoll, TOR_REGIONS, terrainAt, type TorHexTerrain } from '@gme/engine';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type SubmitEvent, useCallback, useId, useMemo, useState } from 'react';
+import {
+  holdingPeril,
+  journeyDays,
+  skillRoll,
+  TOR_REGIONS,
+  terrainAt,
+  type TorHexTerrain,
+} from '@gme/engine';
+import { type SubmitEvent, useCallback, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useToast } from '../../components/toast.tsx';
 import { Button, Checkbox, cx, Dialog, SelectField, TextField } from '../../components/ui.tsx';
 import { useLocale } from '../../i18n/index.ts';
-import { api } from '../../lib/api.ts';
 import { safeExplain } from '../../lib/plain-safe.ts';
-import { keys } from '../../lib/queries.ts';
 import type { OracleEvent, TorCompany } from '../../lib/types.ts';
 import { JourneyMapView } from '../../three/map/journey-map.tsx';
 import { OptionCard, useTorNames } from '../../tor/ui.tsx';
@@ -38,34 +41,14 @@ import {
   namedWaypoints,
   shownJourney,
 } from './journey-state.ts';
+import { PerilsSection } from './journey-perils.tsx';
+import { ResolveSection } from './journey-resolve.tsx';
+import { type PlayProps, Section, useUpdateJourney } from './journey-ui.tsx';
 import { guideOf, JourneyRolesSection, validRoles } from './roles-panel.tsx';
 import { HeroPicker, type TorRun } from './tor-tools.tsx';
 
 const ignore = () => undefined;
 const NOTHING_VEILED: ReadonlySet<string> = new Set();
-
-type JourneyUpdate = {
-  from?: string;
-  to?: string;
-  hexes?: number;
-  hardHexes?: number;
-  season?: Journey['season'];
-  days?: number;
-  progress?: number;
-} | null;
-
-function useUpdateJourney(company: TorCompany) {
-  const toast = useToast();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (journey: JourneyUpdate) =>
-      api('updateTorCompany', { params: { campaignId: company.campaignId }, body: { journey } }),
-    onSuccess: (next) => {
-      queryClient.setQueryData(keys.torCompany(company.campaignId), next);
-    },
-    onError: toast.fail,
-  });
-}
 
 // ── Diálogo y aviso en la Mesa ─────────────────────────────────────────────
 
@@ -189,8 +172,6 @@ function placeOptions(locale: Locale): string[] {
   }).sort((a, b) => a.localeCompare(b, locale));
 }
 
-const hardCount = (terrain: readonly TorHexTerrain[]) => terrain.filter((x) => x === 'hard').length;
-
 function PlaceField({
   label,
   value,
@@ -228,7 +209,7 @@ function PlaceField({
   );
 }
 
-function RouteSummary({ route }: { route: MapRoute }) {
+function RouteSummary({ route, mounted }: { route: MapRoute; mounted: boolean }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const via = namedWaypoints(route, locale)
@@ -239,7 +220,7 @@ function RouteSummary({ route }: { route: MapRoute }) {
       <p className="font-semibold">
         {t('tor.journey.setup.route', {
           hexes: route.hexes,
-          days: route.hexes + hardCount(route.terrain),
+          days: Math.ceil(journeyDays(route.terrain, 0, route.hexes, { mounted })),
         })}
       </p>
       <p className="text-xs text-muted">
@@ -282,6 +263,26 @@ function SeasonPicker({
   );
 }
 
+function MountedField({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (mounted: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Checkbox
+      label={t('tor.journey.setup.mounted')}
+      hint={t('tor.journey.setup.mountedHint')}
+      checked={checked}
+      onChange={(e) => {
+        onChange(e.target.checked);
+      }}
+    />
+  );
+}
+
 function JourneySetup({
   company,
   initial,
@@ -306,6 +307,7 @@ function JourneySetup({
   const [season, setSeason] = useState<Journey['season']>(initial?.season ?? 'summer');
   const [hexes, setHexes] = useState(initial?.hexes ? String(initial.hexes) : '');
   const [hardHexes, setHardHexes] = useState('0');
+  const [mounted, setMounted] = useState(initial?.mounted ?? false);
   const options = useMemo(() => placeOptions(locale), [locale]);
 
   const a = from.trim() ? resolveMapPlace(from) : null;
@@ -324,6 +326,7 @@ function JourneySetup({
       from: from.trim(),
       to: to.trim(),
       season,
+      mounted,
       ...(manual ? { hexes: count, hardHexes: hard } : {}),
     });
   };
@@ -358,7 +361,7 @@ function JourneySetup({
             listId={listId}
           />
         </div>
-        {route ? <RouteSummary route={route} /> : null}
+        {route ? <RouteSummary route={route} mounted={mounted} /> : null}
         {a && b && !route && a !== b ? (
           <p className="text-sm text-no">{t('tor.journey.setup.noRoute')}</p>
         ) : null}
@@ -390,6 +393,7 @@ function JourneySetup({
           </div>
         ) : null}
         <SeasonPicker value={season} onChange={setSeason} />
+        <MountedField checked={mounted} onChange={setMounted} />
         <Button
           type="submit"
           variant="primary"
@@ -462,6 +466,16 @@ export function RouteStrip({ journey }: { journey: Journey }) {
             style={{ width: pct(journey.progress) }}
           />
         </div>
+        {journey.perils.map((p) => (
+          <span
+            key={p.from}
+            className={cx(
+              'absolute inset-y-0.5 rounded-sm border-2 border-dashed',
+              p.left > 0 ? 'border-no/70 bg-no/15' : 'border-line',
+            )}
+            style={{ left: pct(p.from - 1), width: `calc(${pct(p.to)} - ${pct(p.from - 1)})` }}
+          />
+        ))}
         {journey.legs.slice(0, -1).map((end) => (
           <span
             key={end}
@@ -515,6 +529,18 @@ export function RouteStrip({ journey }: { journey: Journey }) {
           </li>
         ))}
       </ol>
+      {journey.perils.length > 0 ? (
+        <ul className="flex flex-col gap-0.5 text-xs">
+          {journey.perils.map((p) => (
+            <li key={p.from} className={cx(p.left > 0 ? 'text-no' : 'text-muted')}>
+              <span aria-hidden="true">⚠ </span>
+              {p.name || t('tor.journey.perils.unnamed')}{' '}
+              {t('tor.journey.perils.line', { from: p.from, to: p.to, rating: p.rating })}
+              {p.left === 0 ? ` · ${t('tor.journey.perils.done')}` : ''}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {journey.stops.length > 0 ? (
         <ul className="sr-only">
           {journey.stops.map((s) => (
@@ -525,31 +551,6 @@ export function RouteStrip({ journey }: { journey: Journey }) {
         </ul>
       ) : null}
     </div>
-  );
-}
-
-function Section({
-  title,
-  explain,
-  current,
-  children,
-}: {
-  title: string;
-  explain?: string;
-  current: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      className={cx(
-        'flex flex-col gap-3 rounded-lg border px-3 py-3',
-        current ? 'border-accent bg-accent/5' : 'border-line',
-      )}
-    >
-      <h3 className="font-display text-base font-semibold">{title}</h3>
-      {explain ? <p className="-mt-2 text-xs text-muted">{explain}</p> : null}
-      {children}
-    </section>
   );
 }
 
@@ -573,16 +574,25 @@ function JourneyPanel({
   const { t } = useTranslation();
   const step = journeyStep(journey);
   const { leg, legs } = journeyLeg(journey);
+  const area = holdingPeril(journey.perils, journey.progress);
+  const atLegEnd = journey.progress > 0 && journey.legs.includes(journey.progress);
   const guidance =
-    step === 'arrived'
-      ? t('tor.journey.status.arrived', { to: journey.to })
-      : step === 'legEnd'
-        ? t('tor.journey.status.legEnd')
-        : step === 'event'
-          ? t('tor.journey.status.event', { hex: journey.progress })
-          : step === 'start'
-            ? t('tor.journey.status.start')
-            : t('tor.journey.status.road');
+    step === 'resolve'
+      ? t('tor.journey.status.resolve')
+      : area
+        ? t('tor.journey.status.peril', {
+            name: area.name || t('tor.journey.perils.unnamed'),
+            count: area.left,
+          })
+        : step === 'arrived'
+          ? t('tor.journey.status.arrived', { to: journey.to })
+          : step === 'legEnd'
+            ? t('tor.journey.status.legEnd')
+            : step === 'event'
+              ? t('tor.journey.status.event', { hex: journey.progress })
+              : step === 'start'
+                ? t('tor.journey.status.start')
+                : t('tor.journey.status.road');
   return (
     <div className="flex flex-col gap-4">
       <JourneyMapView
@@ -599,6 +609,7 @@ function JourneyPanel({
           </span>
           <span>{t('tor.journey.status.days', { count: journey.days })}</span>
           {legs > 1 ? <span>{t('tor.journey.status.leg', { leg, legs })}</span> : null}
+          {journey.mounted ? <span>{t('tor.journey.status.mounted')}</span> : null}
         </p>
         <p>{guidance}</p>
       </div>
@@ -617,10 +628,20 @@ function JourneyPanel({
       {company.mode === 'company' ? (
         <JourneyRolesSection company={company} current={validRoles(company) === null} />
       ) : null}
-      {step === 'arrived' || step === 'legEnd' ? (
+      {journey.pending ? (
+        <ResolveSection
+          key={journey.pending.eventId}
+          company={company}
+          event={journey.pending}
+          adventureId={adventureId}
+          run={run}
+          pending={pending}
+        />
+      ) : null}
+      {atLegEnd ? (
         <ArrivalSection company={company} adventureId={adventureId} run={run} pending={pending} />
       ) : null}
-      {step !== 'arrived' ? (
+      {journey.progress < journey.hexes && !area ? (
         <MarchSection
           company={company}
           adventureId={adventureId}
@@ -629,7 +650,7 @@ function JourneyPanel({
           current={step === 'start' || step === 'road' || step === 'legEnd'}
         />
       ) : null}
-      {step !== 'arrived' ? (
+      {journey.progress < journey.hexes ? (
         <EventSection
           company={company}
           journey={journey}
@@ -639,16 +660,10 @@ function JourneyPanel({
           current={step === 'event'}
         />
       ) : null}
+      <PerilsSection company={company} journey={journey} />
       <FixSection company={company} journey={journey} />
     </div>
   );
-}
-
-interface PlayProps {
-  company: TorCompany;
-  adventureId: string;
-  run: TorRun;
-  pending: boolean;
 }
 
 function MarchSection({
@@ -748,7 +763,7 @@ function EventSection({
   const [region, setRegion] = useState(company.region);
   const [terrain, setTerrain] = useState<TerrainChoice>('auto');
   const [heroId, setHeroId] = useState('');
-  const here = terrainAt(journey.terrain, journey.progress);
+  const here = terrainAt(journey.terrain, journey.progress, journey.perils);
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
     void run('torJourneyEvent', {
@@ -887,6 +902,7 @@ function FixSection({ company, journey }: { company: TorCompany; journey: Journe
   const [days, setDays] = useState(String(journey.days));
   const [progress, setProgress] = useState(String(journey.progress));
   const [season, setSeason] = useState(journey.season);
+  const [mounted, setMounted] = useState(journey.mounted);
   const [confirming, setConfirming] = useState(false);
   // Si el viaje avanza mientras el formulario está cerrado, se rellena con lo nuevo.
   const [seen, setSeen] = useState({ days: journey.days, progress: journey.progress });
@@ -897,10 +913,13 @@ function FixSection({ company, journey }: { company: TorCompany; journey: Journe
   }
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
+    const total = Math.min(365, Math.max(0, Math.round(Number(days) || 0)));
     update.mutate({
-      days: Math.min(365, Math.max(0, Math.round(Number(days) || 0))),
+      // Solo si cambian: guardar los mismos días perdería el medio día de ir a caballo.
+      ...(total === journey.days ? {} : { days: total }),
       progress: Math.min(journey.hexes, Math.max(0, Math.round(Number(progress) || 0))),
       season,
+      mounted,
     });
   };
   return (
@@ -932,6 +951,7 @@ function FixSection({ company, journey }: { company: TorCompany; journey: Journe
           />
         </div>
         <SeasonPicker value={season} onChange={setSeason} />
+        <MountedField checked={mounted} onChange={setMounted} />
         <Button type="submit" className="self-end" disabled={update.isPending}>
           {t('tor.journey.fix.save')}
         </Button>

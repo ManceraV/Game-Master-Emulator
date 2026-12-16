@@ -73,7 +73,7 @@ Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortun
 | `previewTorHero` | `POST /tor/heroes/preview` | Hoja y problemas, sin guardar nada. |
 | `createTorHero` | `POST /campaigns/:campaignId/tor/heroes` | Responde 201. Con errores, 422 `RULE_VIOLATION` con `details.problems`. Máximo 4 héroes. Con `heirOf: { parentId, heirlooms }`, crea el heredero, que ocupa el lugar del padre (§10). |
 | `updateTorHero` / `deleteTorHero` | `PATCH` / `DELETE …/tor/heroes/:heroId` | `state` parcial, recortado a la hoja. |
-| `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. Con `march: true`, Tirada de Marcha: VIAJAR que hace avanzar el viaje. Con `council: true`, tirada del consejo en curso (§11). Con `flaw`, un Defecto del héroe empeora la tirada y la hace Desfavorecida (§12). Con `supportBy`, otro héroe le apoya (§14). Con 3-4 héroes, la Tirada de Marcha la hace el Guía. |
+| `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. Con `march: true`, Tirada de Marcha: VIAJAR que hace avanzar el viaje. Con `resolveEvent: true`, la tirada que pide el suceso de viaje pendiente (§5). Con `council: true`, tirada del consejo en curso (§11). Con `flaw`, un Defecto del héroe empeora la tirada y la hace Desfavorecida (§12). Con `supportBy`, otro héroe le apoya (§14). Con 3-4 héroes, la Tirada de Marcha la hace el Guía. |
 | `torTelling` | `POST …/tor/telling` | Tabla de Respuestas. |
 | `torLore` | `POST …/tor/lore` | Tabla del Saber. |
 | `torFortune` | `POST …/tor/fortune` | Fortuna o Mala Fortuna. |
@@ -147,7 +147,18 @@ Son las respuestas a las preguntas abiertas de `content-private/tor/spec/open-qu
 - **Planear.** `updateTorCompany` con `journey: { from, to, season }`. Entre dos lugares de Eriador, la API traza la ruta y cuenta los hexágonos. Si alguno no está en el mapa, se dan `hexes` y `hardHexes`. Cambiar el origen o el destino empieza el viaje de nuevo; `journey: null` lo termina.
 - **Tirada de Marcha.** Si falla, la Compañía avanza 2 hexágonos (1 en otoño o invierno); si tiene éxito, 3, y 1 más por icono. Los días suman 1 por hexágono, o 2 si es difícil. Sin viaje en marcha, o con el viaje terminado, responde 422.
 - **Etapas** de 20 hexágonos como mucho. Al final de cada una, y al llegar, cada héroe tira VIAJAR para quitarse Fatiga.
-- **A mano.** Los Percances y los Atajos se ajustan corrigiendo los días o el hexágono con `updateTorCompany`.
+- **Resolver el suceso.** El suceso deja en `journey.pending` la habilidad que pide, los dados del terreno y a quién le toca. `torRoll` con `resolveEvent: true` comprueba la habilidad y el héroe, suma esos dados y aplica la tabla:
+  - un Contratiempo fallado suma 1 día al viaje y un Atajo logrado lo quita, sin hacer nada más;
+  - lo que le pase al héroe (Herida, Sombra, Fatiga de más, Esperanza) se dice en la tarjeta y se apunta en la ficha, como el resto de la Fatiga.
+
+  Otra Tirada de Marcha u otro suceso dejan atrás el pendiente.
+- **A caballo.** `journey.mounted: true` si cabalga toda la Compañía: el total de días se divide entre dos y se redondea hacia arriba (p. 111). El medio día se guarda en `halfDay`, así que no se redondea en cada marcha. En las Zonas Peligrosas no se puede cabalgar.
+- **Zonas Peligrosas** (p. 111). La mesa las marca en `journey.perils` con nombre, hexágonos y Peligro (de 1 a 6):
+  - la Compañía se detiene en el primer hexágono de la zona, aunque la tirada dé para más;
+  - no puede hacer otra Tirada de Marcha hasta vivir tantos sucesos como el Peligro (422);
+  - después, la marcha se cuenta desde el primer hexágono de fuera;
+  - su terreno es difícil (dos días por hexágono y un dado menos), salvo donde pase un camino.
+- **A mano.** Los días, el hexágono, la estación y si van a caballo se corrigen con `updateTorCompany`.
 - El mapa, la ruta y su maqueta 3D: [doc 9 §6](09-graficos-3d.md#6-mapa-de-viaje-en-3d).
 
 ## 6. Tools MCP
@@ -158,7 +169,7 @@ Aparte de las tools de Mythic, que siguen disponibles:
 |---|---|
 | `tor_how_to_play` | Guía de juego para el modelo. También está como recurso `gme://tor-guide` y como prompt `tor_session`, que retoma la partida donde quedó. |
 | `tor_get_company` | Estado de la Compañía. |
-| `tor_roll` | Tiradas del héroe, también la Tirada de Marcha (`march`). |
+| `tor_roll` | Tiradas del héroe, también la Tirada de Marcha (`march`) y la que resuelve un suceso de viaje (`resolveEvent`). |
 | `tor_ask` | Tabla de Respuestas; admite probabilidades de Mythic. |
 | `tor_lore` | Tabla del Saber. |
 | `tor_journey_event` | Suceso de viaje, en el hexágono de la Compañía. |

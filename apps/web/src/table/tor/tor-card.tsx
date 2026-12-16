@@ -410,9 +410,9 @@ function TorEventContent({
           : null,
         v.eye?.hunt ? t('tor.cards.hunt') : null,
       ].filter(Boolean);
-      // La Tirada de Marcha gasta sus iconos en avanzar y la del consejo en éxitos: ni ventajas ni
-      // «intentarlo de otra forma».
-      const skillRoll = v.kind === 'skill' && !v.march && !v.council;
+      // La Tirada de Marcha gasta sus iconos en avanzar, la del consejo en éxitos y la de un suceso de
+      // viaje tiene su propia consecuencia: ni ventajas ni «intentarlo de otra forma».
+      const skillRoll = v.kind === 'skill' && !v.march && !v.council && !v.journeyEvent;
       return (
         <>
           <Tag>

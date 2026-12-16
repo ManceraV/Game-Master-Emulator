@@ -7,6 +7,7 @@ import { findRoute, resolveMapPlace } from '@gme/content';
 import { TorJourney, type TorJourneyUpdate } from '@gme/contracts';
 import * as engine from '@gme/engine';
 import type { z } from 'zod';
+import { ruleViolation } from '../../http/errors.ts';
 
 export type Journey = z.output<typeof TorJourney>;
 type JourneyUpdate = z.output<typeof TorJourneyUpdate>;
@@ -27,6 +28,26 @@ export function mapRoute(from: string, to: string) {
   return a && b ? findRoute(a, b) : null;
 }
 
+/**
+ * Las Zonas Peligrosas nuevas, en orden de camino. Una que sigue igual conserva los sucesos que ya se
+ * vivieron en ella. No pueden solaparse: en cada hexágono hay como mucho una.
+ */
+function updatePerils(
+  current: Journey['perils'],
+  perils: NonNullable<JourneyUpdate['perils']>,
+): Journey['perils'] {
+  const sorted = perils
+    .map((p) => ({ ...p, to: Math.max(p.from, p.to) }))
+    .sort((a, b) => a.from - b.from);
+  if (sorted.some((p, i) => i > 0 && p.from <= (sorted[i - 1]?.to ?? 0))) {
+    throw ruleViolation('Dos Zonas Peligrosas no pueden ocupar el mismo hexágono.');
+  }
+  return sorted.map((p) => {
+    const same = current.find((c) => c.from === p.from && c.to === p.to && c.rating === p.rating);
+    return { ...p, left: same?.left ?? p.rating };
+  });
+}
+
 export function updateJourney(current: Journey | null, body: JourneyUpdate): Journey {
   const base = current ?? TorJourney.parse({ from: '', to: '', days: 0, nextTargetIndex: 0 });
   const from = body.from ?? base.from;
@@ -39,7 +60,10 @@ export function updateJourney(current: Journey | null, body: JourneyUpdate): Jou
       ...(route ?? manualRoute(body.hexes ?? 0, body.hardHexes ?? 0)),
       progress: 0,
       days: 0,
+      halfDay: false,
       stops: [],
+      perils: [],
+      pending: null,
     };
   } else if (
     next.waypoints.length === 0 &&
@@ -48,9 +72,14 @@ export function updateJourney(current: Journey | null, body: JourneyUpdate): Jou
     const hard = body.hardHexes ?? next.terrain.filter((t) => t === 'hard').length;
     next = { ...next, ...manualRoute(body.hexes ?? next.hexes, hard) };
   }
-  if (body.days !== undefined) next.days = body.days;
+  if (body.days !== undefined) next = { ...next, days: body.days, halfDay: false };
+  if (body.mounted !== undefined) next.mounted = body.mounted;
   if (body.progress !== undefined) next.progress = body.progress;
   next.progress = Math.min(next.progress, next.hexes);
   next.stops = next.stops.filter((s) => s.hex <= next.hexes);
+  if (body.perils) next.perils = updatePerils(next.perils, body.perils);
+  next.perils = next.perils
+    .filter((p) => p.from <= next.hexes)
+    .map((p) => ({ ...p, to: Math.min(p.to, next.hexes) }));
   return next;
 }

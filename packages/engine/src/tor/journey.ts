@@ -58,10 +58,69 @@ export function journeyLegs(hexes: number, places: readonly number[] = []): numb
   return ends;
 }
 
-/** Días que cuesta recorrer los hexágonos `from`..`to`: uno por hexágono y otro más si es difícil. */
-export function journeyDays(terrain: readonly TorHexTerrain[], from: number, to: number): number {
+/**
+ * Zona Peligrosa del camino (p. 111): bosque espeso, paso de montaña, pantano… La Compañía se para
+ * al entrar y no sale hasta vivir tantos sucesos como su Peligro.
+ */
+export interface TorPerilousArea {
+  name: string;
+  /** Primer y último hexágono del camino que ocupa. */
+  from: number;
+  to: number;
+  /** Peligro: cuántos sucesos hay que vivir antes de salir. */
+  rating: number;
+  /** Los que faltan. */
+  left: number;
+}
+
+/** El Peligro de una zona; el mapa del libro usa valores bajos. */
+export const TOR_MAX_PERIL = 6;
+
+/** La Zona Peligrosa donde está la Compañía, si está en una. */
+export function perilAt(
+  perils: readonly TorPerilousArea[],
+  hex: number,
+): TorPerilousArea | undefined {
+  return perils.find((p) => p.from <= hex && hex <= p.to);
+}
+
+/** La zona de la que aún no se puede salir: quedan sucesos por vivir. */
+export function holdingPeril(
+  perils: readonly TorPerilousArea[],
+  hex: number,
+): TorPerilousArea | undefined {
+  const area = perilAt(perils, hex);
+  return area && area.left > 0 ? area : undefined;
+}
+
+/** Cuenta un suceso vivido en la zona donde está la Compañía. */
+export function countPerilEvent(
+  perils: readonly TorPerilousArea[],
+  hex: number,
+): TorPerilousArea[] {
+  const area = holdingPeril(perils, hex);
+  return perils.map((p) => (p === area ? { ...p, left: p.left - 1 } : p));
+}
+
+/**
+ * Días que cuesta recorrer los hexágonos `from`..`to`: uno por hexágono y otro más si es difícil. Si
+ * toda la Compañía va a caballo, la mitad (p. 111), salvo en las Zonas Peligrosas: son bosque
+ * espeso, pasos de montaña o pantano, terreno difícil por el que no se puede cabalgar. Puede salir
+ * medio día.
+ */
+export function journeyDays(
+  terrain: readonly TorHexTerrain[],
+  from: number,
+  to: number,
+  { mounted = false, perils = [] }: { mounted?: boolean; perils?: readonly TorPerilousArea[] } = {},
+): number {
   let days = 0;
-  for (let hex = from + 1; hex <= to; hex++) days += terrain[hex - 1] === 'hard' ? 2 : 1;
+  for (let hex = from + 1; hex <= to; hex++) {
+    const ground = terrain[hex - 1] ?? 'open';
+    const inPeril = ground !== 'road' && perilAt(perils, hex) !== undefined;
+    const cost = ground === 'hard' || inPeril ? 2 : 1;
+    days += mounted && !inPeril ? cost / 2 : cost;
+  }
   return days;
 }
 
@@ -71,6 +130,12 @@ export interface MarchState {
   legs: readonly number[];
   terrain: readonly TorHexTerrain[];
   season: TorSeason;
+  /** Toda la Compañía va a caballo. */
+  mounted?: boolean;
+  /** Días de viaje hasta ahora (redondeados hacia arriba) y si el último fue solo medio. */
+  days?: number;
+  halfDay?: boolean;
+  perils?: readonly TorPerilousArea[];
 }
 
 export interface MarchStep {
@@ -84,16 +149,35 @@ export interface MarchStep {
   arrived: boolean;
   /** Y era la última etapa: el viaje termina. */
   finished: boolean;
-  /** Días de camino de este tramo. */
+  /** Días enteros que suma este tramo (a caballo, medio día puede quedar para el siguiente). */
   days: number;
+  halfDay: boolean;
+  /** Zona Peligrosa en la que se entra: ahí se para la Compañía. */
+  peril: TorPerilousArea | null;
 }
 
-/** Aplica una Tirada de Marcha: si el avance llega al final de la etapa, se llega (p. 111). */
+/**
+ * Aplica una Tirada de Marcha: si el avance llega al final de la etapa, se llega (p. 111). Una Zona
+ * Peligrosa por el camino detiene a la Compañía en su primer hexágono; al salir de ella, la marcha
+ * se cuenta desde el primer hexágono de fuera.
+ */
 export function marchStep(state: MarchState, roll: { success: boolean; icons: number }): MarchStep {
+  const perils = state.perils ?? [];
   const advance = marchAdvance(roll, state.season);
   const legEnd = state.legs.find((end) => end > state.progress) ?? state.hexes;
-  const arrived = state.progress + advance >= legEnd;
-  const to = Math.min(state.progress + advance, legEnd);
+  const leaving = perilAt(perils, state.progress);
+  const start = leaving ? Math.min(leaving.to + 1, legEnd) : state.progress;
+  const reach = Math.min(start + advance, legEnd);
+  const peril =
+    perils
+      .filter((p) => p.left > 0 && p.from > state.progress && p.from <= reach && p.from < legEnd)
+      .sort((x, y) => x.from - y.from)[0] ?? null;
+  const to = peril ? peril.from : reach;
+  const arrived = to >= legEnd;
+  const before = (state.days ?? 0) - (state.halfDay ? 0.5 : 0);
+  const after =
+    before +
+    journeyDays(state.terrain, state.progress, to, { mounted: state.mounted ?? false, perils });
   return {
     advance,
     from: state.progress,
@@ -101,13 +185,21 @@ export function marchStep(state: MarchState, roll: { success: boolean; icons: nu
     legEnd,
     arrived,
     finished: arrived && legEnd >= state.hexes,
-    days: journeyDays(state.terrain, state.progress, to),
+    days: Math.ceil(after) - Math.ceil(before),
+    halfDay: !Number.isInteger(after),
+    peril,
   };
 }
 
 /** Terreno del hexágono donde está la Compañía (el siguiente, si aún no ha salido). */
-export function terrainAt(terrain: readonly TorHexTerrain[], progress: number): TorHexTerrain {
-  return terrain[Math.max(0, progress - 1)] ?? 'open';
+export function terrainAt(
+  terrain: readonly TorHexTerrain[],
+  progress: number,
+  perils: readonly TorPerilousArea[] = [],
+): TorHexTerrain {
+  const here = terrain[Math.max(0, progress - 1)] ?? 'open';
+  // Una Zona Peligrosa es terreno difícil de cruzar, salvo que el camino la atraviese.
+  return here === 'open' && perilAt(perils, progress) ? 'hard' : here;
 }
 
 // ── Papeles de viaje (reglas básicas p. 109 y 112; Strider Mode p. 16 y 19-20) ──

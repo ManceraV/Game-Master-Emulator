@@ -24,6 +24,14 @@ import {
 } from './fellowship-explain.ts';
 import { focusLine, focusNext, focusStory, focusWhy } from './focus-explain.ts';
 import { shadowLine, shadowNext, shadowStory, shadowWhy } from './madness-explain.ts';
+import {
+  journeyOutcomeLine,
+  journeyOutcomeMeaning,
+  journeyOutcomeNext,
+  marchLine,
+  marchMeaning,
+  marchNext,
+} from './journey-explain.ts';
 import { questLine, questNext, questStory, questWhy } from './quest-explain.ts';
 import { torDescription, torName } from './names.ts';
 import { fortuneText, journeyDetailText, loreWord, revelationText } from './tables.ts';
@@ -101,17 +109,17 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
         : rollTitle(event, locale);
       const result = outcomeWord(v.success, v.degree, locale);
       const feat = v.feat ? face(v.feat.kept, locale) : es ? 'sin Proeza' : 'no Feat die';
-      const march =
+      const tail =
         (v.march
-          ? es
-            ? ` Avanza ${v.march.to - v.march.from} hexágonos (${v.march.to} de ${v.march.hexes}).`
-            : ` Advances ${v.march.to - v.march.from} hexes (${v.march.to} of ${v.march.hexes}).`
+          ? marchLine(v.march, locale)
           : v.council
             ? councilProgressLine(v.council, locale)
-            : '') + supportLine(v, locale);
+            : v.journeyEvent
+              ? journeyOutcomeLine(v.journeyEvent, v.heroName, locale)
+              : '') + supportLine(v, locale);
       return es
-        ? `${v.heroName}, ${title}: ${feat} + ${v.successDice.length} dados = ${v.total} contra NO ${v.tn} → ${result}.${march}`
-        : `${v.heroName}, ${title}: ${feat} + ${v.successDice.length} dice = ${v.total} vs TN ${v.tn} → ${result}.${march}`;
+        ? `${v.heroName}, ${title}: ${feat} + ${v.successDice.length} dados = ${v.total} contra NO ${v.tn} → ${result}.${tail}`
+        : `${v.heroName}, ${title}: ${feat} + ${v.successDice.length} dice = ${v.total} vs TN ${v.tn} → ${result}.${tail}`;
     }
     case 'telling': {
       const answer = v.answer === 'yes' ? (es ? 'Sí' : 'Yes') : 'No';
@@ -198,7 +206,9 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
           ? marchMeaning(v.march, locale)
           : v.council
             ? councilProgressMeaning(v.council, v.success, locale)
-            : rollMeaning(event, v, locale),
+            : v.journeyEvent
+              ? journeyOutcomeMeaning(v.journeyEvent, v.success, v.heroName, locale)
+              : rollMeaning(event, v, locale),
       };
     }
     case 'telling':
@@ -290,28 +300,6 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
   }
 }
 
-type March = NonNullable<RollValue['march']>;
-
-/** Qué significa una Tirada de Marcha: cuánto se avanza y qué toca. */
-function marchMeaning(m: March, locale: Locale): string {
-  const es = locale === 'es';
-  const moved = m.to - m.from;
-  const where = es
-    ? `La Compañía avanza ${moved === 1 ? '1 hexágono' : `${moved} hexágonos`} (va por el ${m.to} de ${m.hexes}, ${m.totalDays === 1 ? '1 día' : `${m.totalDays} días`} de camino).`
-    : `The Company advances ${moved === 1 ? '1 hex' : `${moved} hexes`} (hex ${m.to} of ${m.hexes}, ${m.totalDays === 1 ? '1 day' : `${m.totalDays} days`} on the road).`;
-  const arrival = es
-    ? 'Cada héroe tira VIAJAR: un éxito le quita 1 de Fatiga y 1 más por icono.'
-    : 'Each hero rolls TRAVEL: a success removes 1 Fatigue and 1 more per icon.';
-  if (m.finished) return es ? `${where} ¡Llegan! ${arrival}` : `${where} You arrive! ${arrival}`;
-  if (m.arrived)
-    return es
-      ? `${where} Termina esta etapa del viaje. ${arrival}`
-      : `${where} This leg of the journey ends. ${arrival}`;
-  return es
-    ? `${where} Aquí les espera un suceso de viaje.`
-    : `${where} A journey event awaits you here.`;
-}
-
 /** Qué significa el resultado de una tirada para la historia. */
 function rollMeaning(event: SystemRollEvent, v: RollValue, locale: Locale): string {
   const es = locale === 'es';
@@ -356,16 +344,8 @@ export function torNext(event: SystemRollEvent, locale: Locale): string | null {
   const v = event.value;
   switch (v.action) {
     case 'roll': {
-      if (v.march) {
-        if (!v.march.arrived) {
-          return es
-            ? 'Describe el camino hasta aquí y tira el suceso de viaje en el panel Viaje.'
-            : 'Describe the road so far and roll the journey event in the Journey panel.';
-        }
-        return es
-          ? 'Tira VIAJAR con cada héroe para la Fatiga de la llegada y apúntala en su ficha.'
-          : 'Roll TRAVEL for each hero for the arrival Fatigue and note it on their sheet.';
-      }
+      if (v.march) return marchNext(v.march, locale);
+      if (v.journeyEvent) return journeyOutcomeNext(v.journeyEvent, locale);
       if (v.council) return councilProgressNext(v.council, locale);
       if (v.kind !== 'skill') return null;
       if (v.success) {
@@ -421,6 +401,17 @@ export function torNext(event: SystemRollEvent, locale: Locale): string | null {
           ? 'Haz que el giro en contra ocurra ya en la escena y que tu héroe reaccione.'
           : 'Make the twist against you happen in the scene right now and have your hero react.';
     case 'journeyEvent':
+      // En un viaje contado, la tirada se hace en el panel: suma el terreno y cambia los días.
+      if (v.skill && v.hex !== null) {
+        const all = v.group
+          ? es
+            ? ' La Fatiga es para todos.'
+            : ' Everyone gains the Fatigue.'
+          : '';
+        return es
+          ? `Abre el panel Viaje y haz la tirada que pide el suceso: allí ya cuenta el terreno y cambian solos los días.${all}`
+          : `Open the Journey panel and make the roll the event asks for: it already counts the terrain and changes the days by itself.${all}`;
+      }
       if (v.role) {
         return es
           ? `Quien ocupa el papel de ${torName('journeyRoles', v.role, locale)} hace la tirada (botón «Tirada», marcando «Estamos de viaje»); otro con el mismo papel puede apoyarle. La Fatiga es para todos.`

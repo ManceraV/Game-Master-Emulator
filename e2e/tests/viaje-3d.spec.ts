@@ -100,7 +100,10 @@ test.describe('con los efectos 3D', () => {
       await dialog.getByRole('button', { name: 'Tirar el suceso aquí' }).click();
       await expect(overlay).toHaveAttribute('data-state', 'settled', { timeout: 20_000 });
       await expect(dialog.getByRole('status')).toContainText(/\(hexágono \d+\)/);
-      await expect(dialog.getByText('Sigan con la Tirada de Marcha.')).toBeVisible();
+      // Casi todos los sucesos piden una tirada; un Encuentro Notable, no.
+      await expect(
+        dialog.getByText(/^(Hagan la tirada que pide el suceso|Sigan con la Tirada de Marcha)\.$/),
+      ).toBeVisible();
     });
 
     await test.step('en la Mesa, un aviso recuerda el viaje', async () => {
@@ -143,6 +146,65 @@ test('sin 3D, la tira de la ruta lleva el viaje', async ({ page }) => {
     await dialog.getByRole('button', { name: 'Terminar el viaje' }).click();
     await dialog.getByRole('button', { name: 'Sí, terminar' }).click();
     await expect(page.getByRole('dialog', { name: 'Viaje' })).toBeVisible();
+  });
+
+  expect(errors).toEqual([]);
+});
+
+test('a caballo, por una Zona Peligrosa, y la tirada que pide cada suceso', async ({ page }) => {
+  const errors = watchErrors(page);
+  await devLogin(page, 'Haleth');
+  await companyAtTheTable(page, 'El Bosque Viejo');
+  await openJourney(page);
+
+  await test.step('un viaje contado a mano, a caballo', async () => {
+    const setup = page.getByRole('dialog', { name: 'Viaje' });
+    await setup.getByRole('combobox', { name: 'Desde' }).fill('La aldea');
+    await setup.getByRole('combobox', { name: 'Hasta' }).fill('La cabaña');
+    await setup.getByRole('spinbutton', { name: 'Hexágonos hasta el destino' }).fill('18');
+    await setup.getByRole('checkbox', { name: /Toda la Compañía va a caballo/ }).check();
+    await setup.getByRole('button', { name: 'Emprender el viaje' }).click();
+  });
+
+  const dialog = page.getByRole('dialog', { name: 'La aldea → La cabaña' });
+  await expect(dialog.getByText('A caballo', { exact: true })).toBeVisible();
+
+  await test.step('se marca una Zona Peligrosa', async () => {
+    await dialog.locator('summary', { hasText: 'Zonas Peligrosas' }).click();
+    await dialog.getByRole('textbox', { name: 'Nombre (opcional)' }).fill('El Bosque Viejo');
+    await dialog.getByRole('spinbutton', { name: 'Del hexágono' }).fill('1');
+    await dialog.getByRole('spinbutton', { name: 'Al hexágono' }).fill('3');
+    await dialog.getByRole('button', { name: 'Añadir zona' }).click();
+    await expect(dialog.getByRole('list', { name: 'Zonas Peligrosas' })).toContainText(
+      'El Bosque Viejo (hexágonos 1-3, Peligro 1)',
+    );
+    await dialog.locator('summary', { hasText: 'Zonas Peligrosas' }).click();
+  });
+
+  await test.step('la Compañía se detiene al entrar', async () => {
+    await dialog.getByRole('button', { name: 'Tirar VIAJAR' }).click();
+    await expect(
+      dialog.getByText('Están en El Bosque Viejo: falta 1 suceso para poder salir.'),
+    ).toBeVisible();
+    await expect(dialog.getByText('Hexágono 1 de 18')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Tirar VIAJAR' })).toHaveCount(0);
+    await expectFitsScreen(page, 'Zona Peligrosa');
+  });
+
+  await test.step('tras el suceso y su tirada, se puede salir', async () => {
+    await dialog.getByRole('button', { name: 'Tirar el suceso aquí' }).click();
+    await expect(dialog.getByRole('button', { name: 'Tirar VIAJAR' })).toBeVisible();
+    const resolve = dialog.getByRole('button', { name: /^Tirar (CAZA|EXPLORAR|ALERTA)$/ });
+    if (await resolve.isVisible()) {
+      await expect(dialog.getByText('(1 menos por el terreno difícil)')).toBeVisible();
+      await expectFitsScreen(page, 'resolver el suceso');
+      await resolve.click();
+      await expect(resolve).toHaveCount(0);
+    }
+    await expect(dialog.getByText('Sigan con la Tirada de Marcha.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Tirar VIAJAR' }).click();
+    // Se cuenta desde el hexágono 4, el primero de fuera.
+    await expect(dialog.getByText(/^Hexágono ([6-9]|1\d) de 18$/)).toBeVisible();
   });
 
   expect(errors).toEqual([]);

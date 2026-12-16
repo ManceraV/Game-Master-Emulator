@@ -39,6 +39,7 @@ import {
   TOR_HEIR_STEP,
   TOR_JOURNEY_ROLES,
   TOR_MAX_FOES,
+  TOR_MAX_PERIL,
   TOR_MILESTONES,
   TOR_PATRONS,
   TOR_PROFICIENCIES,
@@ -363,6 +364,28 @@ const Hex = z.int().min(0).max(JOURNEY_MAX_HEXES);
 /** Suceso de viaje en un hexágono del camino (para marcarlo en el mapa). */
 export const TorJourneyStop = z.object({ hex: Hex, event: JourneyEvent, eventId: Id });
 
+/** Zona Peligrosa del camino (p. 111): se entra y no se sale hasta vivir sus sucesos. */
+export const TorPerilousArea = z.object({
+  name: OptionalText(80),
+  from: Hex.min(1),
+  to: Hex.min(1),
+  rating: z.int().min(1).max(TOR_MAX_PERIL),
+  /** Sucesos que faltan por vivir. */
+  left: z.int().min(0).max(TOR_MAX_PERIL),
+});
+
+/** Suceso de viaje cuya tirada de habilidad está por hacer. */
+export const TorPendingJourneyEvent = z.object({
+  eventId: Id,
+  event: JourneyEvent,
+  skill: TorSkill,
+  /** Dados por el terreno (+1 camino, −1 difícil): la tirada ya los suma. */
+  dice: z.int(),
+  heroId: Id.nullable(),
+  /** Con 3-4 héroes, quienes ocupan el papel al que le toca. */
+  targets: z.array(Id).max(4),
+});
+
 /**
  * Viaje en curso (reglas básicas p. 109-111): de dónde a dónde, el camino contado en hexágonos y
  * por dónde va la Compañía. Con dos lugares del mapa de Eriador la ruta se calcula sola; si no, los
@@ -391,6 +414,12 @@ export const TorJourney = z.object({
   progress: Hex.default(0),
   season: TorSeason.default('summer'),
   stops: z.array(TorJourneyStop).max(60).default([]),
+  /** Toda la Compañía va a caballo: la mitad de días donde se puede cabalgar (p. 111). */
+  mounted: z.boolean().default(false),
+  /** A caballo, el último de los `days` fue solo medio día. */
+  halfDay: z.boolean().default(false),
+  perils: z.array(TorPerilousArea).max(20).default([]),
+  pending: TorPendingJourneyEvent.nullable().default(null).catch(null),
 });
 
 /** Preparar o corregir el viaje: cambiar el origen o el destino lo vuelve a empezar. */
@@ -404,6 +433,12 @@ export const TorJourneyUpdate = z.object({
   days: z.int().min(0).max(365).optional(),
   /** Corrige dónde está la Compañía (se ajusta al camino). */
   progress: Hex.optional(),
+  mounted: z.boolean().optional(),
+  /** Todas las Zonas Peligrosas del camino (sustituyen a las que hubiera). */
+  perils: z
+    .array(TorPerilousArea.omit({ left: true }))
+    .max(20)
+    .optional(),
 });
 
 /** Canción de la Compañía (empresa «Escribir una canción»): se puede cantar una vez por aventura. */
@@ -629,6 +664,11 @@ export const TorRollRequest = z.object({
   journey: z.boolean().default(false),
   /** Tirada de Marcha (VIAJAR): hace avanzar el viaje en curso hasta el próximo suceso. */
   march: z.boolean().default(false),
+  /**
+   * La tirada de habilidad que pide el suceso de viaje pendiente: suma sus dados por el terreno y,
+   * si es un Percance o un Atajo, cambia los días de viaje.
+   */
+  resolveEvent: z.boolean().default(false),
   inCombat: z.boolean().default(false),
   /** Tirada del consejo en curso: Presentación o Interacción (la actitud ya suma sus dados). */
   council: z.boolean().default(false),
@@ -899,6 +939,22 @@ export const TorMarch = z.object({
   /** Días de este tramo y días de viaje tras él. */
   days: z.int(),
   totalDays: z.int(),
+  /** Zona Peligrosa en la que entra la Compañía. */
+  peril: TorPerilousArea.nullable().default(null),
+  mounted: z.boolean().default(false),
+});
+
+/** Cómo se resolvió un suceso de viaje. */
+export const TorJourneyEventOutcome = z.object({
+  eventId: Id,
+  event: JourneyEvent,
+  applies: z.boolean(),
+  days: z.int(),
+  totalDays: z.int(),
+  effect: z.enum(['wound', 'shadow', 'fatigue', 'noFatigue', 'hope']).nullable(),
+  amount: z.int(),
+  /** Para toda la Compañía (Desesperanza y Visión gozosa en grupo). */
+  everyone: z.boolean(),
 });
 
 export const TorRollValue = z.object({
@@ -926,6 +982,8 @@ export const TorRollValue = z.object({
   eye: EyeChange.nullable(),
   /** Tirada de Marcha: cuánto avanzó el viaje. */
   march: TorMarch.nullable().default(null),
+  /** Tirada que resuelve un suceso de viaje. */
+  journeyEvent: TorJourneyEventOutcome.nullable().default(null),
   /** Tirada del consejo: cómo va. */
   council: TorCouncilProgress.nullable().default(null),
   /** Apoyo de otro héroe: quién, cuántos dados y si era porque quien tira es su Foco. */
