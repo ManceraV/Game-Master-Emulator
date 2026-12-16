@@ -26,6 +26,13 @@ const element = (id: string, name: string): CampaignElement => ({
 });
 
 /** Aventura en escena con dos hilos: A con una entrada y B con tres. */
+export const LIST_IDS = {
+  threads: '77777777-7777-4777-8777-777777777771',
+  characters: '77777777-7777-4777-8777-777777777772',
+  features: '77777777-7777-4777-8777-777777777773',
+} as const;
+const MAIN_LIST = { label: null, main: true, inUse: true } as const;
+
 export function makeState(overrides: Partial<AdventureState> = {}): AdventureState {
   const threads = emptySlots();
   threads[0] = { elementId: THREAD_A, crossedOut: false };
@@ -77,6 +84,11 @@ export function makeState(overrides: Partial<AdventureState> = {}): AdventureSta
       characters: { kind: 'characters', slots: emptySlots() },
       features: { kind: 'features', slots: emptySlots() },
     },
+    allLists: [
+      { kind: 'threads', slots: threads, id: LIST_IDS.threads, ...MAIN_LIST },
+      { kind: 'characters', slots: emptySlots(), id: LIST_IDS.characters, ...MAIN_LIST },
+      { kind: 'features', slots: emptySlots(), id: LIST_IDS.features, ...MAIN_LIST },
+    ],
     elements: [element(THREAD_A, 'Encontrar al traidor'), element(THREAD_B, 'Salir de la ciudad')],
     characters: [],
     canChooseFocus: false,

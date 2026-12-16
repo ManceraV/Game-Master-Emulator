@@ -49,8 +49,10 @@ import {
   currentScene,
   type LoadedAdventure,
   lastSceneNumber,
+  listsInUse,
   loadLists,
   saveList,
+  type StoredList,
 } from './adventures.ts';
 import {
   appendEvents,
@@ -61,6 +63,7 @@ import {
   saveHead,
 } from './ledger.ts';
 import { checkKeyedScenes, occurKeyedScenes } from './keyed.ts';
+import { pushListsInUse, useLists } from './list-sets.ts';
 import type { OracleSigner } from './signer.ts';
 import {
   occurPending,
@@ -88,8 +91,11 @@ export interface PlayContext {
   deps: PlayDeps;
   actor: Actor;
   loaded: LoadedAdventure;
+  /** La lista en uso de cada tipo, con los cambios de esta jugada. */
   lists: AdventureLists;
   dirtyLists: Set<engine.ListKind>;
+  /** Todas las listas (p. 169), tal como se guardaron: los cambios de las que están en uso, en `lists`. */
+  storedLists: StoredList[];
   scene: SceneRow | null;
   lastSceneNumber: number;
   chaos: engine.ChaosFactor;
@@ -166,13 +172,15 @@ export async function play(
     }
     const chaos = loaded.adventure.chaosFactor;
     engine.assertChaosFactor(chaos);
+    const storedLists = await loadLists(tx, adventureId);
     const ctx: PlayContext = {
       tx,
       deps,
       actor,
       loaded,
-      lists: await loadLists(tx, adventureId),
+      lists: listsInUse(storedLists, loaded.adventure.advanced),
       dirtyLists: new Set(),
+      storedLists,
       scene: await currentScene(tx, adventureId),
       lastSceneNumber: await lastSceneNumber(tx, adventureId),
       chaos,
@@ -182,7 +190,8 @@ export async function play(
     };
     await run(ctx);
 
-    for (const kind of ctx.dirtyLists) await saveList(tx, adventureId, ctx.lists[kind]);
+    const active = listsInUse(ctx.storedLists, ctx.advanced);
+    for (const kind of ctx.dirtyLists) await saveList(tx, active[kind].id, ctx.lists[kind]);
     const { adventure } = loaded;
     const { head, rows } = await appendEvents(
       tx,
@@ -219,6 +228,25 @@ export function fateInput(ctx: PlayContext, odds: engine.Odds): engine.FateQuest
     method: ctx.loaded.settings.fateMethod,
     chaosFlavor: ctx.loaded.settings.chaosFlavor,
   };
+}
+
+/** Las listas de un tipo con sus cambios de esta jugada: la que está en uso y las demás. */
+export function currentLists(ctx: PlayContext, kind: engine.ListKind): StoredList[] {
+  const active = listsInUse(ctx.storedLists, ctx.advanced)[kind].id;
+  return ctx.storedLists
+    .filter((l) => l.kind === kind)
+    .map((l) => (l.id === active ? { ...l, slots: ctx.lists[kind].slots } : l));
+}
+
+/** Guarda una lista que puede no ser la que está en uso. */
+export async function replaceList(ctx: PlayContext, listId: string, list: engine.AdventureList) {
+  if (listsInUse(ctx.storedLists, ctx.advanced)[list.kind].id === listId) {
+    ctx.lists[list.kind] = { kind: list.kind, slots: list.slots };
+    ctx.dirtyLists.add(list.kind);
+    return;
+  }
+  ctx.storedLists = ctx.storedLists.map((l) => (l.id === listId ? { ...l, slots: list.slots } : l));
+  await saveList(ctx.tx, listId, list);
 }
 
 async function elementOf(
@@ -301,6 +329,8 @@ async function applyListUpdate(
   const kind = ELEMENT_KIND_BY_LIST[update.list];
   const trace: engine.TraceStep[] = [];
   const changes: z.input<typeof ListChange>[] = [];
+  const active = listsInUse(ctx.storedLists, ctx.advanced)[update.list];
+  const named = active.label === null ? {} : { listLabel: active.label };
   let list = ctx.lists[update.list];
 
   if (update.op === 'remove') {
@@ -313,13 +343,24 @@ async function applyListUpdate(
     const removed = engine.removeElement(list, update.elementId);
     trace.push(...removed.trace);
     list = removed.value.list;
+    let entries = removed.value.removedEntries;
+    if (update.everywhere) {
+      for (const other of currentLists(ctx, update.list)) {
+        if (other.id === active.id || engine.entryCount(other, element.id) === 0) continue;
+        const outcome = engine.removeElement(other, element.id);
+        trace.push(...outcome.trace);
+        entries += outcome.value.removedEntries;
+        await replaceList(ctx, other.id, outcome.value.list);
+      }
+    }
     changes.push({
       op: 'remove',
       list: update.list,
       elementId: update.elementId,
-      applied: removed.value.removedEntries > 0,
+      applied: entries > 0,
       reason: null,
       line: null,
+      ...(!update.everywhere && named),
     });
   } else {
     let elementId: string;
@@ -351,6 +392,7 @@ async function applyListUpdate(
         applied: true,
         reason: null,
         line: null,
+        ...named,
       });
       added = engine.addEntry(list, elementId);
     }
@@ -368,6 +410,7 @@ async function applyListUpdate(
             ? 'listFull'
             : null,
       line: added.value.line,
+      ...named,
     });
   }
   ctx.lists[update.list] = list;
@@ -524,6 +567,8 @@ export function startScene(
   return play(deps, actor, adventureId, async (ctx) => {
     if (ctx.lastSceneNumber === 0) throw conflict('Empieza por la primera escena.');
     if (ctx.scene) throw conflict('Cierra la escena actual antes de empezar otra.');
+    // Se eligen antes de probar la escena: una interrupción ya sale de estas listas (p. 169).
+    const switched = body.useLists ? useLists(ctx, body.useLists) : [];
     const concluding = pendingConclusion(ctx);
     if (concluding) {
       // Conclusión aplazada: la escena empieza tal como se espera, sin probarla (p. 139).
@@ -550,6 +595,7 @@ export function startScene(
           },
         ],
       });
+      pushListsInUse(ctx, switched);
       await occurPending(ctx, testId);
       occurKeyedScenes(ctx);
       return;
@@ -573,6 +619,7 @@ export function startScene(
       { ...outcome, value: { ...outcome.value, sceneId: scene.id, sceneNumber: scene.number } },
       { source: dice.source },
     );
+    pushListsInUse(ctx, switched);
     if (outcome.value.startsWithRandomEvent) {
       randomEvent(ctx, {
         cause: prepared ? 'preparedScene' : 'sceneInterrupt',

@@ -168,6 +168,7 @@ const SAMPLE_BODIES = {
   updateKeyedScene: { op: 'create', event: 'Zombis', trigger: 'Cada escena' },
   spendPerilPoint: {},
   playSession: { op: 'start' },
+  updateListSet: { op: 'create', kinds: ['threads'], label: 'Mazmorra' },
   getVoice: undefined,
 } satisfies Record<EndpointName, unknown>;
 

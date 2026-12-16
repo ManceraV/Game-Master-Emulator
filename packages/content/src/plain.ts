@@ -445,6 +445,16 @@ class Plain {
       }
       case 'listUpdate':
         return { headline: explainEvent(event, this.locale, this.ctx), hint: null };
+      case 'listSet':
+        return {
+          headline: this.listSetHeadline(event),
+          hint:
+            event.value.op === 'use'
+              ? es
+                ? 'Desde ahora, los eventos al azar y el cierre de escena usan estas listas.'
+                : 'From now on, random events and the end of the scene use these lists.'
+              : null,
+        };
       case 'npcBehavior': {
         const guidance = label('npcGuidance', event.value.guidance, this.locale);
         return {
@@ -687,6 +697,31 @@ class Plain {
     };
   }
 
+  listSetHeadline(event: EventOf<'listSet'>): string {
+    const es = this.es;
+    const { op, lists } = event.value;
+    const quoted = (label: string | null) =>
+      label === null ? (es ? 'la principal' : 'the main one') : es ? `«${label}»` : `"${label}"`;
+    // Hilos y Personajes con el mismo nombre se nombran una sola vez.
+    const names = joinList([...new Set(lists.map((l) => quoted(l.label)))], this.locale);
+    const target = quoted(lists.at(-1)?.label ?? null);
+    const name = 'elementId' in event.input ? this.name(event.input.elementId) : '';
+    switch (op) {
+      case 'create':
+        return es ? `Lista nueva: ${names}` : `New list: ${names}`;
+      case 'rename':
+        return es ? `La lista ahora se llama ${names}` : `The list is now called ${names}`;
+      case 'remove':
+        return es ? `Ya no está la lista ${names}` : `The list ${names} is gone`;
+      case 'use':
+        return es ? `Ahora usas la lista ${names}` : `You now use the list ${names}`;
+      case 'move':
+        return es ? `${name} pasa a ${target}` : `${name} moves to ${target}`;
+      case 'copy':
+        return es ? `${name} también está en ${target}` : `${name} is also on ${target}`;
+    }
+  }
+
   sessionStory(event: EventOf<'playSession'>): PlainStory {
     const es = this.es;
     const v = event.value;
@@ -855,6 +890,15 @@ class Plain {
           es
             ? 'Las listas guardan tus hilos (objetivos) y personajes importantes; el GM los usa en los eventos sorpresa.'
             : 'The lists keep your threads (goals) and important characters; the GM uses them in surprise events.',
+        ];
+      case 'listSet':
+        return [
+          es
+            ? 'Con una historia grande ayuda tener varias listas: una para la ciudad y otra para la mazmorra, o una por personaje.'
+            : 'A big story is easier with several lists: one for the city and another for the dungeon, or one per character.',
+          es
+            ? 'Solo una lista de cada tipo está en uso: así, lo que sale al azar tiene que ver con el sitio donde estás. Lo mismo puede estar en dos listas.'
+            : 'Only one list of each kind is in use, so what comes up at random fits where you are. The same thing can be on two lists.',
         ];
       case 'npcBehavior':
         return [
@@ -1397,6 +1441,12 @@ class Plain {
           : es
             ? 'Cuando vuelvas, empieza otra sesión.'
             : 'When you come back, start another session.';
+      case 'listSet':
+        return event.value.op === 'create'
+          ? es
+            ? 'Pasa a la lista nueva lo que le toca y ponla en uso cuando la historia vaya ahí.'
+            : 'Move what belongs there to the new list and put it in use when the story goes there.'
+          : null;
       case 'keyedTrigger':
         if (event.value.phase === 'occurs') {
           return es

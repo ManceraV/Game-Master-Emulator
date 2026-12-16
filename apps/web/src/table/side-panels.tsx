@@ -5,6 +5,8 @@ import { Button, cx, Dialog, SelectField, TextField, WeightDots } from '../compo
 import type { AdventureState, ListKind } from '../lib/types.ts';
 import { type ElementName, entryCount, liveElements } from './event-helpers.ts';
 import { type KeyedActions, KeyedPanel } from './keyed-panel.tsx';
+import { isOnOtherLists, kindsWithSeveral } from './list-sets.ts';
+import { ListPicker } from './list-sets-ui.tsx';
 import { type PerilActions, PerilPanel } from './peril-panel.tsx';
 import { PreparedPanel } from './prepared-panel.tsx';
 import { protectedThreads, type TrackActions, TracksPanel } from './tracks-panel.tsx';
@@ -127,8 +129,12 @@ export function ChaosMeter({
 export interface ListActions {
   onAdd: (list: ListKind) => void;
   onReinforce: (list: ListKind, elementId: string) => void;
-  onRemove: (list: ListKind, elementId: string) => void;
+  /** `everywhere`: de todas las listas de su tipo, no solo de la que está en uso (p. 169). */
+  onRemove: (list: ListKind, elementId: string, everywhere?: boolean) => void;
   onRoll: (list: ListKind) => void;
+  /** Listas múltiples: poner otras en uso y gestionarlas. */
+  onUseLists?: (listIds: string[]) => void;
+  onManageLists?: () => void;
 }
 
 export function ListPanel({
@@ -150,6 +156,14 @@ export function ListPanel({
   const guarded = kind === 'threads' ? protectedThreads(state) : new Set<string>();
   const listName = t(`table.lists.${kind}`);
   const headingId = `list-${kind}`;
+  /** Elemento que está en varias listas: antes de quitarlo se pregunta de cuáles. */
+  const [removing, setRemoving] = useState<string | null>(null);
+  const remove = (everywhere: boolean) => {
+    if (removing === null) return;
+    if (everywhere) actions.onRemove(kind, removing, true);
+    else actions.onRemove(kind, removing);
+    setRemoving(null);
+  };
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
@@ -171,6 +185,9 @@ export function ListPanel({
           </button>
         ) : null}
       </div>
+      {actions.onUseLists ? (
+        <ListPicker state={state} kind={kind} onUse={actions.onUseLists} disabled={readOnly} />
+      ) : null}
       {ids.length === 0 ? (
         <p className="text-sm leading-snug text-muted">{t(`table.listEmptyHint.${kind}`)}</p>
       ) : (
@@ -206,7 +223,8 @@ export function ListPanel({
                       aria-label={`${t('table.removeFromList')}: ${name}`}
                       title={guarded.has(id) ? t('tracks.protected') : t('table.removeFromList')}
                       onClick={() => {
-                        actions.onRemove(kind, id);
+                        if (isOnOtherLists(state, kind, id)) setRemoving(id);
+                        else actions.onRemove(kind, id);
                       }}
                     >
                       ✕
@@ -230,6 +248,36 @@ export function ListPanel({
           + {t('table.addElement', { list: listName })}
         </Button>
       ) : null}
+      <Dialog
+        open={removing !== null}
+        onClose={() => {
+          setRemoving(null);
+        }}
+        title={t('listSets.removeElementTitle', {
+          name: (removing && elementName(removing)) ?? t('table.cards.unknownElement'),
+        })}
+      >
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted">{t('listSets.removeElementText')}</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              onClick={() => {
+                remove(false);
+              }}
+            >
+              {t('listSets.removeHere')}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                remove(true);
+              }}
+            >
+              {t('listSets.removeEverywhere')}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </section>
   );
 }
@@ -260,6 +308,7 @@ export function StatePanel({
   pending?: boolean;
   onOverrideChaos: (chaosFactor: number, reason: string) => Promise<unknown>;
 }) {
+  const { t } = useTranslation();
   const readOnly = state.phase === 'completed';
   const showFeatures =
     state.ruleSettings.preparedAdventure.enabled || liveElements(state.lists.features).length > 0;
@@ -304,6 +353,15 @@ export function StatePanel({
           actions={actions}
           readOnly={readOnly}
         />
+      ) : null}
+      {!readOnly && actions.onManageLists ? (
+        <button
+          type="button"
+          className="-mt-3 self-start text-xs text-muted underline decoration-dotted hover:text-ink"
+          onClick={actions.onManageLists}
+        >
+          {kindsWithSeveral(state).length > 0 ? t('listSets.manage') : t('listSets.open')}
+        </button>
       ) : null}
       {keyedActions ? <KeyedPanel state={state} actions={keyedActions} pending={pending} /> : null}
     </div>

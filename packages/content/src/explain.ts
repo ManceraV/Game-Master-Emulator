@@ -3,7 +3,13 @@
  * Sin narrativa: qué se tiró, contra qué y qué salió.
  */
 import type { OracleEvent } from '@gme/contracts';
-import { CHAOS_MODIFIER, ODDS_MODIFIER, type FateQuestionResult, type RuleId } from '@gme/engine';
+import {
+  CHAOS_MODIFIER,
+  type FateQuestionResult,
+  type ListKind,
+  ODDS_MODIFIER,
+  type RuleId,
+} from '@gme/engine';
 import { internalLabel, label, type LabelGroup } from './labels.ts';
 import { capitalize, formatNumber, formatSigned, joinList, type Locale } from './locale.ts';
 import { tableName } from './packs/index.ts';
@@ -325,10 +331,54 @@ class Explainer {
     }
   }
 
+  /** «Lista de Hilos «Mazmorra»» o «Lista de Hilos principal» (listas múltiples, p. 169). */
+  listRef(ref: { kind: ListKind; label: string | null }): string {
+    const list = this.l('list', ref.kind);
+    if (ref.label !== null)
+      return this.locale === 'es' ? `${list} «${ref.label}»` : `${list} "${ref.label}"`;
+    return this.locale === 'es' ? `${list} principal` : `main ${list}`;
+  }
+
+  listSet(event: EventOf<'listSet'>): string {
+    const es = this.locale === 'es';
+    const v = event.value;
+    const refs = v.lists.map((l) => this.listRef(l));
+    const all = refs.join(es ? ' y ' : ' and ');
+    const first = refs[0] ?? '';
+    const last = refs.at(-1) ?? '';
+    const name = 'elementId' in event.input ? this.name(event.input.elementId) : '';
+    switch (v.op) {
+      case 'create':
+        return es ? `Lista nueva: ${all}.` : `New list: ${all}.`;
+      case 'rename': {
+        const before = v.previousLabel
+          ? es
+            ? ` (antes, «${v.previousLabel}»)`
+            : ` (was "${v.previousLabel}")`
+          : '';
+        return es ? `Nombre nuevo: ${first}${before}.` : `New name: ${first}${before}.`;
+      }
+      case 'remove':
+        return es ? `Se quita la ${first}.` : `The ${first} is removed.`;
+      case 'use':
+        return es ? `En uso: ${all}.` : `In use: ${all}.`;
+      case 'move':
+        return es
+          ? `${name} pasa de la ${first} a la ${last}.`
+          : `${name} moves from the ${first} to the ${last}.`;
+      case 'copy':
+        return es ? `${name} está también en la ${last}.` : `${name} is also on the ${last}.`;
+    }
+  }
+
   listUpdate(event: EventOf<'listUpdate'>): string {
     const v = event.value;
     const es = this.locale === 'es';
-    const list = this.l('list', v.list);
+    const everywhere = event.input.op === 'remove' && event.input.everywhere === true;
+    const list =
+      v.listLabel === undefined
+        ? this.l('list', v.list)
+        : this.listRef({ kind: v.list, label: v.listLabel });
     const name = event.input.op === 'create' ? event.input.name : this.name(v.elementId);
     if (!v.applied) {
       if (v.reason === 'listFull') {
@@ -349,6 +399,11 @@ class Explainer {
           ? `${name} gana otra entrada en la ${list}${line}.`
           : `${name} gets another entry on the ${list}${line}.`;
       case 'remove':
+        if (everywhere) {
+          return es
+            ? `${name} se tacha de todas las listas.`
+            : `${name} is crossed out on every list.`;
+        }
         return es ? `${name} se tacha de la ${list}.` : `${name} is crossed out on the ${list}.`;
       case 'cleanup':
         return es ? `Limpieza de la ${list}.` : `${list} cleanup.`;
@@ -618,6 +673,8 @@ class Explainer {
         return this.perilSpent(event);
       case 'playSession':
         return this.playSession(event);
+      case 'listSet':
+        return this.listSet(event);
     }
   }
 }

@@ -11,6 +11,7 @@ import { useLocale } from '../i18n/index.ts';
 import { formatPercent } from '../lib/format.ts';
 import type { AdventureState, Track } from '../lib/types.ts';
 import { type ElementName, liveElements } from './event-helpers.ts';
+import { listsOfKind } from './list-sets.ts';
 
 export type TrackLength = 10 | 15 | 20;
 export const TRACK_LENGTHS: readonly TrackLength[] = [10, 15, 20];
@@ -210,7 +211,12 @@ export function TracksPanel({
   const readOnly = state.phase === 'completed';
   const inScene = state.phase === 'inScene';
   const taken = protectedThreads(state);
-  const free = liveElements(state.lists.threads).filter((id) => !taken.has(id));
+  // De cualquier lista de hilos (p. 169), primero los de la que está en uso.
+  const free = [
+    ...new Set(
+      [state.lists.threads, ...listsOfKind(state, 'threads')].flatMap((list) => liveElements(list)),
+    ),
+  ].filter((id) => !taken.has(id));
   const [creating, setCreating] = useState(false);
   const [threadId, setThreadId] = useState('');
   const [length, setLength] = useState<TrackLength>(15);

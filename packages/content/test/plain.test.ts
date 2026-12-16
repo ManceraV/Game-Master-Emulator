@@ -168,6 +168,58 @@ describe('escenas programadas', () => {
   });
 });
 
+describe('listas múltiples', () => {
+  it('cada cambio dice de qué lista habla', () => {
+    const lines = SAMPLES.listSet.map((event) =>
+      explainEvent(event, 'es', { elementName: () => 'Encontrar el Ojo' }),
+    );
+    expect(lines).toEqual([
+      'Lista nueva: Lista de Hilos «Mazmorra» y Lista de Personajes «Mazmorra».',
+      'Nombre nuevo: Lista de Hilos «Ciudad».',
+      'En uso: Lista de Hilos «Mazmorra» y Lista de Personajes principal.',
+      'Encontrar el Ojo pasa de la Lista de Hilos principal a la Lista de Hilos «Mazmorra».',
+      'Encontrar el Ojo está también en la Lista de Hilos «Mazmorra».',
+      'Se quita la Lista de Personajes «Mazmorra».',
+    ]);
+    const using = SAMPLES.listSet[2];
+    if (!using) throw new Error('faltan las muestras');
+    expect(storyOf(using, 'es').hint).toContain('eventos al azar');
+    const headlines = SAMPLES.listSet.map(
+      (event) => storyOf(event, 'es', { elementName: () => 'Encontrar el Ojo' }).headline,
+    );
+    expect(headlines).toEqual([
+      'Lista nueva: «Mazmorra»',
+      'La lista ahora se llama «Ciudad»',
+      'Ahora usas la lista «Mazmorra» y la principal',
+      'Encontrar el Ojo pasa a «Mazmorra»',
+      'Encontrar el Ojo también está en «Mazmorra»',
+      'Ya no está la lista «Mazmorra»',
+    ]);
+  });
+
+  it('un cambio en una lista con nombre lo dice; uno en todas, también', () => {
+    const [create, , , , remove] = SAMPLES.listUpdate;
+    if (create?.kind !== 'listUpdate' || remove?.kind !== 'listUpdate')
+      throw new Error('faltan las muestras');
+    const named = { ...create, value: { ...create.value, listLabel: 'Mazmorra' } };
+    expect(explainEvent(named, 'es')).toBe(
+      'Encontrar al traidor entra en la Lista de Hilos «Mazmorra» (renglón 4).',
+    );
+    const everywhere = {
+      ...remove,
+      input: {
+        op: 'remove' as const,
+        list: 'threads' as const,
+        elementId: uuid(600),
+        everywhere: true,
+      },
+    };
+    expect(explainEvent(everywhere, 'es', { elementName: () => 'El herrero' })).toBe(
+      'El herrero se tacha de todas las listas.',
+    );
+  });
+});
+
 describe('Puntos de Peligro y sesiones', () => {
   it('el Punto de Peligro cuenta lo que cambia y cuántos quedan', () => {
     const [withNote, last] = SAMPLES.perilSpent;

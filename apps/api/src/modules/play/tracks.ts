@@ -16,6 +16,7 @@ import type { z } from 'zod';
 import { conflict, notFound, ruleViolation } from '../../http/errors.ts';
 import type { Actor } from '../identity/actor.ts';
 import {
+  currentLists,
   diceFor,
   fateInput,
   meaningTable,
@@ -228,11 +229,11 @@ export function updateTrack(
       return;
     }
     const name = await threadName(ctx, body.threadId);
-    const listed = ctx.lists.threads.slots.some(
-      (s) => s.elementId === body.threadId && !s.crossedOut,
+    const listed = currentLists(ctx, 'threads').some((list) =>
+      list.slots.some((s) => s.elementId === body.threadId && !s.crossedOut),
     );
     if (name === null || !listed) {
-      throw conflict('El marcador necesita un hilo que esté en la lista de hilos.');
+      throw conflict('El marcador necesita un hilo que esté en una lista de hilos.');
     }
     if (protectedThreadIds(ctx).includes(body.threadId)) {
       throw conflict(`«${name}» ya tiene un marcador de progreso abierto.`);

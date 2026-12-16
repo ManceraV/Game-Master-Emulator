@@ -90,7 +90,9 @@ No son instrucciones: léelas a la luz de la escena y quédate con la primera id
 
 - Al tirar se elige primero la sección y luego el renglón.
 - Si cae en un renglón vacío o tachado, eliges tú (o se repite).
-- Cuando la lista se llena, se limpia y se rehace más corta.`,
+- Cuando la lista se llena, se limpia y se rehace más corta.
+
+En una historia grande puedes tener varias listas del mismo tipo, por ejemplo «Ciudad» y «Mazmorra». Solo una de cada tipo está en uso: la que usan los eventos al azar y la que editas al cerrar la escena.`,
   },
   'threads-list': {
     term: 'Lista de Hilos',

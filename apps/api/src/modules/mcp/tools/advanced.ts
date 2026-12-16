@@ -1,11 +1,13 @@
 /**
  * Reglas avanzadas de Mythic (docs/02 §2.9–2.11): marcadores de progreso con su prueba de
- * descubrimiento, escenas programadas, Puntos de Peligro y sesiones de juego. Pasan por los mismos
- * casos de uso que REST.
+ * descubrimiento, escenas programadas, Puntos de Peligro, sesiones de juego y listas múltiples.
+ * Pasan por los mismos casos de uso que REST.
  */
 import {
   DiscoveryCheckBody,
   KeyedUpdateBody,
+  ListKind,
+  ListSetBody,
   PlaySessionBody,
   SpendPerilBody,
   TrackProgressBody,
@@ -13,6 +15,7 @@ import {
 } from '@gme/contracts';
 import { z } from 'zod';
 import * as keyed from '../../play/keyed.ts';
+import * as listSets from '../../play/list-sets.ts';
 import * as peril from '../../play/peril.ts';
 import * as tracks from '../../play/tracks.ts';
 import { type McpToolModule, PLAY, playResult, run } from './kit.ts';
@@ -186,6 +189,31 @@ export const advancedTools: McpToolModule = (server, ctx) => {
             SpendPerilBody.parse(args.note !== undefined ? { note: args.note } : {}),
           ),
         ),
+      ),
+  );
+
+  server.registerTool(
+    'mythic_lists',
+    {
+      title: 'Keep several threads or characters lists',
+      description:
+        'For a complicated adventure: keep several lists of the same kind, by place ("City", "Dungeon"), by player character or by theme. Only one list per kind is in use: random events and list rolls pick from it and mythic_end_scene edits it. op "create": kinds + label (one empty list per kind). "move" or "copy": elementId + fromListId + toListId (the same element can be on two lists). "use": listIds, at most one per kind; at the start of a scene pass useLists to mythic_test_scene instead. "rename": listId + label (the main list too). "remove": listId, never the main one. Ids come from get_adventure_state → lists; while there is one list per kind that field is missing, and the first "create" makes it appear.',
+      inputSchema: {
+        adventureId,
+        op: z.enum(['create', 'use', 'move', 'copy', 'rename', 'remove']),
+        kinds: z.array(ListKind).min(1).max(3).optional().describe('op "create".'),
+        label: z.string().max(40).optional().describe('op "create" or "rename": the list name.'),
+        listIds: z.array(z.uuid()).min(1).max(3).optional().describe('op "use".'),
+        listId: z.uuid().optional().describe('op "rename" or "remove".'),
+        elementId: z.uuid().optional().describe('op "move" or "copy".'),
+        fromListId: z.uuid().optional().describe('op "move" or "copy".'),
+        toListId: z.uuid().optional().describe('op "move" or "copy".'),
+      },
+      annotations: PLAY,
+    },
+    ({ adventureId: id, ...args }) =>
+      run(async () =>
+        playResult(ctx, await listSets.updateListSet(deps, actor, id, ListSetBody.parse(args))),
       ),
   );
 

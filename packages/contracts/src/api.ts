@@ -60,6 +60,7 @@ import {
   Id,
   ListKind,
   ListRollResult,
+  ListsInUse,
   ListUpdate,
   ManualRolls,
   MeaningFamily,
@@ -304,6 +305,19 @@ export const AdventureListDto = z.object({
   slots: z.array(ListSlot).length(LIST_SIZE),
 });
 
+/**
+ * Una de las listas de la aventura (Multiple Lists, docs/02 §2.6, p. 169). Cada tipo tiene una
+ * principal y las que se añadan; solo una por tipo está en uso.
+ */
+export const NamedListDto = AdventureListDto.extend({
+  id: Id,
+  /** `null`: la principal, sin nombre propio. */
+  label: z.string().nullable(),
+  main: z.boolean(),
+  /** La que usan los eventos al azar, las tiradas y el cierre de escena. */
+  inUse: z.boolean(),
+});
+
 export const Scene = z.object({
   id: Id,
   adventureId: Id,
@@ -411,11 +425,14 @@ export const AdventureState = z.object({
   phase: AdventurePhase,
   currentScene: Scene.nullable(),
   scenes: z.array(Scene),
+  /** La lista en uso de cada tipo. */
   lists: z.object({
     threads: AdventureListDto,
     characters: AdventureListDto,
     features: AdventureListDto,
   }),
+  /** Todas las listas, en uso o no; lo normal es una por tipo. */
+  allLists: z.array(NamedListDto),
   /** Elementos de la campaña (los de las listas y los cerrados). */
   elements: z.array(CampaignElement),
   characters: z.array(PlayerCharacter),
@@ -459,6 +476,31 @@ export const NarrateBody = NarrateRequest.omit({ adventureId: true });
 export const SceneAdjustmentBody = z.object({ manualRolls: ManualRolls.optional() });
 export const ListRollBody = z.object({ list: ListKind, manualRolls: ManualRolls.optional() });
 export const ListUpdateBody = ListUpdate;
+/** Cuántas listas de un tipo caben en una aventura. */
+export const MAX_LISTS_PER_KIND = 8;
+const ListLabel = Text(40);
+/** Varias listas por tipo («Ciudad», «Mazmorra»; docs/02 §2.6, p. 169). */
+export const ListSetBody = z.discriminatedUnion('op', [
+  z.object({
+    op: z.literal('create'),
+    /** Una lista nueva, con el mismo nombre, por cada tipo. */
+    kinds: z
+      .array(ListKind)
+      .min(1)
+      .max(3)
+      .refine((kinds) => new Set(kinds).size === kinds.length, {
+        error: 'Cada tipo de lista va una sola vez.',
+      }),
+    label: ListLabel,
+  }),
+  z.object({ op: z.literal('rename'), listId: Id, label: ListLabel }),
+  /** Quita una lista que no sea la principal; si estaba en uso, vuelve la principal. */
+  z.object({ op: z.literal('remove'), listId: Id }),
+  /** Pone en uso estas listas (una por tipo como mucho). */
+  z.object({ op: z.literal('use'), listIds: ListsInUse }),
+  z.object({ op: z.literal('move'), elementId: Id, fromListId: Id, toListId: Id }),
+  z.object({ op: z.literal('copy'), elementId: Id, fromListId: Id, toListId: Id }),
+]);
 export const ChaosOverrideBody = z.object({ chaosFactor: ChaosFactor, reason: Text(300) });
 export const TrackUpdateBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('create'), threadId: Id, length: TrackLength }),
@@ -518,6 +560,8 @@ export const ListChange = z.object({
   applied: z.boolean(),
   reason: z.enum(['maxEntries', 'listFull']).nullable(),
   line: z.int().nullable(),
+  /** Nombre de la lista editada, si lo tiene (docs/02 §2.6, listas múltiples). */
+  listLabel: z.string().optional(),
 });
 
 const EventBase = z.object({
@@ -594,6 +638,25 @@ export const SceneEndEvent = event(
   'sceneEnd',
   EndSceneBody,
   SceneRef.extend({ chaos: ChaosAdjustment, listChanges: z.array(ListChange) }),
+);
+const ListRef = z.object({
+  id: Id,
+  kind: ListKind,
+  label: z.string().nullable(),
+  main: z.boolean(),
+});
+/** Varias listas (docs/02 §2.6, p. 169). Al mover o copiar, `lists` es `[origen, destino]`. */
+export const ListSetEvent = event(
+  'listSet',
+  ListSetBody,
+  z.object({
+    op: z.enum(['create', 'rename', 'remove', 'use', 'move', 'copy']),
+    lists: z.array(ListRef).min(1),
+    /** Al cambiar el nombre: el de antes. */
+    previousLabel: z.string().nullable().optional(),
+    /** Al mover o copiar: las entradas nuevas en el destino. */
+    entries: z.int().nonnegative().optional(),
+  }),
 );
 export const ChaosOverrideEvent = event(
   'chaosOverride',
@@ -717,6 +780,7 @@ export const OracleEvent = z.discriminatedUnion('kind', [
   KeyedTriggerEvent,
   PerilSpentEvent,
   PlaySessionEvent,
+  ListSetEvent,
 ]);
 export type OracleEvent = z.infer<typeof OracleEvent>;
 
@@ -1161,6 +1225,14 @@ export const endpoints = {
     path: '/adventures/:adventureId/peril',
     params: AdventureParams,
     body: SpendPerilBody,
+    response: PlayResponse,
+    play: true,
+  }),
+  updateListSet: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/list-sets',
+    params: AdventureParams,
+    body: ListSetBody,
     response: PlayResponse,
     play: true,
   }),

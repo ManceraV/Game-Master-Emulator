@@ -71,6 +71,8 @@ export const oracleEventKind = pgEnum('oracle_event_kind', [
   'keyedUpdate',
   /** Empezar o terminar una sesión de juego (repone los Puntos de Peligro si así se ajustó). */
   'playSession',
+  /** Crear, usar o quitar una lista, o pasar elementos de una a otra (docs/02 §2.6). */
+  'listSet',
 ]);
 
 // ── Identidad ──────────────────────────────────────────────────────────────
@@ -256,6 +258,8 @@ export interface AdventureAdvanced {
   keyedScenes?: StoredKeyedScene[];
   peril?: StoredPeril;
   session?: StoredPlaySession;
+  /** Lista en uso de cada tipo; sin guardar, la principal (`lists.isDefault`). */
+  listsInUse?: Partial<Record<'threads' | 'characters' | 'features', string>>;
 }
 
 export const adventures = pgTable(
@@ -299,8 +303,9 @@ export const lists = pgTable(
       .notNull()
       .references(() => adventures.id, { onDelete: 'cascade' }),
     kind: listKind().notNull(),
-    /** Para listas múltiples (fase 3): "Ciudad", "Mazmorra". */
+    /** Listas múltiples (p. 169): «Ciudad», «Mazmorra». La principal puede no tener nombre. */
     label: text(),
+    /** La principal de su tipo: nace con la aventura y no se quita. */
     isDefault: boolean().notNull().default(true),
     slots: jsonb().$type<ListSlotRow[]>().notNull(),
     updatedAt: updatedAt(),

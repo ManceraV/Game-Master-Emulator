@@ -374,7 +374,7 @@ function EventBody({
             : '';
       return (
         <>
-          <Tag>{t('table.cards.listUpdate', { list: label('list', change.list, locale) })}</Tag>
+          <Tag>{t('table.cards.listUpdate', { list: t(`table.lists.${change.list}`) })}</Tag>
           <p>
             {change.applied
               ? t(`table.cards.listChange.${change.op}`, { name: subject })
@@ -562,6 +562,14 @@ function EventBody({
           </Tag>
           <p className="font-display text-xl leading-snug">{story.headline}</p>
           <Hint label={t('table.cards.howTo')}>{story.hint}</Hint>
+        </>
+      );
+    case 'listSet':
+      return (
+        <>
+          <Tag>{t('table.cards.listSet')}</Tag>
+          <p className="font-display text-lg leading-snug">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
         </>
       );
     case 'playSession':

@@ -1,6 +1,7 @@
 /**
  * Aventuras: creación (con arrastre de listas y caos, p. 113–114) y el estado que lee la Mesa.
  */
+import { randomUUID } from 'node:crypto';
 import type {
   AdventureState,
   AdventureSummary,
@@ -34,7 +35,7 @@ import {
   type PerilState,
   type RuleSettings,
 } from '@gme/engine';
-import { and, asc, count, desc, eq, max } from 'drizzle-orm';
+import { asc, count, desc, eq, max } from 'drizzle-orm';
 import type { z } from 'zod';
 import { notFound } from '../../http/errors.ts';
 import {
@@ -52,6 +53,20 @@ type SceneRow = typeof scenes.$inferSelect;
 
 export type AdventureLists = Record<ListKind, AdventureList>;
 
+/** Una lista guardada: la principal de su tipo o una de las añadidas (p. 169). */
+export interface StoredList extends AdventureList {
+  id: string;
+  label: string | null;
+  main: boolean;
+}
+
+/** Lista que pasa a la aventura siguiente (ya limpiada). */
+interface CarriedList extends AdventureList {
+  label: string | null;
+  main: boolean;
+  inUse: boolean;
+}
+
 interface NewAdventure {
   campaignId: string;
   number: number;
@@ -63,14 +78,25 @@ interface NewAdventure {
   /** Ajustes propios de esta aventura, encima de los de la campaña. */
   ruleOverrides?: Partial<RuleSettings>;
   /** Listas de la aventura anterior (ya limpiadas) o `null`. */
-  carriedLists: AdventureLists | null;
+  carriedLists: readonly CarriedList[] | null;
   /** Marcadores que siguen abiertos en la aventura anterior. */
   advanced?: AdventureAdvanced;
 }
 
-/** Inserta la aventura, sus tres listas y los elementos sembrados. Devuelve su id. */
+/**
+ * Inserta la aventura, sus listas (tres principales y las añadidas que se arrastren) y los elementos
+ * sembrados. Devuelve su id.
+ */
 export async function createAdventureRecords(tx: Executor, input: NewAdventure): Promise<string> {
   assertChaosFactor(input.chaosFactor);
+  const rows = LIST_KINDS.flatMap((kind) => {
+    const carried = (input.carriedLists ?? []).filter((l) => l.kind === kind);
+    const all = carried.some((l) => l.main)
+      ? carried
+      : [{ ...createList(kind), label: null, main: true, inUse: false }, ...carried];
+    return all.map((l) => ({ ...l, id: randomUUID() }));
+  });
+  const inUse = rows.filter((l) => l.inUse && !l.main);
   const [adventure] = await tx
     .insert(adventures)
     .values({
@@ -78,17 +104,17 @@ export async function createAdventureRecords(tx: Executor, input: NewAdventure):
       number: input.number,
       title: input.title,
       chaosFactor: input.chaosFactor,
-      advanced: input.advanced ?? {},
+      advanced: {
+        ...input.advanced,
+        ...(inUse.length > 0 && {
+          listsInUse: Object.fromEntries(inUse.map((l) => [l.kind, l.id])),
+        }),
+      },
       ruleOverrides: input.ruleOverrides ?? {},
     })
     .returning({ id: adventures.id });
   if (!adventure) throw new Error('No se pudo crear la aventura.');
 
-  const seeded: AdventureLists = input.carriedLists ?? {
-    threads: createList('threads'),
-    characters: createList('characters'),
-    features: createList('features'),
-  };
   const seeds: [ListKind, 'thread' | 'character' | 'feature', readonly string[]][] = [
     ['threads', 'thread', input.seedThreads],
     ['characters', 'character', input.seedCharacters],
@@ -101,14 +127,18 @@ export async function createAdventureRecords(tx: Executor, input: NewAdventure):
         .values({ campaignId: input.campaignId, kind, name })
         .returning({ id: elements.id });
       if (!element) throw new Error('No se pudo crear el elemento.');
-      seeded[list] = addEntry(seeded[list], element.id).value.list;
+      const main = rows.find((l) => l.kind === list && l.main);
+      if (main) main.slots = addEntry(main, element.id).value.list.slots;
     }
   }
   await tx.insert(lists).values(
-    LIST_KINDS.map((kind) => ({
+    rows.map((l) => ({
+      id: l.id,
       adventureId: adventure.id,
-      kind,
-      slots: seeded[kind].slots.map((s) => ({ ...s })),
+      kind: l.kind,
+      label: l.label,
+      isDefault: l.main,
+      slots: l.slots.map((s) => ({ ...s })),
     })),
   );
   return adventure.id;
@@ -144,27 +174,45 @@ export async function adventureFor(
   };
 }
 
-export async function loadLists(db: Executor, adventureId: string): Promise<AdventureLists> {
-  const rows = await db
-    .select()
-    .from(lists)
-    .where(and(eq(lists.adventureId, adventureId), eq(lists.isDefault, true)));
-  const result = {} as AdventureLists;
-  for (const kind of LIST_KINDS) {
-    const row = rows.find((r) => r.kind === kind);
-    result[kind] = row ? { kind, slots: row.slots } : createList(kind);
-  }
-  return result;
+/** Todas las listas de la aventura: por tipo, la principal primero y las demás por nombre. */
+export async function loadLists(db: Executor, adventureId: string): Promise<StoredList[]> {
+  const rows = await db.select().from(lists).where(eq(lists.adventureId, adventureId));
+  const order = (a: StoredList, b: StoredList) =>
+    LIST_KINDS.indexOf(a.kind) - LIST_KINDS.indexOf(b.kind) ||
+    Number(b.main) - Number(a.main) ||
+    (a.label ?? '').localeCompare(b.label ?? '', 'es');
+  return rows
+    .map((r) => ({ id: r.id, kind: r.kind, label: r.label, main: r.isDefault, slots: r.slots }))
+    .sort(order);
 }
 
-export async function saveList(db: Executor, adventureId: string, list: AdventureList) {
+/** La lista en uso de un tipo: la elegida o, si no hay (o ya no existe), la principal. */
+export function listInUse(
+  all: readonly StoredList[],
+  kind: ListKind,
+  advanced: AdventureAdvanced,
+): StoredList {
+  const ofKind = all.filter((l) => l.kind === kind);
+  const found =
+    ofKind.find((l) => l.id === advanced.listsInUse?.[kind]) ?? ofKind.find((l) => l.main);
+  if (!found) throw new Error(`La aventura no tiene lista principal de ${kind}.`);
+  return found;
+}
+
+export function listsInUse(
+  all: readonly StoredList[],
+  advanced: AdventureAdvanced,
+): Record<ListKind, StoredList> {
+  return {
+    threads: listInUse(all, 'threads', advanced),
+    characters: listInUse(all, 'characters', advanced),
+    features: listInUse(all, 'features', advanced),
+  };
+}
+
+export async function saveList(db: Executor, listId: string, list: AdventureList) {
   const slots: ListSlotRow[] = list.slots.map((s) => ({ ...s }));
-  await db
-    .update(lists)
-    .set({ slots, updatedAt: new Date() })
-    .where(
-      and(eq(lists.adventureId, adventureId), eq(lists.kind, list.kind), eq(lists.isDefault, true)),
-    );
+  await db.update(lists).set({ slots, updatedAt: new Date() }).where(eq(lists.id, listId));
 }
 
 export async function currentScene(db: Executor, adventureId: string): Promise<SceneRow | null> {
@@ -235,15 +283,16 @@ const NO_SESSION = { number: 0, active: false, startedAt: null, endedAt: null } 
 /**
  * Lo que pasa a la aventura siguiente. Siempre: los Puntos de Peligro y la sesión de juego, que son
  * de quien juega y no de la historia. Con arrastre (`threads`): los marcadores abiertos, o con la
- * Conclusión pendiente, cuyo hilo sigue en la lista (p. 113–114). Las escenas programadas son reglas de cada aventura (p. 149) y
+ * Conclusión pendiente, cuyo hilo sigue en alguna lista (p. 113–114). Las escenas programadas son reglas de cada aventura (p. 149) y
  * no pasan.
  */
 function carriedAdvanced(
   previous: AdventureAdvanced,
-  threads: AdventureList | null,
+  threads: readonly AdventureList[],
 ): AdventureAdvanced {
   const live = new Set(
-    (threads?.slots ?? [])
+    threads
+      .flatMap((list) => list.slots)
       .filter((s) => s.elementId !== null && !s.crossedOut)
       .map((s) => s.elementId),
   );
@@ -293,7 +342,8 @@ export async function adventureState(
     .from(playerCharacters)
     .where(eq(playerCharacters.campaignId, campaign.id))
     .orderBy(asc(playerCharacters.createdAt));
-  const adventureLists = await loadLists(db, adventure.id);
+  const allLists = await loadLists(db, adventure.id);
+  const active = listsInUse(allLists, adventure.advanced);
 
   const phase =
     adventure.status === 'completed'
@@ -321,10 +371,15 @@ export async function adventureState(
     currentScene: open ? sceneDto(open) : null,
     scenes: sceneRows.map(sceneDto),
     lists: {
-      threads: { kind: 'threads', slots: [...adventureLists.threads.slots] },
-      characters: { kind: 'characters', slots: [...adventureLists.characters.slots] },
-      features: { kind: 'features', slots: [...adventureLists.features.slots] },
+      threads: { kind: 'threads', slots: [...active.threads.slots] },
+      characters: { kind: 'characters', slots: [...active.characters.slots] },
+      features: { kind: 'features', slots: [...active.features.slots] },
     },
+    allLists: allLists.map((l) => ({
+      ...l,
+      slots: [...l.slots],
+      inUse: active[l.kind].id === l.id,
+    })),
     elements: elementRows.map(elementDto),
     characters: characterRows.map(characterDto),
     canChooseFocus: canChooseFocus(
@@ -376,21 +431,31 @@ export async function createAdventure(
       .where(eq(adventures.campaignId, campaignId))
       .orderBy(desc(adventures.number))
       .limit(1);
-    let carriedLists: AdventureLists | null = null;
+    let carriedLists: CarriedList[] | null = null;
     let chaosFactor: number = campaign.ruleSettings.startingChaosFactor;
     let advanced: AdventureAdvanced = {};
     const prepared = input.preparedAdventure ?? campaign.ruleSettings.preparedAdventure;
     if (previous && input.carryOver) {
       const old = await loadLists(tx, previous.id);
-      carriedLists = {
-        threads: cleanupList(old.threads).value.list,
-        characters: cleanupList(old.characters).value.list,
+      const active = listsInUse(old, previous.advanced);
+      carriedLists = old
         // Los Rasgos son de una aventura escrita: sin otra, no tienen a dónde ir.
-        features: prepared.enabled ? cleanupList(old.features).value.list : createList('features'),
-      };
+        .filter((l) => l.kind !== 'features' || prepared.enabled)
+        .map((l) => ({
+          kind: l.kind,
+          label: l.label,
+          main: l.main,
+          inUse: active[l.kind].id === l.id,
+          slots: cleanupList(l).value.list.slots,
+        }));
       chaosFactor = previous.chaosFactor;
     }
-    if (previous) advanced = carriedAdvanced(previous.advanced, carriedLists?.threads ?? null);
+    if (previous) {
+      advanced = carriedAdvanced(
+        previous.advanced,
+        (carriedLists ?? []).filter((l) => l.kind === 'threads'),
+      );
+    }
     const number = (previous?.number ?? 0) + 1;
     const adventureId = await createAdventureRecords(tx, {
       campaignId,

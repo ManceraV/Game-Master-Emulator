@@ -5,6 +5,7 @@ import { adventureFor } from './adventures.ts';
 import { eventsPage, exportLog } from './ledger.ts';
 import * as play from './service.ts';
 import * as keyed from './keyed.ts';
+import * as listSets from './list-sets.ts';
 import * as peril from './peril.ts';
 import * as tracks from './tracks.ts';
 
@@ -66,6 +67,9 @@ export function registerPlayRoutes(
   );
   on('spendPerilPoint', ({ actor, params, body }) =>
     peril.spendPerilPoint(deps, actor, params.adventureId, body),
+  );
+  on('updateListSet', ({ actor, params, body }) =>
+    listSets.updateListSet(deps, actor, params.adventureId, body),
   );
   on('playSession', ({ actor, params, body }) =>
     peril.playSession(deps, actor, params.adventureId, body),

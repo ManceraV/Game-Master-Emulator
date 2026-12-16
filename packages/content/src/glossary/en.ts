@@ -90,7 +90,9 @@ They are not instructions: read them in light of the scene and keep the first id
 
 - A roll first picks the section and then the line.
 - If it lands on an empty or crossed-out line, you choose (or roll again).
-- When the list fills up, it is cleaned up and rebuilt shorter.`,
+- When the list fills up, it is cleaned up and rebuilt shorter.
+
+In a big story you can keep several lists of the same kind, for example "City" and "Dungeon". Only one of each kind is in use: the one random events pick from and the one you edit when the scene ends.`,
   },
   'threads-list': {
     term: 'Threads List',

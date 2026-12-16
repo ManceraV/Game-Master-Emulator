@@ -45,6 +45,7 @@ import { type DialogKind, type ElementDraft, PlayDialogs } from '../table/play-d
 import { GmTools } from '../table/gm-tools.tsx';
 import type { KeyedActions } from '../table/keyed-panel.tsx';
 import type { PerilActions } from '../table/peril-panel.tsx';
+import { type ListSetRequest, ListSetsDialog } from '../table/list-sets-ui.tsx';
 import { PreparedDialog } from '../table/prepared-panel.tsx';
 import { PlayGuide, usePlayGuide } from '../table/play-guide.tsx';
 import { QuestionBar } from '../table/question-bar.tsx';
@@ -252,6 +253,7 @@ export function TablePage() {
   const [announcement, setAnnouncement] = useState('');
   const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(() => new Set());
   const [editingPrepared, setEditingPrepared] = useState(false);
+  const [listSetsOpen, setListSetsOpen] = useState(false);
   const guide = usePlayGuide();
   const feedEnd = useRef<HTMLDivElement>(null);
   const questionRef = useRef<HTMLInputElement>(null);
@@ -407,6 +409,8 @@ export function TablePage() {
   const prepared = state.ruleSettings.preparedAdventure;
   const currentSceneEvents = state.currentScene ? sceneEvents(events, state.currentScene.id) : [];
 
+  const runListSet = (body: ListSetRequest) => run('updateListSet', { params, body });
+
   const listActions: ListActions = {
     onAdd: (list) => {
       setElementDraft({ list, name: '' });
@@ -417,13 +421,20 @@ export function TablePage() {
         () => undefined,
       );
     },
-    onRemove: (list, elementId) => {
-      void run('updateList', { params, body: { op: 'remove', list, elementId } }).catch(
-        () => undefined,
-      );
+    onRemove: (list, elementId, everywhere) => {
+      void run('updateList', {
+        params,
+        body: { op: 'remove', list, elementId, ...(everywhere ? { everywhere } : {}) },
+      }).catch(() => undefined);
     },
     onRoll: (list) => {
       void run('rollOnList', { params, body: { list } }).catch(() => undefined);
+    },
+    onUseLists: (listIds) => {
+      void runListSet({ op: 'use', listIds }).catch(() => undefined);
+    },
+    onManageLists: () => {
+      setListSetsOpen(true);
     },
   };
 
@@ -545,6 +556,14 @@ export function TablePage() {
     ...(readOnly
       ? []
       : [
+          {
+            id: 'list-sets',
+            label: t('palette.commands.listSets'),
+            keywords: 'listas lists hilos personajes threads characters',
+            run: () => {
+              setListSetsOpen(true);
+            },
+          },
           {
             id: 'prepared',
             label: t('palette.commands.prepared'),
@@ -824,8 +843,12 @@ export function TablePage() {
                   <NextScenePanel
                     prepared={prepared.enabled}
                     pending={play.isPending}
-                    onStart={(expectedScene) =>
-                      run('startScene', { params, body: { expectedScene } })
+                    state={state}
+                    onStart={(expectedScene, useLists) =>
+                      run('startScene', {
+                        params,
+                        body: { expectedScene, ...(useLists.length > 0 ? { useLists } : {}) },
+                      })
                     }
                   />
                 ) : null}
@@ -1172,6 +1195,17 @@ export function TablePage() {
             pending={play.isPending}
           />
         ) : null}
+
+        <ListSetsDialog
+          open={listSetsOpen && !readOnly}
+          onClose={() => {
+            setListSetsOpen(false);
+          }}
+          state={state}
+          elementName={elementName}
+          run={runListSet}
+          pending={play.isPending}
+        />
 
         {editingPrepared && !readOnly ? (
           <PreparedDialog

@@ -271,7 +271,17 @@ interface AdventureList {
 - **Cierre de escena** (p. 111): añadir hilos y PNJ importantes; añadir otra entrada a los que ya estaban y fueron importantes (máximo 3); quitar los irrelevantes.
 - **Limpieza** (p. 113), cuando la lista se llena: lista nueva; los elementos con 3 entradas pasan a 2 y el resto a 1; se pueden quitar o agrupar elementos ("Aldeanos").
 - **Regla "No lo sé"** (p. 166), opcional: si una tirada saca un elemento que no sabes interpretar, la UI ofrece tacharlo.
-- **Listas múltiples** (p. 169): una aventura puede tener varias listas por tipo; la escena declara cuál está activa y el cierre edita esa.
+- **Listas múltiples** (p. 169): una aventura puede tener varias listas por tipo; la escena declara cuál está activa y el cierre edita esa. Un elemento puede estar en dos listas.
+
+**Listas múltiples en la app** ([D22](04-decisiones-abiertas.md#d22)):
+
+- Cada tipo tiene una lista **principal** (`is_default`), que nace con la aventura y no se quita, y hasta 7 más, con nombre. La principal también admite nombre («Ciudad»).
+- Una lista por tipo está **en uso**: de ella salen los Eventos Aleatorios y las tiradas, y es la que editan la Mesa y el cierre de escena. Se guarda en `adventures.advanced.listsInUse`; si falta, vale la principal.
+- Se elige al proponer la escena siguiente (`useLists`), y el cambio se aplica antes de probarla: una interrupción ya sale de la lista nueva. También se puede cambiar a media escena.
+- **Mover** lleva el elemento con sus entradas (máximo 3 en el destino) y lo tacha en el origen. **Copiar** lo deja en las dos; en la nueva entra con una entrada. Si el destino está lleno, se limpia antes.
+- Al quitar un elemento se tacha de la lista en uso; si está en más de una, la Mesa pregunta si se quita de todas (`everywhere`).
+- Una lista con un hilo que tiene un marcador abierto no se quita si ese hilo no está en otra.
+- Con arrastre, todas las listas pasan limpias a la aventura siguiente, y sigue en uso la misma.
 
 ---
 

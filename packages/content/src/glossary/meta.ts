@@ -71,7 +71,7 @@ export const GLOSSARY_META = [
       'LIST.REMOVE',
       'LIST.CLEANUP',
     ],
-    pages: [44, 111, 113],
+    pages: [44, 111, 113, 169],
   },
   {
     id: 'threads-list',

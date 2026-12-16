@@ -366,6 +366,14 @@ export const mythicTools: McpToolModule = (server, ctx) => {
           .min(1)
           .max(2000)
           .describe('The scene the players expect, in one or two sentences.'),
+        useLists: z
+          .array(z.uuid())
+          .min(1)
+          .max(3)
+          .optional()
+          .describe(
+            'Only with several lists (get_adventure_state → lists): the listIds this scene uses, at most one per kind, if they change.',
+          ),
       },
       annotations: PLAY,
     },
@@ -377,7 +385,10 @@ export const mythicTools: McpToolModule = (server, ctx) => {
             deps,
             actor,
             args.adventureId,
-            TestExpectedSceneBody.parse({ expectedScene: args.expectedScene }),
+            TestExpectedSceneBody.parse({
+              expectedScene: args.expectedScene,
+              ...(args.useLists && { useLists: args.useLists }),
+            }),
           ),
         ),
       ),
@@ -460,7 +471,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
     {
       title: 'Add, reinforce or remove a list entry',
       description:
-        'Edit the threads or characters list mid-scene: op "create" adds a new entry (name required), "reinforce" adds another line for an existing element (elementId), "remove" crosses it out (elementId). Element ids come from get_adventure_state.',
+        'Edit the threads or characters list mid-scene: op "create" adds a new entry (name required), "reinforce" adds another line for an existing element (elementId), "remove" crosses it out (elementId). Element ids come from get_adventure_state. With several lists of a kind, it edits the one in use; "remove" with everywhere: true crosses the element out on all of them.',
       inputSchema: {
         adventureId,
         op: z.enum(['create', 'reinforce', 'remove']),
@@ -468,6 +479,10 @@ export const mythicTools: McpToolModule = (server, ctx) => {
         name: z.string().max(200).optional(),
         notes: z.string().max(2000).optional(),
         elementId: z.uuid().optional(),
+        everywhere: z
+          .boolean()
+          .optional()
+          .describe('op "remove" with several lists: take it off every list of that kind.'),
       },
       annotations: PLAY,
     },
@@ -481,7 +496,12 @@ export const mythicTools: McpToolModule = (server, ctx) => {
                 name: args.name,
                 ...(args.notes && { notes: args.notes }),
               }
-            : { op: args.op, list: args.list, elementId: args.elementId },
+            : {
+                op: args.op,
+                list: args.list,
+                elementId: args.elementId,
+                ...(args.op === 'remove' && args.everywhere && { everywhere: true }),
+              },
         );
         return playResult(ctx, await play.updateList(deps, actor, args.adventureId, update));
       }),

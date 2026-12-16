@@ -133,7 +133,14 @@ export const StartFirstSceneRequest = AdventureScoped.extend({
   meaningTableIds: z.array(Text(200)).min(1).max(4).optional(),
 });
 
-export const TestExpectedSceneRequest = AdventureScoped.extend({ expectedScene: Text(2000) });
+/** Listas que se ponen en uso, una por tipo como mucho (p. 169). */
+export const ListsInUse = z.array(Id).min(1).max(LIST_KINDS.length);
+
+export const TestExpectedSceneRequest = AdventureScoped.extend({
+  expectedScene: Text(2000),
+  /** Con varias listas: las que usa esta escena, si cambian. */
+  useLists: ListsInUse.optional(),
+});
 
 export const ListUpdate = z.discriminatedUnion('op', [
   /** Otra entrada para un elemento que ya existe (máximo 3). */
@@ -144,7 +151,13 @@ export const ListUpdate = z.discriminatedUnion('op', [
     name: Text(200),
     notes: OptionalText(2000).optional(),
   }),
-  z.object({ op: z.literal('remove'), list: ListKind, elementId: Id }),
+  z.object({
+    op: z.literal('remove'),
+    list: ListKind,
+    elementId: Id,
+    /** Con varias listas: lo quita de todas las de su tipo, no solo de la que está en uso. */
+    everywhere: z.boolean().optional(),
+  }),
 ]);
 
 /** Progreso anotado en un Marcador de progreso: a mano o en el cierre de escena. */
@@ -393,6 +406,8 @@ export const OracleEventKind = z.enum([
   'perilSpent',
   /** Empezar o terminar una sesión de juego (docs/02 §2.11). */
   'playSession',
+  /** Crear, usar o quitar una lista, o pasar elementos de una a otra (docs/02 §2.6). */
+  'listSet',
   'systemRoll',
   /** Narración del GM para leer en voz alta en la Mesa (D15). */
   'narration',

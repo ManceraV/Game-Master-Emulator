@@ -190,6 +190,7 @@ const ES: LabelTable = {
     trackUpdate: 'Marcador de progreso',
     keyedUpdate: 'Cambio de escena programada',
     playSession: 'Sesión de juego',
+    listSet: 'Varias listas',
   },
   meaningFamily: { actions: 'Acciones', descriptions: 'Descripciones', elements: 'Elementos' },
   firstSceneStrategy: {
@@ -320,6 +321,7 @@ const EN: LabelTable = {
     trackUpdate: 'Progress track',
     keyedUpdate: 'Keyed Scene change',
     playSession: 'Play session',
+    listSet: 'Several lists',
   },
   meaningFamily: { actions: 'Actions', descriptions: 'Descriptions', elements: 'Elements' },
   firstSceneStrategy: {

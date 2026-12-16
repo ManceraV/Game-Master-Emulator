@@ -4,11 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { Button, Checkbox, cx, TextArea } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
 import type {
+  AdventureState,
   FirstSceneStrategy,
   MeaningTables,
   Scene,
   StartFirstSceneBody,
 } from '../lib/types.ts';
+import { useSceneLists } from './list-sets-ui.tsx';
 
 const STRATEGIES: readonly FirstSceneStrategy[] = ['idea', 'randomEvent', 'meaning', 'fourW'];
 
@@ -116,20 +118,26 @@ export function NextScenePanel({
   onStart,
   pending,
   prepared = false,
+  state,
 }: {
-  onStart: (expectedScene: string) => Promise<unknown>;
+  /** `useLists`: las listas que cambian para esta escena (p. 169). */
+  onStart: (expectedScene: string, useLists: string[]) => Promise<unknown>;
   pending: boolean;
   /** Aventura preparada: la escena no se altera ni se interrumpe (p. 162). */
   prepared?: boolean;
+  /** Con varias listas, deja elegir las de la escena. */
+  state?: AdventureState;
 }) {
   const { t } = useTranslation();
   const [text, setText] = useState('');
+  const sceneLists = useSceneLists(state);
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     if (!text.trim()) return;
-    void onStart(text.trim()).then(
+    void onStart(text.trim(), sceneLists.useLists).then(
       () => {
         setText('');
+        sceneLists.reset();
       },
       () => undefined,
     );
@@ -149,6 +157,7 @@ export function NextScenePanel({
           setText(e.target.value);
         }}
       />
+      {sceneLists.field}
       <Button
         type="submit"
         variant="primary"

@@ -258,6 +258,8 @@ export function interpretationHint(event: OracleEvent, names: Map<string, string
             .filter(Boolean)
             .join(' ')
         : `Session ${String(event.value.number)} ends. Offer a short recap of what happened and where the story stands; next time, start with mythic_session (op "start").`;
+    case 'listSet':
+      return listSetHint(event);
     case 'sceneAdjustment':
       return `Apply these changes to the expected scene: ${event.value.adjustments.join(', ')}.`;
     case 'sceneEnd':
@@ -289,6 +291,20 @@ export function interpretationHint(event: OracleEvent, names: Map<string, string
       return null;
   }
 }
+
+const LIST_SET_HINTS: Readonly<
+  Record<Extract<OracleEvent, { kind: 'listSet' }>['value']['op'], string>
+> = {
+  create:
+    'New empty lists. Move or copy the elements that belong there (op "move" or "copy"), then put them in use (op "use") when the story goes there.',
+  use: 'From now on random events, list rolls and the end of the scene use these lists.',
+  rename: 'Only the name changed.',
+  remove: 'The list is gone; if it was in use, the main one is in use again.',
+  move: 'The element is now only on the other list.',
+  copy: 'The element is on both lists: each one counts on its own.',
+};
+const listSetHint = (event: Extract<OracleEvent, { kind: 'listSet' }>): string =>
+  `${event.value.lists.map((l) => `${l.kind} list "${l.label ?? 'main'}"`).join(', ')}. ${LIST_SET_HINTS[event.value.op]}`;
 
 /** Eventos de una jugada, explicados para el usuario y con pistas para el modelo. */
 export function explainEvents(
@@ -325,6 +341,30 @@ function listLines(state: State, kind: 'threads' | 'characters' | 'features') {
         crossedOut: slot.crossedOut,
       };
     });
+}
+
+/** Con más de una lista de algún tipo: cuáles hay, cuál está en uso y qué tienen las demás. */
+function namedLists(state: State) {
+  const several = state.allLists.filter((l) => !l.main);
+  if (several.length === 0) return null;
+  const names = elementNames(state);
+  return state.allLists
+    .filter((l) => several.some((other) => other.kind === l.kind))
+    .map((l) => ({
+      listId: l.id,
+      kind: l.kind,
+      name: l.label ?? 'main',
+      main: l.main,
+      inUse: l.inUse,
+      // Las que están en uso ya salen completas en threads, characters y features.
+      ...(!l.inUse && {
+        elements: [
+          ...new Set(
+            l.slots.flatMap((s) => (s.elementId !== null && !s.crossedOut ? [s.elementId] : [])),
+          ),
+        ].map((elementId) => ({ elementId, name: names.get(elementId) ?? '?' })),
+      }),
+    }));
 }
 
 function keyedScenes(state: State) {
@@ -373,6 +413,7 @@ const NEXT_STEP: Readonly<Record<State['phase'], string>> = {
 
 /** Vista compacta del estado para el modelo. */
 export function summarizeState(state: State) {
+  const several = namedLists(state);
   return {
     adventure: {
       id: state.adventure.id,
@@ -403,6 +444,7 @@ export function summarizeState(state: State) {
     threads: listLines(state, 'threads'),
     characters: listLines(state, 'characters'),
     features: listLines(state, 'features'),
+    ...(several && { lists: several }),
     ...(state.ruleSettings.preparedAdventure.enabled && {
       preparedAdventure: { diminisher: state.ruleSettings.preparedAdventure.diminisher },
     }),

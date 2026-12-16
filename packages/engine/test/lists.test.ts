@@ -10,6 +10,7 @@ import {
   removeElement,
   rollOnList,
   scriptedRng,
+  transferElement,
 } from '../src/index.ts';
 
 const ids = (n: number, prefix = 'e') => Array.from({ length: n }, (_, i) => `${prefix}${i + 1}`);
@@ -106,5 +107,42 @@ describe('Limpieza (p. 113)', () => {
       null,
     ]);
     expect(cleaned.slots.every((s) => !s.crossedOut)).toBe(true);
+  });
+});
+
+describe('Pasar elementos de una lista a otra (p. 169)', () => {
+  it('mover conserva las entradas y tacha el origen', () => {
+    const city = createList('threads', ['ojo', 'ojo', 'deuda']);
+    const { value, trace } = transferElement(city, createList('threads', ['puerta']), 'ojo');
+    expect(value.entries).toBe(2);
+    expect(activeElements(value.from)).toEqual(['deuda']);
+    expect(entryCount(value.to, 'ojo')).toBe(2);
+    expect(trace.map((s) => s.rule)).toEqual(['LIST.ADD', 'LIST.ADD', 'LIST.REMOVE']);
+  });
+
+  it('copiar lo deja en las dos, con una sola entrada en la nueva', () => {
+    const city = createList('threads', ['ojo', 'ojo']);
+    const { value } = transferElement(city, createList('threads'), 'ojo', { copy: true });
+    expect(value.from).toBe(city);
+    expect(entryCount(value.to, 'ojo')).toBe(1);
+    const again = transferElement(city, value.to, 'ojo', { copy: true });
+    expect(again.value.entries).toBe(0);
+  });
+
+  it('nunca pasa de 3 entradas y limpia el destino si está lleno', () => {
+    const from = createList('characters', ['rata', 'rata', 'rata']);
+    const some = transferElement(from, createList('characters', ['rata', 'rata']), 'rata');
+    expect(entryCount(some.value.to, 'rata')).toBe(3);
+    const full = createList('characters', ids(LIST_SIZE - 2).concat('e1', 'e1'));
+    expect(isFull(full)).toBe(true);
+    const moved = transferElement(from, full, 'rata');
+    expect(entryCount(moved.value.to, 'rata')).toBeGreaterThan(0);
+    expect(moved.trace.some((s) => s.rule === 'LIST.CLEANUP')).toBe(true);
+  });
+
+  it('rechaza listas de otro tipo y elementos que no están', () => {
+    const threads = createList('threads', ['ojo']);
+    expect(() => transferElement(threads, createList('characters'), 'ojo')).toThrow();
+    expect(() => transferElement(threads, createList('threads'), 'nadie')).toThrow();
   });
 });

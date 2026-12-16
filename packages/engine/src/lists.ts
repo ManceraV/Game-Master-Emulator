@@ -170,6 +170,58 @@ export function rollOnList(
   return r.done(result);
 }
 
+export interface TransferResult {
+  from: AdventureList;
+  to: AdventureList;
+  /** Entradas nuevas en la lista de destino. */
+  entries: number;
+}
+
+/**
+ * Lleva un elemento a otra lista del mismo tipo (Multiple Lists, p. 169). Al mover conserva sus
+ * entradas (con el máximo de 3 en el destino) y se tacha en el origen; al copiar, está en las dos:
+ * en la nueva entra con una sola entrada, como cualquier elemento recién anotado. Si el destino
+ * está lleno, se limpia antes.
+ */
+export function transferElement(
+  from: AdventureList,
+  to: AdventureList,
+  elementId: string,
+  options: { copy?: boolean } = {},
+): Outcome<TransferResult> {
+  assertListShape(from);
+  assertListShape(to);
+  if (from.kind !== to.kind) {
+    throw new EngineError('INVALID_INPUT', 'Las dos listas deben ser del mismo tipo.', {
+      from: from.kind,
+      to: to.kind,
+    });
+  }
+  const entries = entryCount(from, elementId);
+  if (entries === 0) {
+    throw new EngineError('NOT_ALLOWED', 'El elemento no está en la lista de origen.', {
+      elementId,
+    });
+  }
+  const r = new Resolver(NO_DICE);
+  const already = entryCount(to, elementId);
+  const wanted = options.copy
+    ? already > 0
+      ? 0
+      : 1
+    : Math.min(entries, MAX_ENTRIES_PER_ELEMENT - already);
+  let target = to;
+  let added = 0;
+  for (let i = 0; i < wanted; i++) {
+    if (isFull(target)) target = r.absorb(cleanupList(target)).list;
+    const result = r.absorb(addEntry(target, elementId));
+    target = result.list;
+    if (result.added) added++;
+  }
+  const source = options.copy ? from : r.absorb(removeElement(from, elementId)).list;
+  return r.done({ from: source, to: target, entries: added });
+}
+
 /**
  * Limpieza de una lista llena (p. 113): una entrada por elemento, dos para los que tenían tres.
  * `remove` quita elementos a la vez.

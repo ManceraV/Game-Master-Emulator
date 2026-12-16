@@ -124,6 +124,7 @@ export function cardTitle(
     case 'keyedTrigger':
     case 'perilSpent':
     case 'playSession':
+    case 'listSet':
       return safeStory(event, locale, { elementName }).headline;
   }
 }

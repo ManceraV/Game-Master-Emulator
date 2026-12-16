@@ -652,6 +652,83 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
       { value: listChange('remove', true, null, null) },
     ),
   ],
+  listSet: [
+    event(
+      'listSet',
+      { op: 'create', kinds: ['threads', 'characters'], label: 'Mazmorra' },
+      {
+        value: {
+          op: 'create',
+          lists: [
+            { id: uuid(610), kind: 'threads', label: 'Mazmorra', main: false },
+            { id: uuid(611), kind: 'characters', label: 'Mazmorra', main: false },
+          ],
+        },
+      },
+    ),
+    event(
+      'listSet',
+      { op: 'rename', listId: uuid(612), label: 'Ciudad' },
+      {
+        value: {
+          op: 'rename',
+          lists: [{ id: uuid(612), kind: 'threads', label: 'Ciudad', main: true }],
+          previousLabel: null,
+        },
+      },
+    ),
+    event(
+      'listSet',
+      { op: 'use', listIds: [uuid(610), uuid(613)] },
+      {
+        value: {
+          op: 'use',
+          lists: [
+            { id: uuid(610), kind: 'threads', label: 'Mazmorra', main: false },
+            { id: uuid(613), kind: 'characters', label: null, main: true },
+          ],
+        },
+      },
+    ),
+    event(
+      'listSet',
+      { op: 'move', elementId: uuid(600), fromListId: uuid(612), toListId: uuid(610) },
+      {
+        value: {
+          op: 'move',
+          lists: [
+            { id: uuid(612), kind: 'threads', label: null, main: true },
+            { id: uuid(610), kind: 'threads', label: 'Mazmorra', main: false },
+          ],
+          entries: 2,
+        },
+      },
+    ),
+    event(
+      'listSet',
+      { op: 'copy', elementId: uuid(600), fromListId: uuid(612), toListId: uuid(610) },
+      {
+        value: {
+          op: 'copy',
+          lists: [
+            { id: uuid(612), kind: 'threads', label: 'Ciudad', main: true },
+            { id: uuid(610), kind: 'threads', label: 'Mazmorra', main: false },
+          ],
+          entries: 1,
+        },
+      },
+    ),
+    event(
+      'listSet',
+      { op: 'remove', listId: uuid(611) },
+      {
+        value: {
+          op: 'remove',
+          lists: [{ id: uuid(611), kind: 'characters', label: 'Mazmorra', main: false }],
+        },
+      },
+    ),
+  ],
   npcBehavior: [
     event(
       'npcBehavior',

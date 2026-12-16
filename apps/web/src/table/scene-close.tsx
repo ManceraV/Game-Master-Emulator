@@ -31,6 +31,7 @@ import {
   liveElements,
 } from './event-helpers.ts';
 import { diceText } from './keyed-panel.tsx';
+import { kindsWithSeveral, listTitle } from './list-sets.ts';
 import { protectedThreads } from './tracks-panel.tsx';
 
 export type ElementChoice = 'none' | 'important' | 'irrelevant';
@@ -108,6 +109,14 @@ export function previewTrack(track: AdventureState['tracks'][number], draft: Tra
   }
   return { points: current.points, flashpoints, concluded, changes };
 }
+
+/** Lo que no cuenta la historia: el comienzo de la escena y cómo se organiza la mesa. */
+const NOT_IN_SUMMARY: ReadonlySet<OracleEvent['kind']> = new Set([
+  'sceneTest',
+  'firstScene',
+  'listSet',
+  'playSession',
+]);
 
 /** Cuerpo de `endScene` a partir del borrador. */
 export function buildEndSceneBody(state: AdventureState, draft: SceneCloseDraft): EndSceneBody {
@@ -265,7 +274,7 @@ export function SceneClosePanel({
 
   const [draft, setDraft] = useState<SceneCloseDraft>(() => ({
     summary: events
-      .filter((e) => e.kind !== 'sceneTest' && e.kind !== 'firstScene')
+      .filter((e) => !NOT_IN_SUMMARY.has(e.kind))
       .map((e) => cardTitle(e, t, locale, elementName))
       .join('; ')
       .slice(0, 5000),
@@ -278,6 +287,7 @@ export function SceneClosePanel({
   }));
   const [error, setError] = useState<string | null>(null);
   const guarded = useMemo(() => protectedThreads(state), [state]);
+  const several = kindsWithSeveral(state);
   const activeTracks = state.tracks.filter((tr) => tr.status === 'active');
   const trackDraft = (id: string): TrackDraft =>
     draft.tracks?.[id] ?? { progress: 0, flashpoint: false };
@@ -362,6 +372,18 @@ export function SceneClosePanel({
       <section className="flex flex-col gap-2">
         {sectionTitle(2, t('sceneClose.steps.lists'))}
         <p className="text-sm text-muted">{t('sceneClose.listsHint')}</p>
+        {several.length > 0 ? (
+          <p className="text-sm">
+            {t('listSets.closing', {
+              lists: several
+                .map((kind) => {
+                  const list = state.allLists.find((l) => l.kind === kind && l.inUse);
+                  return `${t(`table.lists.${kind}`)} «${list ? listTitle(list, t) : ''}»`;
+                })
+                .join(', '),
+            })}
+          </p>
+        ) : null}
         <p className="text-sm font-medium">{t('sceneClose.appeared')}</p>
         {appeared.length === 0 ? (
           <p className="text-sm text-muted">{t('sceneClose.noneAppeared')}</p>
