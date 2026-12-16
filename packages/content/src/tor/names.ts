@@ -48,6 +48,9 @@ export const TOR_NAME_GROUPS = [
   'milestones',
   'undertakings',
   'songKinds',
+  'councilResistances',
+  'councilAttitudes',
+  'councilOutcomes',
 ] as const;
 export type TorNameGroup = (typeof TOR_NAME_GROUPS)[number];
 
@@ -848,6 +851,25 @@ const EN: Table = {
     lay: ['Lay', 'For councils.'],
     victory: ['Song of Victory', 'For combat.'],
     walking: ['Walking-song', 'For journeys.'],
+  },
+  councilResistances: {
+    '3': ['Reasonable request', 'Something the audience can grant without losing anything.'],
+    '6': ['Bold request', 'It costs the audience something, or puts something at risk.'],
+    '9': ['Outrageous request', 'Something the audience would rather not give at all.'],
+  },
+  councilAttitudes: {
+    reluctant: [
+      'Reluctant',
+      'Distrustful or unwilling to listen: one die less on each Interaction roll.',
+    ],
+    open: ['Open', 'Listens without prejudice: no change to the rolls.'],
+    friendly: ['Friendly', 'Already leaning their way: one die more on each Interaction roll.'],
+  },
+  councilOutcomes: {
+    success: ['Success', 'The Company gets what it asked for.'],
+    failure: ['Failure', 'The request is refused, with no further harm.'],
+    woe: ['Success with woe', 'They get it, at a price: the Lore Table suggests which.'],
+    disaster: ['Disaster', 'The request is refused and the audience turns against the Company.'],
   },
 };
 
@@ -1710,6 +1732,25 @@ const ES: Table = {
     lay: ['Balada', 'Para los consejos.'],
     victory: ['Canción de victoria', 'Para el combate.'],
     walking: ['Canción de camino', 'Para los viajes.'],
+  },
+  councilResistances: {
+    '3': ['Petición razonable', 'Algo que la audiencia puede conceder sin perder nada.'],
+    '6': ['Petición audaz', 'A la audiencia le cuesta algo o le pone algo en riesgo.'],
+    '9': ['Petición descabellada', 'Algo que la audiencia preferiría no dar en absoluto.'],
+  },
+  councilAttitudes: {
+    reluctant: [
+      'Reacia',
+      'Desconfía o no quiere escuchar: un dado menos en cada tirada de Interacción.',
+    ],
+    open: ['Abierta', 'Escucha sin prejuicios: las tiradas no cambian.'],
+    friendly: ['Amistosa', 'Ya se inclina a su favor: un dado más en cada tirada de Interacción.'],
+  },
+  councilOutcomes: {
+    success: ['Éxito', 'La Compañía consigue lo que pedía.'],
+    failure: ['Fracaso', 'La audiencia se niega, sin más daño.'],
+    woe: ['Éxito con pesar', 'Lo consiguen, pero a un precio: la Tabla del Saber sugiere cuál.'],
+    disaster: ['Desastre', 'La audiencia se niega y se vuelve contra la Compañía.'],
   },
 };
 

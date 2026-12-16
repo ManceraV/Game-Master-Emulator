@@ -47,7 +47,9 @@ export type TorPlayName =
   | 'torFellowshipShadow'
   | 'torAdvance'
   | 'torUndertaking'
-  | 'torFellowshipEnd';
+  | 'torFellowshipEnd'
+  | 'torCouncilStart'
+  | 'torCouncilEnd';
 
 export type TorRun = <N extends TorPlayName>(
   name: N,
@@ -147,18 +149,25 @@ export function TellingBar({
 
 // ── Barra de herramientas ──────────────────────────────────────────────────
 
-export type TorTool = 'skill' | 'lore' | 'journey' | 'eye' | 'fortune' | 'milestone' | 'fellowship';
+export type TorTool =
+  'skill' | 'lore' | 'journey' | 'council' | 'eye' | 'fortune' | 'milestone' | 'fellowship';
 const TOOLS: readonly { id: TorTool; icon: string }[] = [
   { id: 'skill', icon: '🎲' },
   { id: 'lore', icon: '✦' },
   { id: 'journey', icon: '⛰' },
+  { id: 'council', icon: '⚜' },
   { id: 'eye', icon: '👁' },
   { id: 'fortune', icon: '☘' },
   { id: 'milestone', icon: '★' },
   { id: 'fellowship', icon: '❦' },
 ];
 /** Herramientas con panel propio (viaje, hitos, Fase de Comunidad): no pasan por `TorDialogs`. */
-export const OWN_PANEL: ReadonlySet<TorTool> = new Set(['journey', 'milestone', 'fellowship']);
+export const OWN_PANEL: ReadonlySet<TorTool> = new Set([
+  'journey',
+  'council',
+  'milestone',
+  'fellowship',
+]);
 
 function ToolButton({
   tool,
@@ -725,6 +734,7 @@ const TITLES: Record<
   | 'tor.roll.title'
   | 'tor.lore.title'
   | 'tor.journey.title'
+  | 'tor.council.title'
   | 'tor.eye.title'
   | 'tor.fortune.title'
   | 'tor.milestone.title'
@@ -733,6 +743,7 @@ const TITLES: Record<
   skill: 'tor.roll.title',
   lore: 'tor.lore.title',
   journey: 'tor.journey.title',
+  council: 'tor.council.title',
   eye: 'tor.eye.title',
   fortune: 'tor.fortune.title',
   milestone: 'tor.milestone.title',

@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D17, el 2026-12-15. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D17 y D18, el 2026-12-15. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -18,6 +18,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D14 | Mesa compartida entre cuentas | Enlace de invitación; dueño y jugadores; la Mesa se refresca cada 2,5 s, sin websockets | Implementada, pendiente de revisión (2026-12-14) |
 | D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados (2026-12-14), ambiente de mesa, combate y mapa de viaje (2026-12-15) implementados, pendientes de revisión |
 | D17 | Subir de nivel en The One Ring | Hitos de Strider con sugerencias en las tarjetas; panel «Fase de Comunidad» con descanso, Sombra, mejoras y todas las empresas | Implementada, pendiente de revisión (2026-12-15) |
+| D18 | Integración de Claude con The One Ring y Mythic | Cuatro bloques de tools MCP: ciclo de la partida, consejos, locura y Senda de la Sombra, misiones de Mecenas | Bloques 1 y 2 implementados, pendientes de revisión; 3 y 4 en curso (2026-12-15) |
 
 ---
 
@@ -229,3 +230,37 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
 - Detalle: [doc 7 §10](07-the-one-ring.md#10-experiencia-y-fase-de-comunidad).
 
 **Estado:** implementada, pendiente de revisión (2026-12-15).
+
+<a id="d18"></a>
+## D18. Integración de Claude con The One Ring y Mythic
+
+**Contexto:** por MCP, Claude ya tiraba, preguntaba al destino y llevaba combates, viajes y la Fase de Comunidad, pero había huecos: no podía crear una campaña, abrir la aventura siguiente, corregir un error ni llevar un consejo. Tampoco había reglas para la locura ni para las misiones de los Mecenas.
+
+**Resolución** (respuestas del usuario, 2026-12-15): cuatro bloques, en este orden.
+
+1. **Ciclo de la partida.** Claude puede llevar la partida entera sin pasar por la web:
+   - `create_campaign`, con la primera aventura;
+   - `start_adventure` y `update_adventure`;
+   - `read_events` para leer el registro hacia atrás;
+   - `retcon`: en The One Ring, solo la Tabla de Respuestas y la del Saber;
+   - PJ y notas: altas, cambios y bajas;
+   - `mythic_edit_list_entry`, `mythic_npc_statistic` y `mythic_set_chaos`;
+   - `tor_retire_hero`.
+
+   En The One Ring los personajes son los héroes de la Compañía: las tools de PJ genéricos responden 409.
+2. **Consejos.**
+   - Un panel lateral «Consejo», como los de Combate y Viaje, con la Resistencia, la actitud, la Presentación, las tiradas de Interacción con su contador y el final. Cada tirada deja su tarjeta.
+   - **Resistencia y actitud:** las elige la mesa. Si duda, aplica la regla de Strider: dos opciones, una probable, y decide la Tabla de Respuestas.
+   - **Final:** si se acaba el tiempo con algún éxito, elige la mesa entre fracaso y éxito con pesar, y la app tira la Tabla del Saber para inspirar el precio. El desastre (ningún éxito, o una mala Presentación) es automático.
+3. **Locura y Senda de la Sombra:** pendiente.
+4. **Misiones de Mecenas:** pendiente.
+
+Extras para después: la voz del GM (D15, necesita su propia decisión) y el Foco de Comunidad con los papeles de viaje. «Crear campaña desde Claude» quedó dentro del bloque 1.
+
+**Consecuencias:**
+- Cada tool usa los mismos casos de uso que REST: misma autorización, mismo registro firmado.
+- Retcon en The One Ring: las tiradas de los héroes, el combate y el Ojo cambian la Compañía, así que no se cancelan; esos marcadores se corrigen a mano.
+- El consejo en curso vive en `system_state.council`. Sus tiradas son tiradas de habilidad normales (`torRoll` con `council: true`): siguen contando para el Ojo y la Fortuna.
+- Detalle: [doc 6](06-mcp.md#62-tools) y [doc 7 §11](07-the-one-ring.md#11-consejos).
+
+**Estado:** bloques 1 y 2 implementados, pendientes de revisión (2026-12-15); 3 y 4 en curso.

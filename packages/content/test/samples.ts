@@ -7,12 +7,15 @@ import {
   adjustChaosFactor,
   askFateQuestion,
   changeEyeAwareness,
+  councilRoll,
+  endCouncil,
   featIndex,
   fortuneTable,
   journeyEvent,
   loreTable,
   revelationEpisode,
   rollTor,
+  startCouncil,
   tellingTable,
   type TorRollInput,
   createList,
@@ -128,6 +131,62 @@ function torRoll(
       },
     },
   );
+}
+
+/** Un consejo: empieza (la Tabla decide), Presentación, Interacción que lo gana y el final. */
+function councilSamples(): OracleEvent[] {
+  const start = startCouncil(scriptedRng([10]), {
+    goal: 'Que el alcalde abra el puente',
+    audience: 'El alcalde',
+    resistance: { likely: 3, other: 6 },
+    attitude: 'friendly',
+  });
+  const council = start.value.council;
+  const told = start.value.resistanceTelling;
+  const intro = councilRoll(council, { success: true, icons: 1 }, HERO);
+  const win = councilRoll(
+    { ...intro.value.council, successes: 2 },
+    { success: true, icons: 0 },
+    HERO,
+  );
+  const end = endCouncil(win.value.council, null);
+  return [
+    event(
+      'systemRoll',
+      { action: 'councilStart', goal: council.goal, resistance: { likely: 3, other: 6 } },
+      {
+        ...start,
+        value: {
+          action: 'councilStart',
+          goal: council.goal,
+          audience: council.audience,
+          resistance: council.resistance,
+          attitude: council.attitude,
+          resistanceTelling: told && {
+            face: told.face,
+            answer: told.answer,
+            extreme: told.extreme,
+          },
+          attitudeTelling: null,
+        },
+      },
+    ),
+    torRoll('skill', [8, 6, 4], { baseDice: 2, tn: 14 }, { council: intro.value.progress }),
+    torRoll(
+      'skill',
+      [9, 5, 4, 3],
+      { baseDice: 2, tn: 14, modifierDice: 1 },
+      { council: win.value.progress },
+    ),
+    event(
+      'systemRoll',
+      { action: 'councilEnd', automatic: true },
+      {
+        ...end,
+        value: { action: 'councilEnd', ...end.value },
+      },
+    ),
+  ];
 }
 
 const listChange = (op: string, applied: boolean, reason: string | null, line: number | null) => ({
@@ -427,6 +486,7 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
       })(),
     ),
     ...combatSamples([HERO, uuid(701)]).map((c) => event('systemRoll', c.input, c.outcome)),
+    ...councilSamples(),
     event(
       'systemRoll',
       { action: 'revelation' },

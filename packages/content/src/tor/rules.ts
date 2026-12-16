@@ -40,7 +40,11 @@ type TorRuleId =
   | 'TOR.FELLOWSHIP.SHADOW'
   | 'TOR.ADVANCE'
   | 'TOR.UNDERTAKING'
-  | 'TOR.FELLOWSHIP.END';
+  | 'TOR.FELLOWSHIP.END'
+  | 'TOR.COUNCIL.START'
+  | 'TOR.COUNCIL.INTRODUCTION'
+  | 'TOR.COUNCIL.INTERACTION'
+  | 'TOR.COUNCIL.END';
 
 export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
   'TOR.FEAT': {
@@ -190,6 +194,35 @@ export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
     variant: (p) => (p['free'] ? 'free' : p['hero'] === null ? 'company' : null),
   },
   'TOR.FELLOWSHIP.END': { page: null, glossaryId: null },
+  'TOR.COUNCIL.START': {
+    page: null,
+    glossaryId: null,
+    formats: { attitude: 'torAttitude' },
+    variants: ['told'],
+    variant: (p) => (p['told'] ? 'told' : null),
+  },
+  'TOR.COUNCIL.INTRODUCTION': {
+    page: null,
+    glossaryId: null,
+    variants: ['failed'],
+    variant: (p) => (p['success'] ? null : 'failed'),
+  },
+  'TOR.COUNCIL.INTERACTION': {
+    page: null,
+    glossaryId: null,
+    variants: ['success', 'timeUp', 'disaster'],
+    variant: (p) => {
+      const result = p['result'];
+      return result === 'success' || result === 'timeUp' || result === 'disaster' ? result : null;
+    },
+  },
+  'TOR.COUNCIL.END': {
+    page: null,
+    glossaryId: null,
+    formats: { outcome: 'torCouncilOutcome' },
+    variants: ['withdrawn'],
+    variant: (p) => (p['withdrawn'] ? 'withdrawn' : null),
+  },
 };
 
 export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
@@ -465,6 +498,48 @@ export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
     explanation:
       'Al volver a la aventura el Ojo pierde la pista de la Compañía y su Conciencia vuelve al valor inicial. Las canciones de la Compañía se pueden cantar otra vez, una vez cada una.',
   },
+  'TOR.COUNCIL.START': {
+    title: 'Consejo',
+    line: 'Empieza un consejo: Resistencia {resistance}, con la audiencia {attitude}.',
+    variants: {
+      told: 'La Tabla de Respuestas decide: Resistencia {resistance}, con la audiencia {attitude}.',
+    },
+    explanation:
+      'Un consejo es una escena en la que la Compañía pide algo a alguien poderoso o desconfiado. La Resistencia mide la petición: 3 si es razonable, 6 si es audaz y 9 si es descabellada. La actitud de la audiencia pone o quita un dado en cada tirada de Interacción. Si la mesa duda, elige dos opciones, marca una como probable y la Tabla de Respuestas decide.',
+  },
+  'TOR.COUNCIL.INTRODUCTION': {
+    title: 'Presentación',
+    line: 'Buena Presentación: tendrán {timeLimit} tiradas de Interacción.',
+    variants: {
+      failed:
+        'La Presentación sale mal: tendrán {timeLimit} tiradas, y si no llegan a la Resistencia, el consejo acabará en desastre.',
+    },
+    explanation:
+      'El portavoz abre el consejo con una tirada de Presencia, Cortesía o Acertijos. El tiempo, es decir, las tiradas de Interacción que tendrán, es igual a la Resistencia, y si la Presentación sale bien cada icono suma una más. Si sale mal el tiempo no cambia, pero quedarse cortos será un desastre.',
+  },
+  'TOR.COUNCIL.INTERACTION': {
+    title: 'Interacción',
+    line: 'Suman {gained}: llevan {successes} de {resistance} éxitos tras {attempts} de {timeLimit} tiradas.',
+    variants: {
+      success: 'Suman {gained} y llegan a {successes} de {resistance}: la audiencia accede.',
+      timeUp:
+        'Suman {gained} y se acaba el tiempo con {successes} de {resistance} éxitos: la mesa elige cómo termina.',
+      disaster:
+        'Se acaba el tiempo con {successes} de {resistance} éxitos: el consejo acaba en desastre.',
+    },
+    explanation:
+      'Cada héroe habla con la habilidad que pegue con su manera de convencer: Alentar, Perspicacia, Persuadir, Acertijos o Canto. Cada tirada con éxito suma 1, y cada icono, 1 más. Si llegan a la Resistencia antes de agotar el tiempo, la audiencia accede.',
+  },
+  'TOR.COUNCIL.END': {
+    title: 'Fin del consejo',
+    line: 'El consejo termina en {outcome} ({successes} de {resistance} éxitos).',
+    variants: {
+      withdrawn:
+        'La Compañía se retira del consejo con {successes} de {resistance} éxitos: es un fracaso.',
+    },
+    explanation:
+      'Si llegan a la Resistencia, consiguen lo que pedían. Si se acaba el tiempo con algún éxito, la mesa elige entre el fracaso y un éxito con pesar, cuyo precio inspira la Tabla del Saber. Sin ningún éxito, o tras una mala Presentación, el consejo acaba en desastre. Retirarse antes de tiempo es un fracaso.',
+  },
 };
 
 export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
@@ -737,5 +812,47 @@ export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
     line: 'The Fellowship Phase ends and Eye Awareness returns to {eye}.',
     explanation:
       "Back on the road the Eye loses track of the Company, and its Awareness returns to the starting value. The Company's songs can be sung again, once each.",
+  },
+  'TOR.COUNCIL.START': {
+    title: 'Council',
+    line: 'A council begins: Resistance {resistance}; the audience is {attitude}.',
+    variants: {
+      told: 'The Telling Table decides: Resistance {resistance}; the audience is {attitude}.',
+    },
+    explanation:
+      'A council is a scene where the Company asks something of someone powerful or wary. Resistance measures the request: 3 if reasonable, 6 if bold and 9 if outrageous. The attitude of the audience adds or removes one die on each Interaction roll. If the table is unsure, it picks two options, marks one as likely and lets the Telling Table decide.',
+  },
+  'TOR.COUNCIL.INTRODUCTION': {
+    title: 'Introduction',
+    line: 'A good Introduction: they will have {timeLimit} Interaction rolls.',
+    variants: {
+      failed:
+        'The Introduction goes badly: they will have {timeLimit} rolls, and falling short of the Resistance will end in disaster.',
+    },
+    explanation:
+      'The spokesperson opens the council with an Awe, Courtesy or Riddle roll. The time limit, the number of Interaction rolls they get, equals the Resistance, and on a successful Introduction each icon adds one more. On a failure the limit stays the same, but falling short becomes a disaster.',
+  },
+  'TOR.COUNCIL.INTERACTION': {
+    title: 'Interaction',
+    line: 'They gain {gained}: {successes} of {resistance} successes after {attempts} of {timeLimit} rolls.',
+    variants: {
+      success: 'They gain {gained} and reach {successes} of {resistance}: the audience agrees.',
+      timeUp:
+        'They gain {gained} and time runs out with {successes} of {resistance} successes: the table chooses the ending.',
+      disaster:
+        'Time runs out with {successes} of {resistance} successes: the council ends in disaster.',
+    },
+    explanation:
+      'Each hero speaks with the skill that fits their way of convincing: Enhearten, Insight, Persuade, Riddle or Song. Each successful roll adds 1, and each icon 1 more. If they reach the Resistance before time runs out, the audience agrees.',
+  },
+  'TOR.COUNCIL.END': {
+    title: 'End of the council',
+    line: 'The council ends in {outcome} ({successes} of {resistance} successes).',
+    variants: {
+      withdrawn:
+        'The Company withdraws from the council with {successes} of {resistance} successes: a failure.',
+    },
+    explanation:
+      'Reaching the Resistance gets them what they asked for. If time runs out with some successes, the table chooses between failure and success with woe, whose price the Lore Table inspires. With no successes, or after a failed Introduction, the council ends in disaster. Withdrawing early is a failure.',
   },
 };

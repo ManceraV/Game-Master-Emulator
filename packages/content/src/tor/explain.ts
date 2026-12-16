@@ -7,6 +7,16 @@ import { featIndex, type FeatFace } from '@gme/engine';
 import type { Locale } from '../locale.ts';
 import { combatLine, combatStory, combatWhy } from './combat-explain.ts';
 import {
+  councilLine,
+  councilNext,
+  councilProgressLine,
+  councilProgressMeaning,
+  councilProgressNext,
+  councilProgressWhy,
+  councilStory,
+  councilWhy,
+} from './council-explain.ts';
+import {
   fellowshipLine,
   fellowshipNext,
   fellowshipStory,
@@ -82,7 +92,9 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
         ? es
           ? ` Avanza ${v.march.to - v.march.from} hexágonos (${v.march.to} de ${v.march.hexes}).`
           : ` Advances ${v.march.to - v.march.from} hexes (${v.march.to} of ${v.march.hexes}).`
-        : '';
+        : v.council
+          ? councilProgressLine(v.council, locale)
+          : '';
       return es
         ? `${v.heroName}, ${title}: ${feat} + ${v.successDice.length} dados = ${v.total} contra NO ${v.tn} → ${result}.${march}`
         : `${v.heroName}, ${title}: ${feat} + ${v.successDice.length} dice = ${v.total} vs TN ${v.tn} → ${result}.${march}`;
@@ -138,6 +150,9 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
     case 'undertaking':
     case 'fellowshipEnd':
       return fellowshipLine(v, locale);
+    case 'councilStart':
+    case 'councilEnd':
+      return councilLine(v, locale);
     case 'revelation':
       return `${es ? 'Revelación' : 'Revelation'}: ${revelationText(v.entry, locale)}`;
   }
@@ -152,7 +167,11 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
       const result = outcomeWord(v.success, v.degree, locale);
       return {
         headline: `${v.heroName}: ${result}`,
-        hint: v.march ? marchMeaning(v.march, locale) : rollMeaning(event, v, locale),
+        hint: v.march
+          ? marchMeaning(v.march, locale)
+          : v.council
+            ? councilProgressMeaning(v.council, v.success, locale)
+            : rollMeaning(event, v, locale),
       };
     }
     case 'telling':
@@ -223,6 +242,9 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
     case 'undertaking':
     case 'fellowshipEnd':
       return fellowshipStory(v, locale);
+    case 'councilStart':
+    case 'councilEnd':
+      return councilStory(v, locale);
     case 'revelation':
       return {
         headline: revelationText(v.entry, locale),
@@ -309,6 +331,7 @@ export function torNext(event: SystemRollEvent, locale: Locale): string | null {
           ? 'Tira VIAJAR con cada héroe para la Fatiga de la llegada y apúntala en su ficha.'
           : 'Roll TRAVEL for each hero for the arrival Fatigue and note it on their sheet.';
       }
+      if (v.council) return councilProgressNext(v.council, locale);
       if (v.kind !== 'skill') return null;
       if (v.success) {
         return v.icons > 0
@@ -387,6 +410,9 @@ export function torNext(event: SystemRollEvent, locale: Locale): string | null {
     case 'undertaking':
     case 'fellowshipEnd':
       return fellowshipNext(v, locale);
+    case 'councilStart':
+    case 'councilEnd':
+      return councilNext(v, locale);
     default:
       return null;
   }
@@ -459,6 +485,7 @@ export function torWhy(event: SystemRollEvent, locale: Locale): string[] {
             : `Shadow test: you gain ${v.shadowGained} Shadow.`,
         );
       }
+      if (v.council) out.push(...councilProgressWhy(v.council, locale));
       return out;
     }
     case 'telling':
@@ -515,6 +542,9 @@ export function torWhy(event: SystemRollEvent, locale: Locale): string[] {
     case 'undertaking':
     case 'fellowshipEnd':
       return fellowshipWhy(v, locale);
+    case 'councilStart':
+    case 'councilEnd':
+      return councilWhy(v, locale);
     case 'revelation':
       return [
         es

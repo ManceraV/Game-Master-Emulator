@@ -80,6 +80,7 @@ function company(heroes: TorHero[], start: Partial<TorCombatStartInput> | null =
     notes: '',
     combat,
     fellowshipPhase: null,
+    council: null,
     strengthened: false,
     ponderedMaps: false,
     songs: [],

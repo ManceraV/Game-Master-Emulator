@@ -11,10 +11,12 @@ import {
   TELLING_CHANCES,
   TOR_ADVERSARIES,
   TOR_ARMOURS,
+  TOR_ATTITUDES,
   TOR_ATTRIBUTES,
   TOR_CALLINGS,
   TOR_COMBAT_OUTCOMES,
   TOR_COMBAT_TASKS,
+  TOR_COUNCIL_OUTCOMES,
   TOR_CULTURES,
   TOR_ENEMY_TYPES,
   TOR_FEATURES,
@@ -34,6 +36,7 @@ import {
   TOR_PATRONS,
   TOR_PROFICIENCIES,
   TOR_REGIONS,
+  TOR_RESISTANCES,
   TOR_REWARDS,
   TOR_ROUND_CHANGES,
   TOR_SEASONS,
@@ -428,6 +431,25 @@ export const TorFellowshipPhase = z.object({
   undertakings: z.array(TorUndertakingPick).max(8).default([]),
 });
 
+// ── Consejo (reglas básicas pp. 104-108) ───────────────────────────────────
+
+export const TorResistance = z.literal(TOR_RESISTANCES);
+export const TorAttitude = z.enum(TOR_ATTITUDES);
+export const TorCouncilOutcome = z.enum(TOR_COUNCIL_OUTCOMES);
+
+/** Consejo en curso: la Presentación fija `timeLimit`; la Interacción suma éxitos. */
+export const TorCouncil = z.object({
+  goal: Text(300),
+  audience: OptionalText(120).default(''),
+  resistance: TorResistance,
+  attitude: TorAttitude,
+  timeLimit: z.int().min(1).max(30).nullable(),
+  attempts: z.int().min(0).max(30),
+  successes: z.int().min(0).max(99),
+  introductionFailed: z.boolean(),
+  spokespersonId: Id.nullable(),
+});
+
 /** Lo que se guarda en `campaigns.system_state` para una campaña `tor-strider`. */
 export const TorCompanyState = z.object({
   name: OptionalText(120).default(''),
@@ -448,6 +470,8 @@ export const TorCompanyState = z.object({
   combat: TorCombat.nullable().default(null).catch(null),
   /** Fase de Comunidad en curso (`null` en la aventura). */
   fellowshipPhase: TorFellowshipPhase.nullable().default(null).catch(null),
+  /** Consejo en curso (`null` si no hay ninguno). */
+  council: TorCouncil.nullable().default(null).catch(null),
   /** «Reforzar la comunidad»: +1 a la Comunidad hasta la próxima Fase. */
   strengthened: z.boolean().default(false),
   /** «Estudiar mapas»: +1 al dado de Proeza de los sucesos de viaje hasta la próxima Fase. */
@@ -472,6 +496,7 @@ export const TorCompany = z.object({
   /** Combate en curso (`null` si no hay ninguno). */
   combat: TorCombat.nullable(),
   fellowshipPhase: TorFellowshipPhase.nullable(),
+  council: TorCouncil.nullable(),
   strengthened: z.boolean(),
   ponderedMaps: z.boolean(),
   songs: z.array(TorSong),
@@ -560,6 +585,8 @@ export const TorRollRequest = z.object({
   /** Tirada de Marcha (VIAJAR): hace avanzar el viaje en curso hasta el próximo suceso. */
   march: z.boolean().default(false),
   inCombat: z.boolean().default(false),
+  /** Tirada del consejo en curso: Presentación o Interacción (la actitud ya suma sus dados). */
+  council: z.boolean().default(false),
   /** Dados extra netos (apoyo, objeto útil, terreno…). */
   modifierDice: z.int().min(-6).max(6).default(0),
   favoured: z.boolean().default(false),
@@ -646,6 +673,22 @@ export const TorUndertakingRequest = z.object({
   songTitle: Text(80).optional(),
 });
 export const TorFellowshipEndRequest = z.object({});
+
+/** Una opción fija o, si la mesa duda, dos opciones y la Tabla de Respuestas (Strider Mode p. 15). */
+const tellingChoice = <T extends z.ZodType>(option: T) =>
+  z.object({ likely: option, other: option });
+
+export const TorCouncilStartRequest = z.object({
+  goal: Text(300),
+  audience: OptionalText(120).default(''),
+  resistance: z.union([TorResistance, tellingChoice(TorResistance)]),
+  attitude: z.union([TorAttitude, tellingChoice(TorAttitude)]).default('open'),
+  manualRolls: TorManualRolls.optional(),
+});
+/** Solo hace falta elegir cuando se acabó el tiempo con algún éxito; antes, es retirarse. */
+export const TorCouncilEndRequest = z.object({
+  choice: z.enum(['failure', 'woe']).optional(),
+});
 
 // ── Combate: peticiones ────────────────────────────────────────────────────
 
@@ -741,6 +784,17 @@ const EyeChange = z.object({
   threshold: z.int(),
   hunt: z.boolean(),
 });
+/** Cómo va el consejo tras una tirada (Presentación o Interacción). */
+export const TorCouncilProgress = z.object({
+  stage: z.enum(['introduction', 'interaction']),
+  gained: z.int(),
+  successes: z.int(),
+  resistance: z.int(),
+  attempts: z.int(),
+  timeLimit: z.int(),
+  attitudeDice: z.int(),
+  result: z.enum(['success', 'timeUp', 'disaster']).nullable(),
+});
 /** Lo que avanzó una Tirada de Marcha. */
 export const TorMarch = z.object({
   advance: z.int(),
@@ -782,6 +836,8 @@ export const TorRollValue = z.object({
   eye: EyeChange.nullable(),
   /** Tirada de Marcha: cuánto avanzó el viaje. */
   march: TorMarch.nullable().default(null),
+  /** Tirada del consejo: cómo va. */
+  council: TorCouncilProgress.nullable().default(null),
 });
 export const TorTellingValue = z.object({
   action: z.literal('telling'),
@@ -913,6 +969,33 @@ export const TorFellowshipEndValue = z.object({
   action: z.literal('fellowshipEnd'),
   eyeAfter: z.int(),
   songs: z.int(),
+});
+
+const TellingInfo = z.object({
+  face: FeatFace,
+  answer: z.enum(['yes', 'no']),
+  extreme: z.boolean(),
+});
+export const TorCouncilStartValue = z.object({
+  action: z.literal('councilStart'),
+  goal: z.string(),
+  audience: z.string(),
+  resistance: TorResistance,
+  attitude: TorAttitude,
+  /** Tirada de la Tabla si la mesa dudaba: ¿la opción probable? */
+  resistanceTelling: TellingInfo.nullable(),
+  attitudeTelling: TellingInfo.nullable(),
+});
+export const TorCouncilEndValue = z.object({
+  action: z.literal('councilEnd'),
+  outcome: TorCouncilOutcome,
+  goal: z.string(),
+  audience: z.string(),
+  resistance: z.int(),
+  successes: z.int(),
+  attempts: z.int(),
+  timeLimit: z.int().nullable(),
+  withdrawn: z.boolean(),
 });
 
 export const TorRevelationValue = z.object({
@@ -1091,6 +1174,12 @@ export const SystemRollInput = z.discriminatedUnion('action', [
   TorAdvanceRequest.extend({ action: z.literal('advance') }),
   TorUndertakingRequest.extend({ action: z.literal('undertaking') }),
   TorFellowshipEndRequest.extend({ action: z.literal('fellowshipEnd') }),
+  TorCouncilStartRequest.extend({ action: z.literal('councilStart') }),
+  TorCouncilEndRequest.extend({
+    action: z.literal('councilEnd'),
+    /** Terminó solo, tras la tirada que lo ganó o lo hundió. */
+    automatic: z.boolean().default(false),
+  }),
 ]);
 export const SystemRollValue = z.discriminatedUnion('action', [
   TorRollValue,
@@ -1114,6 +1203,8 @@ export const SystemRollValue = z.discriminatedUnion('action', [
   TorAdvanceValue,
   TorUndertakingValue,
   TorFellowshipEndValue,
+  TorCouncilStartValue,
+  TorCouncilEndValue,
 ]);
 export type SystemRollInput = z.infer<typeof SystemRollInput>;
 export type SystemRollValue = z.infer<typeof SystemRollValue>;

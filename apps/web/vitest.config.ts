@@ -8,5 +8,7 @@ export default defineConfig({
     setupFiles: ['./test/setup.ts'],
     include: ['test/**/*.test.{ts,tsx}'],
     restoreMocks: true,
+    // jsdom + userEvent con todos los paquetes probándose a la vez: 5 s se quedan cortos.
+    testTimeout: 15_000,
   },
 });

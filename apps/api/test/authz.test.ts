@@ -154,6 +154,8 @@ const SAMPLE_BODIES = {
   torAdvance: { heroId: '00000000-0000-4000-8000-000000000001', skills: ['riddle'] },
   torUndertaking: { undertaking: 'gather-rumours' },
   torFellowshipEnd: {},
+  torCouncilStart: { goal: 'Pedir paso', resistance: 3 },
+  torCouncilEnd: {},
 } satisfies Record<EndpointName, unknown>;
 
 const scoped = (Object.keys(endpoints) as EndpointName[]).filter((name) =>

@@ -71,6 +71,9 @@ describe('Claude dirige The One Ring por MCP', () => {
         'tor_advance',
         'tor_undertaking',
         'tor_fellowship_end',
+        'tor_council_start',
+        'tor_council_roll',
+        'tor_council_end',
       ]),
     );
   });
@@ -186,6 +189,47 @@ describe('Claude dirige The One Ring por MCP', () => {
     );
     expect(events.events.some((e) => e.kind === 'systemRoll')).toBe(true);
     expect(events.events.every((e) => e.actorType === 'mcpClient')).toBe(true);
+  });
+
+  it('lleva un consejo: Resistencia, Presentación, Interacción y retirada', async () => {
+    const company = await call('tor_get_company', { campaignId });
+    const heroId = /"heroes":\[\{"id":"([0-9a-f-]+)"/.exec(company.text)?.[1] ?? '';
+
+    const early = await call('tor_council_roll', { adventureId, heroId, skill: 'courtesy' });
+    expect(early.isError).toBe(true);
+
+    const start = await call('tor_council_start', {
+      adventureId,
+      goal: 'Que Elrond los reciba',
+      audience: 'Elrond',
+      resistance: 9,
+      attitude: { likely: 'friendly', other: 'open' },
+    });
+    expect(start.isError, start.text).toBe(false);
+    expect(start.text).toContain(
+      'Council before Elrond: \\"Que Elrond los reciba\\". Resistance 9',
+    );
+    expect(start.text).toContain('(the Telling Table decided)');
+
+    const intro = await call('tor_council_roll', {
+      adventureId,
+      heroId,
+      skill: 'courtesy',
+      intent: 'Saludar en élfico',
+    });
+    expect(intro.isError, intro.text).toBe(false);
+    expect(intro.text).toMatch(/Introduction.*Interaction roll\(s\) to reach 9 successes/);
+
+    const talk = await call('tor_council_roll', { adventureId, heroId, skill: 'persuade' });
+    expect(talk.isError, talk.text).toBe(false);
+    expect(talk.text).toMatch(/\d+\/9 successes after 1\/\d+ rolls/);
+    const status = await call('tor_get_company', { campaignId });
+    expect(status.text).toContain('"council":{"goal":"Que Elrond los reciba"');
+
+    const end = await call('tor_council_end', { adventureId });
+    expect(end.isError, end.text).toBe(false);
+    expect(end.text).toContain('Council over: Failure');
+    expect(end.text).toContain('The Company withdrew');
   });
 });
 

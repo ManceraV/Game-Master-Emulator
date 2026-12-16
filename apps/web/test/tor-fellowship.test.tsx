@@ -70,6 +70,7 @@ function company(
     notes: '',
     combat: null,
     fellowshipPhase: phase,
+    council: null,
     strengthened: false,
     ponderedMaps: false,
     songs: [],
@@ -128,6 +129,7 @@ describe('Fase de Comunidad: hitos sugeridos', () => {
     expect(suggestedMilestone(systemRoll({ action: 'combatEnd' }))).toBe(
       'survive-dangerous-combat',
     );
+    expect(suggestedMilestone(systemRoll({ action: 'councilEnd' }))).toBe('participate-in-council');
   });
 
   it('la tarjeta ofrece el hito y, una vez dado, lo dice', async () => {

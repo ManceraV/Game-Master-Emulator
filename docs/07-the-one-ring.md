@@ -71,7 +71,7 @@ Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortun
 | `previewTorHero` | `POST /tor/heroes/preview` | Hoja y problemas, sin guardar nada. |
 | `createTorHero` | `POST /campaigns/:campaignId/tor/heroes` | Responde 201. Con errores, 422 `RULE_VIOLATION` con `details.problems`. Máximo 4 héroes. Con `heirOf: { parentId, heirlooms }`, crea el heredero, que ocupa el lugar del padre (§10). |
 | `updateTorHero` / `deleteTorHero` | `PATCH` / `DELETE …/tor/heroes/:heroId` | `state` parcial, recortado a la hoja. |
-| `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. Con `march: true`, Tirada de Marcha: VIAJAR que hace avanzar el viaje. |
+| `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. Con `march: true`, Tirada de Marcha: VIAJAR que hace avanzar el viaje. Con `council: true`, tirada del consejo en curso (§11). |
 | `torTelling` | `POST …/tor/telling` | Tabla de Respuestas. |
 | `torLore` | `POST …/tor/lore` | Tabla del Saber. |
 | `torFortune` | `POST …/tor/fortune` | Fortuna o Mala Fortuna. |
@@ -84,6 +84,8 @@ Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortun
 | `torAdvance` | `POST …/tor/fellowship/advance` | Gasta puntos de Habilidad y de Aventura en un héroe. |
 | `torUndertaking` | `POST …/tor/fellowship/undertaking` | Elige una empresa. |
 | `torFellowshipEnd` | `POST …/tor/fellowship/end` | Vuelve a la aventura. |
+| `torCouncilStart` | `POST …/tor/council/start` | Empieza un consejo: qué piden, Resistencia y actitud, o dos opciones para la Tabla de Respuestas (§11). |
+| `torCouncilEnd` | `POST …/tor/council/end` | Termina el consejo: fracaso o éxito con pesar cuando se acabó el tiempo; antes, retirarse. |
 
 Las jugadas responden `PlayResponse` más la `company` actualizada. Todas admiten `manualRolls` para dados físicos: d12 de Proeza (11 = Ojo, 12 = runa) y d6 de Éxito, en orden de tirada.
 
@@ -166,6 +168,9 @@ Aparte de las tools de Mythic, que siguen disponibles:
 | `tor_advance` | Gastar puntos de Habilidad y de Aventura. |
 | `tor_undertaking` | Elegir una empresa. |
 | `tor_fellowship_end` | Volver a la aventura. |
+| `tor_council_start` | Empezar un consejo. |
+| `tor_council_roll` | Presentación o Interacción en el consejo en curso. |
+| `tor_council_end` | Elegir el final cuando se acaba el tiempo, o retirarse. |
 
 Las tools generales del ciclo de la partida también sirven para The One Ring: `create_campaign` con `ruleset: "tor-strider"`, `start_adventure` tras la Fase de Comunidad, `read_events` y `retcon` de la Tabla de Respuestas y la del Saber ([doc 6](06-mcp.md#62-tools)).
 
@@ -178,7 +183,6 @@ Cada resultado trae:
 ## 7. Pendiente
 
 - Combate en la web: el panel ya está en la Mesa (§9), con el campo de batalla en 2D o en 3D ([doc 9 §5](09-graficos-3d.md#5-combate-en-3d)). En el panel aún no se eligen adversarios con estadísticas propias, nombres, «Odio» a un pueblo, armas a dos manos ni el orden de los iconos.
-- Consejos.
 - Foco de Comunidad con efectos.
 - Virtudes cuyo efecto aún es solo texto (§10).
 - Tablas de riesgo.
@@ -269,3 +273,34 @@ Las demás Virtudes se muestran como texto en la hoja: la mesa las aplica al nar
 | Casos de uso | `torMilestone`, `torFellowshipStart`, `torFellowshipShadow`, `torAdvance`, `torUndertaking` y `torFellowshipEnd` en `apps/api/src/modules/tor/service.ts` |
 | Web | `apps/web/src/table/tor/fellowship-panel.tsx` |
 | Prueba e2e | `e2e/tests/fase-comunidad.spec.ts` |
+
+## 11. Consejos
+
+Un consejo es una escena en la que la Compañía pide algo a alguien poderoso o desconfiado. Las reglas vienen del libro básico (pp. 104-108) y de Strider Mode (p. 15), que reparte las decisiones del Maestro del Saber entre la mesa y la Tabla de Respuestas. Las decisiones de diseño están en [D18](04-decisiones-abiertas.md#d18).
+
+1. **Empezar.** La mesa dice qué piden y a quién, y elige:
+   - la **Resistencia**: 3 si la petición es razonable, 6 si es audaz y 9 si es descabellada;
+   - la **actitud** de la audiencia: reacia (un dado menos en cada tirada de Interacción), abierta o amistosa (un dado más).
+
+   Si la mesa duda, marca una opción como probable y elige otra; la Tabla de Respuestas, con probabilidad «Probable», decide entre las dos.
+2. **Presentación.** El portavoz tira, normalmente, Presencia, Cortesía o Acertijos. El tiempo, es decir, las tiradas de Interacción que tendrán, es igual a la Resistencia y, si sale bien, suma una por icono. Si sale mal, el tiempo no cambia, pero quedarse cortos será un desastre.
+3. **Interacción.** Cada héroe habla y tira la habilidad que pegue con lo que dice (Alentar, Perspicacia, Persuadir, Acertijos, Canto…). Cada éxito suma 1 y cada icono, 1 más. Si el discurso toca lo que de verdad le importa a la audiencia, el panel deja sumar 1 o 2 dados (libro básico, p. 107).
+4. **Final.**
+   - Llegar a la Resistencia: **éxito**. El consejo se cierra solo.
+   - Se acaba el tiempo sin ningún éxito, o tras una mala Presentación: **desastre**. También se cierra solo.
+   - Se acaba el tiempo con algún éxito: la mesa elige entre **fracaso** y **éxito con pesar**. Con pesar, la app tira la Tabla del Saber para inspirar el precio.
+   - Antes de que se acabe el tiempo, la Compañía puede **retirarse**: es un fracaso.
+
+La tarjeta del final sugiere el hito «Participar en un consejo». Mientras dura un consejo no se puede empezar un combate ni la Fase de Comunidad.
+
+**Dónde está.**
+
+| Capa | Ubicación |
+|---|---|
+| Motor | `packages/engine/src/tor/council.ts` (`startCouncil`, `councilRoll`, `endCouncil`) |
+| Estado | `system_state.council`; las tiradas son `torRoll` con `council: true`, que guardan el progreso en el valor (`council`) |
+| Explicaciones | `packages/content/src/tor/council-explain.ts` y las reglas `TOR.COUNCIL.*` |
+| Casos de uso | `torCouncilStart`, `torRoll` y `torCouncilEnd` en `apps/api/src/modules/tor/service.ts` |
+| MCP | `tor_council_start`, `tor_council_roll` y `tor_council_end`; el resumen de la Compañía trae el consejo y qué toca |
+| Web | `apps/web/src/table/tor/council-panel.tsx`: herramienta «Consejo», aviso en la Mesa y panel lateral |
+| Prueba e2e | `e2e/tests/consejo.spec.ts` |

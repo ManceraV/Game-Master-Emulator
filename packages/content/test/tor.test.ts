@@ -11,12 +11,15 @@ import {
   TOR_WOUNDS,
   LORE_COLUMNS,
   TOR_ARMOURS,
+  TOR_ATTITUDES,
   TOR_CALLINGS,
+  TOR_COUNCIL_OUTCOMES,
   TOR_CULTURES,
   TOR_FEATURES,
   TOR_GENERAL_VIRTUES,
   TOR_MILESTONES,
   TOR_PATRONS,
+  TOR_RESISTANCES,
   TOR_REWARDS,
   TOR_SHIELDS,
   TOR_SKILLS,
@@ -64,6 +67,9 @@ const GROUPS: readonly [TorNameGroup, readonly string[]][] = [
   ['milestones', TOR_MILESTONES],
   ['undertakings', TOR_UNDERTAKINGS],
   ['songKinds', TOR_SONG_KINDS],
+  ['councilResistances', TOR_RESISTANCES.map(String)],
+  ['councilAttitudes', TOR_ATTITUDES],
+  ['councilOutcomes', TOR_COUNCIL_OUTCOMES],
 ];
 
 describe('TOR: textos', () => {

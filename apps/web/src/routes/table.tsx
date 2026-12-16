@@ -52,6 +52,7 @@ import { StoryContext } from '../table/story-context.tsx';
 import { CombatBanner, CombatDialog } from '../table/tor/combat-panel.tsx';
 import { JourneyBanner, JourneyDialog } from '../table/tor/journey-panel.tsx';
 import { CompanyPanel } from '../table/tor/company-panel.tsx';
+import { CouncilBanner, CouncilDialog } from '../table/tor/council-panel.tsx';
 import {
   FellowshipBanner,
   FellowshipDialog,
@@ -675,6 +676,14 @@ export function TablePage() {
                 />
               ) : null}
               {isTor && company.data && !readOnly ? (
+                <CouncilBanner
+                  company={company.data}
+                  onOpen={() => {
+                    openTorTool('council');
+                  }}
+                />
+              ) : null}
+              {isTor && company.data && !readOnly ? (
                 <FellowshipBanner
                   company={company.data}
                   offerStart={!inScene}
@@ -966,6 +975,18 @@ export function TablePage() {
           company={company.data}
           events={events}
           veiled={dice.veiled}
+          adventureId={adventureId}
+          run={runTor}
+          pending={play.isPending}
+        />
+      ) : null}
+      {isTor && company.data ? (
+        <CouncilDialog
+          open={torTool === 'council' && !readOnly}
+          onClose={() => {
+            setTorTool(null);
+          }}
+          company={company.data}
           adventureId={adventureId}
           run={runTor}
           pending={play.isPending}

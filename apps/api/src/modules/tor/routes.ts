@@ -78,4 +78,10 @@ export function registerTorRoutes(
   on('torFellowshipEnd', ({ actor, params, body }) =>
     tor.torFellowshipEnd(deps, actor, params.adventureId, body),
   );
+  on('torCouncilStart', ({ actor, params, body }) =>
+    tor.torCouncilStart(deps, actor, params.adventureId, body),
+  );
+  on('torCouncilEnd', ({ actor, params, body }) =>
+    tor.torCouncilEnd(deps, actor, params.adventureId, body),
+  );
 }

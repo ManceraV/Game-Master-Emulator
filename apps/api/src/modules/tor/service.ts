@@ -11,6 +11,8 @@ import {
   type PreviewTorHeroRequest,
   TorAdvancement,
   type TorAdvanceRequest,
+  type TorCouncilEndRequest,
+  type TorCouncilStartRequest,
   type TorFellowshipEndRequest,
   type TorFellowshipShadowRequest,
   type TorFellowshipStartRequest,
@@ -173,6 +175,7 @@ function companyDto(
     notes: state.notes,
     combat: state.combat,
     fellowshipPhase: state.fellowshipPhase,
+    council: state.council,
     strengthened: state.strengthened,
     ponderedMaps: state.ponderedMaps,
     songs: state.songs,
@@ -613,6 +616,7 @@ export function torRoll(
     const conditions = engine.torConditions(sheet, hero.state);
     const plan = planRoll(body, sheet, hero);
     const journey = body.march ? marchingJourney(t, body) : null;
+    const council = body.council ? councilOf(t, body) : null;
     const inspired =
       body.inspired || ((body.journey || body.march) && sheet.strider && body.kind === 'skill');
     if (body.spendHope) {
@@ -624,7 +628,8 @@ export function torRoll(
     const dice = diceFor(deps, body.manualRolls);
     const outcome = engine.rollTor(dice.rng, {
       baseDice: plan.baseDice,
-      modifierDice: body.modifierDice,
+      // En la Interacción, la actitud de la audiencia pone o quita un dado (p. 106).
+      modifierDice: body.modifierDice + (council ? engine.councilDice(council) : 0),
       hope: body.spendHope ? (inspired ? 'inspired' : 'hope') : 'none',
       tn: body.tn ?? plan.tn,
       favoured: body.favoured || plan.favoured,
@@ -658,10 +663,20 @@ export function torRoll(
       march = { ...step, hexes: journey.hexes, totalDays: journey.days };
     }
 
+    // Consejo: la Presentación fija el tiempo; la Interacción suma éxitos (pp. 106-107).
+    const counsel = council ? engine.councilRoll(council, v, hero.row.id) : null;
+    if (counsel) {
+      t.company.council = counsel.value.council;
+      t.dirtyCompany = true;
+    }
+
     pushValue(
       t,
       { action: 'roll', ...body },
-      { rolls: outcome.rolls, trace: [...outcome.trace, ...(eye?.trace ?? [])] },
+      {
+        rolls: outcome.rolls,
+        trace: [...outcome.trace, ...(eye?.trace ?? []), ...(counsel?.trace ?? [])],
+      },
       {
         action: 'roll',
         heroId: hero.row.id,
@@ -684,10 +699,14 @@ export function torRoll(
         shadowGained,
         eye: eye?.value ?? null,
         march,
+        council: counsel?.value.progress ?? null,
       },
       dice.source,
     );
     revelationIfHunted(t, eye?.value ?? null);
+    // Éxito o desastre: el consejo acaba solo. Si se agotó el tiempo, la mesa elige.
+    const result = counsel?.value.progress.result;
+    if (result === 'success' || result === 'disaster') finishCouncil(t, null, deps, true);
 
     // Fortuna y Mala Fortuna (Strider Mode p. 8), si la mesa las usa.
     if (t.company.useFortuneTables && v.feat && !body.magical) {
@@ -955,6 +974,7 @@ export function torCombatStart(
     if (t.company.combat) {
       throw conflict('Ya hay un combate en curso: termínalo antes de empezar otro.');
     }
+    if (t.company.council) throw conflict('Terminen el consejo antes del combate.');
     if (t.heroes.length === 0) throw conflict('La Compañía necesita al menos un héroe.');
     for (const heroId of Object.keys(body.stances)) heroOf(t, heroId);
     const result = engine.startCombat(combatHeroes(t), body);
@@ -1209,6 +1229,7 @@ export function torFellowshipStart(
 ) {
   return torPlay(deps, actor, adventureId, (t) => {
     if (t.company.combat) throw conflict('Terminen el combate antes de la Fase de Comunidad.');
+    if (t.company.council) throw conflict('Terminen el consejo antes de la Fase de Comunidad.');
     if (t.company.fellowshipPhase) throw conflict('Ya hay una Fase de Comunidad en curso.');
     if (t.heroes.length === 0) throw conflict('La Compañía necesita al menos un héroe.');
     const { mode } = derived(t.company, t.heroes);
@@ -1448,5 +1469,103 @@ export function torFellowshipEnd(
       eyeAfter: outcome.value.eyeAfter,
       songs: t.company.songs.length,
     });
+  });
+}
+
+// ── Consejos (docs/07-the-one-ring.md §Consejos) ───────────────────────────
+//
+// El consejo en curso vive en `system_state.council`. Cada tirada es una tirada de habilidad normal
+// (`torRoll` con `council: true`); aquí se empieza y se termina.
+
+/** El consejo de una tirada `council: true`: tiene que haberlo y la tirada ser de habilidad. */
+function councilOf(t: TorContext, body: Body<typeof TorRollRequest>) {
+  const council = t.company.council;
+  if (!council) throw conflict('No hay ningún consejo en curso: empiecen uno primero.');
+  if (body.kind !== 'skill' || body.inCombat || body.march) {
+    throw ruleViolation('Las tiradas del consejo son tiradas de habilidad fuera de combate.');
+  }
+  if (engine.councilTimeUp(council)) {
+    throw conflict('Se acabó el tiempo del consejo: elijan cómo termina.');
+  }
+  return council;
+}
+
+/** Cierra el consejo; con pesar, la Tabla del Saber inspira el precio. */
+function finishCouncil(
+  t: TorContext,
+  choice: 'failure' | 'woe' | null,
+  deps: PlayDeps,
+  automatic = false,
+): void {
+  const council = t.company.council;
+  if (!council) throw conflict('No hay ningún consejo en curso.');
+  const outcome = engine.endCouncil(council, choice);
+  t.company.council = null;
+  t.dirtyCompany = true;
+  pushValue(t, { action: 'councilEnd', ...(choice ? { choice } : {}), automatic }, outcome, {
+    action: 'councilEnd',
+    ...outcome.value,
+  });
+  if (outcome.value.outcome === 'woe') {
+    const lore = engine.loreTable(deps.rng(), [...engine.LORE_COLUMNS]);
+    pushValue(t, { action: 'lore', columns: [...engine.LORE_COLUMNS], automatic: true }, lore, {
+      action: 'lore',
+      entries: lore.value,
+    });
+  }
+}
+
+export function torCouncilStart(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorCouncilStartRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    if (t.company.combat) throw conflict('Terminen el combate antes del consejo.');
+    if (t.company.council) throw conflict('Ya hay un consejo en curso.');
+    if (t.company.fellowshipPhase || t.company.phase === 'fellowship') {
+      throw conflict('Los consejos se celebran en la Fase de Aventuras.');
+    }
+    if (t.heroes.length === 0) throw conflict('La Compañía necesita al menos un héroe.');
+    const dice = diceFor(deps, body.manualRolls);
+    const outcome = engine.startCouncil(dice.rng, {
+      goal: body.goal,
+      audience: body.audience,
+      resistance: body.resistance,
+      attitude: body.attitude,
+    });
+    dice.finish();
+    const v = outcome.value;
+    t.company.council = v.council;
+    t.dirtyCompany = true;
+    const telling = (r: engine.TellingResult | null) =>
+      r && { face: r.face, answer: r.answer, extreme: r.extreme };
+    pushValue(
+      t,
+      { action: 'councilStart', ...body },
+      outcome,
+      {
+        action: 'councilStart',
+        goal: v.council.goal,
+        audience: v.council.audience,
+        resistance: v.council.resistance,
+        attitude: v.council.attitude,
+        resistanceTelling: telling(v.resistanceTelling),
+        attitudeTelling: telling(v.attitudeTelling),
+      },
+      dice.source,
+    );
+  });
+}
+
+export function torCouncilEnd(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorCouncilEndRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    finishCouncil(t, body.choice ?? null, deps);
   });
 }

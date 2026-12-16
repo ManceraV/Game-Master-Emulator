@@ -25,6 +25,8 @@ import {
   TorCombatStartRequest,
   TorCombatTaskRequest,
   TorCompany,
+  TorCouncilEndRequest,
+  TorCouncilStartRequest,
   TorAdvanceRequest,
   TorEyeRequest,
   TorFellowshipEndRequest,
@@ -40,6 +42,7 @@ import {
   TorPlayResponse,
   TorRevelationRequest,
   TorRollRequest,
+  TorSkill,
   TorTellingRequest,
   UpdateTorCompanyRequest,
 } from '@gme/contracts';
@@ -51,6 +54,8 @@ import {
   TELLING_FOR_ODDS,
   TOR_ADVERSARIES,
   TOR_ADVERSARY_DATA,
+  COUNCIL_INTERACTION_SKILLS,
+  COUNCIL_INTRODUCTION_SKILLS,
   TOR_MILESTONE_DATA,
   TOR_MILESTONES,
   TOR_UNDERTAKING_DATA,
@@ -144,6 +149,32 @@ function companySummary(company: Company) {
     useFortuneTables: company.useFortuneTables,
     heroes: company.heroes.map(heroSummary),
     combat: combatSummary(company),
+    council: councilSummary(company),
+  };
+}
+
+/** El consejo en curso: cuánto llevan y qué toca. */
+function councilSummary(company: Company) {
+  const c = company.council;
+  if (!c) return null;
+  const spokesperson = company.heroes.find((h) => h.id === c.spokespersonId)?.name ?? null;
+  const timeUp = c.timeLimit !== null && c.attempts >= c.timeLimit;
+  const next =
+    c.timeLimit === null
+      ? `Introduction: the spokesperson rolls ${COUNCIL_INTRODUCTION_SKILLS.join(', ')} (tor_council_roll).`
+      : timeUp
+        ? 'Time is up: ask the players to choose failure or success with woe (tor_council_end choice).'
+        : `Interaction: ${String(c.timeLimit - c.attempts)} roll(s) left; each hero speaks with ${COUNCIL_INTERACTION_SKILLS.join(', ')} (tor_council_roll).`;
+  return {
+    goal: c.goal,
+    audience: c.audience,
+    resistance: c.resistance,
+    attitude: c.attitude,
+    successes: c.successes,
+    rolls: c.timeLimit === null ? null : `${String(c.attempts)}/${String(c.timeLimit)}`,
+    spokesperson,
+    introductionFailed: c.introductionFailed,
+    next,
   };
 }
 
@@ -258,6 +289,25 @@ function marchHint(m: March): string {
   return `${moved} Now call tor_journey_event: the event happens here. Describe the road so far.`;
 }
 
+type CouncilProgress = NonNullable<Extract<SystemRoll['value'], { action: 'roll' }>['council']>;
+
+function councilHint(p: CouncilProgress, success: boolean): string {
+  if (p.stage === 'introduction') {
+    return `${success ? 'A good Introduction' : 'A failed Introduction (falling short now means disaster)'}: ${String(p.timeLimit)} Interaction roll(s) to reach ${String(p.resistance)} successes. Roleplay the conversation; each hero then rolls with tor_council_roll.`;
+  }
+  const tally = `${String(p.successes)}/${String(p.resistance)} successes after ${String(p.attempts)}/${String(p.timeLimit)} rolls`;
+  switch (p.result) {
+    case 'success':
+      return `${tally}: the audience agrees (the council ends by itself, next event).`;
+    case 'disaster':
+      return `${tally}: time is up and the council ends in disaster (next event).`;
+    case 'timeUp':
+      return `${tally}: time is up. Ask the players: failure, or success with woe? Then tor_council_end with choice.`;
+    case null:
+      return `${tally}. Keep the conversation going and roll again; a speech that touches what the audience cares about earns modifierDice 1 or 2.`;
+  }
+}
+
 const face = (f: 'eye' | 'rune' | number) =>
   f === 'eye' ? 'Eye' : f === 'rune' ? 'Gandalf rune' : String(f);
 
@@ -277,6 +327,8 @@ function torHint(event: SystemRoll): string {
       const eye = v.eye ? ` Eye Awareness ${v.eye.from} → ${v.eye.to}.` : '';
       if (v.march)
         return `${v.heroName}: Marching Test, ${outcome.toLowerCase()} (${v.total} vs TN ${v.tn}).${eye} ${marchHint(v.march)}`;
+      if (v.council)
+        return `${v.heroName}: ${outcome} (${v.total} vs TN ${v.tn}).${eye} ${councilHint(v.council, v.success)}`;
       return `${v.heroName}: ${outcome} (${v.total} vs TN ${v.tn}, Feat die ${v.feat ? face(v.feat.kept) : '—'}).${icons}${shadow}${eye} Narrate the result; on a failure, complicate the situation rather than stopping the story.`;
     }
     case 'telling':
@@ -368,6 +420,20 @@ function torHint(event: SystemRoll): string {
       const who = v.heroName ?? 'The Company';
       return `${who} chose "${torName('undertakings', v.undertaking, 'en')}"${v.free ? ' (free)' : ''}. ${torDescription('undertakings', v.undertaking, 'en')} Play it as a short scene.`;
     }
+    case 'councilStart':
+      return `Council${v.audience ? ` before ${v.audience}` : ''}: "${v.goal}". Resistance ${String(v.resistance)} (${torName('councilResistances', String(v.resistance), 'en').toLowerCase()}), ${v.attitude} audience${v.resistanceTelling || v.attitudeTelling ? ' (the Telling Table decided)' : ''}. Ask who speaks for the Company and how they introduce themselves, then tor_council_roll with Awe, Courtesy or Riddle.`;
+    case 'councilEnd': {
+      const how = {
+        success: 'The audience grants the request. Narrate how the deal is sealed.',
+        failure: v.withdrawn
+          ? 'The Company withdrew: the request is not granted.'
+          : 'The request is refused, with no further harm.',
+        woe: 'They get it, at a price: use the Lore Table words in the next event to decide the price.',
+        disaster:
+          'The request is refused and the audience turns against the Company (thrown out, imprisoned, attacked…).',
+      }[v.outcome];
+      return `Council over: ${torName('councilOutcomes', v.outcome, 'en')} (${String(v.successes)}/${String(v.resistance)} successes). ${how} If it mattered, award tor_milestone "participate-in-council".`;
+    }
     case 'fellowshipEnd':
       return `Back to adventure. Eye Awareness resets to ${String(v.eyeAfter)}${v.songs > 0 ? `; the Company's ${String(v.songs)} song(s) can be sung again` : ''}. Frame the opening scene of the next adventure.`;
   }
@@ -451,6 +517,12 @@ You are the Loremaster's voice for a Company of 1-4 heroes sharing one screen. T
 - Then tor_adversary_attack: every foe acts (fell abilities, then as many attacks as its Might) and the next round starts. Give foeId to move a single foe.
 - Hero Endurance, Hope, Shadow and wounds update automatically. End with tor_combat_end when the foes are gone, the heroes flee or you decide (victory, escape, defeat, parley).
 
+## Councils
+- When the Company asks something of someone powerful or wary (a lord, an Elf, a suspicious mayor), run a council: tor_council_start with the goal, the audience, the Resistance (3 reasonable, 6 bold, 9 outrageous) and the audience attitude (reluctant −1d, open, friendly +1d). Let the players choose; if they hesitate, pass two options {likely, other} and the Telling Table decides.
+- Introduction: the spokesperson rolls Awe, Courtesy or Riddle (tor_council_roll). It sets the time limit: Resistance rolls, +1 per icon on a success. A failed Introduction means falling short ends in disaster.
+- Interaction: roleplay the conversation, then each speaker rolls (tor_council_roll) with the skill that fits their words (Enhearten, Insight, Persuade, Riddle, Song). Each success adds 1 + 1 per icon; give modifierDice 1-2 when the speech touches what matters to the audience.
+- Reaching the Resistance ends it in success; running out with no successes (or after a failed Introduction) ends it in disaster. With some successes, the players choose with tor_council_end: "failure" or "woe" (success at a price, inspired by the Lore Table). Without a choice, tor_council_end means the Company withdraws. Award the "participate-in-council" milestone if it mattered.
+
 ## Experience and the Fellowship Phase
 - Award milestones with tor_milestone when the Company reaches one (one per scene or challenge): completing a meaningful journey, a noteworthy encounter, overcoming a tricky obstacle, a council, surviving a dangerous combat, facing a Revelation Episode, revealing a location or discovery, accepting or completing a patron's mission. "achieve-personal-goal" goes to a single hero (heroIds).
 - Between adventures, start a Fellowship Phase with tor_fellowship_start (days 7-120, or yule: true about one phase in three; Yule gives WITS Skill points and lasts the winter). Rest is applied automatically.
@@ -475,7 +547,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'How to run The One Ring (Strider Mode)',
       description:
-        'Read once before running a The One Ring campaign (ruleset "tor-strider"): which tor_* tool to use for skill rolls, yes/no questions, inspiration, journeys, combat and the Eye of Mordor.',
+        'Read once before running a The One Ring campaign (ruleset "tor-strider"): which tor_* tool to use for skill rolls, yes/no questions, inspiration, journeys, councils, combat, the Eye of Mordor and the Fellowship Phase.',
       annotations: READ_ONLY,
     },
     () => Promise.resolve({ content: [{ type: 'text', text: TOR_GUIDE }] }),
@@ -974,6 +1046,76 @@ export const torTools: McpToolModule = (server, ctx) => {
           ),
         ),
       ),
+  );
+
+  server.registerTool(
+    'tor_council_start',
+    {
+      title: 'Start a council (The One Ring)',
+      description:
+        'A council: the Company asks something of someone powerful or wary. resistance 3 (reasonable request), 6 (bold) or 9 (outrageous); attitude reluctant (−1 die per Interaction roll), open or friendly (+1 die). Let the players decide; if they are unsure, pass two options {likely, other} and the Telling Table picks. Then the spokesperson makes the Introduction with tor_council_roll.',
+      inputSchema: TorCouncilStartRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torCouncilStart(deps, actor, id, TorCouncilStartRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_council_roll',
+    {
+      title: 'Council roll (The One Ring)',
+      description:
+        'A roll in the current council. First the Introduction (the spokesperson, Awe/Courtesy/Riddle): the time limit is the Resistance, +1 roll per icon on a success. Then Interaction rolls (Enhearten, Insight, Persuade, Riddle, Song…): each success adds 1 + 1 per icon. The audience attitude adds its die automatically; modifierDice 1-2 rewards a speech that touches what matters to the audience. The council ends by itself on success or disaster.',
+      inputSchema: {
+        adventureId,
+        heroId,
+        skill: TorSkill,
+        intent: TorRollRequest.shape.intent,
+        spendHope: TorRollRequest.shape.spendHope,
+        modifierDice: TorRollRequest.shape.modifierDice,
+      },
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torRoll(
+            deps,
+            actor,
+            id,
+            TorRollRequest.parse({ ...body, kind: 'skill', council: true }),
+          ),
+          body.intent ? `Speech: ${body.intent}` : undefined,
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_council_end',
+    {
+      title: 'End the council (The One Ring)',
+      description:
+        'When time ran out with some successes, the players choose: choice "failure" or "woe" (success at a price; the Lore Table suggests it). Without a choice before time runs out, the Company withdraws (failure). Success and disaster end the council by themselves.',
+      inputSchema: TorCouncilEndRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torCouncilEnd(deps, actor, id, TorCouncilEndRequest.parse(body)),
+        );
+      }),
   );
 
   server.registerTool(

@@ -204,6 +204,8 @@ export function suggestedMilestone(event: SystemRollEventT): TorMilestone | null
       return v.skill === null ? 'noteworthy-encounter' : null;
     case 'combatEnd':
       return 'survive-dangerous-combat';
+    case 'councilEnd':
+      return 'participate-in-council';
     case 'revelation':
       return 'face-revelation-episode';
     case 'undertaking':
@@ -332,8 +334,9 @@ function TorEventContent({
           : null,
         v.eye?.hunt ? t('tor.cards.hunt') : null,
       ].filter(Boolean);
-      // La Tirada de Marcha gasta sus iconos en avanzar: ni ventajas ni «intentarlo de otra forma».
-      const skillRoll = v.kind === 'skill' && !v.march;
+      // La Tirada de Marcha gasta sus iconos en avanzar y la del consejo en éxitos: ni ventajas ni
+      // «intentarlo de otra forma».
+      const skillRoll = v.kind === 'skill' && !v.march && !v.council;
       return (
         <>
           <Tag>
@@ -347,6 +350,18 @@ function TorEventContent({
             </p>
           ) : null}
           <Outcome success={v.success}>{degree}</Outcome>
+          {v.council ? (
+            <p className="font-display text-lg">
+              {v.council.stage === 'introduction'
+                ? t('tor.cards.councilIntroduction', { count: v.council.timeLimit })
+                : t('tor.cards.councilInteraction', {
+                    successes: v.council.successes,
+                    resistance: v.council.resistance,
+                    attempts: v.council.attempts,
+                    timeLimit: v.council.timeLimit,
+                  })}
+            </p>
+          ) : null}
           {v.march ? (
             <p className="font-display text-lg">
               {t('tor.cards.marchLine', {
@@ -497,6 +512,18 @@ function TorEventContent({
           {v.action === 'milestone' && input.action === 'milestone' && input.note ? (
             <p className="text-sm text-muted">{input.note}</p>
           ) : null}
+        </>
+      );
+    case 'councilStart':
+    case 'councilEnd':
+      return (
+        <>
+          <Tag>
+            {v.action === 'councilStart' ? t('tor.cards.councilStart') : t('tor.cards.councilEnd')}
+            {v.audience ? ` · ${v.audience}` : ''}
+          </Tag>
+          <p className="font-display text-xl">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
         </>
       );
     default:
