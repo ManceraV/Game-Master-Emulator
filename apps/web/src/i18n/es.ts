@@ -407,6 +407,7 @@ export const es = {
       exceptionalNo: 'No, y además algo empeora o se complica.',
     },
     cards: {
+      narration: 'Narración del GM',
       randomEventTriggered: '¡Además, algo inesperado! Mira la tarjeta siguiente.',
       randomEventSuppressed:
         'Habría un evento sorpresa, pero se ignora por ser una regla de tu juego.',
@@ -581,6 +582,36 @@ export const es = {
     explainDown: 'Con menos caos, la historia se vuelve más predecible y controlada.',
     submit: 'Cerrar escena',
     required: 'Indica si tu PJ tuvo el control.',
+  },
+  voice: {
+    button: 'Voz',
+    title: 'Voz del GM',
+    explain:
+      'Cuando Claude narra con gm_narrate, la narración llega a la Mesa y esta pantalla puede leerla en voz alta. Si juegan en la misma habitación, que narre una sola pantalla.',
+    enabled: 'Narrar en esta pantalla',
+    enabledHint:
+      'Lee sola cada narración nueva del GM. Las de antes se escuchan con «Escuchar» en su tarjeta.',
+    serverTitle: 'Voz del servidor',
+    serverOn: 'ElevenLabs ({{model}}): {{used}} de {{limit}} créditos gastados este mes.',
+    serverOff: 'No hay voz en el servidor: se usa la del navegador.',
+    serverSpent: 'Se acabaron los créditos de este mes: se usa la del navegador.',
+    server: 'Usar la voz del servidor',
+    serverHint: 'Si falla o se acaban los créditos, lee la del navegador.',
+    browserTitle: 'Voz del navegador',
+    browserVoice: 'Voz',
+    browserHint: 'En Edge hay voces naturales de México (Jorge, Dalia).',
+    bestVoice: 'La mejor disponible ({{name}})',
+    noVoices: 'Este navegador no tiene voces en el idioma de la partida.',
+    unsupported: 'Este navegador no puede leer en voz alta.',
+    rate: 'Velocidad',
+    volume: 'Volumen',
+    test: 'Probar la voz',
+    sample:
+      'La puerta de la cripta cede con un crujido largo… [pausa] [susurro] Nadie la tocó. [pausa larga] [normal] ¿Qué hacen?',
+    listen: 'Escuchar',
+    stop: 'Detener',
+    waiting_one: 'Hay una narración nueva del GM.',
+    waiting_other: 'Hay {{count}} narraciones nuevas del GM.',
   },
   palette: {
     title: 'Paleta de comandos',

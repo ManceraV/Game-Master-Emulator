@@ -62,6 +62,8 @@ import {
   ManualRolls,
   MeaningFamily,
   MeaningResult,
+  NarrateRequest,
+  NarrationResult,
   NpcBehaviorRequest,
   NpcBehaviorResult,
   NpcStatisticRequest,
@@ -377,6 +379,7 @@ export const EndSceneBody = EndSceneRequest.omit({ adventureId: true });
 export const NpcBehaviorBody = NpcBehaviorRequest.omit({ adventureId: true });
 export const NpcStatisticBody = NpcStatisticRequest.omit({ adventureId: true });
 export const RollDiceBody = RollDiceRequest.omit({ adventureId: true });
+export const NarrateBody = NarrateRequest.omit({ adventureId: true });
 export const SceneAdjustmentBody = z.object({ manualRolls: ManualRolls.optional() });
 export const ListRollBody = z.object({ list: ListKind, manualRolls: ManualRolls.optional() });
 export const ListUpdateBody = ListUpdate;
@@ -497,6 +500,9 @@ export const RetconEvent = event(
 /** Tirada propia de un sistema de juego (hoy, The One Ring: ver tor.ts). */
 export const SystemRollEvent = event('systemRoll', SystemRollInput, SystemRollValue);
 
+/** Narración del GM para leer en voz alta (D15). */
+export const NarrationEvent = event('narration', NarrateBody, NarrationResult);
+
 export const OracleEvent = z.discriminatedUnion('kind', [
   FateQuestionEvent,
   RandomEventEvent,
@@ -514,6 +520,7 @@ export const OracleEvent = z.discriminatedUnion('kind', [
   DiceEvent,
   RetconEvent,
   SystemRollEvent,
+  NarrationEvent,
 ]);
 export type OracleEvent = z.infer<typeof OracleEvent>;
 
@@ -593,6 +600,22 @@ export const MeaningTablesResponse = z.object({
 });
 
 export const Health = z.object({ status: z.literal('ok'), version: z.string() });
+
+/**
+ * Voz del GM en el servidor (D15). Sin proveedor configurado (`provider: null`), la Mesa lee con la
+ * voz del navegador. Los créditos son los del mes en curso (UTC).
+ */
+export const VoiceStatus = z.object({
+  provider: z.enum(['elevenlabs']).nullable(),
+  model: z.string().nullable(),
+  creditsUsed: z.int().nonnegative(),
+  creditsLimit: z.int().nonnegative(),
+  /** `false` si el tope del mes ya no da para una narración más. */
+  available: z.boolean(),
+});
+
+/** Ruta del audio de una narración (no está en `endpoints`: responde MP3, no JSON). */
+export const NARRATION_AUDIO_PATH = '/adventures/:adventureId/narrations/:eventId/audio';
 
 // ── MCP: consentimiento OAuth y apps conectadas (docs/06-mcp.md) ────────────
 
@@ -896,6 +919,15 @@ export const endpoints = {
     response: PlayResponse,
     play: true,
   }),
+  narrate: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/narrate',
+    params: AdventureParams,
+    body: NarrateBody,
+    response: PlayResponse,
+    play: true,
+  }),
+  getVoice: def({ method: 'GET', path: '/voice', response: VoiceStatus }),
   retcon: def({
     method: 'POST',
     path: '/events/:eventId/retcon',

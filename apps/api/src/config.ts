@@ -42,7 +42,33 @@ const Env = z.object({
   /** Peticiones por minuto e IP en toda la API (las rutas de OAuth tienen su propio límite). */
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(600),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  /**
+   * Voz del GM en el servidor (D15): sin clave o sin voz, la Mesa usa la del navegador. Un valor
+   * raro no tumba el servicio: la voz queda apagada o con su valor por defecto.
+   */
+  ELEVENLABS_API_KEY: z.string().max(200).optional().catch(undefined),
+  ELEVENLABS_VOICE_ID: z
+    .string()
+    .regex(/^[A-Za-z0-9]{8,40}$/)
+    .optional()
+    .catch(undefined),
+  ELEVENLABS_MODEL: z
+    .string()
+    .regex(/^[a-z0-9_]{3,60}$/)
+    .default('eleven_v4_turbo')
+    .catch('eleven_v4_turbo'),
+  /** Créditos de voz al mes (los del plan; Creator da 121 000). 0 apaga la voz del servidor. */
+  TTS_MONTHLY_CREDITS: z.coerce.number().int().min(0).default(121_000).catch(121_000),
 });
+
+/** Voz del GM en el servidor (D15). La clave nunca sale del servidor ni va a los logs. */
+export interface VoiceConfig {
+  provider: 'elevenlabs';
+  apiKey: string;
+  voiceId: string;
+  model: string;
+  monthlyCredits: number;
+}
 
 export interface OAuthClientConfig {
   clientId: string;
@@ -71,6 +97,7 @@ export interface Config {
   sessionTtlDays: number;
   rateLimitPerMinute: number;
   logLevel: z.infer<typeof Env>['LOG_LEVEL'];
+  voice: VoiceConfig | null;
 }
 
 type RawEnv = Record<string, string | undefined>;
@@ -130,6 +157,9 @@ export function loadConfig(raw: RawEnv, cwd: string): Config {
     DISCORD_CLIENT_SECRET: secret(raw, 'DISCORD_CLIENT_SECRET'),
     ORACLE_SIGNING_KEY: secret(raw, 'ORACLE_SIGNING_KEY'),
     DATABASE_URL: cleanDatabaseUrl(secret(raw, 'DATABASE_URL')),
+    ELEVENLABS_API_KEY: secret(raw, 'ELEVENLABS_API_KEY')?.trim() || undefined,
+    ELEVENLABS_VOICE_ID: raw['ELEVENLABS_VOICE_ID']?.trim() || undefined,
+    ELEVENLABS_MODEL: raw['ELEVENLABS_MODEL']?.trim() || undefined,
   });
   if (!parsed.success) {
     throw new ConfigError(`Configuración inválida:\n${z.prettifyError(parsed.error)}`);
@@ -162,6 +192,16 @@ export function loadConfig(raw: RawEnv, cwd: string): Config {
     sessionTtlDays: e.SESSION_TTL_DAYS,
     rateLimitPerMinute: e.RATE_LIMIT_PER_MINUTE,
     logLevel: e.LOG_LEVEL,
+    voice:
+      e.ELEVENLABS_API_KEY && e.ELEVENLABS_VOICE_ID
+        ? {
+            provider: 'elevenlabs',
+            apiKey: e.ELEVENLABS_API_KEY,
+            voiceId: e.ELEVENLABS_VOICE_ID,
+            model: e.ELEVENLABS_MODEL,
+            monthlyCredits: e.TTS_MONTHLY_CREDITS,
+          }
+        : null,
   };
 
   if (config.env === 'production') {

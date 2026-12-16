@@ -55,6 +55,8 @@ import { CompanyPanel } from '../table/tor/company-panel.tsx';
 import { CouncilBanner, CouncilDialog } from '../table/tor/council-panel.tsx';
 import { QuestBanner, QuestDialog } from '../table/tor/quest-panel.tsx';
 import { MadnessBanner, ShadowDialog } from '../table/tor/shadow-panel.tsx';
+import { GmVoiceProvider } from '../table/voice/gm-voice.tsx';
+import { VoiceBanner, VoiceButton } from '../table/voice/voice-ui.tsx';
 import {
   FellowshipBanner,
   FellowshipDialog,
@@ -148,6 +150,7 @@ function Header({
             {t('table.howToPlay')}
           </span>
         </Button>
+        <VoiceButton />
         <Button variant="ghost" size="sm" className="whitespace-nowrap lg:hidden" onClick={onLists}>
           {t('table.listsSheet')}
         </Button>
@@ -569,535 +572,540 @@ export function TablePage() {
     : levelFromChaos(state.adventure.chaosFactor);
 
   return (
-    // `isolate`: el ambiente (z negativo) queda encima del fondo de la Mesa y debajo de todo lo demás.
-    <div data-accent={accent} className="gme-paper isolate flex h-dvh flex-col">
-      {ambience.active ? (
-        <AmbienceLayer
-          accent={isAccent(accent) ? accent : 'amber'}
-          theme={theme}
-          level={tension}
-          pulse={pulse}
-          still={ambience.still}
-          software={ambience.software}
+    <GmVoiceProvider adventureId={adventureId} events={events} ready={eventsData.isSuccess}>
+      {/* `isolate`: el ambiente (z negativo) queda encima del fondo de la Mesa y debajo de todo lo demás. */}
+      <div data-accent={accent} className="gme-paper isolate flex h-dvh flex-col">
+        {ambience.active ? (
+          <AmbienceLayer
+            accent={isAccent(accent) ? accent : 'amber'}
+            theme={theme}
+            level={tension}
+            pulse={pulse}
+            still={ambience.still}
+            software={ambience.software}
+          />
+        ) : null}
+        <a
+          href="#question"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:rounded-md focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink"
+        >
+          {t('app.skipToContent')}
+        </a>
+        <Header
+          state={state}
+          sharedWith={sharing.members.map((m) => m.displayName)}
+          onGuide={guide.show}
+          onPalette={openPalette}
+          onLists={() => {
+            setListsOpen(true);
+          }}
+          onFinish={() => {
+            if (state.phase === 'completed') finish.mutate('active');
+            else if (window.confirm(t('table.finishConfirm'))) finish.mutate('completed');
+          }}
         />
-      ) : null}
-      <a
-        href="#question"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:rounded-md focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink"
-      >
-        {t('app.skipToContent')}
-      </a>
-      <Header
-        state={state}
-        sharedWith={sharing.members.map((m) => m.displayName)}
-        onGuide={guide.show}
-        onPalette={openPalette}
-        onLists={() => {
-          setListsOpen(true);
-        }}
-        onFinish={() => {
-          if (state.phase === 'completed') finish.mutate('active');
-          else if (window.confirm(t('table.finishConfirm'))) finish.mutate('completed');
-        }}
-      />
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[17rem_minmax(0,1fr)_21rem]">
-        <aside className="hidden min-w-0 overflow-x-hidden overflow-y-auto border-r border-line px-4 py-5 lg:block">
-          {statePanel}
-        </aside>
+        <VoiceBanner />
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[17rem_minmax(0,1fr)_21rem]">
+          <aside className="hidden min-w-0 overflow-x-hidden overflow-y-auto border-r border-line px-4 py-5 lg:block">
+            {statePanel}
+          </aside>
 
-        <main id="main" className="flex min-h-0 min-w-0 flex-col">
-          <div
-            className="flex-1 overflow-y-auto px-4 py-4"
-            aria-label={t('table.feed.label')}
-            role="log"
-          >
-            {eventsData.hasNextPage ? (
-              <div className="mb-3 flex justify-center">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={eventsData.isFetchingNextPage}
-                  onClick={() => void eventsData.fetchNextPage()}
-                >
-                  {t('table.feed.loadOlder')}
-                </Button>
-              </div>
-            ) : null}
-            {eventsData.isPending ? <Spinner label={t('app.loading')} /> : null}
-            {!eventsData.isPending && feed.length === 0 ? (
-              <p className="py-10 text-center text-muted">{t('table.feed.empty')}</p>
-            ) : null}
-            <ol className="mx-auto flex max-w-3xl flex-col gap-3">
-              {feed.map((item) => (
-                <li key={item.id}>
-                  {sharing.shared && item.type === 'event' ? (
-                    <ActorLine event={item.event} />
-                  ) : null}
-                  {sharing.shared && item.type === 'note' ? (
-                    <AuthorLine name={item.entry.authorName} />
-                  ) : null}
-                  {item.type === 'event' && dice.veiled.has(item.event.id) ? (
-                    <RollingCard />
-                  ) : item.type === 'event' ? (
-                    <EventCard
-                      event={item.event}
-                      elementName={elementName}
-                      eventSeq={(id) => seqById.get(id)}
-                      tableName={(id) => tableNames.get(id) ?? id}
-                      selected={selected?.id === item.event.id}
-                      fresh={freshIds.has(item.event.id)}
-                      onWhy={onWhy}
-                      {...cardHandlers}
-                    />
-                  ) : (
-                    <NoteCard
-                      entry={item.entry}
-                      {...(readOnly
-                        ? {}
-                        : {
-                            onCreateElement: (text: string, list: 'threads' | 'characters') => {
-                              setElementDraft({ list, name: text });
-                              openDialog('element');
-                            },
-                          })}
-                    />
-                  )}
-                </li>
-              ))}
-            </ol>
-            <div ref={feedEnd} />
-          </div>
-
-          <div aria-live="polite" className="sr-only">
-            {announcement}
-          </div>
-
-          <section id="question" className="border-t border-line bg-surface/95 px-4 py-3">
-            <div className="mx-auto flex max-w-3xl flex-col gap-3">
-              {isTor && company.data && !readOnly ? (
-                <CombatBanner
-                  company={company.data}
-                  onOpen={() => {
-                    setCombatOpen(true);
-                  }}
-                />
-              ) : null}
-              {isTor && company.data && !readOnly ? (
-                <MadnessBanner
-                  company={company.data}
-                  onOpen={(heroId) => {
-                    setShadowHero(heroId);
-                    openTorTool('shadow');
-                  }}
-                />
-              ) : null}
-              {isTor && company.data && !readOnly ? (
-                <QuestBanner
-                  company={company.data}
-                  onOpen={() => {
-                    openTorTool('quest');
-                  }}
-                />
-              ) : null}
-              {isTor && company.data && !readOnly ? (
-                <CouncilBanner
-                  company={company.data}
-                  onOpen={() => {
-                    openTorTool('council');
-                  }}
-                />
-              ) : null}
-              {isTor && company.data && !readOnly ? (
-                <FellowshipBanner
-                  company={company.data}
-                  offerStart={!inScene}
-                  onOpen={() => {
-                    openTorTool('fellowship');
-                  }}
-                />
-              ) : null}
-              {isTor && company.data && !readOnly && !company.data.combat ? (
-                <JourneyBanner
-                  company={company.data}
-                  events={events}
-                  veiled={dice.veiled}
-                  onOpen={() => {
-                    openTorTool('journey');
-                  }}
-                />
-              ) : null}
-              {state.phase === 'needsFirstScene' ? (
-                <FirstScenePanel
-                  tables={tables.data}
-                  pending={play.isPending}
-                  onStart={(body) => {
-                    void run('startFirstScene', { params, body }).catch(() => undefined);
-                  }}
-                />
-              ) : null}
-              {state.phase === 'betweenScenes' ? (
-                <NextScenePanel
-                  pending={play.isPending}
-                  onStart={(expectedScene) =>
-                    run('startScene', { params, body: { expectedScene } })
-                  }
-                />
-              ) : null}
-              {readOnly ? <p className="text-sm text-muted">{t('table.completed')}</p> : null}
-              {inScene && state.currentScene ? (
-                <>
-                  <SceneBanner
-                    scene={state.currentScene}
-                    pending={play.isPending}
-                    onAdjust={() => {
-                      void run('rollSceneAdjustment', { params, body: {} }).catch(() => undefined);
-                    }}
-                  />
-                  <StoryContext state={state} elementName={elementName} />
-                  {isTor ? (
-                    <>
-                      <TellingBar
-                        adventureId={adventureId}
-                        inputRef={questionRef}
-                        run={runTor}
-                        pending={play.isPending}
-                      />
-                      <TorToolbar
-                        onOpen={openTorTool}
-                        onCombat={() => {
-                          setCombatOpen(true);
-                        }}
-                      />
-                      <TolkienGlossaryButton className="self-start" />
-                    </>
-                  ) : (
-                    <QuestionBar
-                      inputRef={questionRef}
-                      chaosFactor={state.adventure.chaosFactor}
-                      settings={state.ruleSettings}
-                      pending={play.isPending}
-                      onAsk={(input) => run('askFateQuestion', { params, body: input })}
-                    />
-                  )}
-                  <GmTools
-                    onOpen={(tool) => {
-                      openDialog(tool);
-                    }}
-                    onCloseScene={() => {
-                      setClosing(true);
-                    }}
-                  />
-                  <form
-                    className="flex gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!note.trim() || !state.currentScene) return;
-                      addNote.mutate(
-                        { body: note.trim(), sceneId: state.currentScene.id },
-                        {
-                          onSuccess: () => {
-                            setNote('');
-                          },
-                        },
-                      );
-                    }}
+          <main id="main" className="flex min-h-0 min-w-0 flex-col">
+            <div
+              className="flex-1 overflow-y-auto px-4 py-4"
+              aria-label={t('table.feed.label')}
+              role="log"
+            >
+              {eventsData.hasNextPage ? (
+                <div className="mb-3 flex justify-center">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={eventsData.isFetchingNextPage}
+                    onClick={() => void eventsData.fetchNextPage()}
                   >
-                    <TextField
-                      label={<span className="sr-only">{t('table.note.label')}</span>}
-                      hint={<span className="max-sm:hidden">{t('table.note.hint')}</span>}
-                      className="flex-1"
-                      placeholder={t('table.note.placeholder')}
-                      value={note}
-                      maxLength={10_000}
-                      onChange={(e) => {
-                        setNote(e.target.value);
-                      }}
-                      onSelect={(e) => {
-                        const input = e.currentTarget;
-                        setNoteSelection(
-                          input.value
-                            .slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)
-                            .trim(),
+                    {t('table.feed.loadOlder')}
+                  </Button>
+                </div>
+              ) : null}
+              {eventsData.isPending ? <Spinner label={t('app.loading')} /> : null}
+              {!eventsData.isPending && feed.length === 0 ? (
+                <p className="py-10 text-center text-muted">{t('table.feed.empty')}</p>
+              ) : null}
+              <ol className="mx-auto flex max-w-3xl flex-col gap-3">
+                {feed.map((item) => (
+                  <li key={item.id}>
+                    {sharing.shared && item.type === 'event' ? (
+                      <ActorLine event={item.event} />
+                    ) : null}
+                    {sharing.shared && item.type === 'note' ? (
+                      <AuthorLine name={item.entry.authorName} />
+                    ) : null}
+                    {item.type === 'event' && dice.veiled.has(item.event.id) ? (
+                      <RollingCard />
+                    ) : item.type === 'event' ? (
+                      <EventCard
+                        event={item.event}
+                        elementName={elementName}
+                        eventSeq={(id) => seqById.get(id)}
+                        tableName={(id) => tableNames.get(id) ?? id}
+                        selected={selected?.id === item.event.id}
+                        fresh={freshIds.has(item.event.id)}
+                        onWhy={onWhy}
+                        {...cardHandlers}
+                      />
+                    ) : (
+                      <NoteCard
+                        entry={item.entry}
+                        {...(readOnly
+                          ? {}
+                          : {
+                              onCreateElement: (text: string, list: 'threads' | 'characters') => {
+                                setElementDraft({ list, name: text });
+                                openDialog('element');
+                              },
+                            })}
+                      />
+                    )}
+                  </li>
+                ))}
+              </ol>
+              <div ref={feedEnd} />
+            </div>
+
+            <div aria-live="polite" className="sr-only">
+              {announcement}
+            </div>
+
+            <section id="question" className="border-t border-line bg-surface/95 px-4 py-3">
+              <div className="mx-auto flex max-w-3xl flex-col gap-3">
+                {isTor && company.data && !readOnly ? (
+                  <CombatBanner
+                    company={company.data}
+                    onOpen={() => {
+                      setCombatOpen(true);
+                    }}
+                  />
+                ) : null}
+                {isTor && company.data && !readOnly ? (
+                  <MadnessBanner
+                    company={company.data}
+                    onOpen={(heroId) => {
+                      setShadowHero(heroId);
+                      openTorTool('shadow');
+                    }}
+                  />
+                ) : null}
+                {isTor && company.data && !readOnly ? (
+                  <QuestBanner
+                    company={company.data}
+                    onOpen={() => {
+                      openTorTool('quest');
+                    }}
+                  />
+                ) : null}
+                {isTor && company.data && !readOnly ? (
+                  <CouncilBanner
+                    company={company.data}
+                    onOpen={() => {
+                      openTorTool('council');
+                    }}
+                  />
+                ) : null}
+                {isTor && company.data && !readOnly ? (
+                  <FellowshipBanner
+                    company={company.data}
+                    offerStart={!inScene}
+                    onOpen={() => {
+                      openTorTool('fellowship');
+                    }}
+                  />
+                ) : null}
+                {isTor && company.data && !readOnly && !company.data.combat ? (
+                  <JourneyBanner
+                    company={company.data}
+                    events={events}
+                    veiled={dice.veiled}
+                    onOpen={() => {
+                      openTorTool('journey');
+                    }}
+                  />
+                ) : null}
+                {state.phase === 'needsFirstScene' ? (
+                  <FirstScenePanel
+                    tables={tables.data}
+                    pending={play.isPending}
+                    onStart={(body) => {
+                      void run('startFirstScene', { params, body }).catch(() => undefined);
+                    }}
+                  />
+                ) : null}
+                {state.phase === 'betweenScenes' ? (
+                  <NextScenePanel
+                    pending={play.isPending}
+                    onStart={(expectedScene) =>
+                      run('startScene', { params, body: { expectedScene } })
+                    }
+                  />
+                ) : null}
+                {readOnly ? <p className="text-sm text-muted">{t('table.completed')}</p> : null}
+                {inScene && state.currentScene ? (
+                  <>
+                    <SceneBanner
+                      scene={state.currentScene}
+                      pending={play.isPending}
+                      onAdjust={() => {
+                        void run('rollSceneAdjustment', { params, body: {} }).catch(
+                          () => undefined,
                         );
                       }}
                     />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      variant="ghost"
-                      className="self-start sm:mt-1"
-                      disabled={!note.trim()}
+                    <StoryContext state={state} elementName={elementName} />
+                    {isTor ? (
+                      <>
+                        <TellingBar
+                          adventureId={adventureId}
+                          inputRef={questionRef}
+                          run={runTor}
+                          pending={play.isPending}
+                        />
+                        <TorToolbar
+                          onOpen={openTorTool}
+                          onCombat={() => {
+                            setCombatOpen(true);
+                          }}
+                        />
+                        <TolkienGlossaryButton className="self-start" />
+                      </>
+                    ) : (
+                      <QuestionBar
+                        inputRef={questionRef}
+                        chaosFactor={state.adventure.chaosFactor}
+                        settings={state.ruleSettings}
+                        pending={play.isPending}
+                        onAsk={(input) => run('askFateQuestion', { params, body: input })}
+                      />
+                    )}
+                    <GmTools
+                      onOpen={(tool) => {
+                        openDialog(tool);
+                      }}
+                      onCloseScene={() => {
+                        setClosing(true);
+                      }}
+                    />
+                    <form
+                      className="flex gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!note.trim() || !state.currentScene) return;
+                        addNote.mutate(
+                          { body: note.trim(), sceneId: state.currentScene.id },
+                          {
+                            onSuccess: () => {
+                              setNote('');
+                            },
+                          },
+                        );
+                      }}
                     >
-                      ✎ {t('table.note.submit')}
-                    </Button>
-                  </form>
-                  <div className="-mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {(['characters', 'threads'] as const).map((list) => (
+                      <TextField
+                        label={<span className="sr-only">{t('table.note.label')}</span>}
+                        hint={<span className="max-sm:hidden">{t('table.note.hint')}</span>}
+                        className="flex-1"
+                        placeholder={t('table.note.placeholder')}
+                        value={note}
+                        maxLength={10_000}
+                        onChange={(e) => {
+                          setNote(e.target.value);
+                        }}
+                        onSelect={(e) => {
+                          const input = e.currentTarget;
+                          setNoteSelection(
+                            input.value
+                              .slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)
+                              .trim(),
+                          );
+                        }}
+                      />
                       <Button
-                        key={list}
+                        type="submit"
                         size="sm"
                         variant="ghost"
-                        className="border border-line"
-                        onClick={() => {
-                          setElementDraft({ list, name: noteSelection || note.trim() });
-                          openDialog('element');
-                        }}
+                        className="self-start sm:mt-1"
+                        disabled={!note.trim()}
                       >
-                        {list === 'characters'
-                          ? t('table.note.addCharacter')
-                          : t('table.note.addThread')}
+                        ✎ {t('table.note.submit')}
                       </Button>
-                    ))}
-                    <p className="min-w-0 flex-1 basis-48 text-xs text-muted">
-                      {t('table.note.toLists')}
-                    </p>
-                  </div>
-                </>
-              ) : null}
-            </div>
-          </section>
-        </main>
+                    </form>
+                    <div className="-mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      {(['characters', 'threads'] as const).map((list) => (
+                        <Button
+                          key={list}
+                          size="sm"
+                          variant="ghost"
+                          className="border border-line"
+                          onClick={() => {
+                            setElementDraft({ list, name: noteSelection || note.trim() });
+                            openDialog('element');
+                          }}
+                        >
+                          {list === 'characters'
+                            ? t('table.note.addCharacter')
+                            : t('table.note.addThread')}
+                        </Button>
+                      ))}
+                      <p className="min-w-0 flex-1 basis-48 text-xs text-muted">
+                        {t('table.note.toLists')}
+                      </p>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+            </section>
+          </main>
 
-        <aside
-          className="hidden min-w-0 overflow-x-hidden overflow-y-auto border-l border-line px-4 py-5 lg:block"
-          aria-labelledby="why-title"
-        >
-          <h2
-            id="why-title"
-            className="mb-3 text-xs font-semibold tracking-wide text-muted uppercase"
+          <aside
+            className="hidden min-w-0 overflow-x-hidden overflow-y-auto border-l border-line px-4 py-5 lg:block"
+            aria-labelledby="why-title"
           >
-            {t('table.why.title')}
-          </h2>
-          {whyPanel}
-        </aside>
-      </div>
+            <h2
+              id="why-title"
+              className="mb-3 text-xs font-semibold tracking-wide text-muted uppercase"
+            >
+              {t('table.why.title')}
+            </h2>
+            {whyPanel}
+          </aside>
+        </div>
 
-      <Dialog
-        open={listsOpen && !isDesktop}
-        onClose={() => {
-          setListsOpen(false);
-        }}
-        title={t('table.listsSheet')}
-        placement="bottom"
-      >
-        {statePanel}
-      </Dialog>
-      <Dialog
-        open={whyOpen && !isDesktop}
-        onClose={() => {
-          setWhyOpen(false);
-        }}
-        title={t('table.why.title')}
-        placement="bottom"
-      >
-        {whyPanel}
-      </Dialog>
-
-      <Dialog
-        open={closing && inScene}
-        onClose={() => {
-          setClosing(false);
-        }}
-        title={t('sceneClose.title', { number: state.currentScene?.number ?? 0 })}
-        placement="side"
-      >
-        <SceneClosePanel
-          state={state}
-          events={currentSceneEvents}
-          elementName={elementName}
-          pending={play.isPending}
-          onSubmit={(body) => {
-            void run('endScene', { params, body }).then(
-              () => {
-                setClosing(false);
-              },
-              () => undefined,
-            );
+        <Dialog
+          open={listsOpen && !isDesktop}
+          onClose={() => {
+            setListsOpen(false);
           }}
-        />
-      </Dialog>
-
-      <Dialog
-        open={retconTarget !== null}
-        onClose={() => {
-          setRetconTarget(null);
-        }}
-        title={t('table.feed.retconTitle')}
-      >
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!retconTarget || !retconReason.trim()) return;
-            void run('retcon', {
-              params: { eventId: retconTarget.id },
-              body: { reason: retconReason.trim() },
-            }).then(
-              () => {
-                setRetconTarget(null);
-                setRetconReason('');
-              },
-              () => undefined,
-            );
-          }}
+          title={t('table.listsSheet')}
+          placement="bottom"
         >
-          <p className="text-sm text-muted">{t('table.feed.retconHint')}</p>
-          <TextField
-            data-autofocus
-            label={t('table.feed.retconReason')}
-            value={retconReason}
-            maxLength={500}
-            required
-            onChange={(e) => {
-              setRetconReason(e.target.value);
+          {statePanel}
+        </Dialog>
+        <Dialog
+          open={whyOpen && !isDesktop}
+          onClose={() => {
+            setWhyOpen(false);
+          }}
+          title={t('table.why.title')}
+          placement="bottom"
+        >
+          {whyPanel}
+        </Dialog>
+
+        <Dialog
+          open={closing && inScene}
+          onClose={() => {
+            setClosing(false);
+          }}
+          title={t('sceneClose.title', { number: state.currentScene?.number ?? 0 })}
+          placement="side"
+        >
+          <SceneClosePanel
+            state={state}
+            events={currentSceneEvents}
+            elementName={elementName}
+            pending={play.isPending}
+            onSubmit={(body) => {
+              void run('endScene', { params, body }).then(
+                () => {
+                  setClosing(false);
+                },
+                () => undefined,
+              );
             }}
           />
-          <Button
-            type="submit"
-            variant="danger"
-            className="self-end"
-            disabled={!retconReason.trim() || play.isPending}
+        </Dialog>
+
+        <Dialog
+          open={retconTarget !== null}
+          onClose={() => {
+            setRetconTarget(null);
+          }}
+          title={t('table.feed.retconTitle')}
+        >
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!retconTarget || !retconReason.trim()) return;
+              void run('retcon', {
+                params: { eventId: retconTarget.id },
+                body: { reason: retconReason.trim() },
+              }).then(
+                () => {
+                  setRetconTarget(null);
+                  setRetconReason('');
+                },
+                () => undefined,
+              );
+            }}
           >
-            {t('table.feed.retcon')}
-          </Button>
-        </form>
-      </Dialog>
+            <p className="text-sm text-muted">{t('table.feed.retconHint')}</p>
+            <TextField
+              data-autofocus
+              label={t('table.feed.retconReason')}
+              value={retconReason}
+              maxLength={500}
+              required
+              onChange={(e) => {
+                setRetconReason(e.target.value);
+              }}
+            />
+            <Button
+              type="submit"
+              variant="danger"
+              className="self-end"
+              disabled={!retconReason.trim() || play.isPending}
+            >
+              {t('table.feed.retcon')}
+            </Button>
+          </form>
+        </Dialog>
 
-      <PlayDialogs
-        open={dialog}
-        onClose={() => {
-          setDialog(null);
-        }}
-        state={state}
-        run={run}
-        pending={play.isPending}
-        tables={tables.data}
-        elementName={elementName}
-        elementDraft={elementDraft}
-        {...(dialogTable ? { meaningTableId: dialogTable } : {})}
-      />
+        <PlayDialogs
+          open={dialog}
+          onClose={() => {
+            setDialog(null);
+          }}
+          state={state}
+          run={run}
+          pending={play.isPending}
+          tables={tables.data}
+          elementName={elementName}
+          elementDraft={elementDraft}
+          {...(dialogTable ? { meaningTableId: dialogTable } : {})}
+        />
 
-      {isTor && company.data ? (
-        <TorDialogs
-          open={torTool}
-          onClose={() => {
-            setTorTool(null);
-          }}
-          skillPreset={skillPreset}
-          company={company.data}
-          adventureId={adventureId}
-          run={runTor}
-          pending={play.isPending}
-        />
-      ) : null}
-      {isTor && company.data ? (
-        <JourneyDialog
-          open={torTool === 'journey' && !readOnly}
-          onClose={() => {
-            setTorTool(null);
-          }}
-          company={company.data}
-          events={events}
-          veiled={dice.veiled}
-          adventureId={adventureId}
-          run={runTor}
-          pending={play.isPending}
-        />
-      ) : null}
-      {isTor && company.data ? (
-        <CouncilDialog
-          open={torTool === 'council' && !readOnly}
-          onClose={() => {
-            setTorTool(null);
-          }}
-          company={company.data}
-          adventureId={adventureId}
-          run={runTor}
-          pending={play.isPending}
-        />
-      ) : null}
-      {isTor && company.data ? (
-        <QuestDialog
-          open={torTool === 'quest' && !readOnly}
-          onClose={() => {
-            setTorTool(null);
-          }}
-          company={company.data}
-          adventureId={adventureId}
-          run={runTor}
-          pending={play.isPending}
-        />
-      ) : null}
-      {isTor && company.data ? (
-        <ShadowDialog
-          open={torTool === 'shadow' && !readOnly}
-          onClose={() => {
-            setTorTool(null);
-          }}
-          heroId={shadowHero}
-          onHero={setShadowHero}
-          company={company.data}
-          events={events}
-          adventureId={adventureId}
-          run={runTor}
-          pending={play.isPending}
-        />
-      ) : null}
-      {isTor && company.data ? (
-        <FellowshipDialog
-          open={torTool === 'fellowship' && !readOnly}
-          onClose={() => {
-            setTorTool(null);
-          }}
-          company={company.data}
-          adventureId={adventureId}
-          run={runTor}
-          pending={play.isPending}
-        />
-      ) : null}
-      {isTor && company.data ? (
-        <MilestoneDialog
-          open={torTool === 'milestone' && !readOnly}
-          onClose={() => {
-            setTorTool(null);
-          }}
-          company={company.data}
-          adventureId={adventureId}
-          run={runTor}
-          pending={play.isPending}
-          sceneMilestone={
-            state.currentScene ? milestonesGiven.scenes.has(state.currentScene.id) : false
-          }
-        />
-      ) : null}
-      {isTor && company.data ? (
-        <CombatDialog
-          open={combatOpen && !readOnly}
-          onClose={() => {
-            setCombatOpen(false);
-          }}
-          company={company.data}
-          events={events}
-          veiled={dice.veiled}
-          adventureId={adventureId}
-          run={runTor}
-          pending={play.isPending}
-        />
-      ) : null}
+        {isTor && company.data ? (
+          <TorDialogs
+            open={torTool}
+            onClose={() => {
+              setTorTool(null);
+            }}
+            skillPreset={skillPreset}
+            company={company.data}
+            adventureId={adventureId}
+            run={runTor}
+            pending={play.isPending}
+          />
+        ) : null}
+        {isTor && company.data ? (
+          <JourneyDialog
+            open={torTool === 'journey' && !readOnly}
+            onClose={() => {
+              setTorTool(null);
+            }}
+            company={company.data}
+            events={events}
+            veiled={dice.veiled}
+            adventureId={adventureId}
+            run={runTor}
+            pending={play.isPending}
+          />
+        ) : null}
+        {isTor && company.data ? (
+          <CouncilDialog
+            open={torTool === 'council' && !readOnly}
+            onClose={() => {
+              setTorTool(null);
+            }}
+            company={company.data}
+            adventureId={adventureId}
+            run={runTor}
+            pending={play.isPending}
+          />
+        ) : null}
+        {isTor && company.data ? (
+          <QuestDialog
+            open={torTool === 'quest' && !readOnly}
+            onClose={() => {
+              setTorTool(null);
+            }}
+            company={company.data}
+            adventureId={adventureId}
+            run={runTor}
+            pending={play.isPending}
+          />
+        ) : null}
+        {isTor && company.data ? (
+          <ShadowDialog
+            open={torTool === 'shadow' && !readOnly}
+            onClose={() => {
+              setTorTool(null);
+            }}
+            heroId={shadowHero}
+            onHero={setShadowHero}
+            company={company.data}
+            events={events}
+            adventureId={adventureId}
+            run={runTor}
+            pending={play.isPending}
+          />
+        ) : null}
+        {isTor && company.data ? (
+          <FellowshipDialog
+            open={torTool === 'fellowship' && !readOnly}
+            onClose={() => {
+              setTorTool(null);
+            }}
+            company={company.data}
+            adventureId={adventureId}
+            run={runTor}
+            pending={play.isPending}
+          />
+        ) : null}
+        {isTor && company.data ? (
+          <MilestoneDialog
+            open={torTool === 'milestone' && !readOnly}
+            onClose={() => {
+              setTorTool(null);
+            }}
+            company={company.data}
+            adventureId={adventureId}
+            run={runTor}
+            pending={play.isPending}
+            sceneMilestone={
+              state.currentScene ? milestonesGiven.scenes.has(state.currentScene.id) : false
+            }
+          />
+        ) : null}
+        {isTor && company.data ? (
+          <CombatDialog
+            open={combatOpen && !readOnly}
+            onClose={() => {
+              setCombatOpen(false);
+            }}
+            company={company.data}
+            events={events}
+            veiled={dice.veiled}
+            adventureId={adventureId}
+            run={runTor}
+            pending={play.isPending}
+          />
+        ) : null}
 
-      <PlayGuide open={guide.open} onClose={guide.close} />
+        <PlayGuide open={guide.open} onClose={guide.close} />
 
-      {effects.active ? (
-        <DiceOverlay roll={dice.current} onDone={dice.next} onReveal={dice.reveal} />
-      ) : null}
+        {effects.active ? (
+          <DiceOverlay roll={dice.current} onDone={dice.next} onReveal={dice.reveal} />
+        ) : null}
 
-      <CommandPalette
-        open={paletteOpen}
-        onClose={() => {
-          setPaletteOpen(false);
-        }}
-        commands={commands}
-      />
-    </div>
+        <CommandPalette
+          open={paletteOpen}
+          onClose={() => {
+            setPaletteOpen(false);
+          }}
+          commands={commands}
+        />
+      </div>
+    </GmVoiceProvider>
   );
 }

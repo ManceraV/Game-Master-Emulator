@@ -711,6 +711,8 @@ const RETCONNABLE: ReadonlySet<OracleEventKind> = new Set([
   'npcBehavior',
   'npcStatistic',
   'dice',
+  // Una narración del GM (D15) no cambia nada: anularla solo la tacha en la Mesa.
+  'narration',
 ]);
 
 /** Tablas de The One Ring que no cambian nada: la de Respuestas y la del Saber (docs/07 §5). */

@@ -1,0 +1,196 @@
+/**
+ * Voz del GM (D15, docs/08): la narración es un evento del registro (`narration`) que la Mesa lee
+ * en voz alta. Si hay un proveedor configurado, el servidor genera su audio una sola vez (las dos
+ * PCs piden el mismo), lo guarda unos días y lleva la cuenta de los créditos del mes. Sin
+ * proveedor, sin créditos o si falla, la Mesa lee con la voz del navegador.
+ */
+import { plainNarration } from '@gme/content';
+import type { NarrateBody, VoiceStatus } from '@gme/contracts';
+import { type Database, narrationAudio, oracleEvents, voiceUsage } from '@gme/db';
+import { and, eq, lt, sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import { badRequest, conflict, notFound } from '../../http/errors.ts';
+import type { Actor } from '../identity/actor.ts';
+import { adventureFor } from '../play/adventures.ts';
+import { type PlayDeps, play, push } from '../play/service.ts';
+import { type TtsAudio, TtsError, type TtsProvider } from './provider.ts';
+
+/** Días que se guarda el audio de una narración. */
+export const AUDIO_TTL_DAYS = 7;
+
+export interface VoiceLog {
+  warn(details: Record<string, unknown>, message: string): void;
+}
+
+export interface VoiceDeps {
+  db: Database;
+  provider: TtsProvider | null;
+  monthlyCredits: number;
+  now: () => Date;
+  log: VoiceLog;
+}
+
+export interface VoiceService {
+  status(): Promise<z.input<typeof VoiceStatus>>;
+  /** Empieza a generar el audio en segundo plano, para que esté listo cuando la Mesa lo pida. */
+  warm(eventId: string, raw: string): void;
+  audio(actor: Actor, adventureId: string, eventId: string): Promise<TtsAudio>;
+}
+
+const monthOf = (date: Date) => date.toISOString().slice(0, 7);
+
+export function createVoiceService(deps: VoiceDeps): VoiceService {
+  const { db, provider, monthlyCredits, now, log } = deps;
+  const inflight = new Map<string, Promise<TtsAudio>>();
+
+  async function creditsUsed(month: string): Promise<number> {
+    const [row] = await db
+      .select({ credits: voiceUsage.credits })
+      .from(voiceUsage)
+      .where(eq(voiceUsage.month, month))
+      .limit(1);
+    return row?.credits ?? 0;
+  }
+
+  /** Reserva los créditos antes de llamar al proveedor; `false` si no caben en el tope del mes. */
+  async function reserve(month: string, credits: number): Promise<boolean> {
+    if (credits > monthlyCredits) return false;
+    const rows = await db
+      .insert(voiceUsage)
+      .values({ month, credits })
+      .onConflictDoUpdate({
+        target: voiceUsage.month,
+        set: { credits: sql`${voiceUsage.credits} + ${credits}`, updatedAt: now() },
+        setWhere: sql`${voiceUsage.credits} + ${credits} <= ${monthlyCredits}`,
+      })
+      .returning({ credits: voiceUsage.credits });
+    return rows.length > 0;
+  }
+
+  async function refund(month: string, credits: number): Promise<void> {
+    await db
+      .update(voiceUsage)
+      .set({ credits: sql`greatest(${voiceUsage.credits} - ${credits}, 0)`, updatedAt: now() })
+      .where(eq(voiceUsage.month, month));
+  }
+
+  async function generate(tts: TtsProvider, eventId: string, raw: string): Promise<TtsAudio> {
+    const text = tts.prepare(raw);
+    if (!text) throw conflict('La narración no tiene nada que decir.');
+    const credits = tts.credits(text);
+    const month = monthOf(now());
+    if (!(await reserve(month, credits))) {
+      throw conflict('Se acabaron los créditos de voz de este mes: la Mesa usa la del navegador.', {
+        creditsLimit: monthlyCredits,
+      });
+    }
+    let result: TtsAudio;
+    try {
+      result = await tts.synthesize(text);
+    } catch (error) {
+      await refund(month, credits);
+      const message = error instanceof TtsError ? error.message : 'Error desconocido.';
+      log.warn({ eventId, status: error instanceof TtsError ? error.status : null }, message);
+      throw conflict(`La voz del servidor falló: ${message}`);
+    }
+    await db
+      .insert(narrationAudio)
+      .values({
+        eventId,
+        provider: tts.id,
+        model: tts.model,
+        voiceId: tts.voiceId,
+        mime: result.mime,
+        audio: result.audio,
+      })
+      .onConflictDoNothing();
+    const expired = new Date(now().getTime() - AUDIO_TTL_DAYS * 24 * 60 * 60 * 1000);
+    await db.delete(narrationAudio).where(lt(narrationAudio.createdAt, expired));
+    return result;
+  }
+
+  /** Una sola generación por narración: quien llega mientras se genera espera a la primera. */
+  function once(tts: TtsProvider, eventId: string, raw: string): Promise<TtsAudio> {
+    const pending = inflight.get(eventId);
+    if (pending) return pending;
+    const job = generate(tts, eventId, raw).finally(() => inflight.delete(eventId));
+    inflight.set(eventId, job);
+    return job;
+  }
+
+  async function cached(eventId: string): Promise<TtsAudio | null> {
+    const [row] = await db
+      .select({ audio: narrationAudio.audio, mime: narrationAudio.mime })
+      .from(narrationAudio)
+      .where(eq(narrationAudio.eventId, eventId))
+      .limit(1);
+    return row ? { audio: row.audio, mime: row.mime } : null;
+  }
+
+  return {
+    async status() {
+      const used = await creditsUsed(monthOf(now()));
+      const on = provider !== null && monthlyCredits > 0;
+      return {
+        provider: on ? provider.id : null,
+        model: on ? provider.model : null,
+        creditsUsed: used,
+        creditsLimit: on ? monthlyCredits : 0,
+        available: on && used < monthlyCredits,
+      };
+    },
+
+    warm(eventId, raw) {
+      if (!provider || monthlyCredits <= 0) return;
+      once(provider, eventId, raw).catch(() => {
+        // Ya registrado en `generate`; la Mesa lo volverá a pedir o usará la voz del navegador.
+      });
+    },
+
+    async audio(actor, adventureId, eventId) {
+      await adventureFor(db, actor, adventureId);
+      const [event] = await db
+        .select({ input: oracleEvents.input })
+        .from(oracleEvents)
+        .where(
+          and(
+            eq(oracleEvents.id, eventId),
+            eq(oracleEvents.adventureId, adventureId),
+            eq(oracleEvents.kind, 'narration'),
+          ),
+        )
+        .limit(1);
+      if (!event) throw notFound('La narración');
+      const found = await cached(eventId);
+      if (found) return found;
+      if (!provider || monthlyCredits <= 0) {
+        throw conflict('La voz del servidor no está configurada: la Mesa usa la del navegador.');
+      }
+      const text = (event.input as { text?: unknown }).text;
+      if (typeof text !== 'string') throw notFound('La narración');
+      return once(provider, eventId, text);
+    },
+  };
+}
+
+/** Publica una narración del GM en el registro y empieza a generar su audio. */
+export async function narrate(
+  deps: PlayDeps,
+  voice: VoiceService,
+  actor: Actor,
+  adventureId: string,
+  body: z.output<typeof NarrateBody>,
+) {
+  const plain = plainNarration(body.text);
+  if (!plain) throw badRequest('La narración solo tiene marcas: falta el texto que se lee.');
+  const result = await play(deps, actor, adventureId, (ctx) => {
+    push(ctx, 'narration', body, {
+      value: { plain, characters: plain.length },
+      rolls: [],
+      trace: [],
+    });
+  });
+  const event = result.events[0];
+  if (event) voice.warm(event.id, body.text);
+  return result;
+}

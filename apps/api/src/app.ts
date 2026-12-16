@@ -31,6 +31,9 @@ import { registerMcpRoutes } from './modules/mcp/routes.ts';
 import { registerPlayRoutes } from './modules/play/routes.ts';
 import { registerTorRoutes } from './modules/tor/routes.ts';
 import type { OracleSigner } from './modules/play/signer.ts';
+import { elevenLabsProvider, type TtsProvider } from './modules/voice/provider.ts';
+import { registerVoiceRoutes } from './modules/voice/routes.ts';
+import { createVoiceService } from './modules/voice/service.ts';
 
 export interface AppDeps {
   config: Config;
@@ -42,6 +45,8 @@ export interface AppDeps {
   rng?: () => Rng;
   now?: () => Date;
   logger?: boolean;
+  /** Voz del GM en el servidor (D15). Por defecto, la de `config.voice`; los tests inyectan una falsa. */
+  voiceProvider?: TtsProvider | null;
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -87,6 +92,23 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   const authenticate = sessionAuthenticator({ config, db: deps.db, oauth: deps.oauth, now });
   const endpointDeps: EndpointDeps = { db: deps.db, authenticate };
+  const playDeps = { db: deps.db, catalog: deps.catalog, signer: deps.signer, rng, now };
+  const voice = createVoiceService({
+    db: deps.db,
+    provider:
+      deps.voiceProvider !== undefined
+        ? deps.voiceProvider
+        : config.voice
+          ? elevenLabsProvider(config.voice)
+          : null,
+    monthlyCredits: config.voice?.monthlyCredits ?? 0,
+    now,
+    log: {
+      warn: (details, message) => {
+        app.log.warn(details, message);
+      },
+    },
+  });
 
   await app.register((api, _options, done) => {
     endpointRegistrar(api, endpointDeps)('health', () =>
@@ -95,23 +117,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerIdentityRoutes(api, { config, db: deps.db, oauth: deps.oauth, now }, endpointDeps);
     registerCampaignRoutes(api, { db: deps.db, catalog: deps.catalog }, endpointDeps);
     registerSharingRoutes(api, { db: deps.db, now }, endpointDeps);
-    registerPlayRoutes(
-      api,
-      { db: deps.db, catalog: deps.catalog, signer: deps.signer, rng, now },
-      endpointDeps,
-    );
-    registerTorRoutes(
-      api,
-      { db: deps.db, catalog: deps.catalog, signer: deps.signer, rng, now },
-      endpointDeps,
-    );
+    registerPlayRoutes(api, playDeps, endpointDeps);
+    registerTorRoutes(api, playDeps, endpointDeps);
+    registerVoiceRoutes(api, { play: playDeps, voice }, endpointDeps);
     registerJournalRoutes(api, deps.db, endpointDeps);
     registerContentRoutes(api, deps.catalog, endpointDeps);
-    registerMcpRoutes(
-      api,
-      { config, db: deps.db, catalog: deps.catalog, signer: deps.signer, rng, now },
-      endpointDeps,
-    );
+    registerMcpRoutes(api, { config, ...playDeps, voice }, endpointDeps);
     api.get(`${API_PREFIX}/openapi.json`, { schema: { hide: true } }, () => app.swagger());
     done();
   });

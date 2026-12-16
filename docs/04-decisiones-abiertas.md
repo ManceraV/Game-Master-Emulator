@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D17 y D18, el 2026-12-15. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -16,6 +16,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D10 | Biblioteca de autenticación | `arctic` para el login y sesiones propias; servidor OAuth propio para MCP en la fase 2 | Implementada, pendiente de revisión (2026-12-14) |
 | D11 | Base de datos en desarrollo y tests | PGlite (Postgres en WASM) sin Docker; Postgres 17 en producción | Implementada, pendiente de revisión (2026-12-14) |
 | D14 | Mesa compartida entre cuentas | Enlace de invitación; dueño y jugadores; la Mesa se refresca cada 2,5 s, sin websockets | Implementada, pendiente de revisión (2026-12-14) |
+| D15 | Voz del GM | `gm_narrate` publica la narración en la Mesa; cada pantalla la lee con la voz del navegador o con audio de ElevenLabs (`eleven_v4_turbo`) generado en el servidor, con tope mensual de créditos | Implementada, pendiente de revisión (2026-12-15) |
 | D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados (2026-12-14), ambiente de mesa, combate y mapa de viaje (2026-12-15) implementados, pendientes de revisión |
 | D17 | Subir de nivel en The One Ring | Hitos de Strider con sugerencias en las tarjetas; panel «Fase de Comunidad» con descanso, Sombra, mejoras y todas las empresas | Implementada, pendiente de revisión (2026-12-15) |
 | D18 | Integración de Claude con The One Ring y Mythic | Cuatro bloques de tools MCP: ciclo de la partida, consejos, locura y Sendero de la Sombra, misiones de Mecenas; extra: Foco de Comunidad y papeles de viaje | Bloques 1-4 desplegados; el extra, pendiente de revisión (2026-12-15) |
@@ -161,6 +162,33 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
 
 **Estado:** implementada, pendiente de revisión (2026-12-14).
 
+<a id="d15"></a>
+## D15. Voz del GM
+
+**Contexto:** se juega con Claude como GM desde claude.ai, a veces con la Mesa abierta en dos PCs de la misma habitación. Se quiere oír la narración con voz de narrador dramático en español de México. D2 deja la IA fuera de la web en v1. La evaluación de opciones está en [08 · Voz del GM](08-voz-del-gm.md).
+
+**Resolución** (respuestas del usuario, 2026-12-15):
+1. **`gm_narrate`.** Claude publica cada narración que debe oírse con esta tool MCP. Queda como evento firmado del registro (`narration`) y la Mesa la muestra como una tarjeta con «▶ Escuchar» y «■ Detener». Solo se lee lo que Claude narra: las tiradas y el historial no se leen.
+2. **Misma habitación.** Cada pantalla tiene su interruptor «Narrar en esta pantalla», apagado por defecto, para que hable una sola PC. La Mesa no tiene micrófono: para hablarle al GM se usa el modo de voz de Claude o el dictado del sistema (Win+H).
+3. **Dos motores.** El audio del servidor, si está configurado y hay créditos; si no, o si falla, la voz del navegador (Web Speech API), que prefiere es-MX y en Edge usa las voces naturales en línea.
+4. **ElevenLabs con `eleven_v4_turbo`**, una sola voz para el narrador y los PNJ. El usuario elige la voz oyendo gratis las muestras de la Voice Library y la pone en `ELEVENLABS_VOICE_ID`.
+5. **Presupuesto: plan Creator (22 USD/mes).** `TTS_MONTHLY_CREDITS` (121 000 por defecto) es el tope de créditos al mes. Al llegar, la Mesa vuelve a la voz del navegador hasta el mes siguiente.
+6. **Marcado neutro.** Claude escribe marcas en español (`[pausa]`, `[pausa larga]`, `[susurro]`, `[tenso]`…). Cada motor las traduce: la voz del navegador, a pausas, velocidad y volumen; ElevenLabs, a sus etiquetas en inglés. La tarjeta las quita.
+7. ElevenLabs Agents queda aparcado.
+
+**Por qué:** la voz del navegador cuesta 0 y funciona en cualquier PC sin claves. ElevenLabs es la única opción revisada con voces de acento mexicano y control de dramatización; `eleven_v4_turbo` admite las etiquetas y cuesta la mitad que `eleven_v4`. La tarjeta en el registro reutiliza el sondeo de la Mesa y deja la narración en el historial.
+
+**Relación con D2:** la voz no genera contenido: lee lo que Claude escribió por MCP. El motor del servidor llama a un tercero con la clave del operador; con uso personal, el operador es el usuario. Si la app llega a tener más usuarios, esa clave pasa a ser BYOK cifrada en reposo, como prevé D2.
+
+**Consecuencias:**
+- La clave (`ELEVENLABS_API_KEY`) vive solo en el entorno del servidor. El navegador nunca habla con ElevenLabs: pide el audio a nuestro origen, así que la CSP no cambia.
+- El audio se genera una sola vez por narración, en cuanto Claude la publica, y se guarda 7 días en Postgres (`narration_audio`). El contador del mes vive en `voice_usage`. Si falla la generación, se devuelven los créditos.
+- Los navegadores exigen un gesto del usuario antes de hablar: si la Mesa recibe una narración antes de que alguien haya tocado la página, aparece un aviso con «Escuchar».
+- El texto de la narración sale hacia ElevenLabs, o hacia Microsoft o Google con las voces en línea del navegador. Se recomienda Edge.
+- Detalle: [doc 8 §0](08-voz-del-gm.md#0-lo-implementado) y [doc 6](06-mcp.md#62-tools).
+
+**Estado:** implementada, pendiente de revisión (2026-12-15).
+
 <a id="d16"></a>
 ## D16. Gráficos 3D
 
@@ -269,7 +297,7 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
    - **Papeles al preparar el viaje:** con 3-4 héroes, el panel «Viaje» los pide, propone un reparto según la mejor habilidad de cada uno y recuerda el anterior. El Guía tira la Marcha y un dado de Éxito elige el papel al que le toca cada suceso.
    - **Sucesos en grupo con la tabla básica:** en solitario, la tabla de Strider; en pareja y en Compañía, la del libro básico, con un botón que aplica la Fatiga a todos.
 
-Extra para después: la voz del GM (D15, necesita su propia decisión). «Crear campaña desde Claude» quedó dentro del bloque 1.
+La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» quedó dentro del bloque 1.
 
 **Consecuencias:**
 - Cada tool usa los mismos casos de uso que REST: misma autorización, mismo registro firmado.

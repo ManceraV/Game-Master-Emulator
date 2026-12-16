@@ -1,12 +1,87 @@
 # 08 · Voz del GM
 
-Evaluación del 2026-12-14. **No hay nada implementado.** Este documento responde a tres preguntas:
+Las fases 1 y 2 están implementadas desde el 2026-12-15 ([D15](04-decisiones-abiertas.md#d15)). El §0 cuenta cómo funcionan y cómo se configuran. Desde el §1, el documento es la evaluación del 2026-12-14, que respondía a tres preguntas:
 
 - cómo hacer que la narración de Claude como GM se oiga con voz de narrador teatral en español mexicano, con pausas y tensión, en las dos PCs de la Mesa;
 - cómo hablarle al GM por voz;
 - qué se puede usar hoy sin programar y qué necesita desarrollo.
 
-Las cifras de precios son de la fecha de arriba y salen de las páginas oficiales citadas en el §9. Lo que no se pudo comprobar lleva la marca *(no verificado)*.
+Las cifras de precios son del 2026-12-14 y salen de las páginas oficiales citadas en el §9. Lo que no se pudo comprobar lleva la marca *(no verificado)*.
+
+## 0. Lo implementado
+
+### 0.1 Cómo funciona
+
+1. Claude llama a `gm_narrate` con el texto de la narración (hasta 2 000 caracteres). Queda como evento `narration` del registro firmado y aparece en la Mesa como tarjeta «🎙 Narración del GM», sin las marcas. No tira dados ni cambia la partida; se puede anular con un retcon.
+2. Si la voz del servidor está configurada y quedan créditos del mes, el servidor empieza a generar el audio con ElevenLabs en ese momento, antes de que la Mesa lo pida.
+3. Cada pantalla con «Narrar en esta pantalla» activado lee sola las narraciones nuevas cuando llegan (sondeo de 4 s). Si la opción «Usar la voz del servidor» está activada y hay audio, lo reproduce; si no, o si falla, lee con la voz del navegador.
+4. El historial no se lee al abrir la Mesa. Cualquier tarjeta se puede oír con «▶ Escuchar».
+5. Los navegadores no hablan hasta que alguien toca la página. Si llega una narración antes, la Mesa muestra un aviso «Hay 1 narración nueva del GM» con «Escuchar».
+
+### 0.2 Configurar ElevenLabs en Render
+
+En el panel de Render, *Environment* del servicio:
+
+| Variable | Valor |
+|---|---|
+| `ELEVENLABS_API_KEY` | Clave de la API de ElevenLabs (*Developers → API Keys*), con permiso de Text to Speech |
+| `ELEVENLABS_VOICE_ID` | Id de la voz elegida tras oír sus muestras (§7). Conviene añadirla antes a *My Voices* en la Voice Library *(no verificado si la API lo exige)* |
+| `ELEVENLABS_MODEL` | `eleven_v4_turbo`, ya puesto por `render.yaml` |
+| `TTS_MONTHLY_CREDITS` | Tope de créditos al mes: 121 000 (plan Creator), ya puesto por `render.yaml`. Bájalo para gastar menos |
+
+- Sin la clave o sin la voz, la Mesa usa la voz del navegador. Un valor inválido se ignora y no tumba el servicio.
+- **Coste:** `eleven_v4_turbo` gasta 0,5 créditos por carácter enviado, etiquetas incluidas. Una narración de 500 caracteres son unos 250 créditos; 121 000 créditos dan para unas 480 narraciones al mes.
+- **Tope:** al llegar al tope, la Mesa vuelve a la voz del navegador hasta el mes siguiente (mes UTC). Si ElevenLabs falla, se devuelven los créditos reservados.
+- El panel de la voz muestra los créditos gastados del mes. El contador es el de la app; el de la cuenta de ElevenLabs puede diferir un poco.
+
+### 0.3 Usar la voz en la Mesa
+
+- El botón 🔈 de la cabecera abre «Voz del GM»:
+  - «Narrar en esta pantalla»;
+  - «Usar la voz del servidor», con los créditos del mes;
+  - la voz del navegador, la velocidad y el volumen;
+  - «Probar la voz», que usa siempre la voz del navegador y no gasta créditos.
+- Los ajustes se guardan en cada navegador. Si están en la misma habitación, activen la narración en **una sola PC**.
+- Usen **Edge**: tiene las voces naturales es-MX (Jorge, Dalia). Chrome solo ve las locales, más robóticas.
+- Para hablarle al GM, el modo de voz de Claude o el dictado de Windows (Win+H) en claude.ai. La Mesa no tiene micrófono.
+
+### 0.4 Marcado de la narración
+
+Claude escribe las marcas entre corchetes. Las mayúsculas y las tildes dan igual, y lo que va entre corchetes y no es una marca se quita. Las pausas son instantáneas; los estilos valen hasta la siguiente marca, y `[normal]` vuelve a la voz de siempre.
+
+| Marca | También | Voz del navegador | ElevenLabs |
+|---|---|---|---|
+| `[pausa corta]` | `[short pause]` | Espera 250 ms | `[short pause]` |
+| `[pausa]` | `[pause]` | Espera 500 ms | `[pause]` |
+| `[pausa larga]` | `[long pause]` | Espera 1 000 ms | `[long pause]` |
+| `[suspiro]` | `[sighs]` | Espera 400 ms | `[sighs]` |
+| `[susurro]` | `[whispers]` | Velocidad ×0,85, volumen ×0,5 | `[whispers]` |
+| `[grito]` | `[shouting]` | Velocidad ×1,1 | `[shouting]` |
+| `[lento]` | `[slowly]` | Velocidad ×0,8 | `[slowly]` |
+| `[dramático]` | `[dramatically]` | Velocidad ×0,9 | `[dramatically]` |
+| `[tenso]` | `[nervous]` | Velocidad ×1,05, volumen ×0,9 | `[nervous]` |
+| `[suave]` | `[softly]` | Velocidad ×0,95, volumen ×0,7 | `[softly]` |
+| `[normal]` | | Velocidad y volumen de los ajustes | `[normal voice]` |
+
+- La voz del navegador lee frase a frase y espera 600 ms entre párrafos.
+- Con un modelo de ElevenLabs sin etiquetas (`eleven_multilingual_v2`, Flash), las pausas se envían como `<break time="…" />` y los estilos se quitan.
+- La guía de Claude (`how_to_gm`, sección «Voice at the Table») le pide escribir para el oído: español de México con «ustedes», sin markdown, unas 120 palabras como máximo, las mecánicas en el chat y no repetir la narración en el chat.
+
+### 0.5 Datos y API
+
+- El audio se genera una vez por narración, aunque lo pidan las dos PCs a la vez, y se guarda 7 días en Postgres (`narration_audio`). El contador del mes vive en `voice_usage`.
+- `GET /api/v1/adventures/:adventureId/narrations/:eventId/audio` sirve el MP3 con sesión y comprobación de pertenencia; lo ajeno da 404. El audio sale de nuestro origen, así que la CSP no cambia.
+- `GET /api/v1/voice` da el estado: proveedor, modelo, créditos usados, tope y si hay audio del servidor.
+- `POST /api/v1/adventures/:adventureId/narrate` es el caso de uso que usa `gm_narrate`.
+- La narración sale hacia ElevenLabs, y hacia Microsoft o Google con las voces en línea del navegador. Las voces locales no envían nada.
+
+### 0.6 Qué cambió respecto al plan del §4
+
+- Una sola voz para el narrador y los PNJ: no hay `speaker`.
+- No hay botón «Activar voz del GM»: cada pantalla tiene su interruptor, y el aviso «Escuchar» cubre el bloqueo del navegador.
+- El tope cuenta créditos, no caracteres: `TTS_MONTHLY_CREDITS` en lugar de `TTS_MONTHLY_CHAR_LIMIT`.
+- Hay más marcas: `[pausa corta]`, `[suspiro]`, `[dramático]`, `[tenso]`, `[suave]` y `[normal]`.
+- Las fases 3 (reproductor en claude.ai) y 4 (micrófono en la Mesa) siguen sin hacer.
 
 ## 1. Resumen y recomendación
 
@@ -17,11 +92,7 @@ Las cifras de precios son de la fecha de arriba y salen de las páginas oficiale
 5. **No ahora: ElevenLabs Agents** (conversación por voz completa). Admite Claude como LLM y nuestro MCP como herramientas. A cambio cuesta 0,08 USD/min más el LLM, el GM sale de claude.ai y nuestro servidor tendría que emitir un token de larga duración.
 6. **Descartados:** OpenAI `gpt-4o-mini-tts` (OpenAI lo apaga el 2027-01-06), Hume Octave (anunció el cierre de su API para el 2026-11-13) y Piper en el navegador (63 MB por voz y entonación plana).
 
-**Lo que tiene que decidir el usuario:**
-- si juegan en la misma habitación o en casas distintas;
-- el presupuesto: 0 o hasta unos 22 USD/mes;
-- si la narración vive solo en la Mesa o también en el chat;
-- si aprueba D15 (§8).
+**Lo que decidió el usuario** (2026-12-15, ver [D15](04-decisiones-abiertas.md#d15)): fases 1 y 2; juegan en la misma habitación; la narración vive en una tarjeta del registro; presupuesto del plan Creator (22 USD/mes) con `eleven_v4_turbo`; una sola voz, que elige oyendo las muestras de la Voice Library.
 
 ## 2. Comparativa
 
@@ -112,7 +183,7 @@ A y B solo suenan en un dispositivo. Para hoy, la opción es una llamada (Discor
 - **Pruebas.** Unitarias con un `speechSynthesis` falso y un humo e2e. Textos en es y en (D7).
 - **Seguridad.** Sin cambios en la CSP: `speechSynthesis` no hace peticiones desde la página. Sin claves.
 
-**Marcado neutro.** Claude lo escribe en la narración. Cada motor lo traduce y la Mesa lo quita del texto que muestra.
+**Marcado neutro.** Claude lo escribe en la narración. Cada motor lo traduce y la Mesa lo quita del texto que muestra. Esta es la propuesta original; el marcado implementado está en el §0.4.
 
 | Marca | Web Speech (fase 1) | ElevenLabs `eleven_v4` (fase 2) |
 |---|---|---|
@@ -132,7 +203,7 @@ Edge no aplica cambios de tono (`pitch`), así que el marcado se apoya en la vel
 - **Una sola generación por narración.** Las dos PCs piden el mismo audio; si el segundo pedido llega mientras se genera, espera al primero. Se guarda en Postgres con caducidad, por ejemplo 7 días. El disco de Render gratis se borra en cada reinicio. A 64 kbps, una sesión ocupa unos 7 MB.
 - **Endpoint.** `GET /api/v1/adventures/:id/narrations/:eventId/audio`, con sesión, comprobación de pertenencia y 404 para lo ajeno, como en el resto de la API. La Mesa lo reproduce con `<audio src>` del mismo origen, así que la CSP no cambia: `media-src` hereda `default-src 'self'`. Si algún día se usan URLs `blob:`, habría que añadir `media-src 'self' blob:`.
 - **Clave.** `ELEVENLABS_API_KEY` como variable de entorno de Render (`sync: false` en `render.yaml`). No se registra en los logs ni llega al navegador. El navegador nunca habla con ElevenLabs.
-- **Presupuesto.** `TTS_MONTHLY_CHAR_LIMIT` y un contador mensual. Si se agota o el proveedor falla, la Mesa vuelve a la voz del navegador sin cortar la partida.
+- **Presupuesto.** Un tope mensual (implementado como `TTS_MONTHLY_CREDITS`, en créditos) y un contador mensual. Si se agota o el proveedor falla, la Mesa vuelve a la voz del navegador sin cortar la partida.
 - **Coste por sesión de 12 500 caracteres** (§2):
 
   | Modelo | Créditos por sesión | Free (10 000) | Starter (30 000) | Creator (121 000) |
@@ -287,48 +358,9 @@ Para Edge, Claude y Gemini se usa el mismo texto sin etiquetas.
 
 Otras voces `es-mexican` con perfil de narrador en la biblioteca: **YARV** (`DztwMme0Y3ValLL6YsYN`, «narraciones intensas y de suspenso»), **Hugo - Cálido, Narrador en español** (`NCXbZHH7I9K8DlbHZYF1`) y **Picaiola Pro** (`MMg50Rq1jyJ5ngEK4Yvg`, locutor «con autoridad»). Las muestras 3–6 cuestan unos 1 400 créditos en total. Con el plan gratuito pueden fallar por la restricción de voces de biblioteca *(no verificado si aplica al conector de claude.ai)*.
 
-## 8. Borrador de D15 (para `04-decisiones-abiertas.md`)
+## 8. D15
 
-Fila para la tabla:
-
-```markdown
-| D15 | Voz del GM | `gm_narrate` + voz del navegador en la Mesa; voz en el servidor (ElevenLabs) opcional, con tope de gasto | Propuesta, pendiente del usuario (2026-12-14) |
-```
-
-Sección:
-
-```markdown
-<a id="d15"></a>
-## D15. Voz del GM
-
-**Contexto:** se juega en pareja con Claude como GM desde claude.ai, a veces desde dos PCs con la misma Mesa. Se quiere oír la narración con voz de narrador dramático en español mexicano y poder hablarle al GM. D2 deja la IA fuera de la web en v1. La evaluación completa está en [08 · Voz del GM](08-voz-del-gm.md).
-
-**Resolución propuesta:**
-1. Claude publica la narración con una herramienta MCP, `gm_narrate`, que la guarda como evento de la aventura. La Mesa la lee en voz alta en cada PC donde se active «Voz del GM».
-2. El primer motor es la Web Speech API del navegador. Prefiere una voz es-MX; en Edge, las voces neurales en línea. No hay claves ni coste.
-3. La narración usa un marcado neutro (`[pausa]`, `[pausa larga]`, `[susurro]`, `[grito]`, `[lento]`). Cada motor lo traduce o lo quita.
-4. Un motor opcional en el servidor, detrás de una interfaz de proveedor; el primero es ElevenLabs.
-   - La clave vive solo en el entorno del servidor (`ELEVENLABS_API_KEY`).
-   - El audio se sirve desde nuestro origen, así que la CSP no cambia.
-   - Hay un tope mensual de caracteres (`TTS_MONTHLY_CHAR_LIMIT`).
-   - Si se agota el tope o falla el proveedor, la Mesa vuelve a la voz del navegador.
-5. La entrada por voz queda fuera de la app: modo de voz de Claude o dictado del sistema (Win+H). La Mesa no tiene micrófono en esta fase.
-6. ElevenLabs Agents queda aparcado.
-
-**Por qué:** la voz del navegador cuesta 0, funciona en las dos PCs sin instalar nada y no toca claves ni CSP. Todo lo que construye (herramienta, evento, cola de lectura, marcado) lo reutiliza el motor de pago, que se añade solo si la voz del navegador no convence. ElevenLabs es la única opción revisada con voces de acento mexicano y control de dramatización. Agents cuesta por minuto, saca al GM de claude.ai y exige un token de larga duración.
-
-**Relación con D2:** la voz no genera contenido; lee lo que Claude escribió por MCP. El motor del navegador no añade IA a la web. El del servidor llama a un servicio de terceros con la clave del operador; con uso personal, el operador es el usuario. Si la app llega a tener más usuarios, esa clave pasa a ser BYOK cifrada en reposo, como prevé D2.
-
-**Consecuencias:**
-- La Mesa necesita un botón «Activar voz del GM», porque los navegadores exigen un gesto del usuario, y un interruptor por pantalla para evitar el eco en la misma habitación.
-- La calidad depende del navegador: se recomienda Edge.
-- El texto de la narración sale hacia Microsoft o Google (voces en línea) o hacia ElevenLabs (motor de pago).
-- Con el motor de pago, el coste estimado es de 6–22 USD/mes y hay que vigilar el tope.
-
-**Pendiente del usuario:** aprobar la resolución, fijar el presupuesto (0 o hasta 22 USD/mes) y elegir la voz tras oír las muestras del doc 08, §7.
-
-**Estado:** propuesta, pendiente del usuario (2026-12-14).
-```
+El borrador de esta sección pasó al registro de decisiones con las respuestas del usuario: [04 · D15](04-decisiones-abiertas.md#d15).
 
 ## 9. Fuentes
 
@@ -343,6 +375,8 @@ Consultadas el 2026-12-14.
 
 **ElevenLabs**
 - Modelos: https://elevenlabs.io/docs/overview/models
+- `eleven_v4` y `eleven_v4_turbo` (consultado el 2026-12-15): https://elevenlabs.io/docs/overview/capabilities/text-to-speech/eleven-v4
+- Lista de etiquetas de audio: https://elevenlabs.io/blog/elevenlabs-audio-tags-list
 - Precios de la API: https://elevenlabs.io/pricing/api
 - Planes: https://elevenlabs.io/pricing
 - MCP en agentes: https://elevenlabs.io/docs/agents-platform/customization/tools/mcp

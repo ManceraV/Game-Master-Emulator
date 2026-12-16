@@ -6,6 +6,7 @@ import type { RuleSettings } from '@gme/engine';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  customType,
   index,
   integer,
   jsonb,
@@ -22,6 +23,11 @@ import {
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
+
+/** `bytea`: postgres.js devuelve `Buffer` y PGlite `Uint8Array`; los dos son `Uint8Array`. */
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
+  dataType: () => 'bytea',
+});
 
 export const authProvider = pgEnum('auth_provider', ['google', 'discord', 'dev', 'accessCode']);
 export const locale = pgEnum('locale', ['es', 'en']);
@@ -57,6 +63,8 @@ export const oracleEventKind = pgEnum('oracle_event_kind', [
   'perilSpent',
   /** Tiradas y tablas propias de un sistema (The One Ring: pruebas, Tabla de Respuestas…). */
   'systemRoll',
+  /** Narración del GM para leer en voz alta (D15). */
+  'narration',
 ]);
 
 // ── Identidad ──────────────────────────────────────────────────────────────
@@ -446,3 +454,32 @@ export const campaignInvites = pgTable(
   },
   (t) => [index().on(t.campaignId)],
 );
+
+// ── Voz del GM (D15) ───────────────────────────────────────────────────────
+
+/**
+ * Audio de una narración generado en el servidor: una sola vez por narración (las dos PCs piden el
+ * mismo) y con caducidad, porque el disco de Render gratis se borra en cada reinicio.
+ */
+export const narrationAudio = pgTable(
+  'narration_audio',
+  {
+    eventId: uuid()
+      .primaryKey()
+      .references(() => oracleEvents.id, { onDelete: 'cascade' }),
+    provider: text().notNull(),
+    model: text().notNull(),
+    voiceId: text().notNull(),
+    mime: text().notNull(),
+    audio: bytea().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.createdAt)],
+);
+
+/** Créditos de voz gastados en cada mes (`2026-12`, UTC), para el tope mensual. */
+export const voiceUsage = pgTable('voice_usage', {
+  month: text().primaryKey(),
+  credits: integer().notNull().default(0),
+  updatedAt: updatedAt(),
+});

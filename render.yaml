@@ -29,3 +29,16 @@ services:
         sync: false
       - key: LOG_LEVEL
         value: info
+      # Voz del GM en el servidor (D15, docs/08). Sin la clave o sin la voz, la Mesa usa la voz
+      # del navegador. La clave se pega en el panel de Render; nunca llega al navegador.
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      # Id de la voz de la Voice Library elegida tras oír sus muestras (docs/08 §7).
+      - key: ELEVENLABS_VOICE_ID
+        sync: false
+      - key: ELEVENLABS_MODEL
+        value: eleven_v4_turbo
+      # Tope de créditos de ElevenLabs al mes (121 000 = plan Creator). Al llegar, la Mesa vuelve
+      # a la voz del navegador hasta el mes siguiente.
+      - key: TTS_MONTHLY_CREDITS
+        value: '121000'

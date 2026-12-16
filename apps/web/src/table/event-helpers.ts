@@ -109,6 +109,10 @@ export function cardTitle(
       return event.input.reason;
     case 'systemRoll':
       return safeStory(event, locale, { elementName }).headline;
+    case 'narration': {
+      const text = event.value.plain.replace(/\s+/g, ' ');
+      return text.length > 80 ? `${text.slice(0, 79)}…` : text;
+    }
   }
 }
 

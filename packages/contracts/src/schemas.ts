@@ -175,6 +175,18 @@ export const RollDiceRequest = z.object({
   label: Text(100).optional(),
 });
 
+/** Máximo de caracteres de una narración del GM (D15). */
+export const NARRATION_MAX = 2000;
+
+/**
+ * Narración del GM (D15): texto para leer en voz alta en la Mesa. Admite el marcado neutro
+ * (`[pausa]`, `[susurro]`…), que cada voz traduce y la tarjeta no muestra.
+ */
+export const NarrateRequest = z.object({
+  adventureId: Id,
+  text: Text(NARRATION_MAX),
+});
+
 // ── Resultados del motor ───────────────────────────────────────────────────
 
 export const FateCell = z.object({
@@ -297,6 +309,12 @@ export const DiceResult = z.object({
   total: z.int(),
 });
 
+/** La narración sin marcado y cuántos caracteres se leen en voz alta. */
+export const NarrationResult = z.object({
+  plain: z.string(),
+  characters: z.int().nonnegative(),
+});
+
 export const DiscoveryCheckResult = z.object({
   fate: FateQuestionResult,
   discoveries: z.array(
@@ -336,4 +354,6 @@ export const OracleEventKind = z.enum([
   'keyedTrigger',
   'perilSpent',
   'systemRoll',
+  /** Narración del GM para leer en voz alta en la Mesa (D15). */
+  'narration',
 ]);

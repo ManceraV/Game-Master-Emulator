@@ -186,6 +186,7 @@ const ES: LabelTable = {
     keyedTrigger: 'Escena programada',
     perilSpent: 'Punto de Peligro',
     systemRoll: 'Tirada del sistema',
+    narration: 'Narración del GM',
   },
   meaningFamily: { actions: 'Acciones', descriptions: 'Descripciones', elements: 'Elementos' },
   firstSceneStrategy: {
@@ -309,6 +310,7 @@ const EN: LabelTable = {
     keyedTrigger: 'Keyed Scene',
     perilSpent: 'Peril Point',
     systemRoll: 'System roll',
+    narration: 'GM narration',
   },
   meaningFamily: { actions: 'Actions', descriptions: 'Descriptions', elements: 'Elements' },
   firstSceneStrategy: {

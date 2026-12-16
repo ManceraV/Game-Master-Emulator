@@ -13,6 +13,15 @@ export { LOCALES, type Locale } from './locale.ts';
 export { describeStep, RULE_SHAPES, ruleText, type RuleText } from './rules/index.ts';
 export { explainEvent, type ExplainContext } from './explain.ts';
 export {
+  NARRATION_MARKS,
+  NARRATION_STYLES,
+  parseNarration,
+  plainNarration,
+  taggedNarration,
+  type NarrationPiece,
+  type NarrationStyle,
+} from './narration.ts';
+export {
   answerGuide,
   focusGuide,
   nextOf,

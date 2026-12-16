@@ -469,6 +469,11 @@ class Plain {
         };
       case 'systemRoll':
         return torStory(event, this.locale);
+      case 'narration':
+        return {
+          headline: es ? 'Narración del GM' : 'GM narration',
+          hint: null,
+        };
       case 'retcon':
         return {
           headline: es ? 'Jugada anulada' : 'Play undone',
@@ -646,6 +651,12 @@ class Plain {
         ];
       case 'systemRoll':
         return torWhy(event, this.locale);
+      case 'narration':
+        return [
+          es
+            ? 'El GM escribió esta narración para leerla en voz alta en la Mesa. No tira dados ni cambia nada de la partida.'
+            : 'The GM wrote this narration to be read aloud at the Table. It rolls no dice and changes nothing in the game.',
+        ];
       case 'retcon':
         return [
           es
@@ -840,6 +851,10 @@ class Plain {
         if (tor) return tor;
         break;
       }
+      case 'narration':
+        return es
+          ? 'Escuchen la narración y respondan como sus personajes a lo que pregunta el GM.'
+          : 'Listen to the narration and answer as your characters what the GM asks.';
     }
     return es
       ? 'Sigue jugando: pregunta al GM cuando dudes.'

@@ -15,6 +15,45 @@ describe('Configuración', () => {
     expect(config.rateLimitPerMinute).toBe(600);
   });
 
+  it('voz del GM: con clave y voz, ElevenLabs con turbo y el tope de Creator; sin ellas, nada', () => {
+    expect(loadConfig({}, '/').voice).toBeNull();
+    expect(loadConfig({ ELEVENLABS_API_KEY: 'k' }, '/').voice).toBeNull();
+    expect(
+      loadConfig(
+        { ELEVENLABS_API_KEY: ' clave ', ELEVENLABS_VOICE_ID: 'qMcg3QC5gVYdQWvgdscG' },
+        '/',
+      ).voice,
+    ).toEqual({
+      provider: 'elevenlabs',
+      apiKey: 'clave',
+      voiceId: 'qMcg3QC5gVYdQWvgdscG',
+      model: 'eleven_v4_turbo',
+      monthlyCredits: 121_000,
+    });
+    // Un valor raro no tumba el servicio: la voz se apaga o vuelve a su valor por defecto.
+    const odd = loadConfig(
+      {
+        ELEVENLABS_API_KEY: 'clave',
+        ELEVENLABS_VOICE_ID: 'no/vale',
+        ELEVENLABS_MODEL: 'Raro!',
+        TTS_MONTHLY_CREDITS: 'muchos',
+      },
+      '/',
+    );
+    expect(odd.voice).toBeNull();
+    const fallback = loadConfig(
+      {
+        ELEVENLABS_API_KEY: 'clave',
+        ELEVENLABS_VOICE_ID: 'voz12345',
+        ELEVENLABS_MODEL: 'Raro!',
+        TTS_MONTHLY_CREDITS: 'muchos',
+      },
+      '/',
+    ).voice;
+    expect(fallback?.model).toBe('eleven_v4_turbo');
+    expect(fallback?.monthlyCredits).toBe(121_000);
+  });
+
   it('producción: exige HTTPS, Postgres, clave de firma y al menos un proveedor', () => {
     expect(() => loadConfig({ NODE_ENV: 'production', DEV_LOGIN: 'true' }, '/')).toThrow(
       ConfigError,

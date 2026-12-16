@@ -161,6 +161,8 @@ const SAMPLE_BODIES = {
   torQuestStart: { patron: 'gandalf', how: 'roll' },
   torQuestEnd: { outcome: 'completed' },
   torFocusHarm: { heroId: '00000000-0000-4000-8000-000000000001' },
+  narrate: { text: 'La puerta cede.' },
+  getVoice: undefined,
 } satisfies Record<EndpointName, unknown>;
 
 const scoped = (Object.keys(endpoints) as EndpointName[]).filter((name) =>

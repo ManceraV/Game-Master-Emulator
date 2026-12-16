@@ -36,6 +36,13 @@
       "when": 1797279230482,
       "tag": "0004_campaign_sharing",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797398417438,
+      "tag": "0005_voice",
+      "breakpoints": true
     }
   ]
 }

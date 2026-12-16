@@ -39,3 +39,5 @@ export type TorBuildProblem = z.infer<typeof C.TorBuildProblem>;
 export type TorPlayResponse = z.infer<typeof C.TorPlayResponse>;
 export type TorRisk = C.TorRisk;
 export type SystemRollEventT = Extract<C.OracleEvent, { kind: 'systemRoll' }>;
+export type NarrationEventT = Extract<C.OracleEvent, { kind: 'narration' }>;
+export type VoiceStatus = z.infer<typeof C.VoiceStatus>;

@@ -617,6 +617,13 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
       { value: { targetEventId: uuid(1) } },
     ),
   ],
+  narration: [
+    event(
+      'narration',
+      { text: '[susurro] La puerta cede… [pausa larga] ¿Qué hacen?' },
+      { value: { plain: 'La puerta cede… ¿Qué hacen?', characters: 27 } },
+    ),
+  ],
 };
 
 export const ALL = Object.values(SAMPLES).flat();

@@ -55,6 +55,7 @@ Para desconectar una app, ve a **Ajustes → Apps conectadas → Desconectar**. 
 | `mythic_set_chaos` | Cambia el Caos a mano, con un motivo que queda en el registro |
 | `roll_dice` | Tira los dados del RPG con notación estándar (`1d20+5`, `4d6kh3`…) |
 | `add_journal_note` | Escribe una nota en el diario. Se asocia a la escena abierta |
+| `gm_narrate` | Publica una narración en la Mesa para leerla en voz alta, con marcas de pausa y estilo (`[pausa]`, `[susurro]`…). No tira dados ni cambia la partida. Ver [doc 8](08-voz-del-gm.md) |
 
 Cada resultado empieza con una frase legible: la explicación de cada evento en el idioma del usuario. Le sigue un JSON con los eventos (`id` para un retcon, `explanation` para el usuario, `interpretation` con pistas en inglés para el modelo, `value`) y un estado resumido con `nextStep`. Los errores de reglas, como cerrar una escena que no está abierta, llegan como resultado con `isError` y no como fallo del protocolo, para que el modelo pueda corregirse.
 

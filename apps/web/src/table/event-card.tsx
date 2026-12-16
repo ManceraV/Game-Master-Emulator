@@ -20,6 +20,7 @@ import {
   torBorder,
   type TorMilestoneHandle,
 } from './tor/tor-card.tsx';
+import { NarrationBody } from './voice/voice-ui.tsx';
 
 type FateQuestionResult = Extract<OracleEvent, { kind: 'fateQuestion' }>['value'];
 
@@ -454,6 +455,8 @@ function EventBody({
           {...(onTorQuest ? { onQuest: onTorQuest } : {})}
         />
       );
+    case 'narration':
+      return <NarrationBody event={event} />;
   }
 }
 
@@ -491,6 +494,8 @@ const borderFor = (event: OracleEvent): string => {
       return 'border-l-4 border-l-accent';
     case 'systemRoll':
       return torBorder(event);
+    case 'narration':
+      return 'border-l-4 border-l-accent';
     default:
       return '';
   }

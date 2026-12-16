@@ -30,6 +30,7 @@ export const keys = {
   connectedApps: ['connectedApps'] as const,
   members: (campaignId: string) => ['members', campaignId] as const,
   torCompany: (campaignId: string) => ['torCompany', campaignId] as const,
+  voice: ['voice'] as const,
 };
 
 /**
@@ -106,6 +107,13 @@ export const meaningTablesQuery = queryOptions({
   queryKey: keys.meaningTables,
   queryFn: () => api('meaningTables'),
   staleTime: 10 * 60_000,
+});
+
+/** Voz del GM en el servidor (D15): proveedor y créditos del mes. */
+export const voiceQuery = queryOptions({
+  queryKey: keys.voice,
+  queryFn: () => api('getVoice'),
+  staleTime: 60_000,
 });
 
 /** Compañía de The One Ring (héroes, Comunidad, Ojo). En la Mesa se refresca como el feed. */

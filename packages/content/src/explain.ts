@@ -384,6 +384,11 @@ class Explainer {
       : `Retcon of an earlier play: ${reason}.`;
   }
 
+  narration(event: EventOf<'narration'>): string {
+    const text = truncate(event.value.plain.replace(/\s+/g, ' '), 80);
+    return this.locale === 'es' ? `Narración del GM: «${text}».` : `GM narration: "${text}".`;
+  }
+
   explain(event: OracleEvent): string {
     switch (event.kind) {
       case 'fateQuestion':
@@ -418,6 +423,8 @@ class Explainer {
         return this.retcon(event);
       case 'systemRoll':
         return torEventLine(event, this.locale);
+      case 'narration':
+        return this.narration(event);
     }
   }
 }

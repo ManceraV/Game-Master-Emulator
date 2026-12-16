@@ -187,7 +187,7 @@ Aparte de las tools de Mythic, que siguen disponibles:
 
 El Foco se elige con `fellowshipFocus` en `tor_update_hero`; los papeles de viaje, con `journeyRoles` en `tor_update_company`; el apoyo, con `supportBy` en `tor_roll`. El resumen de la Compañía trae el Foco de cada héroe y los papeles.
 
-Las tools generales del ciclo de la partida también sirven para The One Ring: `create_campaign` con `ruleset: "tor-strider"`, `start_adventure` tras la Fase de Comunidad, `read_events` y `retcon` de la Tabla de Respuestas y la del Saber ([doc 6](06-mcp.md#62-tools)).
+Las tools generales del ciclo de la partida también sirven para The One Ring: `create_campaign` con `ruleset: "tor-strider"`, `start_adventure` tras la Fase de Comunidad, `read_events` y `retcon` de la Tabla de Respuestas y la del Saber ([doc 6](06-mcp.md#62-tools)). Para que la narración se oiga en la Mesa, Claude la publica con `gm_narrate` ([doc 8](08-voz-del-gm.md#0-lo-implementado)).
 
 Cada resultado trae:
 

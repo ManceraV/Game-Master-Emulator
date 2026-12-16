@@ -18,6 +18,7 @@ import type { McpToolContext, McpToolModule } from './kit.ts';
 import { mythicTools } from './mythic.ts';
 import { tolkienTools } from './tolkien.ts';
 import { torTools } from './tor.ts';
+import { voiceTools } from './voice.ts';
 
 export type { McpToolContext, McpToolModule } from './kit.ts';
 
@@ -26,6 +27,7 @@ export const TOOL_MODULES: readonly McpToolModule[] = [
   campaignTools,
   torTools,
   tolkienTools,
+  voiceTools,
 ];
 
 export function registerAllTools(server: McpServer, ctx: McpToolContext): void {
