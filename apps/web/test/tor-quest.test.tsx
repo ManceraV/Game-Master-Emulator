@@ -57,6 +57,7 @@ function company(patch: Partial<TorCompany> = {}): TorCompany {
     council: null,
     quest: null,
     questsDone: [],
+    journeyRoles: null,
     strengthened: false,
     ponderedMaps: false,
     songs: [],

@@ -3,7 +3,9 @@
  * hexágonos de 10 millas, cada Tirada de Marcha (VIAJAR) dice cuántos se avanzan hasta el próximo
  * suceso, y un viaje de más de 20 hexágonos se parte en etapas. Aquí solo hay cuentas: la ruta
  * sobre el mapa sale de @gme/content y el suceso de cada parada, de `journeyEvent` (strider.ts).
+ * Con 3-4 héroes, además, cada uno ocupa un papel de viaje (p. 109).
  */
+import type { TorSkill } from './data.ts';
 
 /** Primavera y verano, u otoño e invierno: con mal tiempo una marcha fallida avanza menos. */
 export const TOR_SEASONS = ['summer', 'winter'] as const;
@@ -106,4 +108,81 @@ export function marchStep(state: MarchState, roll: { success: boolean; icons: nu
 /** Terreno del hexágono donde está la Compañía (el siguiente, si aún no ha salido). */
 export function terrainAt(terrain: readonly TorHexTerrain[], progress: number): TorHexTerrain {
   return terrain[Math.max(0, progress - 1)] ?? 'open';
+}
+
+// ── Papeles de viaje (reglas básicas p. 109 y 112; Strider Mode p. 16 y 19-20) ──
+
+/**
+ * Guía, Cazador, Vigía y Explorador. Solo se usan con 3-4 héroes: en solitario o en pareja el
+ * suceso va directo a una habilidad (Strider Mode p. 16 y 19).
+ */
+export const TOR_JOURNEY_ROLES = ['guide', 'hunter', 'lookout', 'scout'] as const;
+export type TorJourneyRole = (typeof TOR_JOURNEY_ROLES)[number];
+export type TorJourneyRoles = Record<TorJourneyRole, string[]>;
+
+/** Habilidad de cada papel: el Guía tira la Marcha (VIAJAR); los demás, la de su suceso. */
+export const JOURNEY_ROLE_SKILL: Readonly<Record<TorJourneyRole, TorSkill>> = {
+  guide: 'travel',
+  hunter: 'hunting',
+  lookout: 'awareness',
+  scout: 'explore',
+};
+
+/** A quién le toca el suceso según el dado de Éxito (p. 112): 1-2 Exploradores, 3-4 Vigías, 5-6 Cazadores. */
+export function eventTargetRole(die: number): Exclude<TorJourneyRole, 'guide'> {
+  return die <= 2 ? 'scout' : die <= 4 ? 'lookout' : 'hunter';
+}
+
+/**
+ * Qué falla en un reparto de papeles: un héroe que no está en la Compañía, no haber un único Guía,
+ * un papel sin nadie o un héroe sin papel. `null` si vale.
+ */
+export type JourneyRolesProblem = 'unknown' | 'guide' | 'uncovered' | 'idle';
+
+export function journeyRolesProblem(
+  roles: TorJourneyRoles,
+  heroIds: readonly string[],
+): JourneyRolesProblem | null {
+  const held = TOR_JOURNEY_ROLES.flatMap((role) => roles[role]);
+  if (held.some((id) => !heroIds.includes(id))) return 'unknown';
+  if (roles.guide.length !== 1) return 'guide';
+  if (TOR_JOURNEY_ROLES.some((role) => roles[role].length === 0)) return 'uncovered';
+  if (heroIds.some((id) => !held.includes(id))) return 'idle';
+  return null;
+}
+
+/**
+ * Reparto propuesto: cada papel a un héroe, todos con al menos uno, y la mayor suma de rangos en
+ * las habilidades de sus papeles. A igualdad se queda el primer reparto que encuentra, así que la
+ * propuesta es siempre la misma para la misma Compañía.
+ */
+export function suggestJourneyRoles(
+  heroes: readonly { id: string; skills: Partial<Record<TorSkill, number>> }[],
+): TorJourneyRoles {
+  const roles: TorJourneyRoles = { guide: [], hunter: [], lookout: [], scout: [] };
+  const n = heroes.length;
+  if (n === 0) return roles;
+  const slots = TOR_JOURNEY_ROLES.length;
+  let best: number[] = [];
+  let bestScore = -1;
+  // Cada reparto es un número en base n: la cifra i dice quién ocupa el papel i (como mucho 4⁴).
+  for (let code = 0; code < n ** slots; code += 1) {
+    const pick = TOR_JOURNEY_ROLES.map((_, i) => Math.floor(code / n ** i) % n);
+    if (n <= slots && new Set(pick).size < n) continue;
+    const score = pick.reduce(
+      (sum, hero, i) =>
+        sum + (heroes[hero]?.skills[JOURNEY_ROLE_SKILL[TOR_JOURNEY_ROLES[i] ?? 'guide']] ?? 0),
+      0,
+    );
+    if (score > bestScore) {
+      bestScore = score;
+      best = pick;
+    }
+  }
+  best.forEach((hero, i) => {
+    const role = TOR_JOURNEY_ROLES[i];
+    const id = heroes[hero]?.id;
+    if (role && id) roles[role].push(id);
+  });
+  return roles;
 }

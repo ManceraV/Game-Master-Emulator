@@ -26,6 +26,7 @@ import {
   TOR_ENEMY_TYPES,
   TOR_FEATURES,
   TOR_FELL_ABILITIES,
+  TOR_FOCUS_HARMS,
   TOR_FELLOWSHIP_MAX_DAYS,
   TOR_FELLOWSHIP_MIN_DAYS,
   TOR_FOE_FAMILIES,
@@ -36,6 +37,7 @@ import {
   TOR_HERO_SPECIALS,
   TOR_HEIR_MAX,
   TOR_HEIR_STEP,
+  TOR_JOURNEY_ROLES,
   TOR_MAX_FOES,
   TOR_MILESTONES,
   TOR_PATRONS,
@@ -470,6 +472,16 @@ export const TorQuest = z.object({
 });
 export const TorQuestDone = z.object({ patron: TorPatron, number: TorQuestNumber });
 
+/** Papeles de viaje con 3-4 héroes (reglas básicas p. 109): quién ocupa cada uno. */
+export const TorJourneyRole = z.enum(TOR_JOURNEY_ROLES);
+export const TorJourneyRoles = z.object({
+  guide: z.array(Id).max(4),
+  hunter: z.array(Id).max(4),
+  lookout: z.array(Id).max(4),
+  scout: z.array(Id).max(4),
+});
+export type TorJourneyRoles = z.infer<typeof TorJourneyRoles>;
+
 /** Lo que se guarda en `campaigns.system_state` para una campaña `tor-strider`. */
 export const TorCompanyState = z.object({
   name: OptionalText(120).default(''),
@@ -495,6 +507,8 @@ export const TorCompanyState = z.object({
   /** Misión de Mecenas en curso y las que ya cumplieron. */
   quest: TorQuest.nullable().default(null).catch(null),
   questsDone: z.array(TorQuestDone).max(60).default([]).catch([]),
+  /** Papeles de viaje (3-4 héroes): se recuerdan de un viaje al siguiente. */
+  journeyRoles: TorJourneyRoles.nullable().default(null).catch(null),
   /** «Reforzar la comunidad»: +1 a la Comunidad hasta la próxima Fase. */
   strengthened: z.boolean().default(false),
   /** «Estudiar mapas»: +1 al dado de Proeza de los sucesos de viaje hasta la próxima Fase. */
@@ -522,6 +536,8 @@ export const TorCompany = z.object({
   council: TorCouncil.nullable(),
   quest: TorQuest.nullable(),
   questsDone: z.array(TorQuestDone),
+  /** Papeles de viaje guardados (`null` si aún no se asignaron). */
+  journeyRoles: TorJourneyRoles.nullable(),
   strengthened: z.boolean(),
   ponderedMaps: z.boolean(),
   songs: z.array(TorSong),
@@ -551,6 +567,8 @@ export const UpdateTorCompanyRequest = z.object({
   songs: z.array(TorSong).max(30).optional(),
   /** Notas de la misión en curso (solo si hay una). */
   questNotes: OptionalText(2000).optional(),
+  /** Papeles de viaje (3-4 héroes): un único Guía, todos cubiertos y nadie sin papel. */
+  journeyRoles: TorJourneyRoles.nullable().optional(),
 });
 
 export const CreateTorHeroRequest = z.object({
@@ -616,8 +634,13 @@ export const TorRollRequest = z.object({
   council: z.boolean().default(false),
   /** Un Defecto del héroe que empeora la tirada: la hace Desfavorecida (p. 141). */
   flaw: Text(80).optional(),
-  /** Dados extra netos (apoyo, objeto útil, terreno…). */
+  /** Dados extra netos (objeto útil, terreno…). El apoyo de otro héroe va en `supportBy`. */
   modifierDice: z.int().min(-6).max(6).default(0),
+  /**
+   * `skill`: otro héroe apoya gastando 1 de Esperanza: (1d), o (2d) si quien tira es su Foco de
+   * Comunidad (p. 20-21 y 55). Solo uno por tirada.
+   */
+  supportBy: Id.optional(),
   favoured: z.boolean().default(false),
   illFavoured: z.boolean().default(false),
   magical: z.boolean().default(false),
@@ -645,9 +668,19 @@ export const TorJourneyEventRequest = z.object({
   region: TorRegion.optional(),
   /** Sin él: el del hexágono donde va la Compañía si el viaje tiene ruta; si no, normal (`null`). */
   terrain: TorTerrain.nullable().optional(),
-  /** Héroe al que le pasa el suceso; en pareja, por defecto alterna. */
+  /**
+   * Héroe al que le pasa el suceso; en pareja, por defecto alterna. Con 3-4 héroes, el dado elige el
+   * papel y este héroe solo cuenta si lo ocupa (si no, el primero que lo ocupa).
+   */
   heroId: Id.optional(),
   manualRolls: TorManualRolls.optional(),
+});
+
+/** Otro daño serio a un héroe (p. 55): quienes lo tienen como Foco ganan 1 de Sombra. */
+export const TorFocusHarm = z.enum(TOR_FOCUS_HARMS);
+export const TorFocusHarmRequest = z.object({
+  heroId: Id,
+  note: OptionalText(300).optional(),
 });
 export const TorEyeRequest = z.object({
   /** Cambio manual (+ Sombra ganada fuera de combate, magia, criterio de la mesa…). */
@@ -895,6 +928,11 @@ export const TorRollValue = z.object({
   march: TorMarch.nullable().default(null),
   /** Tirada del consejo: cómo va. */
   council: TorCouncilProgress.nullable().default(null),
+  /** Apoyo de otro héroe: quién, cuántos dados y si era porque quien tira es su Foco. */
+  support: z
+    .object({ heroId: Id, heroName: z.string(), dice: z.int(), focus: z.boolean() })
+    .nullable()
+    .default(null),
 });
 export const TorTellingValue = z.object({
   action: z.literal('telling'),
@@ -940,6 +978,12 @@ export const TorJourneyEventValue = z.object({
   hex: z.int().nullable().default(null),
   /** +1 al dado de Proeza por «Estudiar mapas». */
   featBonus: z.int().default(0),
+  /** Tabla básica (2+ héroes): Fatiga para todos; Desesperanza y Visión gozosa, para todos. */
+  group: z.boolean().default(false),
+  /** Con 3-4 héroes: el papel objetivo, el dado que lo eligió y quiénes lo ocupan. */
+  role: TorJourneyRole.nullable().default(null),
+  targetDie: z.int().nullable().default(null),
+  targets: z.array(Id).default([]),
 });
 export const TorEyeValue = z.object({
   action: z.literal('eye'),
@@ -1089,6 +1133,17 @@ export const TorQuestEndValue = z.object({
   patron: TorPatron,
   number: TorQuestNumber,
   outcome: TorQuestOutcome,
+});
+
+/** Sombra por el Foco (p. 55): el héroe dañado y quienes lo tienen como Foco. */
+export const TorFocusShadowValue = z.object({
+  action: z.literal('focusShadow'),
+  heroId: Id,
+  heroName: z.string(),
+  reason: TorFocusHarm,
+  heroes: z.array(z.object({ heroId: Id, heroName: z.string(), shadow: PointsChange })),
+  /** Fuera de combate, la Sombra ganada sube el Ojo (Strider Mode p. 13). */
+  eye: EyeChange.nullable(),
 });
 
 export const TorRevelationValue = z.object({
@@ -1272,6 +1327,12 @@ export const SystemRollInput = z.discriminatedUnion('action', [
   TorHardenWillRequest.extend({ action: z.literal('hardenWill') }),
   TorQuestStartRequest.extend({ action: z.literal('questStart') }),
   TorQuestEndRequest.extend({ action: z.literal('questEnd') }),
+  TorFocusHarmRequest.extend({
+    action: z.literal('focusShadow'),
+    reason: TorFocusHarm.default('harm'),
+    /** Saltó sola: el Foco quedó Herido en combate o sufrió un ataque de locura. */
+    automatic: z.boolean().default(false),
+  }),
   TorCouncilEndRequest.extend({
     action: z.literal('councilEnd'),
     /** Terminó solo, tras la tirada que lo ganó o lo hundió. */
@@ -1306,6 +1367,7 @@ export const SystemRollValue = z.discriminatedUnion('action', [
   TorHardenWillValue,
   TorQuestStartValue,
   TorQuestEndValue,
+  TorFocusShadowValue,
 ]);
 export type SystemRollInput = z.infer<typeof SystemRollInput>;
 export type SystemRollValue = z.infer<typeof SystemRollValue>;

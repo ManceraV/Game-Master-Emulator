@@ -29,6 +29,8 @@ Se sigue `content-private/tor/spec/company-gmless-proposal.md`. El modo lo decid
 | Comunidad | 3 + bonos | 3 + bonos | héroes + bonos |
 | Rasgo «Andariego» (Inspirado en tiradas de habilidad viajando) | sí | sí | no |
 | Ojo inicial | tabla de Strider (objeto famoso +1) | tabla básica (objeto famoso +2) | tabla básica |
+| Foco de Comunidad y apoyo | no | sí | sí |
+| Viaje | Strider, tabla de Strider | Strider, tabla básica, el suceso alterna | papeles de viaje, tabla básica |
 
 Notas:
 
@@ -67,15 +69,15 @@ Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortun
 | Endpoint | Ruta | Notas |
 |---|---|---|
 | `getTorCompany` | `GET /campaigns/:campaignId/tor` | Compañía, héroes con su hoja calculada, Comunidad, Ojo y Umbral de Caza. |
-| `updateTorCompany` | `PATCH /campaigns/:campaignId/tor` | Pasar a Fase de Comunidad la rellena; volver a Aventuras reinicia el Ojo. |
+| `updateTorCompany` | `PATCH /campaigns/:campaignId/tor` | Pasar a Fase de Comunidad la rellena; volver a Aventuras reinicia el Ojo. `journeyRoles` guarda los papeles de viaje (solo con 3-4 héroes). |
 | `previewTorHero` | `POST /tor/heroes/preview` | Hoja y problemas, sin guardar nada. |
 | `createTorHero` | `POST /campaigns/:campaignId/tor/heroes` | Responde 201. Con errores, 422 `RULE_VIOLATION` con `details.problems`. Máximo 4 héroes. Con `heirOf: { parentId, heirlooms }`, crea el heredero, que ocupa el lugar del padre (§10). |
 | `updateTorHero` / `deleteTorHero` | `PATCH` / `DELETE …/tor/heroes/:heroId` | `state` parcial, recortado a la hoja. |
-| `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. Con `march: true`, Tirada de Marcha: VIAJAR que hace avanzar el viaje. Con `council: true`, tirada del consejo en curso (§11). Con `flaw`, un Defecto del héroe empeora la tirada y la hace Desfavorecida (§12). |
+| `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. Con `march: true`, Tirada de Marcha: VIAJAR que hace avanzar el viaje. Con `council: true`, tirada del consejo en curso (§11). Con `flaw`, un Defecto del héroe empeora la tirada y la hace Desfavorecida (§12). Con `supportBy`, otro héroe le apoya (§14). Con 3-4 héroes, la Tirada de Marcha la hace el Guía. |
 | `torTelling` | `POST …/tor/telling` | Tabla de Respuestas. |
 | `torLore` | `POST …/tor/lore` | Tabla del Saber. |
 | `torFortune` | `POST …/tor/fortune` | Fortuna o Mala Fortuna. |
-| `torJourneyEvent` | `POST …/tor/journey-event` | Suceso de viaje. Con un viaje en marcha, ocurre en el hexágono de la Compañía y queda como parada. |
+| `torJourneyEvent` | `POST …/tor/journey-event` | Suceso de viaje. Con un viaje en marcha, ocurre en el hexágono de la Compañía y queda como parada. Con 3-4 héroes pide los papeles de viaje y un dado elige el papel al que le toca (§14). |
 | `torEye` | `POST …/tor/eye` | Cambio o reinicio del Ojo. |
 | `torRevelation` | `POST …/tor/revelation` | Episodio de Revelación. |
 | `torMilestone` | `POST …/tor/milestone` | Hito de experiencia (§10). |
@@ -90,6 +92,7 @@ Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortun
 | `torHardenWill` | `POST …/tor/harden-will` | Endurecer la voluntad: toda la Sombra de un héroe por una cicatriz. |
 | `torQuestStart` | `POST …/tor/quest/start` | El Mecenas da una misión: la elegida, la del dado o la siguiente que no cumplieron (§13). |
 | `torQuestEnd` | `POST …/tor/quest/end` | Termina la misión en curso: cumplida o abandonada. |
+| `torFocusHarm` | `POST …/tor/focus-harm` | Otro daño serio a un héroe: quienes lo tienen como Foco ganan 1 de Sombra (§14). 409 en solitario o si nadie lo tiene como Foco. |
 
 Las jugadas responden `PlayResponse` más la `company` actualizada. Todas admiten `manualRolls` para dados físicos: d12 de Proeza (11 = Ojo, 12 = runa) y d6 de Éxito, en orden de tirada.
 
@@ -139,7 +142,8 @@ Son las respuestas a las preguntas abiertas de `content-private/tor/spec/open-qu
 **Viaje**
 
 - La Fatiga de los sucesos de viaje **no** se aplica sola: se informa y la mesa la aplica con `updateTorHero`.
-- Si hay un viaje activo, el objetivo del suceso alterna entre héroes.
+- Si hay un viaje activo y no hay papeles (pareja), el objetivo del suceso alterna entre héroes. Con 3-4 héroes lo eligen los papeles (§14).
+- Con 2 o más héroes, el suceso sale de la tabla básica: la Fatiga es para todos, y la Desesperanza y la Visión alegre también.
 - **Planear.** `updateTorCompany` con `journey: { from, to, season }`. Entre dos lugares de Eriador, la API traza la ruta y cuenta los hexágonos. Si alguno no está en el mapa, se dan `hexes` y `hardHexes`. Cambiar el origen o el destino empieza el viaje de nuevo; `journey: null` lo termina.
 - **Tirada de Marcha.** Si falla, la Compañía avanza 2 hexágonos (1 en otoño o invierno); si tiene éxito, 3, y 1 más por icono. Los días suman 1 por hexágono, o 2 si es difícil. Sin viaje en marcha, o con el viaje terminado, responde 422.
 - **Etapas** de 20 hexágonos como mucho. Al final de cada una, y al llegar, cada héroe tira VIAJAR para quitarse Fatiga.
@@ -179,6 +183,9 @@ Aparte de las tools de Mythic, que siguen disponibles:
 | `tor_harden_will` | Endurecer la voluntad de un héroe antes de llegar al límite. |
 | `tor_patron_quest` | Pedir una misión al Mecenas: tirar, elegir o la siguiente. |
 | `tor_quest_end` | Terminar la misión en curso: cumplida o abandonada. |
+| `tor_focus_harm` | Otro daño serio al Foco de alguien: quienes lo tienen como Foco ganan 1 de Sombra. |
+
+El Foco se elige con `fellowshipFocus` en `tor_update_hero`; los papeles de viaje, con `journeyRoles` en `tor_update_company`; el apoyo, con `supportBy` en `tor_roll`. El resumen de la Compañía trae el Foco de cada héroe y los papeles.
 
 Las tools generales del ciclo de la partida también sirven para The One Ring: `create_campaign` con `ruleset: "tor-strider"`, `start_adventure` tras la Fase de Comunidad, `read_events` y `retcon` de la Tabla de Respuestas y la del Saber ([doc 6](06-mcp.md#62-tools)).
 
@@ -191,7 +198,6 @@ Cada resultado trae:
 ## 7. Pendiente
 
 - Combate en la web: el panel ya está en la Mesa (§9), con el campo de batalla en 2D o en 3D ([doc 9 §5](09-graficos-3d.md#5-combate-en-3d)). En el panel aún no se eligen adversarios con estadísticas propias, nombres, «Odio» a un pueblo, armas a dos manos ni el orden de los iconos.
-- Foco de Comunidad con efectos.
 - Virtudes cuyo efecto aún es solo texto (§10).
 - Tablas de riesgo.
 
@@ -364,3 +370,35 @@ Strider Mode (pp. 5-7) da a cada Mecenas seis misiones que encajan con lo que pe
 | MCP | `tor_patron_quest` y `tor_quest_end`; las notas, con `questNotes` en `tor_update_company`; el resumen de la Compañía trae la misión, sus preguntas y qué toca |
 | Web | `apps/web/src/table/tor/quest-panel.tsx`: herramienta «Misión», aviso en la Mesa y panel lateral |
 | Prueba e2e | `e2e/tests/mision.spec.ts` |
+
+## 14. Foco de Comunidad y papeles de viaje
+
+Reglas básicas (pp. 20-21, 55, 108-111) y Strider Mode (p. 5). En solitario no hay ni Foco ni papeles. Las decisiones de diseño están en [D18](04-decisiones-abiertas.md#d18).
+
+**Foco de Comunidad** (2 o más héroes)
+
+- Cada héroe elige en su hoja a otro de la Compañía como Foco. La hoja dice también quién lo tiene a él como Foco.
+- **Apoyo.** En una tirada de habilidad, otro héroe gasta 1 de Esperanza y quien tira suma 1 dado de Éxito, o 2 si es su Foco. Solo apoya uno, y no a sí mismo. La tarjeta lo apunta.
+- **Sombra por el Foco.** Si el Foco queda Herido en combate o sufre un ataque de locura, quienes lo tienen como Foco ganan 1 de Sombra sin prueba: la app lo aplica sola. Para otro daño serio (una herida de viaje, una captura…) está el botón del panel «Sombra» (`torFocusHarm`). Fuera de combate y de la Fase de Comunidad, esa Sombra sube el Ojo; la de una herida en combate, no.
+- Marcar Herido a mano en la hoja no lo dispara: para eso, el botón.
+- Al retirar a un héroe, quien lo tenía como Foco se queda sin él.
+
+**Papeles de viaje** (3-4 héroes)
+
+- Guía (VIAJAR), Cazador (CAZA), Vigía (ALERTA) y Explorador (EXPLORAR). Un único Guía; cada papel con al menos un héroe y cada héroe con al menos uno.
+- Se reparten al preparar el viaje. La app propone el reparto que suma más rango en las habilidades de cada papel y recuerda el último.
+- La Tirada de Marcha la hace el Guía.
+- En cada suceso, un dado de Éxito elige el papel: 1-2 Exploradores, 3-4 Vigías, 5-6 Cazadores. La tirada del suceso usa la habilidad de ese papel y la hace uno de quienes lo tienen.
+- Sin papeles válidos, la API responde 422 y el panel pide repartirlos.
+
+**Dónde está.**
+
+| Capa | Ubicación |
+|---|---|
+| Motor | `packages/engine/src/tor/focus.ts` (`support`, `focusShadow`); papeles y propuesta en `journey.ts`; el dado del papel en `journeyEvent` (`strider.ts`) |
+| Estado | `state.fellowshipFocus` de cada héroe y `system_state.journeyRoles` |
+| Explicaciones | `packages/content/src/tor/focus-explain.ts` y las reglas `TOR.SUPPORT`, `TOR.FOCUS.SHADOW` y `TOR.JOURNEY.TARGET` |
+| Casos de uso | `torRoll` (`supportBy`, el Guía), `torJourneyEvent`, `torFocusHarm` y `focusShadowFor` en `apps/api/src/modules/tor/service.ts` |
+| MCP | `tor_focus_harm`; `supportBy`, `fellowshipFocus` y `journeyRoles` en sus tools |
+| Web | `apps/web/src/table/tor/roles-panel.tsx` (papeles, en el panel «Viaje»); el apoyo en la tirada; el Foco en la hoja; el botón en el panel «Sombra» |
+| Prueba e2e | `e2e/tests/foco.spec.ts` |

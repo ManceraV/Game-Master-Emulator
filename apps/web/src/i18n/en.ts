@@ -975,6 +975,11 @@ export const en: MessagesShape<typeof es> = {
       atEdge:
         'At the edge of madness: at the Table, open “Shadow” to play out their bout of madness.',
       wounded: 'Serious wound',
+      focus: 'Fellowship Focus',
+      focusHint:
+        'Another hero of the Company. Supporting them gives 2 dice instead of 1; if they are Wounded, suffer a bout of madness or other serious harm, you gain 1 Shadow.',
+      focusNone: 'None',
+      focusOf: 'Who has {{name}} as Focus: {{list}}.',
       notes: 'Notes',
       save: 'Save state',
       saved: 'State saved',
@@ -1239,6 +1244,25 @@ export const en: MessagesShape<typeof es> = {
       abandonConfirm: 'Abandon the quest? No milestone; you can ask for another whenever you like.',
       fromCard: 'Ask for a quest',
     },
+    roles: {
+      title: 'Journey roles',
+      explain:
+        'With 3 or 4 heroes, each one holds at least one role. The Guide makes the Marching Tests; on each event, a Success die picks who faces it.',
+      edit: 'Change the roles',
+      suggest: 'Suggest from their skills',
+      save: 'Save the roles',
+      saved: 'Journey roles saved',
+      needed: 'Before going on, assign the journey roles.',
+      guideRolls: 'The Guide rolls: {{name}}.',
+      eventTarget:
+        'The die picks who faces it: 1-2 the Scouts, 3-4 the Look-outs, 5-6 the Hunters.',
+      problems: {
+        unknown: 'One of the heroes is no longer in the Company.',
+        guide: 'Choose a single Guide.',
+        uncovered: 'Each role needs at least one hero.',
+        idle: 'Each hero needs at least one role.',
+      },
+    },
     shadow: {
       title: 'Shadow',
       explain:
@@ -1252,6 +1276,10 @@ export const en: MessagesShape<typeof es> = {
       },
       openBout: 'Bout of madness',
       openFate: 'Decide their fate',
+      focusTitle: 'Fellowship Focus',
+      focusExplain:
+        'Who has {{name}} as Focus: {{list}}. If {{name}} is Wounded in combat or suffers a bout of madness, they gain 1 Shadow by themselves. For other serious harm (a wound on the road, a capture, seeing them near death), press it here.',
+      focusHarm: '{{name}} came to serious harm',
       score: 'Shadow',
       meter: '{{shadow}} Shadow and {{scars}} scars, out of {{max}} (their maximum Hope)',
       path: 'Shadow Path: {{path}}',
@@ -1344,6 +1372,15 @@ export const en: MessagesShape<typeof es> = {
       flaw: 'A Flaw gets in the way',
       flawNone: 'None',
       flawHint: 'If one of {{name}}’s Flaws makes what they try worse, the roll is Ill-favoured.',
+      support: 'Support from another hero',
+      supportNone: 'No support',
+      supportHint:
+        'Another hero with ranks in a fitting skill spends 1 Hope: one more die, or two if the roller is their Focus. Only one per roll.',
+      supportOne: '{{helper}} spends 1 Hope: one more die.',
+      supportFocus: '{{name}} is {{helper}}’s Focus: for 1 Hope, two more dice.',
+      supportOption: '{{name}} (Hope {{hope}}){{focus}}',
+      supportIsFocus: ' · 2 dice, their Focus',
+      supportNoHope: '{{name}} (no Hope)',
     },
     telling: {
       label: 'Ask fate',
@@ -1556,6 +1593,14 @@ export const en: MessagesShape<typeof es> = {
       questStart: '{{patron}}’s quest',
       questEnd: 'End of the quest',
       questNote: 'How it ended: {{note}}',
+      support: '{{hero}} supported: +{{count}}d.',
+      supportFocus: '{{hero}} supported their Focus: +{{count}}d.',
+      journeyRole: 'Success die {{die}}: it falls to the {{role}} ({{heroes}}).',
+      journeyFatigueAll: 'Fatigue {{count}} for every hero',
+      applyFatigueAll: 'Apply {{count}} Fatigue to the whole Company',
+      fatigueAppliedAll: 'Company: +{{count}} Fatigue each',
+      focusShadow: 'Shadow for the Focus',
+      focusShadowLine: '{{hero}}: Shadow {{from}} → {{to}}',
       madnessWhat: 'What they did: {{what}}',
       flaw: 'Their “{{flaw}}” Flaw got in the way: Ill-favoured.',
     },

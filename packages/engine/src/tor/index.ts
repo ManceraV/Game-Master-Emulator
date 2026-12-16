@@ -4,6 +4,7 @@ export * from './combat.ts';
 export * from './council.ts';
 export * from './data.ts';
 export * from './dice.ts';
+export * from './focus.ts';
 export * from './hero.ts';
 export * from './journey.ts';
 export * from './madness.ts';

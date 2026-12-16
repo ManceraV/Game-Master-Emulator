@@ -78,6 +78,7 @@ describe('Claude dirige The One Ring por MCP', () => {
         'tor_harden_will',
         'tor_patron_quest',
         'tor_quest_end',
+        'tor_focus_harm',
       ]),
     );
   });
@@ -291,6 +292,27 @@ describe('Claude dirige The One Ring por MCP', () => {
     expect(end.isError, end.text).toBe(false);
     expect(end.text).toContain('Quest completed');
     expect(end.text).toContain('complete-patron-mission');
+  });
+
+  it('Foco de Comunidad: lo elige un héroe y un daño serio a su Foco le da Sombra', async () => {
+    const made = await call('tor_create_hero', { campaignId, build: hobbitBuild('Tom') });
+    expect(made.isError, made.text).toBe(false);
+    const company = await client.json<{ heroes: { id: string }[] }>(
+      client.get(api(`/campaigns/${campaignId}/tor`)),
+    );
+    const [pia, tom] = company.heroes.map((h) => h.id);
+    const focus = await call('tor_update_hero', {
+      campaignId,
+      heroId: pia,
+      state: { fellowshipFocus: tom, shadow: 0 },
+    });
+    expect(focus.isError, focus.text).toBe(false);
+    expect(focus.text).toContain('"fellowshipFocus":"Tom"');
+
+    const harm = await call('tor_focus_harm', { adventureId, heroId: tom, note: 'Atrapado' });
+    expect(harm.isError, harm.text).toBe(false);
+    expect(harm.text).toContain('Tom came to serious harm');
+    expect(harm.text).toContain('Shadow 0 → 1');
   });
 });
 

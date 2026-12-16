@@ -52,6 +52,9 @@ export const TOR_NAME_GROUPS = [
   'councilAttitudes',
   'councilOutcomes',
   'bouts',
+  'journeyRoles',
+  'focusHarms',
+  'groupEvents',
 ] as const;
 export type TorNameGroup = (typeof TOR_NAME_GROUPS)[number];
 
@@ -902,6 +905,47 @@ const EN: Table = {
     aggression: [
       'Aggression',
       'An outburst, in words or blows, against whoever is closest (often their Fellowship focus).',
+    ],
+  },
+  journeyRoles: {
+    guide: [
+      'Guide',
+      'Chooses the route, the rests and the supplies, and makes the Marching Tests (TRAVEL).',
+    ],
+    hunter: ['Hunter', 'Finds food in the wild. Faces the events that fall to Hunters (HUNTING).'],
+    lookout: ['Look-out', 'Keeps watch. Faces the events that fall to Look-outs (AWARENESS).'],
+    scout: [
+      'Scout',
+      'Sets up camp and opens new trails. Faces the events that fall to Scouts (EXPLORE).',
+    ],
+  },
+  focusHarms: {
+    wounded: ['Wounded', 'Their Fellowship Focus was Wounded.'],
+    madness: ['Bout of madness', 'Their Fellowship Focus suffered a bout of madness.'],
+    harm: ['Serious harm', 'Their Fellowship Focus came to serious harm.'],
+  },
+  groupEvents: {
+    'terrible-misfortune': [
+      'Terrible Misfortune',
+      'If the roll fails, the hero who rolled is Wounded.',
+    ],
+    despair: ['Despair', 'If the roll fails, everyone in the Company gains 1 Shadow (Dread).'],
+    'ill-choices': [
+      'Ill Choices',
+      'If the roll fails, the hero who rolled gains 1 Shadow (Dread).',
+    ],
+    mishap: [
+      'Mishap',
+      'If the roll fails, the journey takes 1 more day and the hero who rolled gains 1 more Fatigue.',
+    ],
+    'short-cut': ['Short Cut', 'If the roll succeeds, the journey takes 1 day less.'],
+    'chance-meeting': [
+      'Chance-meeting',
+      'If the roll succeeds, no Fatigue and a meeting that favours the Company.',
+    ],
+    'joyful-sight': [
+      'Joyful Sight',
+      'If the roll succeeds, everyone in the Company regains 1 Hope.',
     ],
   },
 };
@@ -1815,6 +1859,50 @@ const ES: Table = {
     aggression: [
       'Agresión',
       'Un arrebato, de palabra o de obra, contra quien tenga más cerca (a menudo su Foco de Comunidad).',
+    ],
+  },
+  journeyRoles: {
+    guide: [
+      'Guía',
+      'Decide el camino, los descansos y las provisiones, y hace las Tiradas de Marcha (VIAJAR).',
+    ],
+    hunter: [
+      'Cazador',
+      'Busca comida en tierras salvajes. Afronta los sucesos de los Cazadores (CAZA).',
+    ],
+    lookout: ['Vigía', 'Monta guardia. Afronta los sucesos de los Vigías (ALERTA).'],
+    scout: [
+      'Explorador',
+      'Prepara el campamento y abre caminos nuevos. Afronta los sucesos de los Exploradores (EXPLORAR).',
+    ],
+  },
+  focusHarms: {
+    wounded: ['Herido', 'Su Foco de Comunidad quedó Herido.'],
+    madness: ['Ataque de locura', 'Su Foco de Comunidad sufrió un ataque de locura.'],
+    harm: ['Daño serio', 'Su Foco de Comunidad sufrió un daño serio.'],
+  },
+  groupEvents: {
+    'terrible-misfortune': [
+      'Desgracia terrible',
+      'Si la tirada falla, el héroe que tiró queda Herido.',
+    ],
+    despair: ['Desesperanza', 'Si la tirada falla, toda la Compañía gana 1 de Sombra (Pavor).'],
+    'ill-choices': [
+      'Malas decisiones',
+      'Si la tirada falla, el héroe que tiró gana 1 de Sombra (Pavor).',
+    ],
+    mishap: [
+      'Contratiempo',
+      'Si la tirada falla, el viaje dura 1 día más y el héroe que tiró gana 1 de Fatiga extra.',
+    ],
+    'short-cut': ['Atajo', 'Si la tirada sale bien, el viaje dura 1 día menos.'],
+    'chance-meeting': [
+      'Encuentro casual',
+      'Si la tirada sale bien, no hay Fatiga y el encuentro favorece a la Compañía.',
+    ],
+    'joyful-sight': [
+      'Visión alegre',
+      'Si la tirada sale bien, toda la Compañía recupera 1 de Esperanza.',
     ],
   },
 };

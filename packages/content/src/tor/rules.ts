@@ -17,8 +17,11 @@ type TorRuleId =
   | 'TOR.TELLING'
   | 'TOR.LORE'
   | 'TOR.FORTUNE'
+  | 'TOR.JOURNEY.TARGET'
   | 'TOR.JOURNEY.EVENT'
   | 'TOR.JOURNEY.DETAIL'
+  | 'TOR.SUPPORT'
+  | 'TOR.FOCUS.SHADOW'
   | 'TOR.EYE'
   | 'TOR.REVELATION'
   | 'TOR.COMBAT.ROUND'
@@ -89,6 +92,24 @@ export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
     formats: { table: 'torTable', face: 'torFeat', eyeAwarenessDelta: 'signed' },
     variants: ['eye'],
     variant: (p) => (p['eyeAwarenessDelta'] !== 0 ? 'eye' : null),
+  },
+  'TOR.JOURNEY.TARGET': {
+    page: null,
+    glossaryId: null,
+    formats: { role: 'torRole', skill: 'torSkill' },
+  },
+  'TOR.SUPPORT': {
+    page: null,
+    glossaryId: null,
+    variants: ['focus'],
+    variant: (p) => (p['focus'] ? 'focus' : null),
+  },
+  'TOR.FOCUS.SHADOW': {
+    page: null,
+    glossaryId: null,
+    variants: ['madness', 'harm'],
+    variant: (p) =>
+      p['reason'] === 'madness' ? 'madness' : p['reason'] === 'harm' ? 'harm' : null,
   },
   'TOR.JOURNEY.EVENT': {
     page: null,
@@ -327,6 +348,33 @@ export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
     explanation:
       'Cuando una tirada sale bien con la runa, se tira en la Tabla de Fortuna para añadir un giro a favor; cuando falla con el Ojo, en la de Mala Fortuna para añadir uno en contra. Es opcional.',
   },
+  'TOR.JOURNEY.TARGET': {
+    title: 'Objetivo del suceso',
+    line: 'El dado de Éxito saca {die}: el suceso le toca al {role}, que tira {skill}.',
+    explanation:
+      'Con tres o cuatro héroes, cada uno ocupa un papel de viaje. Antes de cada suceso, un dado de Éxito elige a quién le toca: con 1-2, a los Exploradores; con 3-4, a los Vigías; con 5-6, a los Cazadores. Lo afronta quien ocupa ese papel con la habilidad del papel, y otro con el mismo papel puede apoyarle.',
+  },
+  'TOR.SUPPORT': {
+    title: 'Apoyo',
+    line: 'Otro héroe gasta 1 de Esperanza para apoyar la tirada: un dado de Éxito más.',
+    variants: {
+      focus:
+        'Quien tira es el Foco de Comunidad del que apoya: por 1 de Esperanza, dos dados de Éxito más.',
+    },
+    explanation:
+      'Un héroe con rango en una habilidad que encaje puede apoyar la tirada de otro gastando 1 de Esperanza: le da un dado de Éxito más, o dos si el que tira es su Foco de Comunidad. Solo uno puede apoyar cada tirada.',
+  },
+  'TOR.FOCUS.SHADOW': {
+    title: 'Sombra por el Foco',
+    line: 'El héroe quedó Herido: quienes lo tienen como Foco de Comunidad ({heroes}) ganan 1 de Sombra sin tirada.',
+    variants: {
+      madness:
+        'El héroe sufrió un ataque de locura: quienes lo tienen como Foco de Comunidad ({heroes}) ganan 1 de Sombra sin tirada.',
+      harm: 'El héroe sufrió un daño serio: quienes lo tienen como Foco de Comunidad ({heroes}) ganan 1 de Sombra sin tirada.',
+    },
+    explanation:
+      'Cada héroe puede elegir a otro de la Compañía como Foco de Comunidad. Si su Foco queda Herido, sufre un ataque de locura u otro daño serio, gana 1 de Sombra y no puede tirar para evitarla.',
+  },
   'TOR.JOURNEY.EVENT': {
     title: 'Suceso de viaje',
     line: '{region}: el dado de Proeza saca {face}, así que toca «{event}».',
@@ -335,7 +383,7 @@ export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
         '{region}: con +1 por los mapas estudiados, el dado de Proeza queda en {face}, así que toca «{event}».',
     },
     explanation:
-      'En cada tramo del viaje se tira un dado de Proeza para ver qué pasa: en tierras fronterizas es Favorecido, en tierras oscuras, Desfavorecido. El resultado marca el tipo de suceso y la Fatiga que deja.',
+      'En cada tramo del viaje se tira un dado de Proeza para ver qué pasa: en tierras fronterizas es Favorecido, en tierras oscuras, Desfavorecido. El resultado marca el tipo de suceso y la Fatiga que deja. Un héroe solo usa la tabla de Strider; con dos o más se usa la del libro básico, en la que la Fatiga es para todos.',
   },
   'TOR.JOURNEY.DETAIL': {
     title: 'Detalle del suceso',
@@ -676,6 +724,32 @@ export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
     explanation:
       'When a roll succeeds with the rune, roll on the Fortune Table for a twist in your favour; when it fails with the Eye, roll on the Ill-Fortune Table for one against you. This is optional.',
   },
+  'TOR.JOURNEY.TARGET': {
+    title: 'Event target',
+    line: 'The Success die shows {die}: the event falls to the {role}, who rolls {skill}.',
+    explanation:
+      'With three or four heroes, each one takes a journey role. Before each event a Success die picks who faces it: 1-2 the Scouts, 3-4 the Look-outs, 5-6 the Hunters. Whoever holds that role rolls the role’s skill, and another hero in the same role may support them.',
+  },
+  'TOR.SUPPORT': {
+    title: 'Support',
+    line: 'Another hero spends 1 Hope to support the roll: one more Success die.',
+    variants: {
+      focus: 'The roller is the supporter’s Fellowship Focus: for 1 Hope, two more Success dice.',
+    },
+    explanation:
+      'A hero with ranks in a fitting skill may support another hero’s roll by spending 1 Hope: one more Success die, or two if the roller is their Fellowship Focus. Only one hero may support each roll.',
+  },
+  'TOR.FOCUS.SHADOW': {
+    title: 'Shadow for the Focus',
+    line: 'The hero was Wounded: those who have them as Fellowship Focus ({heroes}) gain 1 Shadow, no roll allowed.',
+    variants: {
+      madness:
+        'The hero suffered a bout of madness: those who have them as Fellowship Focus ({heroes}) gain 1 Shadow, no roll allowed.',
+      harm: 'The hero came to serious harm: those who have them as Fellowship Focus ({heroes}) gain 1 Shadow, no roll allowed.',
+    },
+    explanation:
+      'Each hero may choose another member of the Company as their Fellowship Focus. If their Focus is Wounded, suffers a bout of madness or comes to other serious harm, they gain 1 Shadow and cannot roll to avoid it.',
+  },
   'TOR.JOURNEY.EVENT': {
     title: 'Journey event',
     line: '{region}: the Feat die shows {face}, so the event is “{event}”.',
@@ -684,7 +758,7 @@ export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
         '{region}: with +1 for the maps pondered, the Feat die stands at {face}, so the event is “{event}”.',
     },
     explanation:
-      'Each stage of a journey rolls a Feat die to see what happens: Favoured in border lands, Ill-favoured in dark lands. The result sets the kind of event and the Fatigue it leaves.',
+      'Each stage of a journey rolls a Feat die to see what happens: Favoured in border lands, Ill-favoured in dark lands. The result sets the kind of event and the Fatigue it leaves. A lone hero uses the Strider table; two or more use the core table, where everyone gains the Fatigue.',
   },
   'TOR.JOURNEY.DETAIL': {
     title: 'Event detail',

@@ -18,7 +18,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D14 | Mesa compartida entre cuentas | Enlace de invitación; dueño y jugadores; la Mesa se refresca cada 2,5 s, sin websockets | Implementada, pendiente de revisión (2026-12-14) |
 | D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados (2026-12-14), ambiente de mesa, combate y mapa de viaje (2026-12-15) implementados, pendientes de revisión |
 | D17 | Subir de nivel en The One Ring | Hitos de Strider con sugerencias en las tarjetas; panel «Fase de Comunidad» con descanso, Sombra, mejoras y todas las empresas | Implementada, pendiente de revisión (2026-12-15) |
-| D18 | Integración de Claude con The One Ring y Mythic | Cuatro bloques de tools MCP: ciclo de la partida, consejos, locura y Sendero de la Sombra, misiones de Mecenas | Bloques 1, 2 y 3 implementados; 4 pendiente de revisión (2026-12-15) |
+| D18 | Integración de Claude con The One Ring y Mythic | Cuatro bloques de tools MCP: ciclo de la partida, consejos, locura y Sendero de la Sombra, misiones de Mecenas; extra: Foco de Comunidad y papeles de viaje | Bloques 1-4 desplegados; el extra, pendiente de revisión (2026-12-15) |
 
 ---
 
@@ -263,13 +263,20 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
    - **Misión activa:** la Compañía guarda una misión en curso con sus notas. Se ve en un aviso de la Mesa y en el resumen de Claude. «Cumplida» queda apuntada y su tarjeta sugiere el hito; también se puede abandonar.
    - Los textos de las 36 misiones son de redacción propia (D1).
 
-Extras para después: la voz del GM (D15, necesita su propia decisión) y el Foco de Comunidad con los papeles de viaje. «Crear campaña desde Claude» quedó dentro del bloque 1.
+5. **Extra: Foco de Comunidad y papeles de viaje.**
+   - **Foco desde 2 héroes:** en pareja y en Compañía. Se elige en la hoja; el apoyo en una tirada da 1 dado, o 2 si quien tira es el Foco de quien apoya.
+   - **Sombra por el Foco, automática:** la app la aplica sola cuando el Foco queda Herido en combate o sufre un ataque de locura. Para otro daño serio hay un botón en el panel «Sombra» (`tor_focus_harm` para Claude).
+   - **Papeles al preparar el viaje:** con 3-4 héroes, el panel «Viaje» los pide, propone un reparto según la mejor habilidad de cada uno y recuerda el anterior. El Guía tira la Marcha y un dado de Éxito elige el papel al que le toca cada suceso.
+   - **Sucesos en grupo con la tabla básica:** en solitario, la tabla de Strider; en pareja y en Compañía, la del libro básico, con un botón que aplica la Fatiga a todos.
+
+Extra para después: la voz del GM (D15, necesita su propia decisión). «Crear campaña desde Claude» quedó dentro del bloque 1.
 
 **Consecuencias:**
 - Cada tool usa los mismos casos de uso que REST: misma autorización, mismo registro firmado.
 - Retcon en The One Ring: las tiradas de los héroes, el combate y el Ojo cambian la Compañía, así que no se cancelan; esos marcadores se corrigen a mano.
 - El consejo en curso vive en `system_state.council`. Sus tiradas son tiradas de habilidad normales (`torRoll` con `council: true`): siguen contando para el Ojo y la Fortuna.
 - La misión de Mecenas en curso vive en `system_state.quest`, y las cumplidas en `system_state.questsDone`. Pedir y terminar una misión son eventos del registro.
-- Detalle: [doc 6](06-mcp.md#62-tools), [doc 7 §11](07-the-one-ring.md#11-consejos) y [doc 7 §12](07-the-one-ring.md#12-sombra-locura-y-sendero-de-la-sombra) y [doc 7 §13](07-the-one-ring.md#13-misiones-de-mecenas).
+- Los papeles de viaje viven en `system_state.journeyRoles`; el Foco de cada héroe, en su `state.fellowshipFocus`. La Sombra por el Foco es un evento del registro (`focusShadow`).
+- Detalle: [doc 6](06-mcp.md#62-tools), [doc 7 §11](07-the-one-ring.md#11-consejos), [doc 7 §12](07-the-one-ring.md#12-sombra-locura-y-sendero-de-la-sombra), [doc 7 §13](07-the-one-ring.md#13-misiones-de-mecenas) y [doc 7 §14](07-the-one-ring.md#14-foco-de-comunidad-y-papeles-de-viaje).
 
-**Estado:** bloques 1, 2 y 3 implementados y desplegados; bloque 4 implementado, pendiente de revisión (2026-12-15).
+**Estado:** bloques 1 a 4 implementados y desplegados; el Foco de Comunidad y los papeles de viaje, implementados y pendientes de revisión (2026-12-15).

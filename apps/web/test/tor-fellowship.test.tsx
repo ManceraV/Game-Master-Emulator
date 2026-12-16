@@ -73,6 +73,7 @@ function company(
     council: null,
     quest: null,
     questsDone: [],
+    journeyRoles: null,
     strengthened: false,
     ponderedMaps: false,
     songs: [],

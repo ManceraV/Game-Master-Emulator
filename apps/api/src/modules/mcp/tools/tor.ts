@@ -33,6 +33,7 @@ import {
   TorFellowshipEndRequest,
   TorHardenWillRequest,
   TorMadnessRequest,
+  TorFocusHarmRequest,
   TorQuestEndRequest,
   TorQuestStartRequest,
   TorFellowshipShadowRequest,
@@ -174,12 +175,33 @@ function companySummary(company: Company) {
     huntModifiers: company.huntModifiers,
     journey: journeySummary(company.journey),
     useFortuneTables: company.useFortuneTables,
-    heroes: company.heroes.map((h) => heroSummary(h, company.phase === 'fellowship')),
+    heroes: company.heroes.map((h) => ({
+      ...heroSummary(h, company.phase === 'fellowship'),
+      fellowshipFocus:
+        company.mode === 'solo'
+          ? null
+          : (company.heroes.find((o) => o.id === h.state.fellowshipFocus)?.name ?? null),
+    })),
+    journeyRoles: rolesSummary(company),
     combat: combatSummary(company),
     council: councilSummary(company),
     quest: questSummary(company),
     questsDone: company.questsDone,
   };
+}
+
+/** Papeles de viaje (3-4 héroes): quién ocupa cada uno, o qué falta. */
+function rolesSummary(company: Company) {
+  if (company.mode !== 'company') return null;
+  const roles = company.journeyRoles;
+  if (!roles) {
+    return {
+      missing:
+        'Assign journey roles before travelling: tor_update_company journeyRoles {guide: [one id], hunter, lookout, scout: [ids]}; every hero holds at least one role.',
+    };
+  }
+  const name = (id: string) => company.heroes.find((h) => h.id === id)?.name ?? id;
+  return Object.fromEntries(Object.entries(roles).map(([role, ids]) => [role, ids.map(name)]));
 }
 
 /** La misión de Mecenas en curso: el encargo, sus preguntas, lo apuntado y qué toca. */
@@ -369,7 +391,11 @@ function torHint(event: SystemRoll): string {
           ? ` ${v.icons} icon(s): grant that many special successes (faster, more, better, extra benefit).`
           : '';
       const shadow = v.shadowGained !== null ? ` The hero gains ${v.shadowGained} Shadow.` : '';
-      const eye = v.eye ? ` Eye Awareness ${v.eye.from} → ${v.eye.to}.` : '';
+      const eye =
+        (v.eye ? ` Eye Awareness ${v.eye.from} → ${v.eye.to}.` : '') +
+        (v.support
+          ? ` ${v.support.heroName} supported (+${v.support.dice}d${v.support.focus ? ', their Fellowship Focus' : ''}).`
+          : '');
       if (v.march)
         return `${v.heroName}: Marching Test, ${outcome.toLowerCase()} (${v.total} vs TN ${v.tn}).${eye} ${marchHint(v.march)}`;
       if (v.council)
@@ -390,11 +416,20 @@ function torHint(event: SystemRoll): string {
     case 'journeyEvent': {
       const name = torName('journeyEvents', v.event, 'en');
       const detail = journeyDetailText(v.event, v.row, 'en');
+      const consequence = v.group
+        ? torDescription('groupEvents', v.event, 'en')
+        : torDescription('journeyEvents', v.event, 'en');
+      const who = v.role
+        ? `It falls to the ${torName('journeyRoles', v.role, 'en')} (Success die ${String(v.targetDie)}): the hero holding that role rolls`
+        : 'The target hero rolls';
       const how = v.skill
-        ? `The target hero rolls ${v.skill.toUpperCase()} (tor_roll kind "skill"${v.skillDiceModifier ? `, modifierDice ${v.skillDiceModifier}` : ''}, journey true). ${torName('journeyEvents', v.event, 'en')}: the consequence applies on ${v.event === 'short-cut' || v.event === 'chance-meeting' || v.event === 'joyful-sight' ? 'a success' : 'a failure'}.`
+        ? `${who} ${v.skill.toUpperCase()} (tor_roll kind "skill"${v.skillDiceModifier ? `, modifierDice ${v.skillDiceModifier}` : ''}, journey true${v.role ? '; another hero in the same role may support with supportBy' : ''}). ${consequence}`
         : 'Noteworthy Encounter: play it as a short scene with characters met on the road.';
       const at = v.hex !== null ? ` at hex ${String(v.hex)}` : '';
-      return `Journey event "${name}"${at} — ${detail}. Fatigue ${v.fatigue} for the target (apply with tor_update_hero). ${how}`;
+      const fatigue = v.group
+        ? `Fatigue ${v.fatigue} for every hero`
+        : `Fatigue ${v.fatigue} for the target`;
+      return `Journey event "${name}"${at} — ${detail}. ${fatigue} (apply with tor_update_hero). ${how}`;
     }
     case 'eye':
       return v.eye.hunt
@@ -501,6 +536,18 @@ function torHint(event: SystemRoll): string {
         ? `Quest completed: ${quest.task} Award tor_milestone "complete-patron-mission"; the Company can report to ${patron} in the next Fellowship Phase.`
         : `Quest abandoned: ${quest.task} No milestone. Think about how ${patron} takes the news; a new quest can be asked for whenever it fits.`;
     }
+    case 'focusShadow': {
+      const what =
+        v.reason === 'wounded'
+          ? 'was Wounded'
+          : v.reason === 'madness'
+            ? 'suffered a bout of madness'
+            : 'came to serious harm';
+      const who = v.heroes
+        .map((h) => `${h.heroName} (Shadow ${String(h.shadow.from)} → ${String(h.shadow.to)})`)
+        .join(', ');
+      return `${v.heroName} ${what}: as their Fellowship Focus, ${who} gain 1 Shadow, no roll allowed (already applied).${v.eye ? ` Eye Awareness ${String(v.eye.from)} → ${String(v.eye.to)}.` : ''} Show how it weighs on them.`;
+    }
     case 'fellowshipEnd':
       return `Back to adventure. Eye Awareness resets to ${String(v.eyeAfter)}${v.songs > 0 ? `; the Company's ${String(v.songs)} song(s) can be sung again` : ''}. Frame the opening scene of the next adventure.`;
   }
@@ -573,6 +620,8 @@ You are the Loremaster's voice for a Company of 1-4 heroes sharing one screen. T
 ## Journeys
 - Set the region with tor_update_company (border, wild, dark) and the journey: journey.from and journey.to. Places in Eriador (Hobbiton, Bree, Weathertop, Rivendell, Fornost, Tharbad, Moria…) get a route on the map and a hex count automatically; elsewhere, also give journey.hexes (10 miles each) and journey.hardHexes. Set journey.season (summer = spring/summer, winter = autumn/winter).
 - Loop: a Marching Test (tor_roll kind "skill", skill "travel", march: true) moves the Company 2 hexes on a failure (1 in autumn/winter) or 3 + 1 per icon on a success. Unless it arrives, call tor_journey_event there, have the target hero make the skill roll it names (tor_roll with journey: true; the terrain modifier is already in the event) and apply Fatigue/consequences with tor_update_hero. Then the next Marching Test.
+- Solo uses the Strider event table; with 2+ heroes the core table applies: every hero gains the event's Fatigue, Despair gives everyone 1 Shadow and Joyful Sight everyone 1 Hope.
+- 3-4 heroes use journey roles: Guide (makes the Marching Tests), Hunter, Look-out and Scout. Before the first journey, propose roles from the heroes' best TRAVEL, HUNTING, AWARENESS and EXPLORE and set them with tor_update_company journeyRoles (one Guide, every role covered, every hero in at least one). A Success die on each event picks the role that faces it.
 - Journeys over 20 hexes are split into legs; the app stops the Company at the end of each leg. On arrival each hero rolls TRAVEL to shed Fatigue (1 + 1 per icon). Mishap adds a day and Short Cut removes one: change journey.days with tor_update_company. End the journey with journey: null.
 
 ## The Eye of Mordor
@@ -601,6 +650,11 @@ You are the Loremaster's voice for a Company of 1-4 heroes sharing one screen. T
 - The Company's patron gives quests: tor_patron_quest with how "roll" (a Success die), "pick" (the players choose one of the six) or "next" (the first one not yet completed). Offer the three; it suits the start of a campaign, a meet-patron undertaking or the next goal after a quest ends.
 - Picture how the patron hands it over and answer its open questions with the players; tor_lore or tor_ask can inspire answers, and leave room for what neither the heroes nor the patron know. If it involves travel, set the destination (tor_update_company journey).
 - Keep notes with tor_update_company questNotes. One quest at a time: tor_quest_end "completed" or "abandoned" before asking for another. Award "accept-patron-mission" on accepting and "complete-patron-mission" on completing it.
+
+## Fellowship Focus and support
+- With 2+ heroes, each may choose another hero as their Fellowship Focus (tor_update_hero state.fellowshipFocus). A solo hero has none.
+- Support: on a skill roll another hero may spend 1 Hope (tor_roll supportBy) for +1 die, or +2 if the roller is their Focus. Only one supporter, who needs ranks in a fitting skill; ask the player.
+- When a hero is Wounded in combat or suffers a bout of madness, whoever has them as Focus gains 1 Shadow automatically. For other serious harm (a journey wound, capture, near death) call tor_focus_harm.
 
 ## Experience and the Fellowship Phase
 - Award milestones with tor_milestone when the Company reaches one (one per scene or challenge): completing a meaningful journey, a noteworthy encounter, overcoming a tricky obstacle, a council, surviving a dangerous combat, facing a Revelation Episode, revealing a location or discovery, accepting or completing a patron's mission. "achieve-personal-goal" goes to a single hero (heroIds).
@@ -688,7 +742,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Roll for a hero (The One Ring)',
       description:
-        'Resolve a hero action with the Feat die + Success dice against the hero’s Target Number. kind: "skill" (with skill), "combat" (proficiency + targetParry), "valour", "wisdom", "protection" (injury = TN) or "shadow" (shadowSource + shadowPoints). The sheet decides dice, TN and Favoured; Weary and Miserable apply automatically. Set spendHope only when the player chooses to. march: true (skill "travel") is a Marching Test that moves the current journey forward. flaw: the id of one of the hero’s Flaws (see their summary) when it makes this roll worse: the roll is Ill-favoured.',
+        'Resolve a hero action with the Feat die + Success dice against the hero’s Target Number. kind: "skill" (with skill), "combat" (proficiency + targetParry), "valour", "wisdom", "protection" (injury = TN) or "shadow" (shadowSource + shadowPoints). The sheet decides dice, TN and Favoured; Weary and Miserable apply automatically. Set spendHope only when the player chooses to. march: true (skill "travel") is a Marching Test that moves the current journey forward. flaw: the id of one of the hero’s Flaws (see their summary) when it makes this roll worse: the roll is Ill-favoured. supportBy (skill rolls, 2+ heroes): another hero who spends 1 Hope to support: +1 die, or +2 if the roller is their Fellowship Focus; only one supporter. With 3-4 heroes the Marching Test is rolled by the Guide.',
       inputSchema: TorRollRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
       annotations: PLAY,
     },
@@ -760,7 +814,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Journey event',
       description:
-        'Roll the next journey event (Strider Mode): event type from the region (border Favoured, wild normal, dark Ill-favoured), a detail and the skill the target hero must roll. Terrain: "hard" (−1 die), "road" (+1 die) or null; on a journey with a route it defaults to the terrain where the Company is, and the event is marked on the map there. Without heroId the target alternates between heroes.',
+        'Roll the next journey event (Strider Mode): event type from the region (border Favoured, wild normal, dark Ill-favoured), a detail and the skill the target hero must roll. Terrain: "hard" (−1 die), "road" (+1 die) or null; on a journey with a route it defaults to the terrain where the Company is, and the event is marked on the map there. Solo uses the Strider table; with 2+ heroes the core table applies (Fatigue for everyone; Despair and Joyful Sight affect the whole Company). Pair: without heroId the target alternates. 3-4 heroes: a Success die picks the role (scout, look-out, hunter) and the hero holding it faces the event, so assign journeyRoles first (tor_update_company).',
       inputSchema: TorJourneyEventRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
       annotations: PLAY,
     },
@@ -1204,6 +1258,25 @@ export const torTools: McpToolModule = (server, ctx) => {
   );
 
   server.registerTool(
+    'tor_focus_harm',
+    {
+      title: 'A Fellowship Focus comes to harm (The One Ring)',
+      description:
+        'When a hero comes to serious harm outside what the app tracks (Wounded by a journey event or a fall, captured, near death), every hero who has them as Fellowship Focus gains 1 Shadow, no roll allowed. Wounds in combat and bouts of madness already do this by themselves. note: what happened, for the log.',
+      inputSchema: TorFocusHarmRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torFocusHarm(deps, actor, id, TorFocusHarmRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
     'tor_council_start',
     {
       title: 'Start a council (The One Ring)',
@@ -1278,7 +1351,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Update a hero’s trackers',
       description:
-        'Change a hero’s current Endurance, Hope, Shadow, Shadow scars, Fatigue, Wounded, Valour, Wisdom, treasure, flaws or notes (after damage, rest, journey Fatigue or a consequence). Values are clamped to the sheet. Send only the fields that change.',
+        'Change a hero’s current Endurance, Hope, Shadow, Shadow scars, Fatigue, Wounded, Valour, Wisdom, treasure, flaws, notes or fellowshipFocus (after damage, rest, journey Fatigue or a consequence). fellowshipFocus: the id of another hero (2+ heroes; null clears it). Values are clamped to the sheet. Send only the fields that change.',
       inputSchema: {
         campaignId,
         heroId,
@@ -1300,7 +1373,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Update the Company',
       description:
-        'Change Company trackers: Fellowship points, region (border/wild/dark), hunt modifiers, phase (adventuring/fellowship: entering fellowship refills Fellowship, returning to adventuring resets the Eye), patron, safe haven, journey, notes or questNotes (notes on the current patron quest). journey: from and to (two Eriador places get a map route and hex count; otherwise also hexes and hardHexes), season (summer or winter), days so far, progress (hex reached); changing from or to starts a new journey; null ends it.',
+        'Change Company trackers: Fellowship points, region (border/wild/dark), hunt modifiers, phase (adventuring/fellowship: entering fellowship refills Fellowship, returning to adventuring resets the Eye), patron, safe haven, journey, notes or questNotes (notes on the current patron quest). journey: from and to (two Eriador places get a map route and hex count; otherwise also hexes and hardHexes), season (summer or winter), days so far, progress (hex reached); changing from or to starts a new journey; null ends it. journeyRoles (3-4 heroes): {guide: [exactly one hero id], hunter, lookout, scout: [hero ids]}; every role covered and every hero in at least one; they are remembered between journeys.',
       inputSchema: UpdateTorCompanyRequest.extend({ campaignId }).shape,
       annotations: PLAY,
     },

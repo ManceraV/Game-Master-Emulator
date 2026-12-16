@@ -24,6 +24,7 @@ export const TOR_PARAM_FORMATS = [
   'torAttitude',
   'torCouncilOutcome',
   'torPatron',
+  'torRole',
 ] as const;
 export type TorParamFormat = (typeof TOR_PARAM_FORMATS)[number];
 
@@ -97,6 +98,8 @@ export function formatTorParam(format: TorParamFormat, value: string, locale: Lo
       return torName('councilOutcomes', value, locale).toLowerCase();
     case 'torPatron':
       return torName('patrons', value, locale);
+    case 'torRole':
+      return torName('journeyRoles', value, locale);
     case 'torAdvance':
       // Una habilidad, una competencia, VALOR o SABIDURÍA.
       return value === 'valour' || value === 'wisdom'

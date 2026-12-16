@@ -69,6 +69,7 @@ function company(council: Partial<Council> | null): TorCompany {
     },
     quest: null,
     questsDone: [],
+    journeyRoles: null,
     strengthened: false,
     ponderedMaps: false,
     songs: [],

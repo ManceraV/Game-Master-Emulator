@@ -59,6 +59,7 @@ function company(h: TorHero, fellowship = false): TorCompany {
     council: null,
     quest: null,
     questsDone: [],
+    journeyRoles: null,
     strengthened: false,
     ponderedMaps: false,
     songs: [],

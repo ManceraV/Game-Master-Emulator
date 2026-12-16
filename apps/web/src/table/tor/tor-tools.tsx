@@ -53,7 +53,8 @@ export type TorPlayName =
   | 'torMadness'
   | 'torHardenWill'
   | 'torQuestStart'
-  | 'torQuestEnd';
+  | 'torQuestEnd'
+  | 'torFocusHarm';
 
 export type TorRun = <N extends TorPlayName>(
   name: N,
@@ -388,6 +389,7 @@ function SkillRollForm({
   const [journey, setJourney] = useState(false);
   const [intent, setIntent] = useState(preset?.intent ?? '');
   const [flaw, setFlaw] = useState('');
+  const [supportBy, setSupportBy] = useState('');
   const hero = company.heroes.find((h) => h.id === heroId) ?? company.heroes[0];
 
   if (!hero) return <p className="text-sm text-muted">{t('tor.roll.noHeroes')}</p>;
@@ -397,6 +399,9 @@ function SkillRollForm({
   );
   // El Defecto elegido es de este héroe (al cambiar de héroe, se olvida).
   const flawOn = hero.state.flaws.includes(flaw) ? flaw : '';
+  // Apoyo (p. 20-21): otro héroe con Esperanza; (2d) si quien tira es su Foco (p. 55).
+  const helpers = company.heroes.filter((h) => h.id !== hero.id);
+  const helper = helpers.find((h) => h.id === supportBy && h.state.hope > 0) ?? null;
 
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -409,6 +414,7 @@ function SkillRollForm({
         spendHope,
         journey,
         ...(flawOn ? { flaw: flawOn } : {}),
+        ...(kind === 'skill' && helper ? { supportBy: helper.id } : {}),
         ...(intent.trim() ? { intent: intent.trim() } : {}),
       },
     }).then(onDone, () => undefined);
@@ -545,6 +551,35 @@ function SkillRollForm({
           setSpendHope(e.target.checked);
         }}
       />
+      {kind === 'skill' && helpers.length > 0 ? (
+        <SelectField
+          label={t('tor.roll.support')}
+          hint={
+            helper
+              ? helper.state.fellowshipFocus === hero.id
+                ? t('tor.roll.supportFocus', { helper: helper.name, name: hero.name })
+                : t('tor.roll.supportOne', { helper: helper.name })
+              : t('tor.roll.supportHint')
+          }
+          value={helper?.id ?? ''}
+          onChange={(e) => {
+            setSupportBy(e.target.value);
+          }}
+        >
+          <option value="">{t('tor.roll.supportNone')}</option>
+          {helpers.map((h) => (
+            <option key={h.id} value={h.id} disabled={h.state.hope <= 0}>
+              {h.state.hope > 0
+                ? t('tor.roll.supportOption', {
+                    name: h.name,
+                    hope: h.state.hope,
+                    focus: h.state.fellowshipFocus === hero.id ? t('tor.roll.supportIsFocus') : '',
+                  })
+                : t('tor.roll.supportNoHope', { name: h.name })}
+            </option>
+          ))}
+        </SelectField>
+      ) : null}
       <Checkbox
         label={t('tor.roll.journey')}
         {...(hero.sheet.strider ? { hint: t('tor.roll.journeyHint') } : {})}

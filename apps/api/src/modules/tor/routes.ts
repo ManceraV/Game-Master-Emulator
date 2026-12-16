@@ -96,4 +96,7 @@ export function registerTorRoutes(
   on('torQuestEnd', ({ actor, params, body }) =>
     tor.torQuestEnd(deps, actor, params.adventureId, body),
   );
+  on('torFocusHarm', ({ actor, params, body }) =>
+    tor.torFocusHarm(deps, actor, params.adventureId, body),
+  );
 }

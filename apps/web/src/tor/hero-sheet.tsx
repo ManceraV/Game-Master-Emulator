@@ -1,6 +1,7 @@
 /**
  * Hoja completa de un héroe con los contadores que cambian en juego (Aguante, Esperanza, Sombra,
- * Fatiga, herida y notas). Las condiciones (Agotado, Desdichado…) se recalculan al momento.
+ * Fatiga, herida, Foco de Comunidad y notas). Las condiciones (Agotado, Desdichado…) se
+ * recalculan al momento.
  */
 import { rewardText } from '@gme/content';
 import { heroRewards, heroVirtues, TOR_HEIR_READY, torConditions } from '@gme/engine';
@@ -9,14 +10,21 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../components/toast.tsx';
-import { Button, Checkbox, TextArea, TextField } from '../components/ui.tsx';
+import { Button, Checkbox, SelectField, TextArea, TextField } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import type { TorCompany, TorHero } from '../lib/types.ts';
 import { ConditionBadges, ProblemList, SheetView, Stepper, useTorNames } from './ui.tsx';
 
 type Trackers = Pick<
   TorHero['state'],
-  'endurance' | 'hope' | 'shadow' | 'shadowScars' | 'fatigue' | 'wounded' | 'notes'
+  | 'endurance'
+  | 'hope'
+  | 'shadow'
+  | 'shadowScars'
+  | 'fatigue'
+  | 'wounded'
+  | 'fellowshipFocus'
+  | 'notes'
 >;
 
 const trackersOf = (hero: TorHero): Trackers => ({
@@ -26,15 +34,18 @@ const trackersOf = (hero: TorHero): Trackers => ({
   shadowScars: hero.state.shadowScars,
   fatigue: hero.state.fatigue,
   wounded: hero.state.wounded,
+  fellowshipFocus: hero.state.fellowshipFocus,
   notes: hero.state.notes,
 });
 
 export function HeroSheet({
   hero,
+  company,
   onSaved,
   onDeleted,
 }: {
   hero: TorHero;
+  company: TorCompany;
   onSaved: (company: TorCompany) => void;
   onDeleted: (company: TorCompany) => void;
 }) {
@@ -183,6 +194,7 @@ export function HeroSheet({
             set({ wounded: e.target.checked });
           }}
         />
+        <FocusField hero={hero} company={company} value={draft.fellowshipFocus} onChange={set} />
         <TextField
           label={t('tor.creator.identity.player')}
           value={playerName}
@@ -219,6 +231,52 @@ export function HeroSheet({
           {t('tor.sheet.delete')}
         </Button>
       </section>
+    </div>
+  );
+}
+
+/**
+ * Foco de Comunidad (p. 55): otro héroe de la Compañía. En solitario no hay (Strider Mode p. 5);
+ * se ve también quién lo tiene a él como Foco.
+ */
+function FocusField({
+  hero,
+  company,
+  value,
+  onChange,
+}: {
+  hero: TorHero;
+  company: TorCompany;
+  value: string | null;
+  onChange: (patch: Partial<Trackers>) => void;
+}) {
+  const { t } = useTranslation();
+  const others = company.heroes.filter((h) => h.id !== hero.id);
+  if (company.mode === 'solo' || others.length === 0) return null;
+  const watchers = others.filter((h) => h.state.fellowshipFocus === hero.id).map((h) => h.name);
+  const current = others.some((h) => h.id === value) ? (value ?? '') : '';
+  return (
+    <div className="flex flex-col gap-1">
+      <SelectField
+        label={t('tor.sheet.focus')}
+        hint={t('tor.sheet.focusHint')}
+        value={current}
+        onChange={(e) => {
+          onChange({ fellowshipFocus: e.target.value || null });
+        }}
+      >
+        <option value="">{t('tor.sheet.focusNone')}</option>
+        {others.map((h) => (
+          <option key={h.id} value={h.id}>
+            {h.name}
+          </option>
+        ))}
+      </SelectField>
+      {watchers.length > 0 ? (
+        <p className="text-xs text-muted">
+          {t('tor.sheet.focusOf', { name: hero.name, list: watchers.join(', ') })}
+        </p>
+      ) : null}
     </div>
   );
 }

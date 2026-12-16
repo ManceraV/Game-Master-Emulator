@@ -262,6 +262,7 @@ export function HeroPage() {
       <HeroSheet
         key={hero.id}
         hero={hero}
+        company={company.data}
         onSaved={store}
         onDeleted={(next) => {
           store(next);

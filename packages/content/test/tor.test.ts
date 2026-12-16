@@ -4,6 +4,7 @@ import {
   TOR_COMBAT_OUTCOMES,
   TOR_COMBAT_TASKS,
   TOR_FELL_ABILITIES,
+  TOR_FOCUS_HARMS,
   TOR_FOE_ATTACKS,
   TOR_FOE_SPECIALS,
   TOR_HERO_SPECIALS,
@@ -20,6 +21,7 @@ import {
   TOR_CULTURES,
   TOR_FEATURES,
   TOR_GENERAL_VIRTUES,
+  TOR_JOURNEY_ROLES,
   TOR_MILESTONES,
   TOR_PATRONS,
   TOR_QUEST_COUNT,
@@ -78,6 +80,9 @@ const GROUPS: readonly [TorNameGroup, readonly string[]][] = [
   ['councilOutcomes', TOR_COUNCIL_OUTCOMES],
   ['bouts', TOR_BOUTS],
   ['shadowSources', TOR_MADNESS_SOURCES],
+  ['journeyRoles', TOR_JOURNEY_ROLES],
+  ['focusHarms', TOR_FOCUS_HARMS],
+  ['groupEvents', JOURNEY_EVENTS],
 ];
 
 describe('TOR: textos', () => {

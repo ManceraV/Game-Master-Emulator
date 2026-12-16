@@ -9,6 +9,8 @@ import type { Rng } from '../rng.ts';
 import type { Odds, Outcome } from '../types.ts';
 import type { TorCulture, TorSkill } from './data.ts';
 import { type FeatFace, featIndex, featKey, type FeatMode, featRank, rollFeat } from './dice.ts';
+import type { TorRulesMode } from './hero.ts';
+import { eventTargetRole, JOURNEY_ROLE_SKILL, type TorJourneyRole } from './journey.ts';
 
 // ── Tabla de Respuestas (Strider Mode p. 10) ────────────────────────────────
 
@@ -205,6 +207,14 @@ export function journeyEventFor(face: FeatFace): JourneyEvent {
 }
 
 export interface JourneyEventResult {
+  /**
+   * En grupo (2+ héroes) se usa la tabla básica: la Fatiga es para todos, la Desesperanza da 1 de
+   * Sombra a todos y la Visión gozosa, 1 de Esperanza a todos (Strider Mode p. 20; básicas p. 112).
+   */
+  group: boolean;
+  /** Con 3-4 héroes, el papel al que le toca (dado de Éxito, p. 112); si no, `null`. */
+  role: Exclude<TorJourneyRole, 'guide'> | null;
+  targetDie: number | null;
   region: TorRegion;
   terrain: 'hard' | 'road' | null;
   face: FeatFace;
@@ -220,24 +230,49 @@ export interface JourneyEventResult {
   featBonus: number;
 }
 
+/**
+ * Un suceso de viaje. En solitario, la tabla de Strider (p. 17) y la fila de detalle dice qué
+ * habilidad se tira; en pareja, la tabla básica con la fila de detalle (p. 19-20); con 3-4 héroes,
+ * primero el dado de Éxito elige el papel objetivo (p. 112) y su habilidad es la que se tira: el
+ * detalle solo da color.
+ */
 export function journeyEvent(
   rng: Rng,
   region: TorRegion,
   terrain: 'hard' | 'road' | null = null,
   featBonus = 0,
+  mode: TorRulesMode = 'solo',
 ): Outcome<JourneyEventResult> {
   const r = new Resolver(rng);
+  let role: Exclude<TorJourneyRole, 'guide'> | null = null;
+  let targetDie: number | null = null;
+  if (mode === 'company') {
+    targetDie = r.roll(6, 'tor.journey.target');
+    role = eventTargetRole(targetDie);
+    r.step('TOR.JOURNEY.TARGET', { die: targetDie, role, skill: JOURNEY_ROLE_SKILL[role] });
+  }
   const { kept: rolled } = rollFeat(r, REGION_FEAT_MODE[region], 'tor.journey');
   const face: FeatFace =
     typeof rolled === 'number' ? (Math.min(10, rolled + featBonus) as FeatFace) : rolled;
   const event = journeyEventFor(face);
-  r.step('TOR.JOURNEY.EVENT', { region, face: featKey(face), event, bonus: featBonus });
+  const group = mode !== 'solo';
+  r.step('TOR.JOURNEY.EVENT', {
+    region,
+    face: featKey(face),
+    event,
+    bonus: featBonus,
+    ...(group ? { group: true } : {}),
+  });
   const row = r.roll(6, 'tor.journey.detail');
   const data = JOURNEY_EVENT_DATA[event];
-  const skill = data.details[row - 1] ?? null;
+  // Con papeles, la habilidad es la del papel y la fila de detalle solo inspira (sin Encuentro Notable).
+  const skill = role ? JOURNEY_ROLE_SKILL[role] : (data.details[row - 1] ?? null);
   const skillDiceModifier = terrain === 'road' ? 1 : terrain === 'hard' ? -1 : 0;
   r.step('TOR.JOURNEY.DETAIL', { event, row, skill, fatigue: data.fatigue, skillDiceModifier });
   return r.done({
+    group,
+    role,
+    targetDie,
     region,
     terrain,
     face,

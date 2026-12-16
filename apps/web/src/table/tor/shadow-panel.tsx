@@ -287,7 +287,43 @@ function HeroShadow({
       {state === 'fallen' || state === 'leaves' ? (
         <Fate {...props} hero={hero} state={state} />
       ) : null}
+      <FocusHarm {...props} hero={hero} />
     </div>
+  );
+}
+
+// ── Daño serio al Foco (p. 55) ─────────────────────────────────────────────
+
+/**
+ * Quienes tienen a este héroe como Foco ganan 1 de Sombra si queda Herido en combate o sufre un
+ * ataque de locura (la app lo aplica sola). Para otro daño serio, este botón.
+ */
+function FocusHarm({ hero, company, adventureId, run, pending }: PlayProps & { hero: TorHero }) {
+  const { t } = useTranslation();
+  const watchers = company.heroes.filter(
+    (h) => h.id !== hero.id && h.state.fellowshipFocus === hero.id,
+  );
+  if (company.mode === 'solo' || watchers.length === 0) return null;
+  const list = watchers.map((h) => h.name).join(', ');
+  return (
+    <section className="flex flex-col gap-2 rounded-lg border border-line px-3 py-2">
+      <h3 className="text-sm font-semibold">{t('tor.shadow.focusTitle')}</h3>
+      <p className="text-sm">{t('tor.shadow.focusExplain', { name: hero.name, list })}</p>
+      <Button
+        size="sm"
+        variant="secondary"
+        className="self-start"
+        disabled={pending}
+        onClick={() => {
+          void run('torFocusHarm', {
+            params: { adventureId },
+            body: { heroId: hero.id },
+          }).then(ignore, ignore);
+        }}
+      >
+        {t('tor.shadow.focusHarm', { name: hero.name })}
+      </Button>
+    </section>
   );
 }
 

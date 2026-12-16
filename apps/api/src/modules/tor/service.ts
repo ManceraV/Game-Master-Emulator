@@ -15,6 +15,7 @@ import {
   type TorCouncilStartRequest,
   type TorFellowshipEndRequest,
   type TorHardenWillRequest,
+  type TorFocusHarmRequest,
   type TorQuestEndRequest,
   type TorQuestStartRequest,
   type TorMadnessRequest,
@@ -182,6 +183,7 @@ function companyDto(
     council: state.council,
     quest: state.quest,
     questsDone: state.questsDone,
+    journeyRoles: state.journeyRoles,
     strengthened: state.strengthened,
     ponderedMaps: state.ponderedMaps,
     songs: state.songs,
@@ -241,8 +243,24 @@ export function updateTorCompany(
     const campaign = await lockCampaign(tx, campaignId);
     requireTor(campaign);
     const state = companyState(campaign);
-    const { journey, questNotes, ...rest } = body;
+    const { journey, questNotes, journeyRoles, ...rest } = body;
     const next: CompanyState = { ...state, ...stripUndefined(rest) };
+    if (journeyRoles !== undefined) {
+      const heroes = await loadHeroes(tx, campaign.id);
+      if (journeyRoles !== null) {
+        if (engine.torModeFor(heroes.length) !== 'company') {
+          throw ruleViolation(
+            'Los papeles de viaje solo se usan con 3 o 4 héroes: en solitario o en pareja, el suceso va directo a una habilidad.',
+          );
+        }
+        const problem = engine.journeyRolesProblem(
+          journeyRoles,
+          heroes.map((h) => h.row.id),
+        );
+        if (problem) throw ruleViolation(ROLE_PROBLEMS[problem]);
+      }
+      next.journeyRoles = journeyRoles;
+    }
     if (questNotes !== undefined) {
       if (!state.quest) throw conflict('No hay ninguna misión en curso.');
       next.quest = { ...state.quest, notes: questNotes };
@@ -410,6 +428,11 @@ export function updateTorHero(
     }
     if (body.state) {
       const focus = body.state.fellowshipFocus;
+      if (focus && !engine.TOR_MODE_RULES[mode].fellowshipFocus) {
+        throw ruleViolation(
+          'Un héroe en solitario no tiene Foco de Comunidad (Strider Mode p. 5).',
+        );
+      }
       if (focus && (focus === hero.row.id || !heroes.some((h) => h.row.id === focus))) {
         throw ruleViolation('El Foco de Comunidad debe ser otro héroe de la Compañía.');
       }
@@ -439,7 +462,26 @@ export function deleteTorHero(db: Database, actor: Actor, campaignId: string, he
     await tx
       .delete(playerCharacters)
       .where(and(eq(playerCharacters.id, heroId), eq(playerCharacters.campaignId, campaign.id)));
-    return companyDto(campaign, companyState(campaign), await loadHeroes(tx, campaign.id));
+    // Quien lo tenía como Foco se queda sin Foco, y deja su papel de viaje libre.
+    const heroes = await loadHeroes(tx, campaign.id);
+    for (const hero of heroes) {
+      if (hero.state.fellowshipFocus === heroId) {
+        hero.state = { ...hero.state, fellowshipFocus: null };
+        await saveHero(tx, hero);
+      }
+    }
+    const state = companyState(campaign);
+    if (state.journeyRoles) {
+      const roles = state.journeyRoles;
+      state.journeyRoles = {
+        guide: roles.guide.filter((id) => id !== heroId),
+        hunter: roles.hunter.filter((id) => id !== heroId),
+        lookout: roles.lookout.filter((id) => id !== heroId),
+        scout: roles.scout.filter((id) => id !== heroId),
+      };
+      await saveCompany(tx, campaign.id, state);
+    }
+    return companyDto(campaign, state, heroes);
   });
 }
 
@@ -476,7 +518,14 @@ async function torPlay(
       dirtyHeroes: new Set(),
       dirtyCompany: false,
     };
+    const woundedBefore = new Set(t.heroes.filter((h) => h.state.wounded).map((h) => h.row.id));
     run(t);
+    // Quien ve a su Foco caer Herido gana 1 de Sombra sin tirada (p. 55).
+    for (const hero of t.heroes) {
+      if (hero.state.wounded && !woundedBefore.has(hero.row.id)) {
+        focusShadowFor(t, hero, 'wounded', { automatic: true });
+      }
+    }
     for (const hero of t.dirtyHeroes) await saveHero(ctx.tx, hero);
     if (t.dirtyCompany) await saveCompany(ctx.tx, campaign.id, t.company);
   });
@@ -487,6 +536,82 @@ function heroOf(t: TorContext, heroId: string): LoadedHero {
   const hero = t.heroes.find((h) => h.row.id === heroId);
   if (!hero) throw notFound('El héroe');
   return hero;
+}
+
+// ── Foco de Comunidad y papeles de viaje (docs/07-the-one-ring.md §14) ─────
+
+const ROLE_PROBLEMS: Record<engine.JourneyRolesProblem, string> = {
+  unknown: 'Los papeles de viaje nombran a un héroe que no está en la Compañía.',
+  guide: 'Los papeles de viaje necesitan un único Guía.',
+  uncovered: 'Cada papel de viaje necesita al menos un héroe: Guía, Cazador, Vigía y Explorador.',
+  idle: 'Cada héroe necesita al menos un papel de viaje.',
+};
+
+/** Los papeles de viaje de una Compañía de 3-4 héroes; si faltan o no valen, para la jugada. */
+function journeyRolesOf(t: TorContext): engine.TorJourneyRoles {
+  const roles = t.company.journeyRoles;
+  if (!roles) {
+    throw ruleViolation(
+      'Con 3 o 4 héroes, primero asignen los papeles de viaje: un Guía y al menos un Cazador, un Vigía y un Explorador.',
+    );
+  }
+  const problem = engine.journeyRolesProblem(
+    roles,
+    t.heroes.map((h) => h.row.id),
+  );
+  if (problem) throw ruleViolation(ROLE_PROBLEMS[problem]);
+  return roles;
+}
+
+/**
+ * Sombra por el Foco (p. 55): quienes tienen a `harmed` como Foco ganan 1 de Sombra sin tirada.
+ * Fuera de combate, esa Sombra sube el Ojo (Strider Mode p. 13). Devuelve si alguien la ganó.
+ */
+function focusShadowFor(
+  t: TorContext,
+  harmed: LoadedHero,
+  reason: engine.TorFocusHarm,
+  input: { automatic: boolean; note?: string | undefined },
+): boolean {
+  const { mode } = derived(t.company, t.heroes);
+  if (!engine.TOR_MODE_RULES[mode].fellowshipFocus) return false;
+  const outcome = engine.focusShadow(
+    t.heroes.map((h) => ({ id: h.row.id, focus: h.state.fellowshipFocus })),
+    harmed.row.id,
+    reason,
+  );
+  if (outcome.value.heroIds.length === 0) return false;
+  const heroes = outcome.value.heroIds.map((id) => {
+    const hero = heroOf(t, id);
+    const from = hero.state.shadow;
+    hero.state = engine.clampTorState(sheetOf(hero, mode), { ...hero.state, shadow: from + 1 });
+    t.dirtyHeroes.add(hero);
+    return { heroId: id, heroName: hero.build.name, shadow: { from, to: hero.state.shadow } };
+  });
+  const gained = heroes.reduce((sum, h) => sum + h.shadow.to - h.shadow.from, 0);
+  const outside = reason !== 'wounded' && !t.company.combat && t.company.phase === 'adventuring';
+  const eye = outside ? moveEye(t, gained) : null;
+  pushValue(
+    t,
+    {
+      action: 'focusShadow',
+      heroId: harmed.row.id,
+      reason,
+      automatic: input.automatic,
+      ...(input.note ? { note: input.note } : {}),
+    },
+    { rolls: outcome.rolls, trace: [...outcome.trace, ...(eye?.trace ?? [])] },
+    {
+      action: 'focusShadow',
+      heroId: harmed.row.id,
+      heroName: harmed.build.name,
+      reason,
+      heroes,
+      eye: eye?.value ?? null,
+    },
+  );
+  revelationIfHunted(t, eye?.value ?? null);
+  return true;
 }
 
 /** Sube o baja el Ojo; si alcanza el Umbral de Caza, tira la Revelación y lo reinicia. */
@@ -632,17 +757,46 @@ export function torRoll(
     }
     const inspired =
       body.inspired || ((body.journey || body.march) && sheet.strider && body.kind === 'skill');
+    // Con papeles de viaje, la Tirada de Marcha la hace el Guía (p. 110).
+    if (journey && d.mode === 'company') {
+      const guide = journeyRolesOf(t).guide[0];
+      if (guide !== hero.row.id) {
+        const name = guide ? heroOf(t, guide).build.name : '';
+        throw ruleViolation(`La Tirada de Marcha la hace el Guía de la Compañía: ${name}.`);
+      }
+    }
     if (body.spendHope) {
       if (hero.state.hope < 1)
         throw ruleViolation(`${hero.build.name} no tiene Esperanza que gastar.`);
       hero.state.hope -= 1;
       t.dirtyHeroes.add(hero);
     }
+    // Apoyo (p. 20-21): otro héroe gasta 1 de Esperanza; (2d) si quien tira es su Foco (p. 55).
+    let support: { outcome: engine.Outcome<engine.TorSupport>; helper: LoadedHero } | null = null;
+    if (body.supportBy) {
+      if (body.kind !== 'skill') throw ruleViolation('Solo se apoyan tiradas de habilidad.');
+      if (body.supportBy === hero.row.id) {
+        throw ruleViolation('Un héroe no puede apoyar su propia tirada.');
+      }
+      const helper = heroOf(t, body.supportBy);
+      if (helper.state.hope < 1) {
+        throw ruleViolation(`${helper.build.name} no tiene Esperanza para apoyar.`);
+      }
+      helper.state.hope -= 1;
+      t.dirtyHeroes.add(helper);
+      const focus = engine.TOR_MODE_RULES[d.mode].fellowshipFocus
+        ? helper.state.fellowshipFocus
+        : null;
+      support = { outcome: engine.support(focus, hero.row.id), helper };
+    }
     const dice = diceFor(deps, body.manualRolls);
     const outcome = engine.rollTor(dice.rng, {
       baseDice: plan.baseDice,
       // En la Interacción, la actitud de la audiencia pone o quita un dado (p. 106).
-      modifierDice: body.modifierDice + (council ? engine.councilDice(council) : 0),
+      modifierDice:
+        body.modifierDice +
+        (council ? engine.councilDice(council) : 0) +
+        (support?.outcome.value.dice ?? 0),
       hope: body.spendHope ? (inspired ? 'inspired' : 'hope') : 'none',
       tn: body.tn ?? plan.tn,
       favoured: body.favoured || plan.favoured,
@@ -689,7 +843,12 @@ export function torRoll(
       { action: 'roll', ...body },
       {
         rolls: outcome.rolls,
-        trace: [...outcome.trace, ...(eye?.trace ?? []), ...(counsel?.trace ?? [])],
+        trace: [
+          ...(support?.outcome.trace ?? []),
+          ...outcome.trace,
+          ...(eye?.trace ?? []),
+          ...(counsel?.trace ?? []),
+        ],
       },
       {
         action: 'roll',
@@ -714,6 +873,14 @@ export function torRoll(
         eye: eye?.value ?? null,
         march,
         council: counsel?.value.progress ?? null,
+        support: support
+          ? {
+              heroId: support.helper.row.id,
+              heroName: support.helper.build.name,
+              dice: support.outcome.value.dice,
+              focus: support.outcome.value.focus,
+            }
+          : null,
       },
       dice.source,
     );
@@ -825,10 +992,13 @@ export function torJourneyEvent(
   body: Body<typeof TorJourneyEventRequest>,
 ) {
   return torPlay(deps, actor, adventureId, (t) => {
+    const { mode } = derived(t.company, t.heroes);
+    // Con 3-4 héroes, el dado elige el papel y le toca a quien lo ocupa (p. 112).
+    const roles = mode === 'company' ? journeyRolesOf(t) : null;
     let heroId: string | null = null;
     if (body.heroId) {
       heroId = heroOf(t, body.heroId).row.id;
-    } else if (t.heroes.length > 0) {
+    } else if (!roles && t.heroes.length > 0) {
       // En pareja (y en general), el objetivo del suceso alterna (Strider Mode p. 19).
       const index = (t.company.journey?.nextTargetIndex ?? 0) % t.heroes.length;
       heroId = t.heroes[index]?.row.id ?? null;
@@ -852,13 +1022,17 @@ export function torJourneyEvent(
       body.region ?? t.company.region,
       terrain,
       t.company.ponderedMaps ? 1 : 0,
+      mode,
     );
     dice.finish();
+    const role = outcome.value.role;
+    const targets = roles && role ? roles[role] : [];
+    if (roles) heroId = heroId && targets.includes(heroId) ? heroId : (targets[0] ?? null);
     const eventId = pushValue(
       t,
       { action: 'journeyEvent', ...body },
       outcome,
-      { action: 'journeyEvent', ...outcome.value, heroId, hex },
+      { action: 'journeyEvent', ...outcome.value, heroId, hex, targets },
       dice.source,
     );
     if (journey && hex !== null) {
@@ -1623,6 +1797,26 @@ export function torMadness(
       heroName: hero.build.name,
       ...v,
     });
+    focusShadowFor(t, hero, 'madness', { automatic: true });
+  });
+}
+
+/** Otro daño serio a un héroe (p. 55): quienes lo tienen como Foco ganan 1 de Sombra. */
+export function torFocusHarm(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorFocusHarmRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const hero = heroOf(t, body.heroId);
+    const { mode } = derived(t.company, t.heroes);
+    if (!engine.TOR_MODE_RULES[mode].fellowshipFocus) {
+      throw conflict('Un héroe en solitario no tiene Foco de Comunidad.');
+    }
+    if (!focusShadowFor(t, hero, 'harm', { automatic: false, note: body.note })) {
+      throw conflict(`Nadie tiene a ${hero.build.name} como Foco de Comunidad.`);
+    }
   });
 }
 

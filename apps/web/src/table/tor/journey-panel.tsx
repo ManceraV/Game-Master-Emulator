@@ -38,6 +38,7 @@ import {
   namedWaypoints,
   shownJourney,
 } from './journey-state.ts';
+import { guideOf, JourneyRolesSection, validRoles } from './roles-panel.tsx';
 import { HeroPicker, type TorRun } from './tor-tools.tsx';
 
 const ignore = () => undefined;
@@ -335,6 +336,7 @@ function JourneySetup({
         progress={0}
         stops={[]}
       />
+      {company.mode === 'company' ? <JourneyRolesSection company={company} /> : null}
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <p className="text-sm text-muted">{t('tor.journey.setup.intro')}</p>
         <datalist id={listId}>
@@ -612,6 +614,9 @@ function JourneyPanel({
           )}
         </div>
       ) : null}
+      {company.mode === 'company' ? (
+        <JourneyRolesSection company={company} current={validRoles(company) === null} />
+      ) : null}
       {step === 'arrived' || step === 'legEnd' ? (
         <ArrivalSection company={company} adventureId={adventureId} run={run} pending={pending} />
       ) : null}
@@ -656,7 +661,23 @@ function MarchSection({
   const { t } = useTranslation();
   const [heroId, setHeroId] = useState(company.heroes[0]?.id ?? '');
   const [spendHope, setSpendHope] = useState(false);
-  const hero = company.heroes.find((h) => h.id === heroId) ?? company.heroes[0];
+  // Con papeles de viaje, la Marcha la tira el Guía (p. 110).
+  const withRoles = company.mode === 'company';
+  const guide = withRoles ? guideOf(company) : null;
+  const hero = withRoles
+    ? guide
+    : (company.heroes.find((h) => h.id === heroId) ?? company.heroes[0]);
+  if (withRoles && !hero) {
+    return (
+      <Section
+        title={t('tor.journey.march.title')}
+        explain={t('tor.journey.march.explain')}
+        current={false}
+      >
+        <p className="text-sm text-muted">{t('tor.roles.needed')}</p>
+      </Section>
+    );
+  }
   if (!hero) return <p className="text-sm text-muted">{t('tor.roll.noHeroes')}</p>;
   const roll = skillRoll(hero.sheet, 'travel');
   const onSubmit = (event: SubmitEvent) => {
@@ -673,7 +694,9 @@ function MarchSection({
       current={current}
     >
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
-        {company.heroes.length > 1 ? (
+        {withRoles ? (
+          <p className="text-sm font-medium">{t('tor.roles.guideRolls', { name: hero.name })}</p>
+        ) : company.heroes.length > 1 ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm font-medium">{t('tor.journey.march.who')}</p>
             <HeroPicker company={company} value={hero.id} onChange={setHeroId} />
@@ -777,22 +800,46 @@ function EventSection({
             <option value="road">{t('tor.journey.road')}</option>
           </SelectField>
         </div>
-        {company.heroes.length > 1 ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium">{t('tor.journey.hero')}</p>
-            <HeroPicker company={company} value={heroId} onChange={setHeroId} optional />
-          </div>
-        ) : null}
+        <EventTarget company={company} heroId={heroId} onHero={setHeroId} />
         <Button
           type="submit"
           variant={current ? 'primary' : 'secondary'}
           className="self-end"
-          disabled={pending}
+          disabled={pending || (company.mode === 'company' && validRoles(company) === null)}
         >
           {t('tor.journey.event.submit')}
         </Button>
       </form>
     </Section>
+  );
+}
+
+/**
+ * A quién le toca el suceso: en pareja se elige o alterna; con papeles, lo decide el dado (p. 112).
+ */
+function EventTarget({
+  company,
+  heroId,
+  onHero,
+}: {
+  company: TorCompany;
+  heroId: string;
+  onHero: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  if (company.mode === 'company') {
+    return (
+      <p className="text-sm text-muted">
+        {validRoles(company) ? t('tor.roles.eventTarget') : t('tor.roles.needed')}
+      </p>
+    );
+  }
+  if (company.heroes.length < 2) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-medium">{t('tor.journey.hero')}</p>
+      <HeroPicker company={company} value={heroId} onChange={onHero} optional />
+    </div>
   );
 }
 
@@ -986,11 +1033,13 @@ function LooseEventForm({
         <option value="hard">{t('tor.journey.hard')}</option>
         <option value="road">{t('tor.journey.road')}</option>
       </SelectField>
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium">{t('tor.journey.hero')}</p>
-        <HeroPicker company={company} value={heroId} onChange={setHeroId} optional />
-      </div>
-      <Button type="submit" variant="primary" className="self-end" disabled={pending}>
+      <EventTarget company={company} heroId={heroId} onHero={setHeroId} />
+      <Button
+        type="submit"
+        variant="primary"
+        className="self-end"
+        disabled={pending || (company.mode === 'company' && validRoles(company) === null)}
+      >
         {t('tor.journey.submit')}
       </Button>
     </form>

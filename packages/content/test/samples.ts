@@ -11,6 +11,7 @@ import {
   councilRoll,
   endCouncil,
   endQuest,
+  focusShadow,
   patronQuest,
   hardenWill,
   featIndex,
@@ -193,6 +194,44 @@ function questSamples(): OracleEvent[] {
       'systemRoll',
       { action: 'questEnd', outcome: 'completed', note: 'El aliado llegó a tiempo' },
       { ...end, value: { action: 'questEnd', ...end.value } },
+    ),
+  ];
+}
+
+/** Foco de Comunidad y papeles: tirada con apoyo, suceso con papel y Sombra por el Foco. */
+function focusSamples(): OracleEvent[] {
+  const friend = uuid(701);
+  const shadow = focusShadow([{ id: HERO, focus: friend }], friend, 'wounded');
+  const company = journeyEvent(scriptedRng([5, 1, 1]), 'wild', null, 0, 'company');
+  return [
+    torRoll(
+      'skill',
+      [8, 6, 4, 5, 3],
+      { baseDice: 2, modifierDice: 2, tn: 14 },
+      { support: { heroId: friend, heroName: 'Bran', dice: 2, focus: true } },
+    ),
+    event(
+      'systemRoll',
+      { action: 'journeyEvent' },
+      {
+        ...company,
+        value: { action: 'journeyEvent', ...company.value, heroId: HERO, targets: [HERO] },
+      },
+    ),
+    event(
+      'systemRoll',
+      { action: 'focusShadow', heroId: friend, reason: 'wounded', automatic: true },
+      {
+        ...shadow,
+        value: {
+          action: 'focusShadow',
+          heroId: friend,
+          heroName: 'Bran',
+          reason: 'wounded',
+          heroes: [{ heroId: HERO, heroName: 'Pía', shadow: { from: 1, to: 2 } }],
+          eye: null,
+        },
+      },
     ),
   ];
 }
@@ -553,6 +592,7 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
     ...councilSamples(),
     ...shadowSamples(),
     ...questSamples(),
+    ...focusSamples(),
     event(
       'systemRoll',
       { action: 'revelation' },

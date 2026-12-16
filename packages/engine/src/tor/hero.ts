@@ -53,13 +53,13 @@ export interface TorModeRules {
   fellowshipBase: number | null;
   /** Rasgo «Andariego»: Inspirado en las tiradas de habilidad mientras viaja. */
   strider: boolean;
-  /** Cada héroe elige un Foco de Comunidad (otro héroe). */
+  /** Cada héroe elige un Foco de Comunidad (otro héroe): desde 2 héroes; en solitario no hay (Strider p. 5). */
   fellowshipFocus: boolean;
 }
 
 export const TOR_MODE_RULES: Readonly<Record<TorRulesMode, TorModeRules>> = {
   solo: { tnBase: 18, experience: 15, fellowshipBase: 3, strider: true, fellowshipFocus: false },
-  pair: { tnBase: 18, experience: 15, fellowshipBase: 3, strider: true, fellowshipFocus: false },
+  pair: { tnBase: 18, experience: 15, fellowshipBase: 3, strider: true, fellowshipFocus: true },
   company: {
     tnBase: 20,
     experience: 10,

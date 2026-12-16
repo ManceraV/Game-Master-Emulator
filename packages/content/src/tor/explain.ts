@@ -22,9 +22,10 @@ import {
   fellowshipStory,
   fellowshipWhy,
 } from './fellowship-explain.ts';
+import { focusLine, focusNext, focusStory, focusWhy } from './focus-explain.ts';
 import { shadowLine, shadowNext, shadowStory, shadowWhy } from './madness-explain.ts';
 import { questLine, questNext, questStory, questWhy } from './quest-explain.ts';
-import { torName } from './names.ts';
+import { torDescription, torName } from './names.ts';
 import { fortuneText, journeyDetailText, loreWord, revelationText } from './tables.ts';
 
 type SystemRollEvent = Extract<OracleEvent, { kind: 'systemRoll' }>;
@@ -67,6 +68,16 @@ const outcomeWord = (
 ): string =>
   success ? torName('degrees', degree ?? 'success', locale) : torName('degrees', 'failure', locale);
 
+/** « Apoyo de Thorin (+2d, su Foco).» o nada. */
+function supportLine(v: RollValue, locale: Locale): string {
+  if (!v.support) return '';
+  const es = locale === 'es';
+  const focus = v.support.focus ? (es ? ', su Foco' : ', their Focus') : '';
+  return es
+    ? ` Apoyo de ${v.support.heroName} (+${v.support.dice}d${focus}).`
+    : ` Support from ${v.support.heroName} (+${v.support.dice}d${focus}).`;
+}
+
 function rollTitle(event: SystemRollEvent, locale: Locale): string {
   const input = event.input;
   if (input.action !== 'roll') return '';
@@ -90,13 +101,14 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
         : rollTitle(event, locale);
       const result = outcomeWord(v.success, v.degree, locale);
       const feat = v.feat ? face(v.feat.kept, locale) : es ? 'sin Proeza' : 'no Feat die';
-      const march = v.march
-        ? es
-          ? ` Avanza ${v.march.to - v.march.from} hexágonos (${v.march.to} de ${v.march.hexes}).`
-          : ` Advances ${v.march.to - v.march.from} hexes (${v.march.to} of ${v.march.hexes}).`
-        : v.council
-          ? councilProgressLine(v.council, locale)
-          : '';
+      const march =
+        (v.march
+          ? es
+            ? ` Avanza ${v.march.to - v.march.from} hexágonos (${v.march.to} de ${v.march.hexes}).`
+            : ` Advances ${v.march.to - v.march.from} hexes (${v.march.to} of ${v.march.hexes}).`
+          : v.council
+            ? councilProgressLine(v.council, locale)
+            : '') + supportLine(v, locale);
       return es
         ? `${v.heroName}, ${title}: ${feat} + ${v.successDice.length} dados = ${v.total} contra NO ${v.tn} → ${result}.${march}`
         : `${v.heroName}, ${title}: ${feat} + ${v.successDice.length} dice = ${v.total} vs TN ${v.tn} → ${result}.${march}`;
@@ -130,7 +142,12 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
           ? 'Encuentro Notable'
           : 'Noteworthy Encounter';
       const at = v.hex !== null ? (es ? ` (hexágono ${v.hex})` : ` (hex ${v.hex})`) : '';
-      return `${name}${at}: ${detail} (${how}, ${es ? 'Fatiga' : 'Fatigue'} ${v.fatigue}).`;
+      const role = v.role
+        ? es
+          ? `, le toca al ${torName('journeyRoles', v.role, locale)}`
+          : `, it falls to the ${torName('journeyRoles', v.role, locale)}`
+        : '';
+      return `${name}${at}: ${detail} (${how}${role}, ${es ? 'Fatiga' : 'Fatigue'} ${v.fatigue}${v.group ? (es ? ' para todos' : ' for everyone') : ''}).`;
     }
     case 'eye':
       return es
@@ -161,6 +178,8 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
     case 'questStart':
     case 'questEnd':
       return questLine(v, locale);
+    case 'focusShadow':
+      return focusLine(v, locale);
     case 'revelation':
       return `${es ? 'Revelación' : 'Revelation'}: ${revelationText(v.entry, locale)}`;
   }
@@ -218,7 +237,7 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
       return {
         headline: `${torName('journeyEvents', v.event, locale)}: ${journeyDetailText(v.event, v.row, locale)}`,
         hint: v.skill
-          ? `${torDescriptionOfEvent(v.event, locale)} ${es ? 'Tira' : 'Roll'} ${torName('skills', v.skill, locale)}${v.skillDiceModifier ? ` (${v.skillDiceModifier > 0 ? '+' : ''}${v.skillDiceModifier}d)` : ''}.`
+          ? `${v.group ? torDescription('groupEvents', v.event, locale) : torDescriptionOfEvent(v.event, locale)} ${v.role ? (es ? `Le toca al ${torName('journeyRoles', v.role, locale)}: tira` : `It falls to the ${torName('journeyRoles', v.role, locale)}: roll`) : es ? 'Tira' : 'Roll'} ${torName('skills', v.skill, locale)}${v.skillDiceModifier ? ` (${v.skillDiceModifier > 0 ? '+' : ''}${v.skillDiceModifier}d)` : ''}.`
           : es
             ? 'Encuentro Notable: juégalo como una escena con personajes.'
             : 'Noteworthy Encounter: play it as a scene with characters.',
@@ -259,6 +278,8 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
     case 'questStart':
     case 'questEnd':
       return questStory(v, locale);
+    case 'focusShadow':
+      return focusStory(v, locale);
     case 'revelation':
       return {
         headline: revelationText(v.entry, locale),
@@ -400,10 +421,15 @@ export function torNext(event: SystemRollEvent, locale: Locale): string | null {
           ? 'Haz que el giro en contra ocurra ya en la escena y que tu héroe reaccione.'
           : 'Make the twist against you happen in the scene right now and have your hero react.';
     case 'journeyEvent':
+      if (v.role) {
+        return es
+          ? `Quien ocupa el papel de ${torName('journeyRoles', v.role, locale)} hace la tirada (botón «Tirada», marcando «Estamos de viaje»); otro con el mismo papel puede apoyarle. La Fatiga es para todos.`
+          : `Whoever holds the ${torName('journeyRoles', v.role, locale)} role makes the roll ("Roll" button, ticking "We are journeying"); another hero in the same role may support. Everyone gains the Fatigue.`;
+      }
       return v.skill
         ? es
-          ? 'Haz la tirada que pide la tarjeta (botón «Tirada», marcando «Estamos de viaje») y narra el suceso según salga.'
-          : 'Make the roll the card asks for ("Roll" button, ticking "We are journeying") and narrate the event as it turns out.'
+          ? `Haz la tirada que pide la tarjeta (botón «Tirada», marcando «Estamos de viaje») y narra el suceso según salga.${v.group ? ' La Fatiga es para todos.' : ''}`
+          : `Make the roll the card asks for ("Roll" button, ticking "We are journeying") and narrate the event as it turns out.${v.group ? ' Everyone gains the Fatigue.' : ''}`
         : es
           ? 'Juega el encuentro como una escena y pregunta al destino cuando dudes.'
           : 'Play the encounter as a scene and ask fate when in doubt.';
@@ -433,6 +459,8 @@ export function torNext(event: SystemRollEvent, locale: Locale): string | null {
     case 'questStart':
     case 'questEnd':
       return questNext(v, locale);
+    case 'focusShadow':
+      return focusNext(locale);
     default:
       return null;
   }
@@ -491,6 +519,17 @@ export function torWhy(event: SystemRollEvent, locale: Locale): string[] {
           es ? 'Gastaste 1 de Esperanza para sumar dados.' : 'You spent 1 Hope to add dice.',
         );
       }
+      if (v.support) {
+        out.push(
+          v.support.focus
+            ? es
+              ? `${v.support.heroName} gastó 1 de Esperanza para apoyar: como quien tira es su Foco de Comunidad, suma ${v.support.dice} dados.`
+              : `${v.support.heroName} spent 1 Hope to support: as the roller is their Fellowship Focus, it adds ${v.support.dice} dice.`
+            : es
+              ? `${v.support.heroName} gastó 1 de Esperanza para apoyar: suma ${v.support.dice} dado.`
+              : `${v.support.heroName} spent 1 Hope to support: it adds ${v.support.dice} die.`,
+        );
+      }
       if (v.eye) {
         out.push(
           es
@@ -545,6 +584,20 @@ export function torWhy(event: SystemRollEvent, locale: Locale): string[] {
         es
           ? `Un dado de Éxito (${v.row}) eligió el detalle.`
           : `A Success die (${v.row}) picked the detail.`,
+        ...(v.role && v.targetDie !== null
+          ? [
+              es
+                ? `Antes, otro dado de Éxito (${v.targetDie}) eligió a quién le toca: al ${torName('journeyRoles', v.role, locale)}, con ${torName('skills', v.skill ?? 'travel', locale)}.`
+                : `Before that, another Success die (${v.targetDie}) picked who faces it: the ${torName('journeyRoles', v.role, locale)}, with ${torName('skills', v.skill ?? 'travel', locale)}.`,
+            ]
+          : []),
+        ...(v.group
+          ? [
+              es
+                ? 'Con dos héroes o más se usa la tabla del libro básico: la Fatiga es para todos.'
+                : 'With two or more heroes the core table applies: everyone gains the Fatigue.',
+            ]
+          : []),
       ];
     case 'eye':
       return [
@@ -579,6 +632,8 @@ export function torWhy(event: SystemRollEvent, locale: Locale): string[] {
     case 'questStart':
     case 'questEnd':
       return questWhy(v, locale);
+    case 'focusShadow':
+      return focusWhy(v, locale);
     case 'revelation':
       return [
         es
