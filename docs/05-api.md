@@ -87,7 +87,7 @@ pnpm verify-log registro.json
 
 El script recalcula cada hash, comprueba el encadenamiento y las firmas, y sale con código 1 si encuentra algún problema: `seqGap` (falta un evento), `brokenLink` (el `prevHash` no apunta al anterior), `hashMismatch` (el evento se modificó) o `badSignature`. La misma función, `verifyChain`, funciona en el navegador con Web Crypto.
 
-**Retcon:** corregir no borra. Un evento `retcon` apunta al evento que anula, y este aparece con `retconnedBy`. Solo se pueden anular jugadas sin efectos de estado: preguntas de destino, Eventos Aleatorios, tiradas de significado y 4W, ajustes de escena, tiradas en listas, PNJ y dados. Para lo que cambió el estado, como cerrar una escena o mover el Caos, se hace otra jugada que lo corrija.
+**Retcon:** corregir no borra. Un evento `retcon` apunta al evento que anula, y este aparece con `retconnedBy`. Solo se pueden anular jugadas sin efectos de estado: preguntas de destino, Eventos Aleatorios, tiradas de significado y 4W, ajustes de escena, tiradas en listas, PNJ y dados. En The One Ring, también la Tabla de Respuestas y la del Saber (`systemRoll` con `action` `telling` o `lore`). Para lo que cambió el estado, como cerrar una escena o mover el Caos, se hace otra jugada que lo corrija.
 
 ## 5.7 Mesa compartida
 

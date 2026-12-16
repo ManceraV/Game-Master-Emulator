@@ -146,7 +146,7 @@ Aparte de las tools de Mythic, que siguen disponibles:
 
 | Tool | Para qué |
 |---|---|
-| `tor_how_to_play` | Guía de juego para el modelo. |
+| `tor_how_to_play` | Guía de juego para el modelo. También está como recurso `gme://tor-guide` y como prompt `tor_session`, que retoma la partida donde quedó. |
 | `tor_get_company` | Estado de la Compañía. |
 | `tor_roll` | Tiradas del héroe, también la Tirada de Marcha (`march`). |
 | `tor_ask` | Tabla de Respuestas; admite probabilidades de Mythic. |
@@ -159,6 +159,7 @@ Aparte de las tools de Mythic, que siguen disponibles:
 | `tor_update_company` | Comunidad, región, fase y viaje (planear, corregir o terminar). |
 | `tor_preview_hero` | Comprobar una construcción sin guardarla. |
 | `tor_create_hero` | Crear un héroe. |
+| `tor_retire_hero` | Retirar a un héroe de la Compañía, solo si el jugador lo pide. |
 | `tor_milestone` | Dar un hito de experiencia. |
 | `tor_fellowship_start` | Empezar una Fase de Comunidad (normal o Yule). |
 | `tor_spiritual_recovery` | Quitar Sombra al empezar la Fase. |
@@ -166,9 +167,11 @@ Aparte de las tools de Mythic, que siguen disponibles:
 | `tor_undertaking` | Elegir una empresa. |
 | `tor_fellowship_end` | Volver a la aventura. |
 
+Las tools generales del ciclo de la partida también sirven para The One Ring: `create_campaign` con `ruleset: "tor-strider"`, `start_adventure` tras la Fase de Comunidad, `read_events` y `retcon` de la Tabla de Respuestas y la del Saber ([doc 6](06-mcp.md#62-tools)).
+
 Cada resultado trae:
 
-- la explicación en el idioma del usuario;
+- el id de cada evento y la explicación en el idioma del usuario;
 - una pista en inglés para que el modelo interprete el resultado;
 - la Compañía resumida.
 

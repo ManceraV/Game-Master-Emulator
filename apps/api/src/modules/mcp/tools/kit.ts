@@ -4,7 +4,7 @@
  * al narrar); las explicaciones de cada evento van en el idioma del usuario.
  */
 import { explainEvent } from '@gme/content';
-import type { AdventureState, OracleEvent } from '@gme/contracts';
+import { type AdventureState, type OracleEvent, PlayResponse } from '@gme/contracts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { z } from 'zod';
@@ -154,6 +154,19 @@ export function interpretationHint(event: OracleEvent, names: Map<string, string
           : 'The list is empty.';
     case 'npcBehavior':
       return NPC_HINTS[event.value.guidance] ?? null;
+    case 'npcStatistic':
+      return [
+        `Suggested value: ${String(Math.round(event.value.suggestedValue * 100) / 100)} (expected × ${String(event.value.multiplier)}); round it the way that statistic is usually written.`,
+        event.value.specialCondition
+          ? 'A random event came with it: the NPC has a special condition tied to this statistic.'
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' ');
+    case 'chaosOverride':
+      return `Chaos Factor set by hand: ${String(event.value.before)} → ${String(event.value.after)}.`;
+    case 'retcon':
+      return 'The targeted event no longer counts: narrate as if it never happened.';
     case 'dice':
       return `Total: ${event.value.total}.`;
     default:
@@ -169,8 +182,10 @@ export function explainEvents(
 ) {
   const names = elementNames(state);
   return events.map((event) => ({
+    id: event.id,
     seq: event.seq,
     kind: event.kind,
+    ...(event.retconnedBy && { retconned: event.retconnedBy.reason }),
     explanation: explainEvent(event, locale, { elementName: (id) => names.get(id) }),
     interpretation: interpretationHint(event, names),
     value: event.value,
@@ -180,16 +195,20 @@ export function explainEvents(
 // ── Estado ─────────────────────────────────────────────────────────────────
 
 function listLines(state: State, kind: 'threads' | 'characters' | 'features') {
-  const names = elementNames(state);
+  const byId = new Map(state.elements.map((e) => [e.id, e]));
   return state.lists[kind].slots
     .map((slot, index) => ({ slot, line: index + 1 }))
     .filter(({ slot }) => slot.elementId !== null)
-    .map(({ slot, line }) => ({
-      line,
-      elementId: slot.elementId,
-      name: names.get(slot.elementId ?? '') ?? '?',
-      crossedOut: slot.crossedOut,
-    }));
+    .map(({ slot, line }) => {
+      const element = byId.get(slot.elementId ?? '');
+      return {
+        line,
+        elementId: slot.elementId,
+        name: element?.name ?? '?',
+        ...(element?.notes && { notes: element.notes }),
+        crossedOut: slot.crossedOut,
+      };
+    });
 }
 
 const NEXT_STEP: Readonly<Record<State['phase'], string>> = {
@@ -199,7 +218,8 @@ const NEXT_STEP: Readonly<Record<State['phase'], string>> = {
     'A scene is open. Narrate, let the players act, and use mythic_ask_fate_question whenever the outcome is uncertain. When the scene reaches a natural end, call mythic_end_scene.',
   betweenScenes:
     'The last scene is closed. Ask the players what they expect next and call mythic_test_scene with that expectation.',
-  completed: 'This adventure is finished. Start a new one from the web app.',
+  completed:
+    'This adventure is finished. Start the next one with start_adventure, or reopen this one with update_adventure (status "active").',
 };
 
 /** Vista compacta del estado para el modelo. */
@@ -234,7 +254,20 @@ export function summarizeState(state: State) {
     threads: listLines(state, 'threads'),
     characters: listLines(state, 'characters'),
     features: listLines(state, 'features'),
-    playerCharacters: state.characters.map((c) => ({ name: c.name, concept: c.concept })),
+    playerCharacters: state.characters.map((c) => ({
+      id: c.id,
+      name: c.name,
+      concept: c.concept,
+      ...(c.notes && { notes: c.notes }),
+    })),
     nextStep: NEXT_STEP[state.phase],
   };
+}
+
+/** Respuesta común de una jugada: eventos explicados + estado resumido. */
+export function playResult(ctx: McpToolContext, raw: unknown, lead?: string): CallToolResult {
+  const { events, state } = PlayResponse.parse(raw);
+  const explained = explainEvents(events, state, ctx.locale);
+  const summary = [lead, ...explained.map((e) => e.explanation)].filter(Boolean).join('\n');
+  return ok(summary, { events: explained, state: summarizeState(state) });
 }

@@ -795,6 +795,8 @@ export const es = {
       defaultTitle: 'Una Compañía en la Tierra Media',
       characters:
         'Los héroes de la Compañía se crean en cuanto termines, con el creador paso a paso (de 1 a 4 héroes, uno por jugador).',
+      heroesInCompany:
+        'En The One Ring los personajes son los héroes de la Compañía: se crean, mejoran y retiran allí.',
     },
     company: {
       title: 'La Compañía',

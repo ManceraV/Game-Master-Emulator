@@ -26,7 +26,7 @@ import {
 import { presetSettings } from '@gme/engine';
 import { asc, desc, eq, inArray } from 'drizzle-orm';
 import type { z } from 'zod';
-import { notFound } from '../../http/errors.ts';
+import { conflict, notFound } from '../../http/errors.ts';
 import { audit } from '../audit/audit.ts';
 import type { MeaningCatalog } from '../content/catalog.ts';
 import type { Actor } from '../identity/actor.ts';
@@ -227,6 +227,15 @@ export async function deleteCampaign(db: Database, actor: Actor, campaignId: str
 
 // ── Personajes jugadores ───────────────────────────────────────────────────
 
+/** En The One Ring cada personaje es un héroe con su hoja: se gestiona con las rutas `tor/heroes`. */
+function requireGenericCharacters(campaign: { ruleset: string }) {
+  if (campaign.ruleset === 'tor-strider') {
+    throw conflict(
+      'En The One Ring los personajes son héroes: se crean, cambian y retiran desde la Compañía.',
+    );
+  }
+}
+
 async function characterFor(db: Executor, actor: Actor, characterId: string) {
   const [row] = await db
     .select()
@@ -234,7 +243,7 @@ async function characterFor(db: Executor, actor: Actor, characterId: string) {
     .where(eq(playerCharacters.id, characterId))
     .limit(1);
   if (!row) throw notFound('El personaje');
-  await campaignFor(db, actor, row.campaignId, PLAY_ROLES);
+  requireGenericCharacters(await campaignFor(db, actor, row.campaignId, PLAY_ROLES));
   return row;
 }
 
@@ -244,7 +253,7 @@ export async function createCharacter(
   campaignId: string,
   input: z.output<typeof PlayerCharacterInput>,
 ) {
-  await campaignFor(db, actor, campaignId, PLAY_ROLES);
+  requireGenericCharacters(await campaignFor(db, actor, campaignId, PLAY_ROLES));
   const [row] = await db
     .insert(playerCharacters)
     .values({ campaignId, ...input })

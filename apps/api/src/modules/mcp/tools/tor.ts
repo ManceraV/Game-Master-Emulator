@@ -381,7 +381,8 @@ function playResult(ctx: McpToolContext, raw: unknown, lead?: string) {
   });
   const summary = [lead, ...explained.map((e) => e.explanation)].filter(Boolean).join('\n');
   return ok(summary, {
-    events: explained.map(({ seq, kind, explanation, interpretation }) => ({
+    events: explained.map(({ id, seq, kind, explanation, interpretation }) => ({
+      id,
       seq,
       kind,
       explanation,
@@ -457,6 +458,12 @@ You are the Loremaster's voice for a Company of 1-4 heroes sharing one screen. T
 
 ## Trackers
 - tor_update_hero changes Endurance, Hope, Shadow, Fatigue, Wounded, etc. after damage, rest or consequences. tor_update_company changes Fellowship points, phase (adventuring/fellowship), region, patron, safe haven and journey.
+
+## The campaign
+- Recap at the start of a session from get_adventure_state; read_events pages back through older events.
+- A mistaken tor_ask or tor_lore (wrong question or chance, asked twice) can be cancelled with retcon (eventId from read_events). Hero rolls, combat and the Eye change the Company, so they cannot be cancelled: fix the trackers with tor_update_hero or tor_update_company instead.
+- When an adventure's story is told, award its milestones, run the Fellowship Phase and then start_adventure: it finishes the current adventure and opens the next one (the Company, heroes and Eye carry over).
+- tor_retire_hero removes a hero only when the player asks; a hero with a ready heir is replaced with tor_create_hero and heirOf.
 `;
 
 export const torTools: McpToolModule = (server, ctx) => {
@@ -472,6 +479,38 @@ export const torTools: McpToolModule = (server, ctx) => {
       annotations: READ_ONLY,
     },
     () => Promise.resolve({ content: [{ type: 'text', text: TOR_GUIDE }] }),
+  );
+  server.registerResource(
+    'tor-guide',
+    'gme://tor-guide',
+    {
+      title: 'The One Ring guide',
+      description: 'How to run The One Ring (Strider Mode) with the tor_* tools.',
+      mimeType: 'text/markdown',
+    },
+    (uri) =>
+      Promise.resolve({
+        contents: [{ uri: uri.href, mimeType: 'text/markdown', text: TOR_GUIDE }],
+      }),
+  );
+  server.registerPrompt(
+    'tor_session',
+    {
+      title: 'Run a The One Ring session',
+      description:
+        'Start or resume a The One Ring (Strider Mode) game with Claude as the Loremaster’s voice.',
+    },
+    () => ({
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: `${TOR_GUIDE}\n\nNow be the Loremaster's voice for our Company. Call list_campaigns and pick the campaign with ruleset "tor-strider" (ask us if there are several; offer create_campaign if there is none), then tor_get_company and get_adventure_state. Recap in a few lines what happened last time (read_events if you need more), say where the Company stands (open scene, journey, combat or Fellowship Phase) and ask us what the heroes do.`,
+          },
+        },
+      ],
+    }),
   );
 
   server.registerTool(
@@ -1027,6 +1066,24 @@ export const torTools: McpToolModule = (server, ctx) => {
             `${body.build.name} joined the Company.`,
           );
         }),
+      ),
+  );
+
+  server.registerTool(
+    'tor_retire_hero',
+    {
+      title: 'Retire a hero',
+      description:
+        'Remove a hero from the Company for good: only when a player asks (the hero retires, dies or leaves the story). Their sheet is deleted; past rolls stay in the log. An heir replaces a hero through tor_create_hero with heirOf instead.',
+      inputSchema: { campaignId, heroId },
+      annotations: { ...PLAY, destructiveHint: true },
+    },
+    (args) =>
+      run(async () =>
+        companyResult(
+          await tor.deleteTorHero(db, actor, args.campaignId, args.heroId),
+          'The hero left the Company.',
+        ),
       ),
   );
 };

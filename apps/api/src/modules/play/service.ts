@@ -713,6 +713,17 @@ const RETCONNABLE: ReadonlySet<OracleEventKind> = new Set([
   'dice',
 ]);
 
+/** Tablas de The One Ring que no cambian nada: la de Respuestas y la del Saber (docs/07 §5). */
+const RETCONNABLE_SYSTEM_ROLLS: ReadonlySet<string> = new Set(['telling', 'lore']);
+
+function retconnable(row: { kind: string; input: unknown }): boolean {
+  if (RETCONNABLE.has(row.kind as OracleEventKind)) return true;
+  if (row.kind !== 'systemRoll' || typeof row.input !== 'object' || row.input === null)
+    return false;
+  const action = (row.input as { action?: unknown }).action;
+  return typeof action === 'string' && RETCONNABLE_SYSTEM_ROLLS.has(action);
+}
+
 /** Retcon: no borra; añade un evento que anula al anterior (docs/01 §1.7). */
 export async function retcon(
   deps: PlayDeps,
@@ -723,7 +734,7 @@ export async function retcon(
   const target = await eventRow(deps.db, eventId);
   if (!target) throw notFound('El evento');
   return play(deps, actor, target.adventureId, async (ctx) => {
-    if (!RETCONNABLE.has(target.kind as OracleEventKind)) {
+    if (!retconnable(target)) {
       throw conflict('Este tipo de evento no se puede anular con un retcon.', {
         kind: target.kind,
       });

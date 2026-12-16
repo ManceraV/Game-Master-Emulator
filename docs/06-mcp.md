@@ -30,8 +30,15 @@ Para desconectar una app, ve a **Ajustes → Apps conectadas → Desconectar**. 
 |------|----------|
 | `how_to_gm` | Explica el método para dirigir con el emulador. También está como recurso `gme://guide` y como prompt `run_session` |
 | `list_campaigns` | Lista campañas y aventuras con su id, estado, Caos y número de escenas |
-| `get_adventure_state` | Devuelve la fase, el Caos, la escena abierta, los resúmenes de escenas anteriores, los hilos y personajes (con línea e id), los PJ, los últimos eventos explicados y el siguiente paso sugerido |
-| `read_journal` | Lee el diario de la aventura |
+| `get_adventure_state` | Devuelve la fase, el Caos, la escena abierta, los resúmenes de escenas anteriores, los hilos y personajes (con línea, id y notas), los PJ, los últimos eventos explicados y el siguiente paso sugerido |
+| `read_journal` | Lee el diario de la aventura, con el id de cada nota |
+| `create_campaign` | Crea una campaña con su primera aventura: genérica (sistema, géneros y PJ) o de The One Ring (`ruleset: "tor-strider"`) |
+| `start_adventure` | Empieza la siguiente aventura. Por defecto cierra la activa y arrastra listas y Caos |
+| `update_adventure` | Renombra, cierra (`completed`) o reabre (`active`) una aventura |
+| `read_events` | Lee el registro hacia atrás (`before`, `limit`), con el id de cada evento: para resumir la sesión anterior o encontrar qué corregir |
+| `retcon` | Anula una jugada equivocada sin borrarla (ver doc 5, «Retcon») |
+| `add_player_character` / `update_player_character` / `remove_player_character` | PJ de las campañas genéricas. En The One Ring responden 409: los héroes van con `tor_*` |
+| `edit_journal_note` / `delete_journal_note` | Cambia o borra una nota del diario (las propias; quien creó la campaña, todas) |
 | `mythic_list_meaning_tables` | Lista las tablas de significado y las que se usan por defecto en el idioma del usuario |
 | `mythic_ask_fate_question` | Hace una pregunta de sí o no con una probabilidad. Si salta un evento aleatorio, lo incluye |
 | `mythic_random_event` | Genera un evento aleatorio: foco, elemento de lista y dos palabras |
@@ -41,12 +48,15 @@ Para desconectar una app, ve a **Ajustes → Apps conectadas → Desconectar**. 
 | `mythic_scene_adjustment` | Da cambios concretos para una escena alterada |
 | `mythic_end_scene` | Cierra la escena con un resumen, indica si los PJ tuvieron el control (Caos ±1) y aplica cambios en las listas |
 | `mythic_update_list` | Crea, refuerza o quita un hilo o un personaje |
+| `mythic_edit_list_entry` | Renombra un hilo o un personaje, o guarda notas sobre él |
 | `mythic_roll_on_list` | Elige al azar una entrada de una lista |
 | `mythic_npc_behavior` | Comprueba si un PNJ hace lo que se espera |
+| `mythic_npc_statistic` | Sugiere el valor de una estadística de un PNJ a partir del esperado y una probabilidad |
+| `mythic_set_chaos` | Cambia el Caos a mano, con un motivo que queda en el registro |
 | `roll_dice` | Tira los dados del RPG con notación estándar (`1d20+5`, `4d6kh3`…) |
 | `add_journal_note` | Escribe una nota en el diario. Se asocia a la escena abierta |
 
-Cada resultado empieza con una frase legible: la explicación de cada evento en el idioma del usuario. Le sigue un JSON con los eventos (`explanation` para el usuario, `interpretation` con pistas en inglés para el modelo, `value`) y un estado resumido con `nextStep`. Los errores de reglas, como cerrar una escena que no está abierta, llegan como resultado con `isError` y no como fallo del protocolo, para que el modelo pueda corregirse.
+Cada resultado empieza con una frase legible: la explicación de cada evento en el idioma del usuario. Le sigue un JSON con los eventos (`id` para un retcon, `explanation` para el usuario, `interpretation` con pistas en inglés para el modelo, `value`) y un estado resumido con `nextStep`. Los errores de reglas, como cerrar una escena que no está abierta, llegan como resultado con `isError` y no como fallo del protocolo, para que el modelo pueda corregirse.
 
 **Cómo añadir tools de otro sistema** (por ejemplo, The One Ring): crea `apps/api/src/modules/mcp/tools/<sistema>.ts` exportando un `McpToolModule` y añádelo a `TOOL_MODULES` en `tools/index.ts`. Las reglas están en la cabecera de ese archivo: prefijo del sistema en los nombres, entradas Zod y llamadas a los casos de uso; nunca se escribe en la base de datos por otro camino.
 

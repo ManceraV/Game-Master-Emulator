@@ -227,6 +227,23 @@ function CharacterRow({ character }: { character: PlayerCharacter }) {
   );
 }
 
+/** En The One Ring los personajes son héroes con hoja: se llevan en la Compañía. */
+function TorHeroesNotice({ campaignId }: { campaignId: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="gme-card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+      <p className="text-sm">{t('tor.system.heroesInCompany')}</p>
+      <Link
+        to="/campaigns/$campaignId/company"
+        params={{ campaignId }}
+        className="inline-flex items-center rounded-lg bg-accent px-3.5 py-2 text-sm font-medium text-accent-ink hover:brightness-110"
+      >
+        {t('tor.company.manage')}
+      </Link>
+    </div>
+  );
+}
+
 function CharactersTab({ campaign }: { campaign: Campaign }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -559,7 +576,13 @@ export function CampaignPage() {
       />
       <div role="tabpanel" className="pt-6">
         {tab === 'adventures' ? <AdventuresTab campaign={data} /> : null}
-        {tab === 'characters' ? <CharactersTab campaign={data} /> : null}
+        {tab === 'characters' ? (
+          data.ruleset === 'tor-strider' ? (
+            <TorHeroesNotice campaignId={data.id} />
+          ) : (
+            <CharactersTab campaign={data} />
+          )
+        ) : null}
         {tab === 'elements' ? <ElementsTab campaign={data} /> : null}
         {tab === 'rules' && data.role === 'owner' ? (
           <RulesTab key={data.updatedAt} campaign={data} />

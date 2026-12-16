@@ -5,6 +5,8 @@
 import {
   AdventureState,
   AskFateQuestionBody,
+  ChaosFactor,
+  ChaosOverrideBody,
   CreateJournalEntryRequest,
   EndSceneBody,
   EventsPage,
@@ -14,15 +16,15 @@ import {
   ListKind,
   ListUpdate,
   NpcBehaviorBody,
+  NpcStatisticBody,
   Odds,
-  PlayResponse,
   RollDiceBody,
   RollMeaningBody,
   StartFirstSceneBody,
   TestExpectedSceneBody,
 } from '@gme/contracts';
 import { z } from 'zod';
-import { listCampaigns } from '../../campaigns/service.ts';
+import { listCampaigns, updateElement } from '../../campaigns/service.ts';
 import { createJournalEntry, listJournal } from '../../journal/service.ts';
 import { getAdventure, listAdventures } from '../../play/adventures.ts';
 import { eventsPage } from '../../play/ledger.ts';
@@ -30,10 +32,10 @@ import * as play from '../../play/service.ts';
 import { HOW_TO_GM } from '../guide.ts';
 import {
   explainEvents,
-  type McpToolContext,
   type McpToolModule,
   ok,
   PLAY,
+  playResult,
   READ_ONLY,
   run,
   summarizeState,
@@ -43,14 +45,6 @@ const adventureId = z.uuid().describe('Adventure id (from list_campaigns or get_
 const odds = Odds.describe(
   'How likely a "yes" is, judged from the fiction: impossible, nearlyImpossible, veryUnlikely, unlikely, fiftyFifty, likely, veryLikely, nearlyCertain, certain.',
 );
-
-/** Respuesta común de una jugada: eventos explicados + estado resumido. */
-function playResult(ctx: McpToolContext, raw: unknown, lead?: string) {
-  const { events, state } = PlayResponse.parse(raw);
-  const explained = explainEvents(events, state, ctx.locale);
-  const summary = [lead, ...explained.map((e) => e.explanation)].filter(Boolean).join('\n');
-  return ok(summary, { events: explained, state: summarizeState(state) });
-}
 
 export const mythicTools: McpToolModule = (server, ctx) => {
   const { deps, actor, locale } = ctx;
@@ -145,7 +139,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
         const tor = result.filter((c) => c.ruleset === 'tor-strider').length;
         return ok(
           result.length === 0
-            ? 'The user has no campaigns yet: ask them to create one in the web app (it takes a minute).'
+            ? 'The user has no campaigns yet: offer to create one with create_campaign (or they can use the web app).'
             : `${result.length} campaign(s), ${active.length} active adventure(s).` +
                 (tor > 0
                   ? ` ${tor} use The One Ring (ruleset "tor-strider"): call tor_how_to_play before running them.`
@@ -199,7 +193,12 @@ export const mythicTools: McpToolModule = (server, ctx) => {
       run(async () => {
         const { entries } = JournalList.parse(await listJournal(db, actor, args.adventureId));
         return ok(`${entries.length} journal entr${entries.length === 1 ? 'y' : 'ies'}.`, {
-          entries: entries.map((e) => ({ body: e.body, createdAt: e.createdAt })),
+          entries: entries.map((e) => ({
+            id: e.id,
+            body: e.body,
+            ...(e.authorName && { author: e.authorName }),
+            createdAt: e.createdAt,
+          })),
         });
       }),
   );
@@ -471,6 +470,34 @@ export const mythicTools: McpToolModule = (server, ctx) => {
   );
 
   server.registerTool(
+    'mythic_edit_list_entry',
+    {
+      title: 'Rename a list entry or change its notes',
+      description:
+        'Fix the name of a thread or NPC, or keep short notes on it (who they are, what they want, what the players promised). The notes show up in get_adventure_state, so they keep the story consistent across sessions. elementId comes from get_adventure_state.',
+      inputSchema: {
+        elementId: z.uuid(),
+        name: z.string().min(1).max(200).optional(),
+        notes: z.string().max(2000).optional().describe('Replaces the current notes.'),
+      },
+      annotations: { ...PLAY, idempotentHint: true },
+    },
+    (args) =>
+      run(async () => {
+        const element = await updateElement(db, actor, args.elementId, {
+          ...(args.name !== undefined && { name: args.name }),
+          ...(args.notes !== undefined && { notes: args.notes }),
+        });
+        return ok(`"${element.name}" updated.`, {
+          elementId: element.id,
+          kind: element.kind,
+          name: element.name,
+          notes: element.notes,
+        });
+      }),
+  );
+
+  server.registerTool(
     'mythic_roll_on_list',
     {
       title: 'Pick a random list entry',
@@ -515,6 +542,70 @@ export const mythicTools: McpToolModule = (server, ctx) => {
               odds: args.odds,
               ...(args.npcElementId && { npcElementId: args.npcElementId }),
             }),
+          ),
+        ),
+      ),
+  );
+
+  server.registerTool(
+    'mythic_npc_statistic',
+    {
+      title: 'Check an NPC’s statistic',
+      description:
+        'When you need a number for an NPC (strength, hit points, skill, wealth…) and the RPG gives no fixed value: give the value you would expect for such a person and the odds that they have it. The answer suggests a value (more or less than expected) and may flag a special condition.',
+      inputSchema: {
+        adventureId,
+        statistic: z.string().min(1).max(100).describe('What is measured ("Strength", "HP").'),
+        expectedValue: z.number().describe('The value you would expect for this NPC.'),
+        odds,
+        npcElementId: z
+          .uuid()
+          .optional()
+          .describe('The NPC’s element id from the characters list, if any.'),
+      },
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () =>
+        playResult(
+          ctx,
+          await play.npcStatistic(
+            deps,
+            actor,
+            args.adventureId,
+            NpcStatisticBody.parse({
+              statistic: args.statistic,
+              expectedValue: args.expectedValue,
+              odds: args.odds,
+              ...(args.npcElementId && { npcElementId: args.npcElementId }),
+            }),
+          ),
+        ),
+      ),
+  );
+
+  server.registerTool(
+    'mythic_set_chaos',
+    {
+      title: 'Set the Chaos Factor by hand',
+      description:
+        'Change the Chaos Factor (1-9) outside the end of a scene, when the story clearly calls for it (the players ask, or a scene was closed with the wrong control). Normally mythic_end_scene adjusts it. The reason is logged.',
+      inputSchema: {
+        adventureId,
+        chaosFactor: ChaosFactor,
+        reason: z.string().min(1).max(300),
+      },
+      annotations: { ...PLAY, idempotentHint: true },
+    },
+    (args) =>
+      run(async () =>
+        playResult(
+          ctx,
+          await play.overrideChaos(
+            deps,
+            actor,
+            args.adventureId,
+            ChaosOverrideBody.parse({ chaosFactor: args.chaosFactor, reason: args.reason }),
           ),
         ),
       ),

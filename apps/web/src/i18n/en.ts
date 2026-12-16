@@ -786,6 +786,8 @@ export const en: MessagesShape<typeof es> = {
       defaultTitle: 'A Company in Middle-earth',
       characters:
         'You create the Company’s heroes right after this, with the step-by-step creator (1 to 4 heroes, one per player).',
+      heroesInCompany:
+        'In The One Ring the characters are the Company’s heroes: create, improve and retire them there.',
     },
     company: {
       title: 'The Company',
