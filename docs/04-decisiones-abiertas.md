@@ -18,7 +18,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D14 | Mesa compartida entre cuentas | Enlace de invitación; dueño y jugadores; la Mesa se refresca cada 2,5 s, sin websockets | Implementada, pendiente de revisión (2026-12-14) |
 | D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados (2026-12-14), ambiente de mesa, combate y mapa de viaje (2026-12-15) implementados, pendientes de revisión |
 | D17 | Subir de nivel en The One Ring | Hitos de Strider con sugerencias en las tarjetas; panel «Fase de Comunidad» con descanso, Sombra, mejoras y todas las empresas | Implementada, pendiente de revisión (2026-12-15) |
-| D18 | Integración de Claude con The One Ring y Mythic | Cuatro bloques de tools MCP: ciclo de la partida, consejos, locura y Senda de la Sombra, misiones de Mecenas | Bloques 1 y 2 implementados, pendientes de revisión; 3 y 4 en curso (2026-12-15) |
+| D18 | Integración de Claude con The One Ring y Mythic | Cuatro bloques de tools MCP: ciclo de la partida, consejos, locura y Sendero de la Sombra, misiones de Mecenas | Bloques 1 y 2 implementados; 3 pendiente de revisión; 4 en curso (2026-12-15) |
 
 ---
 
@@ -252,7 +252,11 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
    - Un panel lateral «Consejo», como los de Combate y Viaje, con la Resistencia, la actitud, la Presentación, las tiradas de Interacción con su contador y el final. Cada tirada deja su tarjeta.
    - **Resistencia y actitud:** las elige la mesa. Si duda, aplica la regla de Strider: dos opciones, una probable, y decide la Tabla de Respuestas.
    - **Final:** si se acaba el tiempo con algún éxito, elige la mesa entre fracaso y éxito con pesar, y la app tira la Tabla del Saber para inspirar el precio. El desastre (ningún éxito, o una mala Presentación) es automático.
-3. **Locura y Senda de la Sombra:** pendiente.
+3. **Locura y Sendero de la Sombra.**
+   - **Ataque de locura:** la Mesa y la hoja avisan de quien está al borde. La mesa, o Claude, lo narra y lo confirma con un botón. La app quita la Sombra, añade el Defecto que toca y deja una tarjeta con ideas según el Sendero y el origen de la última Sombra.
+   - **Defectos:** si el héroe tiene alguno, la tirada ofrece «Le afecta un Defecto», que la hace Desfavorecida. Claude lo hace con `flaw` en `tor_roll`.
+   - **Caer ante la Sombra:** al empezar la Fase de Comunidad, y cuando un héroe con los cuatro Defectos llega al límite, la app avisa y ofrece retirarlo o crear a su heredero. Nunca borra nada sola.
+   - Se añadió **endurecer la voluntad** (libro básico, p. 137), la otra forma de quitarse la Sombra: toda la Sombra por una cicatriz.
 4. **Misiones de Mecenas:** pendiente.
 
 Extras para después: la voz del GM (D15, necesita su propia decisión) y el Foco de Comunidad con los papeles de viaje. «Crear campaña desde Claude» quedó dentro del bloque 1.
@@ -261,6 +265,6 @@ Extras para después: la voz del GM (D15, necesita su propia decisión) y el Foc
 - Cada tool usa los mismos casos de uso que REST: misma autorización, mismo registro firmado.
 - Retcon en The One Ring: las tiradas de los héroes, el combate y el Ojo cambian la Compañía, así que no se cancelan; esos marcadores se corrigen a mano.
 - El consejo en curso vive en `system_state.council`. Sus tiradas son tiradas de habilidad normales (`torRoll` con `council: true`): siguen contando para el Ojo y la Fortuna.
-- Detalle: [doc 6](06-mcp.md#62-tools) y [doc 7 §11](07-the-one-ring.md#11-consejos).
+- Detalle: [doc 6](06-mcp.md#62-tools), [doc 7 §11](07-the-one-ring.md#11-consejos) y [doc 7 §12](07-the-one-ring.md#12-sombra-locura-y-sendero-de-la-sombra).
 
-**Estado:** bloques 1 y 2 implementados, pendientes de revisión (2026-12-15); 3 y 4 en curso.
+**Estado:** bloques 1 y 2 implementados y desplegados; bloque 3 implementado, pendiente de revisión (2026-12-15); 4 en curso.

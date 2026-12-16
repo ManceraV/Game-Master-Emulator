@@ -22,6 +22,7 @@ import {
   fellowshipStory,
   fellowshipWhy,
 } from './fellowship-explain.ts';
+import { shadowLine, shadowNext, shadowStory, shadowWhy } from './madness-explain.ts';
 import { torName } from './names.ts';
 import { fortuneText, journeyDetailText, loreWord, revelationText } from './tables.ts';
 
@@ -153,6 +154,9 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
     case 'councilStart':
     case 'councilEnd':
       return councilLine(v, locale);
+    case 'madness':
+    case 'hardenWill':
+      return shadowLine(v, locale);
     case 'revelation':
       return `${es ? 'Revelación' : 'Revelation'}: ${revelationText(v.entry, locale)}`;
   }
@@ -245,6 +249,9 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
     case 'councilStart':
     case 'councilEnd':
       return councilStory(v, locale);
+    case 'madness':
+    case 'hardenWill':
+      return shadowStory(v, locale);
     case 'revelation':
       return {
         headline: revelationText(v.entry, locale),
@@ -413,6 +420,9 @@ export function torNext(event: SystemRollEvent, locale: Locale): string | null {
     case 'councilStart':
     case 'councilEnd':
       return councilNext(v, locale);
+    case 'madness':
+    case 'hardenWill':
+      return shadowNext(v, locale);
     default:
       return null;
   }
@@ -485,6 +495,14 @@ export function torWhy(event: SystemRollEvent, locale: Locale): string[] {
             : `Shadow test: you gain ${v.shadowGained} Shadow.`,
         );
       }
+      const flaw = event.input.action === 'roll' ? event.input.flaw : undefined;
+      if (flaw) {
+        out.push(
+          es
+            ? `Su Defecto «${torName('flaws', flaw, locale)}» la empeora: tirada Desfavorecida.`
+            : `Their “${torName('flaws', flaw, locale)}” Flaw makes it worse: an Ill-favoured roll.`,
+        );
+      }
       if (v.council) out.push(...councilProgressWhy(v.council, locale));
       return out;
     }
@@ -545,6 +563,9 @@ export function torWhy(event: SystemRollEvent, locale: Locale): string[] {
     case 'councilStart':
     case 'councilEnd':
       return councilWhy(v, locale);
+    case 'madness':
+    case 'hardenWill':
+      return shadowWhy(v, locale);
     case 'revelation':
       return [
         es

@@ -12,7 +12,10 @@ import {
   LORE_COLUMNS,
   TOR_ARMOURS,
   TOR_ATTITUDES,
+  TOR_BOUTS,
+  TOR_MADNESS_SOURCES,
   TOR_CALLINGS,
+  TOR_CALLING_DATA,
   TOR_COUNCIL_OUTCOMES,
   TOR_CULTURES,
   TOR_FEATURES,
@@ -36,6 +39,7 @@ import {
   loreWords,
   revelationText,
   TOR_PROBLEM_CODES,
+  torDescription,
   type TorNameGroup,
   torName,
   torProblemText,
@@ -70,6 +74,8 @@ const GROUPS: readonly [TorNameGroup, readonly string[]][] = [
   ['councilResistances', TOR_RESISTANCES.map(String)],
   ['councilAttitudes', TOR_ATTITUDES],
   ['councilOutcomes', TOR_COUNCIL_OUTCOMES],
+  ['bouts', TOR_BOUTS],
+  ['shadowSources', TOR_MADNESS_SOURCES],
 ];
 
 describe('TOR: textos', () => {
@@ -78,6 +84,15 @@ describe('TOR: textos', () => {
       for (const [group, ids] of GROUPS) {
         for (const id of ids) expect(torName(group, id, locale), `${group}.${id}`).not.toBe(id);
       }
+    });
+
+    it(`cada Defecto de los Senderos y cada forma de locura tiene descripción (${locale})`, () => {
+      for (const calling of TOR_CALLINGS) {
+        for (const flaw of TOR_CALLING_DATA[calling].flaws) {
+          expect(torDescription('flaws', flaw, locale), flaw).not.toBe('');
+        }
+      }
+      for (const bout of TOR_BOUTS) expect(torDescription('bouts', bout, locale)).not.toBe('');
     });
 
     it(`la Tabla del Saber tiene 12 × 6 palabras por columna (${locale})`, () => {

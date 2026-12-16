@@ -71,7 +71,7 @@ Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortun
 | `previewTorHero` | `POST /tor/heroes/preview` | Hoja y problemas, sin guardar nada. |
 | `createTorHero` | `POST /campaigns/:campaignId/tor/heroes` | Responde 201. Con errores, 422 `RULE_VIOLATION` con `details.problems`. Máximo 4 héroes. Con `heirOf: { parentId, heirlooms }`, crea el heredero, que ocupa el lugar del padre (§10). |
 | `updateTorHero` / `deleteTorHero` | `PATCH` / `DELETE …/tor/heroes/:heroId` | `state` parcial, recortado a la hoja. |
-| `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. Con `march: true`, Tirada de Marcha: VIAJAR que hace avanzar el viaje. Con `council: true`, tirada del consejo en curso (§11). |
+| `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. Con `march: true`, Tirada de Marcha: VIAJAR que hace avanzar el viaje. Con `council: true`, tirada del consejo en curso (§11). Con `flaw`, un Defecto del héroe empeora la tirada y la hace Desfavorecida (§12). |
 | `torTelling` | `POST …/tor/telling` | Tabla de Respuestas. |
 | `torLore` | `POST …/tor/lore` | Tabla del Saber. |
 | `torFortune` | `POST …/tor/fortune` | Fortuna o Mala Fortuna. |
@@ -86,6 +86,8 @@ Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortun
 | `torFellowshipEnd` | `POST …/tor/fellowship/end` | Vuelve a la aventura. |
 | `torCouncilStart` | `POST …/tor/council/start` | Empieza un consejo: qué piden, Resistencia y actitud, o dos opciones para la Tabla de Respuestas (§11). |
 | `torCouncilEnd` | `POST …/tor/council/end` | Termina el consejo: fracaso o éxito con pesar cuando se acabó el tiempo; antes, retirarse. |
+| `torMadness` | `POST …/tor/madness` | Ataque de locura de un héroe al límite: quita su Sombra y le da el siguiente Defecto de su Sendero (§12). |
+| `torHardenWill` | `POST …/tor/harden-will` | Endurecer la voluntad: toda la Sombra de un héroe por una cicatriz. |
 
 Las jugadas responden `PlayResponse` más la `company` actualizada. Todas admiten `manualRolls` para dados físicos: d12 de Proeza (11 = Ojo, 12 = runa) y d6 de Éxito, en orden de tirada.
 
@@ -171,6 +173,8 @@ Aparte de las tools de Mythic, que siguen disponibles:
 | `tor_council_start` | Empezar un consejo. |
 | `tor_council_roll` | Presentación o Interacción en el consejo en curso. |
 | `tor_council_end` | Elegir el final cuando se acaba el tiempo, o retirarse. |
+| `tor_bout_of_madness` | Jugar el ataque de locura de un héroe al límite, después de narrarlo. |
+| `tor_harden_will` | Endurecer la voluntad de un héroe antes de llegar al límite. |
 
 Las tools generales del ciclo de la partida también sirven para The One Ring: `create_campaign` con `ruleset: "tor-strider"`, `start_adventure` tras la Fase de Comunidad, `read_events` y `retcon` de la Tabla de Respuestas y la del Saber ([doc 6](06-mcp.md#62-tools)).
 
@@ -304,3 +308,28 @@ La tarjeta del final sugiere el hito «Participar en un consejo». Mientras dura
 | MCP | `tor_council_start`, `tor_council_roll` y `tor_council_end`; el resumen de la Compañía trae el consejo y qué toca |
 | Web | `apps/web/src/table/tor/council-panel.tsx`: herramienta «Consejo», aviso en la Mesa y panel lateral |
 | Prueba e2e | `e2e/tests/consejo.spec.ts` |
+
+## 12. Sombra, locura y Sendero de la Sombra
+
+La Sombra llega por Pavor, Codicia, Hechicería y Fechorías (libro básico, pp. 137-141). Cuando los puntos de Sombra más las cicatrices llegan a la Esperanza máxima, todas las tiradas del héroe son Desfavorecidas. Las decisiones de diseño están en [D18](04-decisiones-abiertas.md#d18).
+
+1. **Endurecer la voluntad.** Antes de llegar al límite, un héroe puede cambiar toda su Sombra por una sola cicatriz (p. 137). Las cicatrices solo se curan en la Fase de Comunidad.
+2. **Al borde de la locura.** La Mesa y la hoja del héroe lo avisan. La mesa, o Claude, narra cómo pierde el control un momento y hace algo de lo que luego se arrepentirá, y lo confirma con un botón. Para inspirarla, el panel muestra:
+   - de dónde vino la última Sombra (si una tirada de Sombra lo dejó anotado, viene ya elegido);
+   - una idea de ataque según ese origen: miedo (Pavor), codicia (Codicia), ira (Fechoría), traición (Hechicería) o, si no se sabe, una agresión contra quien esté más cerca;
+   - el Defecto que va a ganar.
+3. **El ataque.** La app quita la Sombra (las cicatrices se quedan), quita el estado Desfavorecida y añade el siguiente Defecto del Sendero de su vocación. Cada Sendero tiene cuatro Defectos, en orden.
+4. **Defectos en las tiradas.** Si un Defecto empeora lo que intenta el héroe, la mesa lo marca al tirar («Le afecta un Defecto») y la tirada es Desfavorecida (p. 141). Claude hace lo mismo con `flaw` en `tor_roll`.
+5. **Caer ante la Sombra.** Con los cuatro Defectos, la próxima vez que la Sombra llega al límite el héroe sale del juego (p. 140). Quien termina la Fase de Aventuras al borde de la locura, sin jugar su ataque, también deja la Compañía (p. 139). En los dos casos la app avisa y ofrece retirar al héroe o crear a su heredero; nunca borra a nadie por su cuenta. En la Fase de Comunidad ya no hay ataque de locura (409).
+
+**Dónde está.**
+
+| Capa | Ubicación |
+|---|---|
+| Motor | `packages/engine/src/tor/madness.ts` (`boutOfMadness`, `hardenWill`, `atMadness`, `shadowPathComplete`) |
+| Estado | `hero.state.flaws`, `shadow` y `shadowScars`; el ataque y el endurecimiento son eventos `systemRoll` |
+| Explicaciones | `packages/content/src/tor/madness-explain.ts`, las reglas `TOR.MADNESS` y `TOR.HARDEN_WILL` y las descripciones de Defectos y ataques en `names.ts` |
+| Casos de uso | `torMadness`, `torHardenWill` y `torRoll` (con `flaw`) en `apps/api/src/modules/tor/service.ts` |
+| MCP | `tor_bout_of_madness` y `tor_harden_will`; el resumen de cada héroe trae su Sendero, sus Defectos y, si está al límite, qué toca |
+| Web | `apps/web/src/table/tor/shadow-panel.tsx`: herramienta «Sombra», aviso en la Mesa y panel lateral; la casilla del Defecto está en la tirada |
+| Prueba e2e | `e2e/tests/locura.spec.ts` |

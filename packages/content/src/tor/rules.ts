@@ -44,7 +44,9 @@ type TorRuleId =
   | 'TOR.COUNCIL.START'
   | 'TOR.COUNCIL.INTRODUCTION'
   | 'TOR.COUNCIL.INTERACTION'
-  | 'TOR.COUNCIL.END';
+  | 'TOR.COUNCIL.END'
+  | 'TOR.MADNESS'
+  | 'TOR.HARDEN_WILL';
 
 export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
   'TOR.FEAT': {
@@ -223,6 +225,13 @@ export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
     variants: ['withdrawn'],
     variant: (p) => (p['withdrawn'] ? 'withdrawn' : null),
   },
+  'TOR.MADNESS': {
+    page: null,
+    glossaryId: null,
+    variants: ['last'],
+    variant: (p) => (p['lastStep'] ? 'last' : null),
+  },
+  'TOR.HARDEN_WILL': { page: null, glossaryId: null },
 };
 
 export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
@@ -540,6 +549,21 @@ export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
     explanation:
       'Si llegan a la Resistencia, consiguen lo que pedían. Si se acaba el tiempo con algún éxito, la mesa elige entre el fracaso y un éxito con pesar, cuyo precio inspira la Tabla del Saber. Sin ningún éxito, o tras una mala Presentación, el consejo acaba en desastre. Retirarse antes de tiempo es un fracaso.',
   },
+  'TOR.MADNESS': {
+    title: 'Ataque de locura',
+    line: '{hero} pierde el control: quita {removed} de Sombra y da el paso {step} de su Sendero.',
+    variants: {
+      last: '{hero} pierde el control: quita {removed} de Sombra y da el último paso de su Sendero. La próxima vez caerá ante la Sombra.',
+    },
+    explanation:
+      'Cuando la Sombra de un héroe (puntos y cicatrices) llega a su Esperanza máxima, todas sus tiradas son Desfavorecidas hasta que sufre un ataque de locura. Al pasar, quita todos sus puntos de Sombra, pero no las cicatrices, y gana el siguiente Defecto del Sendero de su vocación. Con los cuatro Defectos, la próxima vez que llegue al límite cae ante la Sombra.',
+  },
+  'TOR.HARDEN_WILL': {
+    title: 'Endurecer la voluntad',
+    line: '{hero} endurece su voluntad: cambia {removed} de Sombra por una cicatriz.',
+    explanation:
+      'Antes de que la Sombra llegue a su Esperanza máxima, un héroe puede sacar fuerzas de lo más hondo y quitarse toda la Sombra a cambio de una sola cicatriz. Las cicatrices cuentan como Sombra y solo se curan en una Fase de Comunidad de Yule.',
+  },
 };
 
 export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
@@ -854,5 +878,20 @@ export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
     },
     explanation:
       'Reaching the Resistance gets them what they asked for. If time runs out with some successes, the table chooses between failure and success with woe, whose price the Lore Table inspires. With no successes, or after a failed Introduction, the council ends in disaster. Withdrawing early is a failure.',
+  },
+  'TOR.MADNESS': {
+    title: 'Bout of madness',
+    line: '{hero} loses control: {removed} Shadow is removed and they take step {step} of their Shadow Path.',
+    variants: {
+      last: '{hero} loses control: {removed} Shadow is removed and they take the last step of their Shadow Path. Next time they will fall to the Shadow.',
+    },
+    explanation:
+      "When a hero's Shadow (points and scars) reaches their maximum Hope, all their rolls are Ill-favoured until they suffer a bout of madness. Afterwards they remove all their Shadow points, but not the scars, and gain the next Flaw of their calling's Shadow Path. With all four Flaws, the next time they reach the limit they fall to the Shadow.",
+  },
+  'TOR.HARDEN_WILL': {
+    title: 'Harden will',
+    line: '{hero} hardens their will: {removed} Shadow becomes a single scar.',
+    explanation:
+      'Before their Shadow reaches their maximum Hope, a hero may dig deep and remove all of it in exchange for a single Shadow scar. Scars count as Shadow and only heal in a Yule Fellowship Phase.',
   },
 };

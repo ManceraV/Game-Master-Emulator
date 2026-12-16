@@ -49,7 +49,9 @@ export type TorPlayName =
   | 'torUndertaking'
   | 'torFellowshipEnd'
   | 'torCouncilStart'
-  | 'torCouncilEnd';
+  | 'torCouncilEnd'
+  | 'torMadness'
+  | 'torHardenWill';
 
 export type TorRun = <N extends TorPlayName>(
   name: N,
@@ -150,21 +152,31 @@ export function TellingBar({
 // ── Barra de herramientas ──────────────────────────────────────────────────
 
 export type TorTool =
-  'skill' | 'lore' | 'journey' | 'council' | 'eye' | 'fortune' | 'milestone' | 'fellowship';
+  | 'skill'
+  | 'lore'
+  | 'journey'
+  | 'council'
+  | 'shadow'
+  | 'eye'
+  | 'fortune'
+  | 'milestone'
+  | 'fellowship';
 const TOOLS: readonly { id: TorTool; icon: string }[] = [
   { id: 'skill', icon: '🎲' },
   { id: 'lore', icon: '✦' },
   { id: 'journey', icon: '⛰' },
   { id: 'council', icon: '⚜' },
+  { id: 'shadow', icon: '☾' },
   { id: 'eye', icon: '👁' },
   { id: 'fortune', icon: '☘' },
   { id: 'milestone', icon: '★' },
   { id: 'fellowship', icon: '❦' },
 ];
-/** Herramientas con panel propio (viaje, hitos, Fase de Comunidad): no pasan por `TorDialogs`. */
+/** Herramientas con panel propio (viaje, consejo, Sombra, hitos, Comunidad): no pasan por `TorDialogs`. */
 export const OWN_PANEL: ReadonlySet<TorTool> = new Set([
   'journey',
   'council',
+  'shadow',
   'milestone',
   'fellowship',
 ]);
@@ -370,6 +382,7 @@ function SkillRollForm({
   const [spendHope, setSpendHope] = useState(false);
   const [journey, setJourney] = useState(false);
   const [intent, setIntent] = useState(preset?.intent ?? '');
+  const [flaw, setFlaw] = useState('');
   const hero = company.heroes.find((h) => h.id === heroId) ?? company.heroes[0];
 
   if (!hero) return <p className="text-sm text-muted">{t('tor.roll.noHeroes')}</p>;
@@ -377,6 +390,8 @@ function SkillRollForm({
   const conditions = (['weary', 'miserable', 'wounded', 'illFavouredAll'] as const).filter(
     (c) => hero.conditions[c],
   );
+  // El Defecto elegido es de este héroe (al cambiar de héroe, se olvida).
+  const flawOn = hero.state.flaws.includes(flaw) ? flaw : '';
 
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -388,6 +403,7 @@ function SkillRollForm({
         ...(kind === 'skill' ? { skill, risk } : {}),
         spendHope,
         journey,
+        ...(flawOn ? { flaw: flawOn } : {}),
         ...(intent.trim() ? { intent: intent.trim() } : {}),
       },
     }).then(onDone, () => undefined);
@@ -493,6 +509,23 @@ function SkillRollForm({
             list: conditions.map((c) => t(`tor.conditions.${c}`)).join(', '),
           })}
         </p>
+      ) : null}
+      {hero.state.flaws.length > 0 ? (
+        <SelectField
+          label={t('tor.roll.flaw')}
+          hint={flawOn ? description('flaws', flawOn) : t('tor.roll.flawHint', { name: hero.name })}
+          value={flawOn}
+          onChange={(e) => {
+            setFlaw(e.target.value);
+          }}
+        >
+          <option value="">{t('tor.roll.flawNone')}</option>
+          {hero.state.flaws.map((f) => (
+            <option key={f} value={f}>
+              {name('flaws', f)}
+            </option>
+          ))}
+        </SelectField>
       ) : null}
       <Checkbox
         label={t('tor.roll.spendHope')}
@@ -735,6 +768,7 @@ const TITLES: Record<
   | 'tor.lore.title'
   | 'tor.journey.title'
   | 'tor.council.title'
+  | 'tor.shadow.title'
   | 'tor.eye.title'
   | 'tor.fortune.title'
   | 'tor.milestone.title'
@@ -744,6 +778,7 @@ const TITLES: Record<
   lore: 'tor.lore.title',
   journey: 'tor.journey.title',
   council: 'tor.council.title',
+  shadow: 'tor.shadow.title',
   eye: 'tor.eye.title',
   fortune: 'tor.fortune.title',
   milestone: 'tor.milestone.title',

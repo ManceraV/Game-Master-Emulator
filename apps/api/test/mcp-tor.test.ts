@@ -74,6 +74,8 @@ describe('Claude dirige The One Ring por MCP', () => {
         'tor_council_start',
         'tor_council_roll',
         'tor_council_end',
+        'tor_bout_of_madness',
+        'tor_harden_will',
       ]),
     );
   });
@@ -230,6 +232,39 @@ describe('Claude dirige The One Ring por MCP', () => {
     expect(end.isError, end.text).toBe(false);
     expect(end.text).toContain('Council over: Failure');
     expect(end.text).toContain('The Company withdrew');
+  });
+
+  it('lleva la Sombra: al borde de la locura, el ataque, un Defecto y endurecer la voluntad', async () => {
+    const company = await call('tor_get_company', { campaignId });
+    const heroId = /"heroes":\[\{"id":"([0-9a-f-]+)"/.exec(company.text)?.[1] ?? '';
+    const maxHope = Number(/"hope":"\d+\/(\d+)"/.exec(company.text)?.[1]);
+    const edge = await call('tor_update_hero', {
+      campaignId,
+      heroId,
+      state: { shadow: maxHope, shadowScars: 0, flaws: [] },
+    });
+    expect(edge.isError, edge.text).toBe(false);
+    expect(edge.text).toContain('At the edge of madness');
+
+    const bout = await call('tor_bout_of_madness', { adventureId, heroId, source: 'dread' });
+    expect(bout.isError, bout.text).toBe(false);
+    expect(bout.text).toContain('suffers a bout of madness (Fear');
+    expect(bout.text).toContain('becomes Grasping');
+    expect(bout.text).toContain('"flaws":[{"id":"grasping","name":"Grasping"}]');
+
+    const flawed = await call('tor_roll', {
+      adventureId,
+      heroId,
+      kind: 'skill',
+      skill: 'courtesy',
+      flaw: 'grasping',
+    });
+    expect(flawed.isError, flawed.text).toBe(false);
+
+    await call('tor_update_hero', { campaignId, heroId, state: { shadow: 2 } });
+    const harden = await call('tor_harden_will', { adventureId, heroId });
+    expect(harden.isError, harden.text).toBe(false);
+    expect(harden.text).toContain('hardens their will: 2 Shadow removed for a single scar');
   });
 });
 

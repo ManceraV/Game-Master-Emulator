@@ -971,6 +971,9 @@ export const en: MessagesShape<typeof es> = {
         'Track it during the game: the app works out whether you are Weary or Miserable.',
       fatigue: 'Fatigue',
       shadowScars: 'Shadow scars',
+      flaws: 'Flaws',
+      atEdge:
+        'At the edge of madness: at the Table, open “Shadow” to play out their bout of madness.',
       wounded: 'Serious wound',
       notes: 'Notes',
       save: 'Save state',
@@ -1017,6 +1020,8 @@ export const en: MessagesShape<typeof es> = {
       fellowshipHint: 'Rest, improvements and undertakings between adventures.',
       council: 'Council',
       councilHint: 'Ask something of someone powerful or wary.',
+      shadow: 'Shadow',
+      shadowHint: 'Each hero’s Shadow, Flaws and madness.',
     },
     milestone: {
       title: 'Experience milestone',
@@ -1056,6 +1061,8 @@ export const en: MessagesShape<typeof es> = {
       haven: 'Safe haven',
       havenPlaceholder: 'Bree, Rivendell, the Shire…',
       inCombat: 'End the combat before resting.',
+      atEdge:
+        '{{name}} is at the edge of madness: if the Adventuring Phase ends like this, they leave the Company. Play out their bout of madness first in the “Shadow” panel.',
       start: 'Start the Fellowship Phase',
       now: 'The Company has rested. Now: remove Shadow, spend experience and choose the undertaking.',
       nowYule:
@@ -1195,6 +1202,63 @@ export const en: MessagesShape<typeof es> = {
       milestoneHint:
         'When it ends, the final card suggests the “Take part in a council” milestone if it was an important moment.',
     },
+    shadow: {
+      title: 'Shadow',
+      explain:
+        'Shadow grows with Dread, Greed, Sorcery and Misdeeds. When points and scars reach maximum Hope, all the hero’s rolls are Ill-favoured until they suffer a bout of madness.',
+      banner: {
+        edge: '{{name}} is at the edge of madness: all their rolls are Ill-favoured until their bout of madness.',
+        fallen:
+          '{{name}} falls to the Shadow: they already had the four Flaws of their Shadow Path.',
+        leaves:
+          '{{name}} ended the Adventuring Phase at the edge of madness: they leave the Company.',
+      },
+      openBout: 'Bout of madness',
+      openFate: 'Decide their fate',
+      score: 'Shadow',
+      meter: '{{shadow}} Shadow and {{scars}} scars, out of {{max}} (their maximum Hope)',
+      path: 'Shadow Path: {{path}}',
+      step: '{{n}}. {{flaw}}',
+      has: 'already has it',
+      otherFlaws: 'Other Flaws: {{list}}.',
+      flawRolls:
+        'If a Flaw makes what they try worse, tick it when rolling: the roll is Ill-favoured.',
+      clear: 'No Shadow for now.',
+      harden: 'Harden will',
+      hardenExplain_one:
+        '{{name}} can trade their Shadow point for a scar. The Shadow goes, but the scar stays (it only heals in the Fellowship Phase) and brings the limit closer.',
+      hardenExplain_other:
+        '{{name}} can trade their {{count}} Shadow points for a single scar. The Shadow goes, but the scar stays (it only heals in the Fellowship Phase) and brings the limit closer.',
+      hardenConfirm: 'Remove {{count}} Shadow for 1 scar',
+      bout: 'Bout of madness',
+      boutExplain:
+        'Narrate how {{name}} loses control for a moment and does something they will regret. Draw on what brought the last Shadow, their Shadow Path or their Flaws. Once you have told it, confirm it.',
+      source: 'Where the last Shadow came from',
+      sourceUnknown: 'We don’t know',
+      sourcePreset: 'From their last Shadow roll: {{source}}.',
+      idea: 'Idea: {{bout}}.',
+      newFlaw: 'New Flaw: {{flaw}} (step {{step}} of {{steps}}).',
+      lastStep:
+        'With this Flaw their Shadow Path is complete: if their Shadow reaches the limit again, they will fall to it.',
+      what: 'What they do (optional)',
+      whatPlaceholder: 'Hides the troll’s ring and lies to the Company',
+      boutConfirm: 'Confirm the bout of madness',
+      fallenTitle: '{{name}} falls to the Shadow',
+      fallenExplain:
+        'They had the four Flaws of their Shadow Path and their Shadow reached maximum Hope again: they leave play.',
+      leavesTitle: '{{name}} leaves the Company',
+      leavesExplain:
+        'They ended the Adventuring Phase with Shadow at maximum Hope, without playing out their bout of madness: by the rules, they leave the Company and retire.',
+      fate: 'Men, Hobbits and Dwarves are lost to madness: they threaten others until someone ends them, or they die alone, far from everyone.',
+      fateElf: 'Elves seek the sea to sail into the West and be healed of this world’s sorrow.',
+      fateTogether:
+        'Decide with their player how their story ends. The app never retires anyone on its own.',
+      retire: 'Retire {{name}}',
+      retireConfirm: 'Yes, retire {{name}} (cannot be undone)',
+      retired: '{{name}} is no longer in the Company.',
+      noHeir:
+        'With an heir ready (10 reserve points from the “Raise an Heir” undertaking) you could create them here.',
+    },
     songs: {
       title: 'The Company’s songs',
       none: 'No songs yet: they are written with the “Write a song” undertaking.',
@@ -1240,6 +1304,9 @@ export const en: MessagesShape<typeof es> = {
       submit: 'Roll',
       noHeroes: 'Create a hero for the Company first.',
       conditions: 'Right now they are: {{list}}.',
+      flaw: 'A Flaw gets in the way',
+      flawNone: 'None',
+      flawHint: 'If one of {{name}}’s Flaws makes what they try worse, the roll is Ill-favoured.',
     },
     telling: {
       label: 'Ask fate',
@@ -1447,6 +1514,10 @@ export const en: MessagesShape<typeof es> = {
       councilIntroduction_other: 'Introduction: {{count}} Interaction rolls.',
       councilInteraction:
         '{{successes}} of {{resistance}} successes · {{attempts}} of {{timeLimit}} rolls',
+      madness: 'Bout of madness',
+      hardenWill: 'Harden will',
+      madnessWhat: 'What they did: {{what}}',
+      flaw: 'Their “{{flaw}}” Flaw got in the way: Ill-favoured.',
     },
     faces: { eye: 'Eye', rune: 'Rune' },
     combat: {

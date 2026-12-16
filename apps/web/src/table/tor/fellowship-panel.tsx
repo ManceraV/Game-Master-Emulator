@@ -390,6 +390,13 @@ function StartForm({ company, adventureId, run, pending }: PlayProps) {
         }}
       />
       {company.combat ? <p className="text-sm text-no">{t('tor.fellowship.inCombat')}</p> : null}
+      {company.heroes
+        .filter((h) => h.conditions.illFavouredAll)
+        .map((h) => (
+          <p key={h.id} className="rounded-lg border border-no/60 bg-no/5 px-3 py-2 text-sm">
+            {t('tor.fellowship.atEdge', { name: h.name })}
+          </p>
+        ))}
       <Button
         type="submit"
         variant="primary"

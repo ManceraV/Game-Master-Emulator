@@ -17,6 +17,8 @@ import {
   TOR_COMBAT_OUTCOMES,
   TOR_COMBAT_TASKS,
   TOR_COUNCIL_OUTCOMES,
+  TOR_BOUTS,
+  TOR_MADNESS_SOURCES,
   TOR_CULTURES,
   TOR_ENEMY_TYPES,
   TOR_FEATURES,
@@ -587,6 +589,8 @@ export const TorRollRequest = z.object({
   inCombat: z.boolean().default(false),
   /** Tirada del consejo en curso: Presentación o Interacción (la actitud ya suma sus dados). */
   council: z.boolean().default(false),
+  /** Un Defecto del héroe que empeora la tirada: la hace Desfavorecida (p. 141). */
+  flaw: Text(80).optional(),
   /** Dados extra netos (apoyo, objeto útil, terreno…). */
   modifierDice: z.int().min(-6).max(6).default(0),
   favoured: z.boolean().default(false),
@@ -673,6 +677,20 @@ export const TorUndertakingRequest = z.object({
   songTitle: Text(80).optional(),
 });
 export const TorFellowshipEndRequest = z.object({});
+
+// ── Sombra y locura (reglas básicas pp. 137-141) ──────────────────────────
+
+export const TorMadnessSource = z.enum(TOR_MADNESS_SOURCES);
+export const TorBout = z.enum(TOR_BOUTS);
+
+export const TorMadnessRequest = z.object({
+  heroId: Id,
+  /** De dónde vino la última Sombra; orienta las ideas de la tarjeta. */
+  source: TorMadnessSource.optional(),
+  /** Qué hizo el héroe al perder el control (para el registro). */
+  description: OptionalText(500).optional(),
+});
+export const TorHardenWillRequest = z.object({ heroId: Id });
 
 /** Una opción fija o, si la mesa duda, dos opciones y la Tabla de Respuestas (Strider Mode p. 15). */
 const tellingChoice = <T extends z.ZodType>(option: T) =>
@@ -998,6 +1016,26 @@ export const TorCouncilEndValue = z.object({
   withdrawn: z.boolean(),
 });
 
+export const TorMadnessValue = z.object({
+  action: z.literal('madness'),
+  heroId: Id,
+  heroName: z.string(),
+  shadowPath: z.string(),
+  flaw: z.string(),
+  step: z.int(),
+  removed: z.int(),
+  source: TorMadnessSource.nullable(),
+  bout: TorBout,
+  lastStep: z.boolean(),
+});
+export const TorHardenWillValue = z.object({
+  action: z.literal('hardenWill'),
+  heroId: Id,
+  heroName: z.string(),
+  removed: z.int(),
+  scars: z.int(),
+});
+
 export const TorRevelationValue = z.object({
   action: z.literal('revelation'),
   face: FeatFace,
@@ -1175,6 +1213,8 @@ export const SystemRollInput = z.discriminatedUnion('action', [
   TorUndertakingRequest.extend({ action: z.literal('undertaking') }),
   TorFellowshipEndRequest.extend({ action: z.literal('fellowshipEnd') }),
   TorCouncilStartRequest.extend({ action: z.literal('councilStart') }),
+  TorMadnessRequest.extend({ action: z.literal('madness') }),
+  TorHardenWillRequest.extend({ action: z.literal('hardenWill') }),
   TorCouncilEndRequest.extend({
     action: z.literal('councilEnd'),
     /** Terminó solo, tras la tirada que lo ganó o lo hundió. */
@@ -1205,6 +1245,8 @@ export const SystemRollValue = z.discriminatedUnion('action', [
   TorFellowshipEndValue,
   TorCouncilStartValue,
   TorCouncilEndValue,
+  TorMadnessValue,
+  TorHardenWillValue,
 ]);
 export type SystemRollInput = z.infer<typeof SystemRollInput>;
 export type SystemRollValue = z.infer<typeof SystemRollValue>;

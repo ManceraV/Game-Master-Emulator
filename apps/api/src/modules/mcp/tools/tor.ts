@@ -30,6 +30,8 @@ import {
   TorAdvanceRequest,
   TorEyeRequest,
   TorFellowshipEndRequest,
+  TorHardenWillRequest,
+  TorMadnessRequest,
   TorFellowshipShadowRequest,
   TorFellowshipStartRequest,
   TorMilestoneRequest,
@@ -54,6 +56,9 @@ import {
   TELLING_FOR_ODDS,
   TOR_ADVERSARIES,
   TOR_ADVERSARY_DATA,
+  atMadness,
+  shadowPathComplete,
+  TOR_CALLING_DATA,
   COUNCIL_INTERACTION_SKILLS,
   COUNCIL_INTRODUCTION_SKILLS,
   TOR_MILESTONE_DATA,
@@ -85,7 +90,7 @@ type SystemRoll = Extract<OracleEvent, { kind: 'systemRoll' }>;
 
 // ── Resúmenes para el modelo (en inglés) ───────────────────────────────────
 
-function heroSummary(hero: Company['heroes'][number]) {
+function heroSummary(hero: Company['heroes'][number], fellowship = false) {
   const { sheet, state, conditions } = hero;
   return {
     id: hero.id,
@@ -99,6 +104,9 @@ function heroSummary(hero: Company['heroes'][number]) {
     hope: `${state.hope}/${sheet.maxHope}`,
     shadow: state.shadow,
     shadowScars: state.shadowScars,
+    shadowPath: torName('shadowPaths', TOR_CALLING_DATA[hero.build.calling].shadowPath, 'en'),
+    flaws: state.flaws.map((f) => ({ id: f, name: torName('flaws', f, 'en') })),
+    madness: madnessNote(hero, fellowship),
     fatigue: state.fatigue,
     load: sheet.load,
     parry: sheet.parry + sheet.shieldParry,
@@ -129,6 +137,22 @@ function heroSummary(hero: Company['heroes'][number]) {
   };
 }
 
+/** Al borde de la locura: qué toca (ataque de locura, o caer ante la Sombra con el Sendero completo). */
+function madnessNote(hero: Company['heroes'][number], fellowship: boolean): string | null {
+  const limit = {
+    shadow: hero.state.shadow,
+    shadowScars: hero.state.shadowScars,
+    maxHope: hero.sheet.maxHope,
+  };
+  if (!atMadness(limit)) return null;
+  if (fellowship) {
+    return 'Ended the Adventuring Phase at the edge of madness: by the book the hero leaves the Company. Tell the players and offer tor_retire_hero (or an heir); nothing happens automatically.';
+  }
+  return shadowPathComplete(hero.build.calling, hero.state.flaws)
+    ? 'Fallen: all four Flaws of the Shadow Path and Shadow at maximum Hope. The hero falls to the Shadow and leaves play: agree on their fate with the player, then tor_retire_hero (or tor_create_hero with heirOf if an heir is ready).'
+    : 'At the edge of madness: every roll is Ill-favoured. When it fits the story, narrate a bout of madness and call tor_bout_of_madness.';
+}
+
 function companySummary(company: Company) {
   return {
     campaignId: company.campaignId,
@@ -147,7 +171,7 @@ function companySummary(company: Company) {
     huntModifiers: company.huntModifiers,
     journey: journeySummary(company.journey),
     useFortuneTables: company.useFortuneTables,
-    heroes: company.heroes.map(heroSummary),
+    heroes: company.heroes.map((h) => heroSummary(h, company.phase === 'fellowship')),
     combat: combatSummary(company),
     council: councilSummary(company),
   };
@@ -434,6 +458,10 @@ function torHint(event: SystemRoll): string {
       }[v.outcome];
       return `Council over: ${torName('councilOutcomes', v.outcome, 'en')} (${String(v.successes)}/${String(v.resistance)} successes). ${how} If it mattered, award tor_milestone "participate-in-council".`;
     }
+    case 'madness':
+      return `${v.heroName} suffers a bout of madness (${torName('bouts', v.bout, 'en')}: ${torDescription('bouts', v.bout, 'en')}) and becomes ${torName('flaws', v.flaw, 'en')} — ${torDescription('flaws', v.flaw, 'en')} ${String(v.removed)} Shadow removed (scars stay). Narrate the outburst and the regret after it. From now on, pass flaw "${v.flaw}" to tor_roll when this Flaw makes a roll worse.${v.lastStep ? ' The Shadow Path is complete: next time the hero reaches the limit, they fall to the Shadow.' : ''}`;
+    case 'hardenWill':
+      return `${v.heroName} hardens their will: ${String(v.removed)} Shadow removed for a single scar (${String(v.scars)} now). Narrate the moment of clarity.`;
     case 'fellowshipEnd':
       return `Back to adventure. Eye Awareness resets to ${String(v.eyeAfter)}${v.songs > 0 ? `; the Company's ${String(v.songs)} song(s) can be sung again` : ''}. Frame the opening scene of the next adventure.`;
   }
@@ -523,6 +551,13 @@ You are the Loremaster's voice for a Company of 1-4 heroes sharing one screen. T
 - Interaction: roleplay the conversation, then each speaker rolls (tor_council_roll) with the skill that fits their words (Enhearten, Insight, Persuade, Riddle, Song). Each success adds 1 + 1 per icon; give modifierDice 1-2 when the speech touches what matters to the audience.
 - Reaching the Resistance ends it in success; running out with no successes (or after a failed Introduction) ends it in disaster. With some successes, the players choose with tor_council_end: "failure" or "woe" (success at a price, inspired by the Lore Table). Without a choice, tor_council_end means the Company withdraws. Award the "participate-in-council" milestone if it mattered.
 
+## Shadow and madness
+- Shadow (points + scars) at or above current Hope: Miserable (an Eye on the Feat die fails the roll). At maximum Hope: every roll is Ill-favoured until a bout of madness. tor_get_company says when a hero is at that edge.
+- Bout of madness: when it fits the story, narrate how the hero loses control for a moment and does something they will regret (fear, lust, rage, betrayal, or an outburst against whoever is closest), then tor_bout_of_madness. Their Shadow points go (scars stay) and they gain the next Flaw of their calling's Shadow Path.
+- Flaws: when a Flaw plausibly makes a roll worse (an Arrogant hero's Courtesy, a Fearful hero's Valour), pass flaw to tor_roll: the roll is Ill-favoured.
+- With all four Flaws, the next time the Shadow reaches the limit the hero falls to the Shadow: agree on their fate with the player, then tor_retire_hero (or an heir). A hero who ends the Adventuring Phase at the edge also leaves the Company: warn before tor_fellowship_start.
+- tor_harden_will: before the limit, the player may trade all Shadow points for one scar.
+
 ## Experience and the Fellowship Phase
 - Award milestones with tor_milestone when the Company reaches one (one per scene or challenge): completing a meaningful journey, a noteworthy encounter, overcoming a tricky obstacle, a council, surviving a dangerous combat, facing a Revelation Episode, revealing a location or discovery, accepting or completing a patron's mission. "achieve-personal-goal" goes to a single hero (heroIds).
 - Between adventures, start a Fellowship Phase with tor_fellowship_start (days 7-120, or yule: true about one phase in three; Yule gives WITS Skill points and lasts the winter). Rest is applied automatically.
@@ -609,7 +644,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Roll for a hero (The One Ring)',
       description:
-        'Resolve a hero action with the Feat die + Success dice against the hero’s Target Number. kind: "skill" (with skill), "combat" (proficiency + targetParry), "valour", "wisdom", "protection" (injury = TN) or "shadow" (shadowSource + shadowPoints). The sheet decides dice, TN and Favoured; Weary and Miserable apply automatically. Set spendHope only when the player chooses to. march: true (skill "travel") is a Marching Test that moves the current journey forward.',
+        'Resolve a hero action with the Feat die + Success dice against the hero’s Target Number. kind: "skill" (with skill), "combat" (proficiency + targetParry), "valour", "wisdom", "protection" (injury = TN) or "shadow" (shadowSource + shadowPoints). The sheet decides dice, TN and Favoured; Weary and Miserable apply automatically. Set spendHope only when the player chooses to. march: true (skill "travel") is a Marching Test that moves the current journey forward. flaw: the id of one of the hero’s Flaws (see their summary) when it makes this roll worse: the roll is Ill-favoured.',
       inputSchema: TorRollRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
       annotations: PLAY,
     },
@@ -902,7 +937,7 @@ export const torTools: McpToolModule = (server, ctx) => {
           combat
             ? `Round ${String(combat.round)}. Order: ${combat.heroOrder.join(', ')}.`
             : 'No combat in progress.',
-          { combat, heroes: company.heroes.map(heroSummary) },
+          { combat, heroes: company.heroes.map((h) => heroSummary(h)) },
         );
       }),
   );
@@ -1046,6 +1081,44 @@ export const torTools: McpToolModule = (server, ctx) => {
           ),
         ),
       ),
+  );
+
+  server.registerTool(
+    'tor_bout_of_madness',
+    {
+      title: 'Bout of madness (The One Ring)',
+      description:
+        'When a hero’s Shadow (points + scars) reaches their maximum Hope, every roll is Ill-favoured until they suffer a bout of madness. Narrate it first (the hero loses control and does something they will regret), then call this: all Shadow points go (scars stay) and the hero gains the next Flaw of their calling’s Shadow Path. source (dread, greed, misdeed, sorcery) is where the last Shadow came from; description records what happened.',
+      inputSchema: TorMadnessRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torMadness(deps, actor, id, TorMadnessRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_harden_will',
+    {
+      title: 'Harden will (The One Ring)',
+      description:
+        'Before their Shadow reaches their maximum Hope, a hero may remove all their Shadow points in exchange for a single Shadow scar. Only when the player chooses it.',
+      inputSchema: TorHardenWillRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torHardenWill(deps, actor, id, TorHardenWillRequest.parse(body)),
+        );
+      }),
   );
 
   server.registerTool(

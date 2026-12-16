@@ -156,6 +156,8 @@ const SAMPLE_BODIES = {
   torFellowshipEnd: {},
   torCouncilStart: { goal: 'Pedir paso', resistance: 3 },
   torCouncilEnd: {},
+  torMadness: { heroId: '00000000-0000-4000-8000-000000000001' },
+  torHardenWill: { heroId: '00000000-0000-4000-8000-000000000001' },
 } satisfies Record<EndpointName, unknown>;
 
 const scoped = (Object.keys(endpoints) as EndpointName[]).filter((name) =>

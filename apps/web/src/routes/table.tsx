@@ -53,6 +53,7 @@ import { CombatBanner, CombatDialog } from '../table/tor/combat-panel.tsx';
 import { JourneyBanner, JourneyDialog } from '../table/tor/journey-panel.tsx';
 import { CompanyPanel } from '../table/tor/company-panel.tsx';
 import { CouncilBanner, CouncilDialog } from '../table/tor/council-panel.tsx';
+import { MadnessBanner, ShadowDialog } from '../table/tor/shadow-panel.tsx';
 import {
   FellowshipBanner,
   FellowshipDialog,
@@ -214,6 +215,8 @@ export function TablePage() {
   });
   const [torTool, setTorTool] = useState<TorTool | null>(null);
   const [skillPreset, setSkillPreset] = useState<SkillPreset | null>(null);
+  /** Héroe que muestra el panel «Sombra» (el del aviso, si se abrió desde ahí). */
+  const [shadowHero, setShadowHero] = useState('');
   const openTorTool = (tool: TorTool) => {
     setSkillPreset(null);
     setTorTool(tool);
@@ -676,6 +679,15 @@ export function TablePage() {
                 />
               ) : null}
               {isTor && company.data && !readOnly ? (
+                <MadnessBanner
+                  company={company.data}
+                  onOpen={(heroId) => {
+                    setShadowHero(heroId);
+                    openTorTool('shadow');
+                  }}
+                />
+              ) : null}
+              {isTor && company.data && !readOnly ? (
                 <CouncilBanner
                   company={company.data}
                   onOpen={() => {
@@ -987,6 +999,21 @@ export function TablePage() {
             setTorTool(null);
           }}
           company={company.data}
+          adventureId={adventureId}
+          run={runTor}
+          pending={play.isPending}
+        />
+      ) : null}
+      {isTor && company.data ? (
+        <ShadowDialog
+          open={torTool === 'shadow' && !readOnly}
+          onClose={() => {
+            setTorTool(null);
+          }}
+          heroId={shadowHero}
+          onHero={setShadowHero}
+          company={company.data}
+          events={events}
           adventureId={adventureId}
           run={runTor}
           pending={play.isPending}

@@ -14,6 +14,8 @@ import {
   type TorCouncilEndRequest,
   type TorCouncilStartRequest,
   type TorFellowshipEndRequest,
+  type TorHardenWillRequest,
+  type TorMadnessRequest,
   type TorFellowshipShadowRequest,
   type TorFellowshipStartRequest,
   type TorMilestoneRequest,
@@ -617,6 +619,9 @@ export function torRoll(
     const plan = planRoll(body, sheet, hero);
     const journey = body.march ? marchingJourney(t, body) : null;
     const council = body.council ? councilOf(t, body) : null;
+    if (body.flaw && !hero.state.flaws.includes(body.flaw)) {
+      throw ruleViolation(`${hero.build.name} no tiene el Defecto «${body.flaw}».`);
+    }
     const inspired =
       body.inspired || ((body.journey || body.march) && sheet.strider && body.kind === 'skill');
     if (body.spendHope) {
@@ -633,7 +638,8 @@ export function torRoll(
       hope: body.spendHope ? (inspired ? 'inspired' : 'hope') : 'none',
       tn: body.tn ?? plan.tn,
       favoured: body.favoured || plan.favoured,
-      illFavoured: body.illFavoured || conditions.illFavouredAll,
+      // Un Defecto que empeora la tirada la hace Desfavorecida (p. 141).
+      illFavoured: body.illFavoured || conditions.illFavouredAll || body.flaw !== undefined,
       weary: conditions.weary,
       miserable: conditions.miserable,
       magical: body.magical,
@@ -1567,5 +1573,68 @@ export function torCouncilEnd(
 ) {
   return torPlay(deps, actor, adventureId, (t) => {
     finishCouncil(t, body.choice ?? null, deps);
+  });
+}
+
+// ── Sombra y locura (docs/07-the-one-ring.md §Locura) ──────────────────────
+
+function shadowHero(t: TorContext, hero: LoadedHero): engine.TorShadowHero {
+  const { mode } = derived(t.company, t.heroes);
+  return {
+    name: hero.build.name,
+    calling: hero.build.calling,
+    flaws: hero.state.flaws,
+    shadow: hero.state.shadow,
+    shadowScars: hero.state.shadowScars,
+    maxHope: sheetOf(hero, mode).maxHope,
+  };
+}
+
+/** Ataque de locura: quita la Sombra y añade el siguiente Defecto del Sendero. */
+export function torMadness(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorMadnessRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    // El ataque se juega en la Fase de Aventuras; quien la termina al borde deja la Compañía (p. 139).
+    if (t.company.fellowshipPhase)
+      throw conflict(
+        `En la Fase de Comunidad ya no hay ataque de locura: ${heroOf(t, body.heroId).build.name} terminó la Fase de Aventuras al borde y deja la Compañía.`,
+      );
+    const hero = heroOf(t, body.heroId);
+    const outcome = engine.boutOfMadness(shadowHero(t, hero), body.source ?? null);
+    const v = outcome.value;
+    if (hero.state.flaws.length >= 8) throw conflict(`${hero.build.name} ya tiene 8 Defectos.`);
+    hero.state = { ...hero.state, shadow: 0, flaws: [...hero.state.flaws, v.flaw] };
+    t.dirtyHeroes.add(hero);
+    pushValue(t, { action: 'madness', ...body }, outcome, {
+      action: 'madness',
+      heroId: hero.row.id,
+      heroName: hero.build.name,
+      ...v,
+    });
+  });
+}
+
+/** Endurecer la voluntad: toda la Sombra se cambia por una cicatriz. */
+export function torHardenWill(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorHardenWillRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const hero = heroOf(t, body.heroId);
+    const outcome = engine.hardenWill(shadowHero(t, hero));
+    hero.state = { ...hero.state, shadow: 0, shadowScars: outcome.value.scars };
+    t.dirtyHeroes.add(hero);
+    pushValue(t, { action: 'hardenWill', ...body }, outcome, {
+      action: 'hardenWill',
+      heroId: hero.row.id,
+      heroName: hero.build.name,
+      ...outcome.value,
+    });
   });
 }

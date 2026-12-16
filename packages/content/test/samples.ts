@@ -7,8 +7,10 @@ import {
   adjustChaosFactor,
   askFateQuestion,
   changeEyeAwareness,
+  boutOfMadness,
   councilRoll,
   endCouncil,
+  hardenWill,
   featIndex,
   fortuneTable,
   journeyEvent,
@@ -33,6 +35,7 @@ import {
 } from '@gme/engine';
 import { esTable, uuid } from './fixtures.ts';
 import { combatSamples } from './tor-combat-fixtures.ts';
+import { SHADOWED } from './tor-shadow-fixtures.ts';
 
 export type Kind = OracleEvent['kind'];
 
@@ -131,6 +134,47 @@ function torRoll(
       },
     },
   );
+}
+
+/** Sombra: una tirada con un Defecto, un ataque de locura y endurecer la voluntad. */
+function shadowSamples(): OracleEvent[] {
+  const bout = boutOfMadness(SHADOWED, 'dread');
+  const harden = hardenWill({ ...SHADOWED, shadow: 3 });
+  const hero = { heroId: HERO, heroName: 'Pía' };
+  return [
+    event(
+      'systemRoll',
+      { ...TOR_ROLL_INPUT, kind: 'skill', skill: 'courtesy', flaw: 'grasping' },
+      (() => {
+        const o = rollTor(scriptedRng([7, 2, 4, 3]), { baseDice: 2, tn: 14, illFavoured: true });
+        return {
+          ...o,
+          value: {
+            action: 'roll',
+            ...hero,
+            kind: 'skill',
+            ...o.value,
+            hopeSpent: 0,
+            favoured: o.value.feat?.mode ?? 'normal',
+            weary: false,
+            miserable: false,
+            shadowGained: null,
+            eye: null,
+          },
+        };
+      })(),
+    ),
+    event(
+      'systemRoll',
+      { action: 'madness', heroId: HERO, source: 'dread' },
+      { ...bout, value: { action: 'madness', ...hero, ...bout.value } },
+    ),
+    event(
+      'systemRoll',
+      { action: 'hardenWill', heroId: HERO },
+      { ...harden, value: { action: 'hardenWill', ...hero, ...harden.value } },
+    ),
+  ];
 }
 
 /** Un consejo: empieza (la Tabla decide), Presentación, Interacción que lo gana y el final. */
@@ -487,6 +531,7 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
     ),
     ...combatSamples([HERO, uuid(701)]).map((c) => event('systemRoll', c.input, c.outcome)),
     ...councilSamples(),
+    ...shadowSamples(),
     event(
       'systemRoll',
       { action: 'revelation' },

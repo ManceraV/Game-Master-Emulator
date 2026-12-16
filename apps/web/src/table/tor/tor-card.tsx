@@ -179,6 +179,8 @@ export function torBorder(event: SystemRollEventT): string {
     case 'eye':
     case 'revelation':
       return 'border-l-4 border-l-event';
+    case 'madness':
+      return 'border-l-4 border-l-no';
     default:
       return 'border-l-4 border-l-accent';
   }
@@ -327,6 +329,9 @@ function TorEventContent({
               ? t('tor.cards.automaticMagical')
               : null,
         v.hopeSpent > 0 ? t('tor.cards.hopeSpent', { count: v.hopeSpent }) : null,
+        input.action === 'roll' && input.flaw
+          ? t('tor.cards.flaw', { flaw: name('flaws', input.flaw) })
+          : null,
         v.weary ? t('tor.cards.weary') : null,
         v.shadowGained ? t('tor.cards.shadowGained', { count: v.shadowGained }) : null,
         v.eye && v.eye.to !== v.eye.from
@@ -523,6 +528,18 @@ function TorEventContent({
             {v.audience ? ` · ${v.audience}` : ''}
           </Tag>
           <p className="font-display text-xl">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
+        </>
+      );
+    case 'madness':
+    case 'hardenWill':
+      return (
+        <>
+          <Tag>{v.action === 'madness' ? t('tor.cards.madness') : t('tor.cards.hardenWill')}</Tag>
+          <p className="font-display text-xl">{story.headline}</p>
+          {input.action === 'madness' && input.description ? (
+            <p className="text-sm">{t('tor.cards.madnessWhat', { what: input.description })}</p>
+          ) : null}
           <Hint>{story.hint}</Hint>
         </>
       );

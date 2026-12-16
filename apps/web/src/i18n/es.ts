@@ -981,6 +981,8 @@ export const es = {
       trackersHint: 'Apúntalo durante la partida: la app calcula si estás Agotado o Desdichado.',
       fatigue: 'Fatiga',
       shadowScars: 'Cicatrices de Sombra',
+      flaws: 'Defectos',
+      atEdge: 'Al borde de la locura: en la Mesa, abran «Sombra» para jugar su ataque de locura.',
       wounded: 'Herida grave',
       notes: 'Notas',
       save: 'Guardar estado',
@@ -1027,6 +1029,8 @@ export const es = {
       fellowshipHint: 'Descanso, mejoras y empresas entre aventuras.',
       council: 'Consejo',
       councilHint: 'Pedir algo a alguien poderoso o desconfiado.',
+      shadow: 'Sombra',
+      shadowHint: 'Sombra, Defectos y locura de cada héroe.',
     },
     milestone: {
       title: 'Hito de experiencia',
@@ -1066,6 +1070,8 @@ export const es = {
       haven: 'Refugio',
       havenPlaceholder: 'Bree, Rivendel, la Comarca…',
       inCombat: 'Terminen el combate antes de descansar.',
+      atEdge:
+        '{{name}} está al borde de la locura: si la Fase de Aventuras termina así, deja la Compañía. Jueguen antes su ataque de locura en el panel «Sombra».',
       start: 'Empezar la Fase de Comunidad',
       now: 'La Compañía ya descansó. Ahora: quitar Sombra, gastar la experiencia y elegir la empresa.',
       nowYule:
@@ -1205,6 +1211,62 @@ export const es = {
       milestoneHint:
         'Al terminar, la tarjeta del final sugiere el hito «Participar en un consejo» si fue un momento importante.',
     },
+    shadow: {
+      title: 'Sombra',
+      explain:
+        'La Sombra crece con el Pavor, la Codicia, la Hechicería y las Fechorías. Cuando los puntos y las cicatrices llegan a la Esperanza máxima, todas las tiradas del héroe son Desfavorecidas hasta que tenga un ataque de locura.',
+      banner: {
+        edge: '{{name}} está al borde de la locura: todas sus tiradas son Desfavorecidas hasta su ataque de locura.',
+        fallen: '{{name}} cae ante la Sombra: ya tenía los cuatro Defectos de su Sendero.',
+        leaves: '{{name}} terminó la Fase de Aventuras al borde de la locura: deja la Compañía.',
+      },
+      openBout: 'Ataque de locura',
+      openFate: 'Decidir su destino',
+      score: 'Sombra',
+      meter: '{{shadow}} de Sombra y {{scars}} de cicatrices, de {{max}} (su Esperanza máxima)',
+      path: 'Sendero de la Sombra: {{path}}',
+      step: '{{n}}. {{flaw}}',
+      has: 'ya lo tiene',
+      otherFlaws: 'Otros Defectos: {{list}}.',
+      flawRolls:
+        'Si un Defecto empeora lo que intenta, márquenlo al tirar: la tirada es Desfavorecida.',
+      clear: 'Sin Sombra por ahora.',
+      harden: 'Endurecer la voluntad',
+      hardenExplain_one:
+        '{{name}} puede cambiar su punto de Sombra por una cicatriz. La Sombra se va, pero la cicatriz se queda (solo se cura en la Fase de Comunidad) y acerca el límite.',
+      hardenExplain_other:
+        '{{name}} puede cambiar sus {{count}} puntos de Sombra por una sola cicatriz. La Sombra se va, pero la cicatriz se queda (solo se cura en la Fase de Comunidad) y acerca el límite.',
+      hardenConfirm: 'Quitar {{count}} de Sombra por 1 cicatriz',
+      bout: 'Ataque de locura',
+      boutExplain:
+        'Narren cómo {{name}} pierde el control un momento y hace algo de lo que luego se arrepentirá. Inspírense en lo que trajo la última Sombra, en su Sendero o en sus Defectos. Cuando lo hayan contado, confírmenlo.',
+      source: 'De dónde vino la última Sombra',
+      sourceUnknown: 'No lo sabemos',
+      sourcePreset: 'Según su última tirada de Sombra: {{source}}.',
+      idea: 'Idea: {{bout}}.',
+      newFlaw: 'Defecto nuevo: {{flaw}} (paso {{step}} de {{steps}}).',
+      lastStep:
+        'Con este Defecto su Sendero queda completo: si la Sombra vuelve a llegar al límite, caerá ante ella.',
+      what: 'Qué hace (opcional)',
+      whatPlaceholder: 'Esconde el anillo del trol y miente a la Compañía',
+      boutConfirm: 'Confirmar el ataque de locura',
+      fallenTitle: '{{name}} cae ante la Sombra',
+      fallenExplain:
+        'Tenía los cuatro Defectos de su Sendero y la Sombra volvió a su Esperanza máxima: sale del juego.',
+      leavesTitle: '{{name}} deja la Compañía',
+      leavesExplain:
+        'Terminó la Fase de Aventuras con la Sombra en su Esperanza máxima, sin jugar su ataque de locura: según las reglas, deja la Compañía y se retira.',
+      fate: 'Hombres, Hobbits y Enanos se pierden en la locura: amenazan a los demás hasta que alguien acaba con ellos, o mueren solos, lejos de todos.',
+      fateElf:
+        'Los Elfos buscan el mar para navegar hacia el Oeste y sanar de la tristeza de este mundo.',
+      fateTogether:
+        'Decidan con quien lo juega cómo termina su historia. La app no retira a nadie por su cuenta.',
+      retire: 'Retirar a {{name}}',
+      retireConfirm: 'Sí, retirar a {{name}} (no se puede deshacer)',
+      retired: '{{name}} ya no está en la Compañía.',
+      noHeir:
+        'Con un heredero preparado (10 puntos de reserva con la empresa «Criar un heredero») podrían crearlo aquí.',
+    },
     songs: {
       title: 'Canciones de la Compañía',
       none: 'Aún no tienen canciones: se escriben con la empresa «Escribir una canción».',
@@ -1250,6 +1312,9 @@ export const es = {
       submit: 'Tirar',
       noHeroes: 'Primero crea un héroe para la Compañía.',
       conditions: 'Ahora mismo está: {{list}}.',
+      flaw: 'Le afecta un Defecto',
+      flawNone: 'Ninguno',
+      flawHint: 'Si un Defecto de {{name}} empeora lo que intenta, la tirada es Desfavorecida.',
     },
     telling: {
       label: 'Pregunta al destino',
@@ -1456,6 +1521,10 @@ export const es = {
       councilIntroduction_other: 'Presentación: {{count}} tiradas de Interacción.',
       councilInteraction:
         '{{successes}} de {{resistance}} éxitos · {{attempts}} de {{timeLimit}} tiradas',
+      madness: 'Ataque de locura',
+      hardenWill: 'Endurecer la voluntad',
+      madnessWhat: 'Qué hizo: {{what}}',
+      flaw: 'Le afectó su Defecto «{{flaw}}»: Desfavorecida.',
     },
     faces: { eye: 'Ojo', rune: 'Runa' },
     combat: {

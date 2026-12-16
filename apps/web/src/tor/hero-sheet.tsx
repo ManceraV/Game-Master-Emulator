@@ -40,7 +40,7 @@ export function HeroSheet({
 }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const { name } = useTorNames();
+  const { name, description } = useTorNames();
   const [draft, setDraft] = useState<Trackers>(() => trackersOf(hero));
   const [playerName, setPlayerName] = useState(hero.playerName);
   const set = (patch: Partial<Trackers>) => {
@@ -95,6 +95,21 @@ export function HeroSheet({
               .join(' · ') || '—'}
           </p>
         </section>
+        {hero.state.flaws.length > 0 ? (
+          <section className="flex flex-col gap-1">
+            <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
+              {t('tor.sheet.flaws')}
+            </h3>
+            <ul className="flex flex-col gap-1 text-sm">
+              {hero.state.flaws.map((flaw) => (
+                <li key={flaw}>
+                  <span className="font-medium">{name('flaws', flaw)}</span>
+                  <span className="text-muted"> · {description('flaws', flaw)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         <Progress hero={hero} />
         <Link
           to="/campaigns/$campaignId/heroes/$heroId/edit"
@@ -114,6 +129,11 @@ export function HeroSheet({
         </h2>
         <p className="text-xs text-muted">{t('tor.sheet.trackersHint')}</p>
         <ConditionBadges conditions={conditions} />
+        {conditions.illFavouredAll ? (
+          <p className="rounded-lg border border-no/60 bg-no/5 px-3 py-2 text-sm">
+            {t('tor.sheet.atEdge')}
+          </p>
+        ) : null}
         <Stepper
           label={t('tor.sheet.endurance')}
           value={draft.endurance}
