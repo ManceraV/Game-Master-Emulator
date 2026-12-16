@@ -395,6 +395,13 @@ interface ProgressTrack {
 
 Después se tira en una Meaning Table para interpretar el descubrimiento.
 
+**En la app** ([D19](04-decisiones-abiertas.md#d19)):
+- Los marcadores viven en `adventures.advanced.tracks`, cada uno sobre un hilo de la lista.
+- Cada fase sin Punto crítico genera sola su Evento Aleatorio (causa `flashpoint`); al llenarse llega el de la Conclusión (causa `conclusion`).
+- Lo anotado en el cierre de escena (`trackProgress`) se resuelve al empezar la escena siguiente. Si trae la Conclusión, esa escena no se prueba: es la esperada y abre con la Conclusión.
+- La tabla de descubrimiento usa por defecto la tabla de significado Acciones; se puede pedir otra.
+- Los marcadores activos pasan a la aventura siguiente si su hilo sigue en la lista.
+
 ---
 
 ## 2.10 Keyed Scenes (p. 149–155)
@@ -416,6 +423,16 @@ interface KeyedScene {
 
 En el cierre de cada escena la UI pregunta por los contadores relevantes (+1/−1). Si se cumple el umbral, se tira el dado si lo hay; si se dispara, el evento se inyecta en la escena siguiente sea Esperada, Alterada o Interrumpida.
 
+**En la app** ([D19](04-decisiones-abiertas.md#d19)):
+- Las escenas programadas viven en `adventures.advanced.keyedScenes` (hasta 20 por aventura).
+- **Cómo se comprueban:** con contador (`threshold`), con tirada (`diceCheck`, que tiene que poder fallar) o con los dos. Sin ninguno, solo se disparan a mano.
+- **Opciones:**
+  - `everyScene` suma 1 al contador en cada cierre, para «tras N escenas»;
+  - `repeatable` la rearma con el contador a 0 después de ocurrir;
+  - `randomEvent` (activado por defecto) le da forma con un Evento Aleatorio de foco Contexto actual (causa `keyedScene`).
+- **Eventos:** el cierre deja un `keyedTrigger` con fase `check` si algo se contó o se tiró. La escena siguiente empieza con un `keyedTrigger` con fase `occurs`.
+- Se pueden disparar a mano o dar por ocurridas (cuando pasaron por su cuenta en la historia). No pasan a la aventura siguiente.
+
 ---
 
 ## 2.11 Peril Points y sesiones (p. 148, 170)
@@ -423,6 +440,12 @@ En el cierre de cada escena la UI pregunta por los contadores relevantes (+1/−
 - Cantidad configurable (2 por defecto); se reponen o no al iniciar cada **sesión de juego**.
 - Gastar un punto registra un evento `PERIL.SPENT` con la nota de cómo se evitó el desenlace.
 - La "sesión" es explícita en la app (botones Empezar/Terminar sesión) porque en juego en solitario no hay una sesión natural (p. 148).
+
+**En la app** ([D19](04-decisiones-abiertas.md#d19)):
+- Con el ajuste `perilPoints` activado, la Mesa muestra los puntos que quedan. Gastar uno deja un evento `perilSpent` con la nota opcional de lo que cambia.
+- Los que quedan se guardan en `adventures.advanced.peril`. Si se baja la cantidad en los ajustes, no quedan más que esos.
+- La sesión (`adventures.advanced.session`: número, si está abierta y sus fechas) se abre y se cierra con eventos `playSession`. Al abrirla, los puntos se reponen si el ajuste lo pide (traza `PERIL.REPLENISH`).
+- Los puntos y la sesión pasan siempre a la aventura siguiente.
 
 ---
 

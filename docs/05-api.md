@@ -118,3 +118,18 @@ Una campaña puede tener varios miembros, cada uno con su cuenta ([D14](04-decis
 | Abandonar la campaña | 409 | ✓ | ✓ |
 
 **Autoría:** cada evento trae `actorName` y cada nota `authorName`, el nombre visible de la persona (`actorType: "mcpClient"` indica que jugó su Claude). `CampaignSummary` añade `role`, `memberCount` y `ownerName`. Por MCP, `list_campaigns` devuelve también las campañas compartidas, con `role`, `sharedBy` y `memberCount`.
+
+## 5.8 Reglas avanzadas de Mythic
+
+Jugadas (`play: true`) de las reglas del capítulo *Variations* ([D19](04-decisiones-abiertas.md#d19), doc 2 §2.9–2.11). Todas cuelgan de `/api/v1/adventures/:adventureId`:
+
+| Endpoint | Ruta | Cuerpo |
+|----------|------|--------|
+| `updateTrack` | `POST /tracks` | `{op: "create", threadId, length}` o `{op: "remove", trackId}` |
+| `addTrackProgress` | `POST /tracks/progress` | `{trackId, kind: "progress" \| "flashpoint", points}` |
+| `discoveryCheck` | `POST /tracks/discovery` | `{trackId, odds, meaningTableId?}`; `odds` nunca por debajo de `fiftyFifty` |
+| `updateKeyedScene` | `POST /keyed-scenes` | `{op: "create", event, trigger, threshold?, everyScene, diceCheck?, repeatable, randomEvent}` o `{op: "trigger" \| "done" \| "remove", keyedId}` |
+| `spendPerilPoint` | `POST /peril` | `{note?}`. 422 si los Puntos de Peligro están apagados; 409 si no quedan |
+| `playSession` | `POST /session` | `{op: "start" \| "end"}`. 409 si la sesión ya estaba en ese estado |
+
+`endScene` acepta además `trackProgress` (avances de los marcadores) y `keyedCounters` (`{keyedId, delta}` de −5 a 5). El estado de la aventura trae `tracks`, `keyedScenes`, `perilPoints` (`null` si están apagados) y `session`.

@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19, el 2026-12-16. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -20,6 +20,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados (2026-12-14), ambiente de mesa, combate y mapa de viaje (2026-12-15) implementados, pendientes de revisión |
 | D17 | Subir de nivel en The One Ring | Hitos de Strider con sugerencias en las tarjetas; panel «Fase de Comunidad» con descanso, Sombra, mejoras y todas las empresas | Implementada, pendiente de revisión (2026-12-15) |
 | D18 | Integración de Claude con The One Ring y Mythic | Cuatro bloques de tools MCP: ciclo de la partida, consejos, locura y Sendero de la Sombra, misiones de Mecenas; extra: Foco de Comunidad y papeles de viaje | Bloques 1-4 desplegados; el extra, pendiente de revisión (2026-12-15) |
+| D19 | Mythic avanzado | Marcadores de progreso, escenas programadas y Puntos de Peligro con sesiones, en la Mesa y por MCP; los Puntos críticos se generan solos, los contadores se ajustan al cerrar escena y las sesiones son botones | Implementada, pendiente de revisión (2026-12-16) |
 
 ---
 
@@ -308,3 +309,27 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - Detalle: [doc 6](06-mcp.md#62-tools), [doc 7 §11](07-the-one-ring.md#11-consejos), [doc 7 §12](07-the-one-ring.md#12-sombra-locura-y-sendero-de-la-sombra), [doc 7 §13](07-the-one-ring.md#13-misiones-de-mecenas) y [doc 7 §14](07-the-one-ring.md#14-foco-de-comunidad-y-papeles-de-viaje).
 
 **Estado:** bloques 1 a 4 implementados y desplegados; el Foco de Comunidad y los papeles de viaje, implementados y pendientes de revisión (2026-12-15).
+
+<a id="d19"></a>
+## D19. Mythic avanzado
+
+**Contexto:** el motor ya tenía las reglas del capítulo *Variations* (doc 2 §2.9–2.11), pero ni la Mesa ni Claude podían usarlas: no había forma de llevar un hilo hasta su desenlace, de programar un «si pasa X, ocurre Y» ni de gastar un Punto de Peligro.
+
+**Resolución** (respuestas del usuario, 2026-12-16):
+
+1. **Alcance:** las tres reglas en un bloque, con un commit por regla y un solo despliegue.
+2. **Puntos críticos y Conclusión, automáticos.** Si una fase del marcador termina sin Punto crítico, la app genera al momento un Evento Aleatorio con foco Contexto actual. Si la fase terminó al cerrar la escena, el evento llega al empezar la siguiente. La Conclusión funciona igual, y la escena en la que llega no se prueba contra el Caos.
+3. **Contadores en el cierre de escena.** El cierre muestra cada escena programada con contador, con −1/+1. Claude los ajusta con `keyedCounters` en `mythic_end_scene`. Los contadores y las tiradas se comprueban al cerrar, con dados del servidor. Lo disparado ocurre al empezar la escena siguiente, sea del tipo que sea.
+4. **Sesiones con botones.** «Empezar sesión» y «Terminar sesión» en la Mesa (y en la paleta de comandos), y `mythic_session` para Claude. Al empezar, los Puntos de Peligro se reponen si el ajuste lo pide.
+
+**Consecuencias:**
+- Todo vive en `adventures.advanced` (jsonb): `tracks`, `keyedScenes`, `peril` y `session`. No hay tablas nuevas. Cada cambio es un evento firmado del registro: `trackUpdate`, `trackProgress`, `discoveryCheck`, `keyedUpdate`, `keyedTrigger`, `perilSpent` y `playSession` (migraciones 0006–0008).
+- Al abrir la aventura siguiente:
+  - los marcadores activos pasan si su hilo sigue en la lista (solo con arrastre);
+  - las escenas programadas no pasan, porque son reglas de cada aventura (p. 149);
+  - los Puntos de Peligro y la sesión pasan siempre, con o sin arrastre, porque son de quien juega y no de la historia.
+- Un hilo con marcador abierto está protegido: no se tacha de la lista hasta su Conclusión (o hasta quitar el marcador).
+- Tools nuevas: `mythic_track`, `mythic_track_progress`, `mythic_discovery_check`, `mythic_keyed_scene`, `mythic_spend_peril_point` y `mythic_session`. `mythic_end_scene` añade `trackProgress` y `keyedCounters`.
+- Detalle: [doc 2 §2.9–2.11](02-motor-de-reglas.md#29-thread-progress-track-p-132140), [doc 5 §5.8](05-api.md#58-reglas-avanzadas-de-mythic) y [doc 6](06-mcp.md#62-tools).
+
+**Estado:** implementada, pendiente de revisión (2026-12-16).

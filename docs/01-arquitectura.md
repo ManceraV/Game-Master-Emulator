@@ -134,16 +134,13 @@ La columna **Fase** indica cuándo se crea cada tabla; las de la fase 1 ya exist
 | `campaigns` | `id, owner_id, title, kind (one_shot/adventure/campaign), rpg_system, genres[], rule_settings jsonb, suggested_meaning_tables[], locale, archived_at` | 1 |
 | `campaign_members` | `campaign_id, user_id, role (owner/player/viewer)`: preparado para juego en grupo | 1 |
 | `player_characters` | `id, campaign_id, name, concept, notes, controlled_by` | 1 |
-| `adventures` | `id, campaign_id, number, title, status, chaos_factor, rule_overrides jsonb, last_focus_choice_window, next_seq, head_hash, version`. `next_seq` y `head_hash` son la cabeza de la cadena del registro (§1.8.2). `peril_points_left` llega en la fase 3. | 1 |
+| `adventures` | `id, campaign_id, number, title, status, chaos_factor, rule_overrides jsonb, last_focus_choice_window, next_seq, head_hash, version`. `next_seq` y `head_hash` son la cabeza de la cadena del registro (§1.8.2). `advanced jsonb` guarda las reglas avanzadas: marcadores, escenas programadas, Puntos de Peligro y sesión ([D19](04-decisiones-abiertas.md#d19)). | 1 |
 | `elements` | `id, campaign_id, kind (thread/character/feature), name, notes, status (active/closed)` | 1 |
 | `lists` | `id, adventure_id, kind, label, is_default, slots jsonb`. Los 25 huecos (`element_id?`, `crossed_out`) van en un jsonb porque siempre se leen y escriben juntos. | 1 |
 | `scenes` | `id, adventure_id, number, expected_text, test_roll, type (first/expected/altered/interrupt), alteration jsonb, summary, pc_in_control, chaos_before, chaos_after, started_at, ended_at` | 1 |
 | `oracle_events` | `id, adventure_id, scene_id?, seq, kind, actor_type (user/mcp_client), actor_id, input jsonb, value jsonb, trace jsonb, rolls jsonb, roll_source (server/manual), engine_version, content_versions jsonb, prev_hash, hash, signature, retcon_of?, created_at`. **Solo inserción.** | 1 |
 | `journal_entries` | `id, adventure_id, scene_id?, author_id, body, linked_event_ids[]` | 1 |
-| `progress_tracks` | `id, adventure_id, focus_element_id, length, points, flashpoint_by_phase bool[], status` | 3 |
-| `keyed_scenes` | `id, adventure_id, event_text, trigger jsonb, status, repeatable` | 3 |
 | `content_packs` / `meaning_tables` | `content_packs(id, owner_id?, name, version, locale, source, visibility)` · `meaning_tables(id, pack_id, family, columns jsonb)`. En la fase 1 los packs son archivos: los originales vienen en `@gme/content` y el privado se lee de `content-private/` al arrancar. | 4 |
-| `play_sessions` | `id, adventure_id, started_at, ended_at` (reposición de Peril Points) | 3 |
 | `api_tokens`, `oauth_clients`, `oauth_grants` | Tokens con hash, scopes y restricción opcional a una campaña | 2 |
 | `audit_log` | Eventos de seguridad: login, emisión y revocación de tokens, cambios de permisos | 1 |
 | `idempotency_keys` | `user_id, key, request_hash, status_code, response jsonb, created_at`. Guarda la respuesta de cada jugada con `Idempotency-Key` durante 24 h, para que un reintento no tire los dados dos veces. | 1 |
@@ -235,8 +232,9 @@ Esto es lo que aporta valor además de TLS, sobre todo con IAs:
 | `update_list` | escritura | Añadir, reforzar o quitar hilos y personajes |
 | `roll_on_list` | escritura | `{list}` |
 | `npc_behavior` / `npc_statistic` | escritura | §2.8 |
-| `discovery_check` / `track_progress` | escritura | §2.9 |
-| `spend_peril_point` | escritura | §2.11 |
+| `mythic_track` / `mythic_track_progress` / `mythic_discovery_check` | escritura | §2.9 |
+| `mythic_keyed_scene` | escritura | §2.10 |
+| `mythic_spend_peril_point` / `mythic_session` | escritura | §2.11 |
 | `append_journal` | escritura | Añade narración al diario |
 | `explain_rule` | lectura | `{ruleId}` → explicación del catálogo §2.13 |
 
@@ -290,5 +288,5 @@ v1 incluye un tirador de dados genérico (`2d6+1`, `4d6kh3`, pools) porque cualq
 | 0. Fundaciones | Monorepo, CI, `engine` con todas las reglas del doc 2 y sus tests, `contracts` | El motor pasa todas las pruebas, incluidas las estadísticas |
 | 1. MVP solo | Auth, campañas, onboarding, mesa, diario, explicaciones, tablas originales, registro con hash | Se juega una aventura completa en solitario desde el móvil y el ordenador |
 | 2. MCP | OAuth, tools, resources, prompts, distintivo de verificado, puente stdio | Una IA dirige una partida de principio a fin usando solo el servidor |
-| 3. Avanzado | UI de Progress Track, Keyed Scenes, Peril Points, aventuras preparadas, listas múltiples; juego en grupo si se decide | — |
+| 3. Avanzado | UI de Progress Track, Keyed Scenes y Peril Points con sesiones (hecho, [D19](04-decisiones-abiertas.md#d19)); aventuras preparadas, listas múltiples; juego en grupo si se decide | — |
 | 4. Sistemas | Perfiles por RPG, hojas de personaje | — |

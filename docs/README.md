@@ -1,6 +1,6 @@
 # Game Master Emulator — documentación de diseño
 
-Estado: **v0.2, fase 1 en curso** · Actualizado: 2026-12-14
+Estado: **v0.2, fase 1 en curso** · Actualizado: 2026-12-16
 
 Un Game Master de bolsillo, agnóstico de sistema, basado en las mecánicas de *Mythic Game Master Emulator, 2nd Edition* (Tana Pigeon / Word Mill Games). Tiene dos puertas de entrada sobre el mismo núcleo:
 

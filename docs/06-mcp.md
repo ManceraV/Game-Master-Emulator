@@ -30,7 +30,7 @@ Para desconectar una app, ve a **Ajustes → Apps conectadas → Desconectar**. 
 |------|----------|
 | `how_to_gm` | Explica el método para dirigir con el emulador. También está como recurso `gme://guide` y como prompt `run_session` |
 | `list_campaigns` | Lista campañas y aventuras con su id, estado, Caos y número de escenas |
-| `get_adventure_state` | Devuelve la fase, el Caos, la escena abierta, los resúmenes de escenas anteriores, los hilos y personajes (con línea, id y notas), los PJ, los últimos eventos explicados y el siguiente paso sugerido |
+| `get_adventure_state` | Devuelve la fase, el Caos, la escena abierta, los resúmenes de escenas anteriores, los hilos y personajes (con línea, id y notas), los PJ, los marcadores, las escenas programadas, los Puntos de Peligro, la sesión, los últimos eventos explicados y el siguiente paso sugerido |
 | `read_journal` | Lee el diario de la aventura, con el id de cada nota |
 | `create_campaign` | Crea una campaña con su primera aventura: genérica (sistema, géneros y PJ) o de The One Ring (`ruleset: "tor-strider"`) |
 | `start_adventure` | Empieza la siguiente aventura. Por defecto cierra la activa y arrastra listas y Caos |
@@ -46,13 +46,19 @@ Para desconectar una app, ve a **Ajustes → Apps conectadas → Desconectar**. 
 | `mythic_start_first_scene` | Abre la primera escena con una de cuatro estrategias: `idea`, `randomEvent`, `meaning` o `fourW` |
 | `mythic_test_scene` | Abre la siguiente escena: comprueba si sale como se esperaba, alterada o interrumpida |
 | `mythic_scene_adjustment` | Da cambios concretos para una escena alterada |
-| `mythic_end_scene` | Cierra la escena con un resumen, indica si los PJ tuvieron el control (Caos ±1) y aplica cambios en las listas |
+| `mythic_end_scene` | Cierra la escena con un resumen, indica si los PJ tuvieron el control (Caos ±1) y aplica cambios en las listas. Con `trackProgress` anota avances de los marcadores, y con `keyedCounters` sube o baja los contadores de las escenas programadas |
 | `mythic_update_list` | Crea, refuerza o quita un hilo o un personaje |
 | `mythic_edit_list_entry` | Renombra un hilo o un personaje, o guarda notas sobre él |
 | `mythic_roll_on_list` | Elige al azar una entrada de una lista |
 | `mythic_npc_behavior` | Comprueba si un PNJ hace lo que se espera |
 | `mythic_npc_statistic` | Sugiere el valor de una estadística de un PNJ a partir del esperado y una probabilidad |
 | `mythic_set_chaos` | Cambia el Caos a mano, con un motivo que queda en el registro |
+| `mythic_track` | Abre un marcador de progreso sobre un hilo (10, 15 o 20 puntos) o lo quita |
+| `mythic_track_progress` | Anota un avance (+2) o un Punto crítico en un marcador durante la escena |
+| `mythic_discovery_check` | Prueba de descubrimiento de un marcador: «¿Se descubre algo?», nunca por debajo de 50/50 |
+| `mythic_keyed_scene` | Crea, dispara a mano, da por ocurrida o quita una escena programada |
+| `mythic_spend_peril_point` | Gasta un Punto de Peligro para salvar al PJ, con una nota de lo que cambia |
+| `mythic_session` | Empieza o termina una sesión de juego; al empezar, repone los Puntos de Peligro si el ajuste lo pide |
 | `roll_dice` | Tira los dados del RPG con notación estándar (`1d20+5`, `4d6kh3`…) |
 | `add_journal_note` | Escribe una nota en el diario. Se asocia a la escena abierta |
 | `gm_narrate` | Publica una narración en la Mesa para leerla en voz alta, con marcas de pausa y estilo (`[pausa]`, `[susurro]`…). No tira dados ni cambia la partida. Ver [doc 8](08-voz-del-gm.md) |

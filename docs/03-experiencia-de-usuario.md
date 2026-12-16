@@ -92,6 +92,11 @@ Escritorio (tres columnas):
 
 Móvil: el feed ocupa la pantalla; Caos y listas están en una hoja inferior deslizable; "¿Por qué?" se abre como hoja modal.
 
+**Reglas avanzadas** ([D19](04-decisiones-abiertas.md#d19)), en la columna de Caos y listas:
+- **Puntos de Peligro**, bajo el Caos, si están activados: rombos con los que quedan, «Gastar uno» y la sesión de juego con «Empezar sesión» / «Terminar sesión».
+- **Marcadores de progreso**, bajo los hilos: barra por fases con sus Puntos críticos, «+2 Avance», «Punto crítico» y «Descubrir».
+- **Escenas programadas**, al final: cada regla con su contador o tirada, «Disparar» y «Ya ocurrió».
+
 **Barra de pregunta**
 
 - Selector de probabilidad como control segmentado de 9 posiciones, con 50/50 por defecto. Atajos: `1`–`9` o `←`/`→`; `Enter` tira.
@@ -124,12 +129,13 @@ Además:
 
 ## 3.6 Cierre de escena
 
-Un panel lateral de 4 pasos, cada uno opcional salvo el caos:
+Un panel lateral de 3 a 5 pasos, cada uno opcional salvo el caos:
 
 1. **Resumen**: una o dos líneas para el diario, prellenadas con los títulos de las tarjetas de la escena.
-2. **Listas**: los hilos y personajes que aparecieron en la escena (detectados en las tarjetas) como casillas "fue importante" (+1 entrada; el máximo de 3 se muestra con puntos), "ya no es relevante" (tachar) y "nuevo".
-3. **¿Tuvo tu PJ el control?** Sí o No, con la vista previa del nuevo Caos y su explicación. Con el modo aleatorio, se tira.
-4. **Contadores**: Keyed Scenes y Progress Tracks, si los hay.
+2. **Listas**: los hilos y personajes que aparecieron en la escena (detectados en las tarjetas) como casillas "fue importante" (+1 entrada; el máximo de 3 se muestra con puntos), "ya no es relevante" (tachar) y "nuevo". Un hilo con marcador abierto no se puede tachar.
+3. **Marcadores**, si hay alguno abierto: avances (−/+) y «Hubo un Punto crítico», con la vista previa de lo que provocan.
+4. **Escenas programadas**, si alguna espera con contador o tirada: el contador (−1/+1) y lo que pasará al cerrar.
+5. **Caos: ¿tuvo tu PJ el control?** Sí o No, con la vista previa del nuevo Caos y su explicación. Con el modo aleatorio, se tira.
 
 Después: "¿Cómo crees que empieza la siguiente escena?" → se prueba la escena esperada → nueva escena.
 
