@@ -13,11 +13,14 @@ import {
   TextArea,
 } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
+import { IllustrateDialog, type IllustrateDraft } from '../illustrations/illustrate-dialog.tsx';
+import { IllustrationCard } from '../illustrations/illustration-card.tsx';
+import { illustrationsQuery } from '../illustrations/queries.ts';
 import { api, isFinalError } from '../lib/api.ts';
 import { formatDate } from '../lib/format.ts';
 import { AuthorLine, useTableSharing } from '../campaign/sharing.tsx';
 import { adventureQuery, journalQuery, keys, sessionQuery } from '../lib/queries.ts';
-import type { JournalEntry, Scene } from '../lib/types.ts';
+import type { Illustration, JournalEntry, Scene } from '../lib/types.ts';
 import { QueryError } from './query-error.tsx';
 
 const route = getRouteApi('/authed/shell/adventures/$adventureId/journal');
@@ -128,18 +131,27 @@ function EntryItem({
   );
 }
 
-/** Agrupa las entradas por escena, en el orden de las escenas (las sueltas al final). */
+interface SceneGroup {
+  scene: Scene | null;
+  entries: JournalEntry[];
+  illustrations: Illustration[];
+}
+
+/** Notas e ilustraciones por escena, en el orden de las escenas (lo suelto, al final). */
 export function groupByScene(
   entries: readonly JournalEntry[],
+  illustrations: readonly Illustration[],
   scenes: readonly Scene[],
-): { scene: Scene | null; entries: JournalEntry[] }[] {
-  const groups = scenes
-    .map((scene) => ({ scene, entries: entries.filter((e) => e.sceneId === scene.id) }))
-    .filter((g) => g.entries.length > 0);
-  const loose = entries.filter(
-    (e) => e.sceneId === null || !scenes.some((s) => s.id === e.sceneId),
+): SceneGroup[] {
+  const known = new Set(scenes.map((s) => s.id));
+  const of = (scene: Scene | null): SceneGroup => {
+    const here = (item: { sceneId: string | null }) =>
+      scene ? item.sceneId === scene.id : item.sceneId === null || !known.has(item.sceneId);
+    return { scene, entries: entries.filter(here), illustrations: illustrations.filter(here) };
+  };
+  return [...scenes.map(of), of(null)].filter(
+    (g) => g.entries.length > 0 || g.illustrations.length > 0,
   );
-  return loose.length > 0 ? [...groups, { scene: null, entries: loose }] : groups;
 }
 
 export function JournalPage() {
@@ -154,6 +166,9 @@ export function JournalPage() {
   const journal = useQuery(journalQuery(adventureId, sharing.liveExtra));
   const [body, setBody] = useState('');
   const [sceneId, setSceneId] = useState('');
+  const illustrations =
+    useQuery(illustrationsQuery(adventureId, sharing.liveExtra)).data?.illustrations ?? [];
+  const [illustrating, setIllustrating] = useState<IllustrateDraft | null>(null);
 
   const create = useMutation({
     mutationFn: () =>
@@ -181,7 +196,22 @@ export function JournalPage() {
     return <QueryError error={adventure.error} />;
   if (!journal.data || isFinalError(journal.error)) return <QueryError error={journal.error} />;
   const scenes = adventure.data.scenes;
-  const groups = groupByScene(journal.data.entries, scenes);
+  const groups = groupByScene(journal.data.entries, illustrations, scenes);
+  const canEdit = (authorId: string) =>
+    !sharing.shared ||
+    authorId === me?.id ||
+    sharing.members.some((m) => m.you && m.role === 'owner');
+  /** Sin escena elegida, propone la última que ya tiene resumen. */
+  const illustrate = () => {
+    const scene =
+      scenes.find((s) => s.id === sceneId) ?? scenes.findLast((s) => s.summary !== null);
+    const style = illustrations.at(-1)?.style;
+    setIllustrating({
+      description: scene?.summary ?? scene?.expectedText ?? '',
+      ...(scene ? { sceneId: scene.id } : {}),
+      ...(style ? { style } : {}),
+    });
+  };
 
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -200,6 +230,10 @@ export function JournalPage() {
             >
               {t('journal.back')}
             </Link>
+            <Button aria-haspopup="dialog" onClick={illustrate}>
+              <span aria-hidden="true">🎨</span>
+              {t('illustrations.open')}
+            </Button>
             <Button
               title={t('journal.exportHint')}
               disabled={exportLog.isPending}
@@ -263,17 +297,29 @@ export function JournalPage() {
                   </span>
                 ) : null}
               </h2>
+              {group.illustrations.length > 0 ? (
+                <div
+                  className={cx(
+                    'mb-3 grid grid-cols-1 gap-3',
+                    group.illustrations.length > 1 && 'sm:grid-cols-2',
+                  )}
+                >
+                  {group.illustrations.map((illustration) => (
+                    <IllustrationCard
+                      key={illustration.id}
+                      illustration={illustration}
+                      canEdit={canEdit(illustration.authorId)}
+                    />
+                  ))}
+                </div>
+              ) : null}
               <ul className="flex flex-col gap-3">
                 {group.entries.map((entry) => (
                   <EntryItem
                     key={entry.id}
                     entry={entry}
                     shared={sharing.shared}
-                    canEdit={
-                      !sharing.shared ||
-                      entry.authorId === me?.id ||
-                      sharing.members.some((m) => m.you && m.role === 'owner')
-                    }
+                    canEdit={canEdit(entry.authorId)}
                   />
                 ))}
               </ul>
@@ -281,6 +327,13 @@ export function JournalPage() {
           ))}
         </div>
       )}
+      <IllustrateDialog
+        draft={illustrating}
+        adventureId={adventureId}
+        onClose={() => {
+          setIllustrating(null);
+        }}
+      />
     </>
   );
 }

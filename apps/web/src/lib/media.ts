@@ -17,3 +17,6 @@ export function useMediaQuery(query: string): boolean {
 }
 
 export const useIsDesktop = (): boolean => useMediaQuery('(min-width: 1024px)');
+/** Pantalla de ordenador con sitio de sobra a lo alto (lo contrario de `short:` en styles.css). */
+export const useIsRoomy = (): boolean =>
+  useMediaQuery('(min-width: 1024px) and (min-height: 821px)');

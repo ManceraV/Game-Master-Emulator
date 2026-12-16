@@ -14,6 +14,12 @@ export { describeStep, RULE_SHAPES, ruleText, type RuleText } from './rules/inde
 export { explainEvent, type ExplainContext } from './explain.ts';
 export { EVOCATIONS, type Evocation, evocationOf } from './evocation.ts';
 export {
+  defaultIllustrationStyle,
+  ILLUSTRATION_STYLE_TEXT,
+  illustrationPrompt,
+  type IllustrationBrief,
+} from './illustration.ts';
+export {
   NARRATION_MARKS,
   NARRATION_STYLES,
   parseNarration,

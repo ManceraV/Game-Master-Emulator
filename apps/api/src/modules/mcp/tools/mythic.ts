@@ -32,6 +32,7 @@ import { getAdventure, listAdventures } from '../../play/adventures.ts';
 import { eventsPage } from '../../play/ledger.ts';
 import * as play from '../../play/service.ts';
 import { HOW_TO_GM } from '../guide.ts';
+import { illustrationView } from './illustrations.ts';
 import {
   explainEvents,
   type McpToolModule,
@@ -187,13 +188,15 @@ export const mythicTools: McpToolModule = (server, ctx) => {
     'read_journal',
     {
       title: 'Read the adventure journal',
-      description: 'The notes and scene summaries written so far in this adventure, oldest first.',
+      description:
+        'The notes and scene summaries written so far in this adventure, and its illustrations, oldest first.',
       inputSchema: { adventureId },
       annotations: READ_ONLY,
     },
     (args) =>
       run(async () => {
         const { entries } = JournalList.parse(await listJournal(db, actor, args.adventureId));
+        const { illustrations } = await deps.images.list(actor, args.adventureId);
         return ok(`${entries.length} journal entr${entries.length === 1 ? 'y' : 'ies'}.`, {
           entries: entries.map((e) => ({
             id: e.id,
@@ -201,6 +204,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
             ...(e.authorName && { author: e.authorName }),
             createdAt: e.createdAt,
           })),
+          ...(illustrations.length > 0 && { illustrations: illustrations.map(illustrationView) }),
         });
       }),
   );

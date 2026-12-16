@@ -7,6 +7,8 @@
  */
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* Portátiles con poca altura: los controles de la Mesa se encogen para dejar ver el registro. */
+@custom-variant short (@media (min-width: 40rem) and (max-height: 820px));
 
 @theme inline {
   --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;

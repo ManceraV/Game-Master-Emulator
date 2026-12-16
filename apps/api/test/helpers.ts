@@ -7,6 +7,7 @@ import { type Config, loadConfig } from '../src/config.ts';
 import { buildCatalog, type MeaningCatalog } from '../src/modules/content/catalog.ts';
 import type { OAuthIdentity, OAuthProvider, ProviderId } from '../src/modules/identity/oauth.ts';
 import { createSigner, type OracleSigner } from '../src/modules/play/signer.ts';
+import type { ImageProvider } from '../src/modules/images/provider.ts';
 import type { TtsProvider } from '../src/modules/voice/provider.ts';
 
 export const ORIGIN = 'http://localhost:5173';
@@ -84,7 +85,11 @@ export interface TestApp {
 
 export async function createTestApp(
   env: Record<string, string> = {},
-  options: { catalog?: MeaningCatalog; voiceProvider?: TtsProvider | null } = {},
+  options: {
+    catalog?: MeaningCatalog;
+    voiceProvider?: TtsProvider | null;
+    imageProviders?: readonly ImageProvider[];
+  } = {},
 ): Promise<TestApp> {
   const config = loadConfig(
     { NODE_ENV: 'test', DEV_LOGIN: 'true', PUBLIC_URL: ORIGIN, ...env },
@@ -104,6 +109,7 @@ export async function createTestApp(
     rng: () => seededRng(seed++),
     logger: false,
     ...(options.voiceProvider !== undefined && { voiceProvider: options.voiceProvider }),
+    ...(options.imageProviders && { imageProviders: options.imageProviders }),
   });
   return {
     app,

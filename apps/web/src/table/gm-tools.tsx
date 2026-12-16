@@ -9,6 +9,7 @@ import { CorrectButton } from './corrections.tsx';
 import type { DialogKind } from './play-dialogs.tsx';
 
 type Tool = Extract<DialogKind, 'event' | 'meaning' | 'npc' | 'list' | 'dice'>;
+const ILLUSTRATE_ICON = '🎨';
 
 const TOOLS: readonly { id: Tool; icon: string }[] = [
   { id: 'event', icon: '⚡' },
@@ -23,11 +24,13 @@ function ToolCard({
   icon,
   onClick,
   className,
+  hintClassName,
 }: {
-  tool: Tool;
+  tool: Tool | 'illustrate';
   icon: string;
   onClick: () => void;
   className?: string;
+  hintClassName?: string;
 }) {
   const { t } = useTranslation();
   const hintId = useId();
@@ -48,7 +51,7 @@ function ToolCard({
         </span>
         {t(`table.actions.${tool}`)}
       </span>
-      <span id={hintId} className="text-xs leading-snug text-muted">
+      <span id={hintId} className={cx('text-xs leading-snug text-muted', hintClassName)}>
         {t(`table.actions.${tool}Hint`)}
       </span>
     </button>
@@ -58,11 +61,14 @@ function ToolCard({
 export function GmTools({
   onOpen,
   onCorrect,
+  onIllustrate,
   onCloseScene,
 }: {
   onOpen: (tool: Tool) => void;
   /** Corregir al GM o volver atrás (D24). */
   onCorrect: () => void;
+  /** Ilustrar un momento (D26). */
+  onIllustrate: () => void;
   onCloseScene: () => void;
 }) {
   const { t } = useTranslation();
@@ -86,7 +92,20 @@ export function GmTools({
           </span>
           {t('table.actions.more')}
         </Button>
-        <CorrectButton className="ml-auto" onClick={onCorrect} />
+        <span className="ml-auto flex items-center gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="max-sm:hidden"
+            aria-haspopup="dialog"
+            title={t('table.actions.illustrateHint')}
+            onClick={onIllustrate}
+          >
+            <span aria-hidden="true">{ILLUSTRATE_ICON}</span>
+            {t('table.actions.illustrate')}
+          </Button>
+          <CorrectButton onClick={onCorrect} />
+        </span>
         <Button
           size="sm"
           variant="primary"
@@ -102,6 +121,7 @@ export function GmTools({
             key={id}
             tool={id}
             icon={icon}
+            hintClassName="short:hidden"
             onClick={() => {
               onOpen(id);
             }}
@@ -130,6 +150,15 @@ export function GmTools({
               }}
             />
           ))}
+          <ToolCard
+            tool="illustrate"
+            icon={ILLUSTRATE_ICON}
+            className="py-3"
+            onClick={() => {
+              setSheetOpen(false);
+              onIllustrate();
+            }}
+          />
         </div>
       </Dialog>
     </div>

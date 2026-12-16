@@ -19,6 +19,7 @@ import {
   TextField,
 } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
+import { AlbumTab } from '../illustrations/album.tsx';
 import { api, type Body as ApiBody, isFinalError } from '../lib/api.ts';
 import { useLiveCampaign } from '../lib/live.ts';
 import { adventuresQuery, campaignQuery, elementsQuery, keys } from '../lib/queries.ts';
@@ -35,7 +36,7 @@ import { QueryError } from './query-error.tsx';
 
 const route = getRouteApi('/authed/shell/campaigns/$campaignId');
 
-type Tab = 'adventures' | 'characters' | 'elements' | 'rules' | 'members';
+type Tab = 'adventures' | 'characters' | 'elements' | 'album' | 'rules' | 'members';
 
 function AdventuresTab({ campaign }: { campaign: Campaign }) {
   const { t } = useTranslation();
@@ -574,6 +575,7 @@ export function CampaignPage() {
           { id: 'adventures', label: t('campaign.tabs.adventures') },
           { id: 'characters', label: t('campaign.tabs.characters') },
           { id: 'elements', label: t('campaign.tabs.elements') },
+          { id: 'album', label: t('campaign.tabs.album') },
           { id: 'rules', label: t('campaign.tabs.rules') },
           {
             id: 'members',
@@ -594,6 +596,7 @@ export function CampaignPage() {
           )
         ) : null}
         {tab === 'elements' ? <ElementsTab campaign={data} /> : null}
+        {tab === 'album' ? <AlbumTab campaign={data} /> : null}
         {tab === 'rules' && data.role === 'owner' ? (
           <RulesTab key={data.updatedAt} campaign={data} />
         ) : null}

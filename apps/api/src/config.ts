@@ -5,6 +5,7 @@
 import { createHash, createPrivateKey } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
+import { IMAGE_SERVICES, ImageService } from '@gme/contracts';
 import { z } from 'zod';
 
 const bool = z
@@ -59,7 +60,68 @@ const Env = z.object({
     .catch('eleven_v4_turbo'),
   /** Créditos de voz al mes (los del plan; Creator da 121 000). 0 apaga la voz del servidor. */
   TTS_MONTHLY_CREDITS: z.coerce.number().int().min(0).default(121_000).catch(121_000),
+  /** Servicio de imágenes por defecto (D26); sin elegir, el primero con clave. */
+  IMAGE_SERVICE: ImageService.optional().catch(undefined),
+  /** Ilustraciones al mes entre todas las partidas. 0 las apaga. */
+  IMAGE_MONTHLY_LIMIT: z.coerce.number().int().min(0).default(60).catch(60),
+  /** Otro servidor que hable como la API de OpenAI (p. ej. uno propio). */
+  OPENAI_BASE_URL: z
+    .url({ protocol: /^https?$/ })
+    .optional()
+    .catch(undefined),
 });
+
+/** Variables de cada servicio de imágenes: su clave y, si se quiere otro, su modelo (D26). */
+const IMAGE_ENV: Readonly<Record<ImageService, { key: string; model: string }>> = {
+  openai: { key: 'OPENAI_API_KEY', model: 'OPENAI_IMAGE_MODEL' },
+  gemini: { key: 'GEMINI_API_KEY', model: 'GEMINI_IMAGE_MODEL' },
+  elevenlabs: { key: 'ELEVENLABS_API_KEY', model: 'ELEVENLABS_IMAGE_MODEL' },
+  flux: { key: 'BFL_API_KEY', model: 'BFL_IMAGE_MODEL' },
+  xai: { key: 'XAI_API_KEY', model: 'XAI_IMAGE_MODEL' },
+  ideogram: { key: 'IDEOGRAM_API_KEY', model: 'IDEOGRAM_IMAGE_MODEL' },
+  fal: { key: 'FAL_KEY', model: 'FAL_IMAGE_MODEL' },
+  replicate: { key: 'REPLICATE_API_TOKEN', model: 'REPLICATE_IMAGE_MODEL' },
+};
+/** Un id de modelo (`dueño/nombre` en algunos); va en la URL, así que nada de `..` ni `?`. */
+const IMAGE_MODEL = /^[A-Za-z0-9][\w-]*(\.\w[\w-]*)*(\/[A-Za-z0-9][\w-]*(\.\w[\w-]*)*){0,3}$/;
+
+/** Un servicio de imágenes listo para usar. La clave nunca sale del servidor ni va a los logs. */
+export interface ImageServiceConfig {
+  id: ImageService;
+  apiKey: string;
+  /** Sin modelo, el que recomienda su adaptador. */
+  model?: string;
+  baseUrl?: string;
+}
+export interface ImagesConfig {
+  /** Los que tienen clave; el primero es el de por defecto. */
+  services: ImageServiceConfig[];
+  monthlyLimit: number;
+}
+
+function imageServices(
+  raw: RawEnv,
+  wanted: ImageService | undefined,
+  openaiUrl: string | undefined,
+): ImageServiceConfig[] {
+  const services: ImageServiceConfig[] = [];
+  for (const id of IMAGE_SERVICES) {
+    const names = IMAGE_ENV[id];
+    const apiKey = secret(raw, names.key)?.trim();
+    if (!apiKey) continue;
+    const model = raw[names.model]?.trim();
+    // Su clave ya está puesta para la voz: las imágenes gastan los mismos créditos, así que hay que
+    // elegirlas a propósito.
+    if (id === 'elevenlabs' && wanted !== id && !model) continue;
+    services.push({
+      id,
+      apiKey,
+      ...(model && IMAGE_MODEL.test(model) && { model }),
+      ...(id === 'openai' && openaiUrl && { baseUrl: openaiUrl.replace(/\/+$/, '') }),
+    });
+  }
+  return services.sort((a, b) => Number(b.id === wanted) - Number(a.id === wanted));
+}
 
 /** Voz del GM en el servidor (D15). La clave nunca sale del servidor ni va a los logs. */
 export interface VoiceConfig {
@@ -98,6 +160,7 @@ export interface Config {
   rateLimitPerMinute: number;
   logLevel: z.infer<typeof Env>['LOG_LEVEL'];
   voice: VoiceConfig | null;
+  images: ImagesConfig;
 }
 
 type RawEnv = Record<string, string | undefined>;
@@ -160,6 +223,9 @@ export function loadConfig(raw: RawEnv, cwd: string): Config {
     ELEVENLABS_API_KEY: secret(raw, 'ELEVENLABS_API_KEY')?.trim() || undefined,
     ELEVENLABS_VOICE_ID: raw['ELEVENLABS_VOICE_ID']?.trim() || undefined,
     ELEVENLABS_MODEL: raw['ELEVENLABS_MODEL']?.trim() || undefined,
+    IMAGE_SERVICE: raw['IMAGE_SERVICE']?.trim().toLowerCase() || undefined,
+    IMAGE_MONTHLY_LIMIT: raw['IMAGE_MONTHLY_LIMIT']?.trim() || undefined,
+    OPENAI_BASE_URL: raw['OPENAI_BASE_URL']?.trim() || undefined,
   });
   if (!parsed.success) {
     throw new ConfigError(`Configuración inválida:\n${z.prettifyError(parsed.error)}`);
@@ -202,6 +268,10 @@ export function loadConfig(raw: RawEnv, cwd: string): Config {
             monthlyCredits: e.TTS_MONTHLY_CREDITS,
           }
         : null,
+    images: {
+      services: imageServices(raw, e.IMAGE_SERVICE, e.OPENAI_BASE_URL),
+      monthlyLimit: e.IMAGE_MONTHLY_LIMIT,
+    },
   };
 
   if (config.env === 'production') {

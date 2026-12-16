@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import type {
   AdventureList,
   AdventureState,
+  Illustration,
   JournalEntry,
   ListKind,
   OracleEvent,
@@ -132,9 +133,31 @@ export function cardTitle(
   }
 }
 
+/** Lo que se propone pintar de una tarjeta: lo narrado entero o, si no, de qué trata. */
+export function momentOf(
+  event: OracleEvent,
+  t: TFunction,
+  locale: Locale,
+  elementName: ElementName,
+): string {
+  switch (event.kind) {
+    case 'narration':
+      return event.value.plain;
+    case 'sceneEnd':
+      return event.input.summary;
+    case 'fateQuestion':
+      return event.input.question;
+    case 'npcBehavior':
+      return event.input.expectedAction;
+    default:
+      return cardTitle(event, t, locale, elementName);
+  }
+}
+
 export type FeedItem =
   | { type: 'event'; id: string; at: string; event: OracleEvent }
-  | { type: 'note'; id: string; at: string; entry: JournalEntry };
+  | { type: 'note'; id: string; at: string; entry: JournalEntry }
+  | { type: 'illustration'; id: string; at: string; illustration: Illustration };
 
 /** Las jugadas que deshizo una misma vuelta atrás, juntas y plegadas (D24). */
 export interface UndoneItem {
@@ -144,7 +167,7 @@ export interface UndoneItem {
   items: Extract<FeedItem, { type: 'event' }>[];
 }
 
-/** Recoge lo deshecho donde empezó: entre medias solo quedan las notas, que siguen valiendo. */
+/** Recoge lo deshecho donde empezó: las notas y las ilustraciones quedan fuera, siguen valiendo. */
 export function foldUndone(feed: readonly FeedItem[]): (FeedItem | UndoneItem)[] {
   const groups = new Map<string, UndoneItem>();
   const out: (FeedItem | UndoneItem)[] = [];
@@ -171,10 +194,11 @@ export function foldUndone(feed: readonly FeedItem[]): (FeedItem | UndoneItem)[]
   return out;
 }
 
-/** Eventos y notas del diario intercalados por fecha (las notas van tras los eventos del mismo instante). */
+/** Eventos, notas e ilustraciones por fecha (en el mismo instante, los eventos van primero). */
 export function buildFeed(
   events: readonly OracleEvent[],
   notes: readonly JournalEntry[],
+  illustrations: readonly Illustration[] = [],
 ): FeedItem[] {
   const items: FeedItem[] = [
     ...events.map((event): FeedItem => ({
@@ -184,11 +208,17 @@ export function buildFeed(
       event,
     })),
     ...notes.map((entry): FeedItem => ({ type: 'note', id: entry.id, at: entry.createdAt, entry })),
+    ...illustrations.map((illustration): FeedItem => ({
+      type: 'illustration',
+      id: illustration.id,
+      at: illustration.createdAt,
+      illustration,
+    })),
   ];
   return items.sort((a, b) => {
     if (a.at !== b.at) return a.at < b.at ? -1 : 1;
     if (a.type === 'event' && b.type === 'event') return a.event.seq - b.event.seq;
-    return a.type === 'event' ? -1 : 1;
+    return a.type === 'event' ? -1 : b.type === 'event' ? 1 : 0;
   });
 }
 

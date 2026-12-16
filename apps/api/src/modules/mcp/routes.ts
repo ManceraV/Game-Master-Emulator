@@ -18,6 +18,7 @@ import { type EndpointDeps, endpointRegistrar } from '../../http/endpoint.ts';
 import { badRequest, notFound } from '../../http/errors.ts';
 import { audit } from '../audit/audit.ts';
 import type { LiveHub } from '../live/hub.ts';
+import type { ImagesService } from '../images/service.ts';
 import type { VoiceService } from '../voice/service.ts';
 import type { PlayDeps } from '../play/service.ts';
 import {
@@ -43,6 +44,8 @@ export interface McpDeps extends PlayDeps {
   config: Config;
   /** Voz del GM (D15): `gm_narrate` empieza a generar el audio al publicar la narración. */
   voice: VoiceService;
+  /** Ilustraciones (D26): `gm_illustrate` las pide y `read_journal` las cuenta. */
+  images: ImagesService;
   /** Tiempo real (D23): lo que hace Claude llega a las mesas abiertas. */
   live: LiveHub;
 }

@@ -16,6 +16,9 @@ import { useToast } from '../components/toast.tsx';
 import { Button, Dialog, Spinner, TextField } from '../components/ui.tsx';
 import { FxLayer, useFxQueue } from '../fx/fx-layer.tsx';
 import { useLocale } from '../i18n/index.ts';
+import { IllustrateDialog, type IllustrateDraft } from '../illustrations/illustrate-dialog.tsx';
+import { IllustrationCard } from '../illustrations/illustration-card.tsx';
+import { illustrationsQuery } from '../illustrations/queries.ts';
 import { api, type CallArgs, isFinalError } from '../lib/api.ts';
 import { useIsDesktop } from '../lib/media.ts';
 import { useTheme } from '../lib/theme.ts';
@@ -54,6 +57,7 @@ import {
   elementNameLookup,
   type FeedItem,
   foldUndone,
+  momentOf,
   sceneEvents,
 } from '../table/event-helpers.ts';
 import { type DialogKind, type ElementDraft, PlayDialogs } from '../table/play-dialogs.tsx';
@@ -227,6 +231,7 @@ export function TablePage() {
   const adventure = useQuery(adventureQuery(adventureId, sharing.live));
   const eventsData = useInfiniteQuery(eventsQuery(adventureId, sharing.live));
   const journal = useQuery(journalQuery(adventureId, sharing.liveExtra));
+  const illustrations = useQuery(illustrationsQuery(adventureId, sharing.liveExtra)).data;
   const tables = useQuery(meaningTablesQuery);
   const play = usePlay(adventureId);
   // The One Ring: la campaña dice el reglamento; la Compañía se refresca como el feed.
@@ -262,6 +267,7 @@ export function TablePage() {
   const [retconTarget, setRetconTarget] = useState<OracleEvent | null>(null);
   const [retconReason, setRetconReason] = useState('');
   const [correction, setCorrection] = useState<CorrectionDraft | null>(null);
+  const [illustrating, setIllustrating] = useState<IllustrateDraft | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [note, setNote] = useState('');
   /** Texto seleccionado en la nota, para llevarlo a una lista. */
@@ -284,8 +290,11 @@ export function TablePage() {
   );
   const tableNameOf = useCallback((id: string) => tableNames.get(id), [tableNames]);
   const feed = useMemo(
-    () => foldUndone(buildFeed(events, journal.data?.entries ?? [])),
-    [events, journal.data],
+    () =>
+      foldUndone(
+        buildFeed(events, journal.data?.entries ?? [], illustrations?.illustrations ?? []),
+      ),
+    [events, journal.data, illustrations],
   );
   const selected = events.find((e) => e.id === selectedId) ?? events.at(-1) ?? null;
   /** Hitos ya dados: por tarjeta que los sugirió y por escena (uno por escena: se avisa). */
@@ -435,6 +444,19 @@ export function TablePage() {
   // Con Claude al otro lado, lo primero es decírselo; jugando solo en la web, volver atrás.
   const claudePlays = events.some((e) => e.actorType === 'mcpClient');
   const currentSceneEvents = state.currentScene ? sceneEvents(events, state.currentScene.id) : [];
+
+  /** Ilustrar el momento de una tarjeta o, sin tarjeta, lo último que se contó. */
+  const illustrate = (event?: OracleEvent) => {
+    const told = event ?? currentSceneEvents.findLast((e) => e.kind === 'narration');
+    const style = illustrations?.illustrations.at(-1)?.style;
+    setIllustrating({
+      description: told
+        ? momentOf(told, t, locale, elementName)
+        : (state.currentScene?.expectedText ?? state.scenes.at(-1)?.summary ?? ''),
+      ...(told ? { eventId: told.id } : {}),
+      ...(style ? { style } : {}),
+    });
+  };
 
   const runListSet = (body: ListSetRequest) => run('updateListSet', { params, body });
 
@@ -617,6 +639,14 @@ export function TablePage() {
           },
         ]),
     {
+      id: 'illustrate',
+      label: t('palette.commands.illustrate'),
+      keywords: 'ilustrar imagen dibujo momento illustrate picture image',
+      run: () => {
+        illustrate();
+      },
+    },
+    {
       id: 'journal',
       label: t('palette.commands.journal'),
       keywords: 'diario journal',
@@ -650,7 +680,7 @@ export function TablePage() {
   );
 
   const cardHandlers = readOnly
-    ? {}
+    ? { onIllustrate: illustrate }
     : {
         onRetcon: (event: OracleEvent) => {
           setRetconTarget(event);
@@ -658,6 +688,7 @@ export function TablePage() {
         onCorrect: (event: OracleEvent, way: CorrectionDraft['way']) => {
           setCorrection({ way, event });
         },
+        onIllustrate: illustrate,
         onAddToJournal: (event: OracleEvent) => {
           addNote.mutate(
             {
@@ -707,11 +738,18 @@ export function TablePage() {
           : {}),
       };
 
+  const ownsTable = !sharing.shared || sharing.members.some((m) => m.you && m.role === 'owner');
   const renderItem = (item: FeedItem) => (
     <li key={item.id}>
       {sharing.shared && item.type === 'event' ? <ActorLine event={item.event} /> : null}
       {sharing.shared && item.type === 'note' ? <AuthorLine name={item.entry.authorName} /> : null}
-      {item.type === 'event' && dice.veiled.has(item.event.id) ? (
+      {item.type === 'illustration' ? (
+        <IllustrationCard
+          illustration={item.illustration}
+          canEdit={item.illustration.authorId === me?.id || ownsTable}
+          maxHeight={40}
+        />
+      ) : item.type === 'event' && dice.veiled.has(item.event.id) ? (
         <RollingCard />
       ) : item.type === 'event' ? (
         <EventCard
@@ -789,7 +827,7 @@ export function TablePage() {
 
           <main id="main" className="flex min-h-0 min-w-0 flex-col">
             <div
-              className="flex-1 overflow-y-auto px-4 py-4"
+              className="min-h-[30%] flex-1 overflow-y-auto px-4 py-4"
               aria-label={t('table.feed.label')}
               role="log"
             >
@@ -829,7 +867,10 @@ export function TablePage() {
               {announcement}
             </div>
 
-            <section id="question" className="border-t border-line bg-surface/95 px-4 py-3">
+            <section
+              id="question"
+              className="min-h-0 overflow-y-auto border-t border-line bg-surface/95 px-4 py-3"
+            >
               <div className="mx-auto flex max-w-3xl flex-col gap-3">
                 {readOnly ? null : (
                   <CorrectionsBanner
@@ -971,6 +1012,9 @@ export function TablePage() {
                       onCorrect={() => {
                         setCorrection({ way: claudePlays ? 'note' : 'back' });
                       }}
+                      onIllustrate={() => {
+                        illustrate();
+                      }}
                       onCloseScene={() => {
                         setClosing(true);
                       }}
@@ -992,7 +1036,9 @@ export function TablePage() {
                     >
                       <TextField
                         label={<span className="sr-only">{t('table.note.label')}</span>}
-                        hint={<span className="max-sm:hidden">{t('table.note.hint')}</span>}
+                        hint={
+                          <span className="max-sm:hidden short:hidden">{t('table.note.hint')}</span>
+                        }
                         className="flex-1"
                         placeholder={t('table.note.placeholder')}
                         value={note}
@@ -1168,6 +1214,14 @@ export function TablePage() {
           onBack={(target, reason) =>
             run('backtrack', { params, body: { ...target, ...(reason ? { reason } : {}) } })
           }
+        />
+
+        <IllustrateDialog
+          draft={illustrating}
+          adventureId={adventureId}
+          onClose={() => {
+            setIllustrating(null);
+          }}
         />
 
         <PlayDialogs

@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D25, el 2026-12-16. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D26, el 2026-12-16. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -27,6 +27,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D23 | Tiempo real | Un canal SSE por campaña que solo avisa de que algo cambió; el sondeo queda de respaldo | Implementada, pendiente de revisión (2026-12-16) |
 | D24 | Corregir al GM y volver atrás | Notas de corrección que Claude atiende, y vuelta a un punto anterior con puntos de retorno guardados; nada se borra y se puede deshacer | Implementada, pendiente de revisión (2026-12-16) |
 | D25 | Efectos especiales | Un efecto breve sobre la Mesa para cada resultado, la runa, el Ojo y las palabras de inspiración; en 2D, decorativo y apagable | Implementada, pendiente de revisión (2026-12-16) |
+| D26 | Ilustrar momentos clave | La mesa o Claude describen un momento y un servicio de imágenes lo pinta; ocho servicios, claves en el servidor y tope mensual; se guarda en el diario y en el álbum | Implementada, sin probar con claves reales; pendiente de revisión (2026-12-16) |
 
 ---
 
@@ -466,3 +467,25 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - Va sin sonido.
 
 **Estado:** implementada, pendiente de revisión (2026-12-16).
+
+<a id="d26"></a>
+
+## D26. Ilustrar momentos clave
+
+**Contexto:** se pidió conectar la app con ElevenLabs, ChatGPT, Gemini y los demás servicios populares de imágenes, para ilustrar momentos icónicos desde la Mesa o por decisión de Claude, y guardar las imágenes en el diario.
+
+**Resolución:** un encargo común y un adaptador por servicio. Cómo funciona, cómo se configura y cuánto cuesta: [doc 10](10-ilustraciones.md).
+
+- **Ocho servicios:** OpenAI, Gemini, ElevenLabs, FLUX, Grok, Ideogram, fal.ai y Replicate. Midjourney no tiene API pública y Stability AI ya no documenta la de imágenes.
+- **Las claves van en el servidor**, como la de la voz ([D15](#d15)), con un tope mensual propio. Así Claude también puede ilustrar sin que nadie le dé una clave.
+- **En segundo plano.** Pintar tarda de segundos a un par de minutos; nadie espera con la pantalla parada.
+- **Fuera del registro firmado.** Una imagen no es una tirada: se puede borrar y no se deshace al volver atrás.
+- **Las imágenes viven en Postgres**, como el audio de la voz. Es un servicio menos que configurar; si crecen mucho, se pueden mover a un almacén de objetos.
+
+**A revisar:**
+- El tope por defecto son 60 imágenes al mes entre todas las partidas (unos 2 USD).
+- El estilo por defecto de The One Ring es acuarela; el de cada género está en `STYLE_BY_GENRE`.
+- A Claude se le pide como mucho una imagen por escena, y solo si el momento lo merece.
+- No se pueden subir imágenes propias ni usar una anterior como referencia para que los personajes se parezcan más.
+
+**Estado:** implementada, pendiente de revisión (2026-12-16). Falta probarla con una clave real.

@@ -31,6 +31,9 @@ export const keys = {
   members: (campaignId: string) => ['members', campaignId] as const,
   torCompany: (campaignId: string) => ['torCompany', campaignId] as const,
   voice: ['voice'] as const,
+  images: ['images'] as const,
+  illustrations: (adventureId: string) => ['illustrations', adventureId] as const,
+  album: (campaignId: string) => ['album', campaignId] as const,
 };
 
 /**

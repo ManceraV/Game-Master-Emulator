@@ -25,6 +25,10 @@ import { registerCampaignRoutes } from './modules/campaigns/routes.ts';
 import type { MeaningCatalog } from './modules/content/catalog.ts';
 import { registerContentRoutes } from './modules/content/routes.ts';
 import type { OAuthProvider, ProviderId } from './modules/identity/oauth.ts';
+import type { ImageProvider } from './modules/images/provider.ts';
+import { imageProviders } from './modules/images/services.ts';
+import { registerImageRoutes } from './modules/images/routes.ts';
+import { createImagesService } from './modules/images/service.ts';
 import { registerIdentityRoutes, sessionAuthenticator } from './modules/identity/routes.ts';
 import { registerJournalRoutes } from './modules/journal/routes.ts';
 import { LiveHub } from './modules/live/hub.ts';
@@ -49,6 +53,8 @@ export interface AppDeps {
   logger?: boolean;
   /** Voz del GM en el servidor (D15). Por defecto, la de `config.voice`; los tests inyectan una falsa. */
   voiceProvider?: TtsProvider | null;
+  /** Servicios de imágenes (D26). Por defecto, los de `config.images`; los tests inyectan falsos. */
+  imageProviders?: readonly ImageProvider[];
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -96,6 +102,20 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const live = new LiveHub();
   const endpointDeps: EndpointDeps = { db: deps.db, authenticate, live };
   const playDeps = { db: deps.db, catalog: deps.catalog, signer: deps.signer, rng, now };
+  const images = createImagesService({
+    db: deps.db,
+    providers: deps.imageProviders ?? imageProviders(config.images),
+    monthlyLimit: config.images.monthlyLimit,
+    now,
+    log: {
+      warn: (details, message) => {
+        app.log.warn(details, message);
+      },
+    },
+    announce: (campaignId) => {
+      live.publish(campaignId, { by: null });
+    },
+  });
   const voice = createVoiceService({
     db: deps.db,
     provider:
@@ -124,8 +144,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerTorRoutes(api, playDeps, endpointDeps);
     registerVoiceRoutes(api, { play: playDeps, voice }, endpointDeps);
     registerJournalRoutes(api, deps.db, endpointDeps);
+    registerImageRoutes(api, images, endpointDeps);
     registerContentRoutes(api, deps.catalog, endpointDeps);
-    registerMcpRoutes(api, { config, ...playDeps, voice, live }, endpointDeps);
+    registerMcpRoutes(api, { config, ...playDeps, voice, images, live }, endpointDeps);
     registerLiveRoutes(api, { db: deps.db, hub: live }, endpointDeps);
     api.get(`${API_PREFIX}/openapi.json`, { schema: { hide: true } }, () => app.swagger());
     done();

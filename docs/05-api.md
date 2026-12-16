@@ -149,6 +149,19 @@ Para corregir la partida ([D24](04-decisiones-abiertas.md#d24)), también bajo `
 
 El estado de la aventura trae `corrections`, lo que el GM aún no ha atendido.
 
+Ilustraciones ([D26](04-decisiones-abiertas.md#d26)), bajo `/api/v1`. No son jugadas: no devuelven eventos ni entran en el registro firmado.
+
+| Endpoint | Ruta | Cuerpo |
+|----------|------|--------|
+| `getImages` | `GET /images` | Responde `{services: [{id, model}], used, limit, available}`; el primer servicio es el de por defecto |
+| `listIllustrations` | `GET /adventures/:adventureId/illustrations` | |
+| `listCampaignIllustrations` | `GET /campaigns/:campaignId/illustrations` | |
+| `createIllustration` | `POST /adventures/:adventureId/illustrations` | `{description, caption?, style?, shape?, service?, eventId?, sceneId?}`. Responde 201 con `status: "pending"` y se pinta después. 409 sin servicio, sin cuota o con tres en marcha |
+| `updateIllustration` | `PATCH /illustrations/:illustrationId` | `{caption}` |
+| `retryIllustration` | `POST /illustrations/:illustrationId/retry` | Solo si falló |
+| `deleteIllustration` | `DELETE /illustrations/:illustrationId` | |
+| (imagen) | `GET /illustrations/:illustrationId/image` | Responde la imagen, no JSON; no aparece en el OpenAPI |
+
 ## 5.9 Canal en vivo
 
 `GET /api/v1/campaigns/:campaignId/live` abre un flujo `text/event-stream` ([D23](04-decisiones-abiertas.md#d23)). Pide sesión (401) y ser miembro (404). No aparece en el OpenAPI porque no responde JSON.

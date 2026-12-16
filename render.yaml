@@ -42,3 +42,13 @@ services:
       # a la voz del navegador hasta el mes siguiente.
       - key: TTS_MONTHLY_CREDITS
         value: '121000'
+      # Ilustraciones (D26, docs/10): basta con la clave de un servicio. Sin ninguna, se apagan.
+      # También valen BFL_API_KEY, XAI_API_KEY, IDEOGRAM_API_KEY, FAL_KEY y REPLICATE_API_TOKEN:
+      # añade en el panel de Render la que uses.
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      # Ilustraciones al mes entre todas las partidas; 60 son unos 2 USD. 0 las apaga.
+      - key: IMAGE_MONTHLY_LIMIT
+        value: '60'

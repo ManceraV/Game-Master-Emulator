@@ -608,6 +608,58 @@ export const narrationAudio = pgTable(
   (t) => [index().on(t.createdAt)],
 );
 
+export const illustrationStatus = pgEnum('illustration_status', ['pending', 'ready', 'failed']);
+
+/**
+ * Ilustraciones de la partida (D26, docs/10). No son eventos del registro: se guardan con el diario
+ * y se pueden borrar. La imagen va en su propia tabla para que listarlas no la cargue.
+ */
+export const illustrations = pgTable(
+  'illustrations',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    adventureId: uuid()
+      .notNull()
+      .references(() => adventures.id, { onDelete: 'cascade' }),
+    sceneId: uuid().references(() => scenes.id, { onDelete: 'set null' }),
+    eventId: uuid().references(() => oracleEvents.id, { onDelete: 'set null' }),
+    authorId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    source: actorType().notNull(),
+    caption: text().notNull(),
+    description: text().notNull(),
+    style: text().notNull(),
+    shape: text().notNull(),
+    status: illustrationStatus().notNull().default('pending'),
+    /** Código del fallo (`IllustrationError`). */
+    error: text(),
+    service: text().notNull(),
+    model: text().notNull(),
+    width: integer(),
+    height: integer(),
+    /** Cuándo empezó el último intento: si tarda demasiado, es que el servidor se reinició. */
+    startedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.adventureId)],
+);
+
+export const illustrationImages = pgTable('illustration_images', {
+  illustrationId: uuid()
+    .primaryKey()
+    .references(() => illustrations.id, { onDelete: 'cascade' }),
+  mime: text().notNull(),
+  image: bytea().notNull(),
+});
+
+/** Imágenes pedidas en cada mes (UTC), para el tope mensual. Borrarlas no devuelve nada. */
+export const imageUsage = pgTable('image_usage', {
+  month: text().primaryKey(),
+  images: integer().notNull().default(0),
+  updatedAt: updatedAt(),
+});
+
 /** Créditos de voz gastados en cada mes (`2026-12`, UTC), para el tope mensual. */
 export const voiceUsage = pgTable('voice_usage', {
   month: text().primaryKey(),

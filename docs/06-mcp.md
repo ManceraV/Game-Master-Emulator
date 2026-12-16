@@ -65,6 +65,7 @@ Para desconectar una app, ve a **Ajustes → Apps conectadas → Desconectar**. 
 | `roll_dice` | Tira los dados del RPG con notación estándar (`1d20+5`, `4d6kh3`…) |
 | `add_journal_note` | Escribe una nota en el diario. Se asocia a la escena abierta |
 | `gm_narrate` | Publica una narración en la Mesa para leerla en voz alta, con marcas de pausa y estilo (`[pausa]`, `[susurro]`…). No tira dados ni cambia la partida. Con `replaces`, sustituye a una narración anterior que la mesa corrigió. Ver [doc 8](08-voz-del-gm.md) |
+| `gm_illustrate` | Encarga a un servicio de imágenes que pinte un momento clave. Responde al instante; la imagen aparece sola en la Mesa y en el diario, y `read_journal` dice cómo fue. Ver [doc 10](10-ilustraciones.md) |
 
 Cada resultado empieza con una frase legible: la explicación de cada evento en el idioma del usuario. Le sigue un JSON con los eventos (`id` para un retcon, `explanation` para el usuario, `interpretation` con pistas en inglés para el modelo, `value`) y un estado resumido con `nextStep`. Los errores de reglas, como cerrar una escena que no está abierta, llegan como resultado con `isError` y no como fallo del protocolo, para que el modelo pueda corregirse.
 

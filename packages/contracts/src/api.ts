@@ -89,6 +89,7 @@ import {
   Text,
   TraceStep,
 } from './schemas.ts';
+import { imageEndpoints } from './images.ts';
 import { MemberRole, sharingEndpoints } from './sharing.ts';
 
 export const API_PREFIX = '/api/v1';
@@ -1686,6 +1687,9 @@ export const endpoints = {
 
   // Mesa compartida (D14)
   ...sharingEndpoints,
+
+  // Ilustraciones (D26)
+  ...imageEndpoints,
 } as const;
 
 export type Endpoints = typeof endpoints;

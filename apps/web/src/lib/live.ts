@@ -90,6 +90,8 @@ export function refreshCampaign(queryClient: QueryClient, campaignId: string): v
     ['adventure'],
     ['events'],
     ['journal'],
+    ['illustrations'],
+    ['album'],
   ]) {
     void queryClient.invalidateQueries({ queryKey });
   }

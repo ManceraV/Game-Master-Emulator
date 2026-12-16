@@ -54,6 +54,41 @@ describe('Configuración', () => {
     expect(fallback?.monthlyCredits).toBe(121_000);
   });
 
+  it('imágenes: un servicio por cada clave; el elegido va primero, y la de la voz no basta', () => {
+    expect(loadConfig({}, '/').images).toEqual({ services: [], monthlyLimit: 60 });
+    const keys = {
+      OPENAI_API_KEY: ' a ',
+      GEMINI_API_KEY: 'b',
+      ELEVENLABS_API_KEY: 'c',
+      FAL_KEY: 'd',
+      FAL_IMAGE_MODEL: 'fal-ai/z-image/turbo',
+      GEMINI_IMAGE_MODEL: '../../otra?cosa',
+    };
+    expect(loadConfig(keys, '/').images.services).toEqual([
+      { id: 'openai', apiKey: 'a' },
+      { id: 'gemini', apiKey: 'b' },
+      { id: 'fal', apiKey: 'd', model: 'fal-ai/z-image/turbo' },
+    ]);
+    const ids = (env: Record<string, string>) =>
+      loadConfig({ ...keys, ...env }, '/').images.services.map((s) => s.id);
+    expect(ids({ IMAGE_SERVICE: 'Gemini' })).toEqual(['gemini', 'openai', 'fal']);
+    // Los créditos de ElevenLabs son los de la voz: hay que pedirlo a propósito.
+    expect(ids({ IMAGE_SERVICE: 'elevenlabs' })).toEqual(['elevenlabs', 'openai', 'gemini', 'fal']);
+    expect(ids({ ELEVENLABS_IMAGE_MODEL: 'gpt-image-2.6' })).toContain('elevenlabs');
+    expect(ids({ IMAGE_SERVICE: 'midjourney' })).toEqual(['openai', 'gemini', 'fal']);
+  });
+
+  it('imágenes: el tope del mes y un servidor que hable como OpenAI', () => {
+    const images = (env: Record<string, string>) =>
+      loadConfig({ OPENAI_API_KEY: 'a', ...env }, '/').images;
+    expect(images({ IMAGE_MONTHLY_LIMIT: '0' }).monthlyLimit).toBe(0);
+    expect(images({ IMAGE_MONTHLY_LIMIT: 'muchas' }).monthlyLimit).toBe(60);
+    expect(images({ OPENAI_BASE_URL: 'http://localhost:9999/v1/' }).services[0]?.baseUrl).toBe(
+      'http://localhost:9999/v1',
+    );
+    expect(images({ OPENAI_BASE_URL: 'ftp://x' }).services[0]).not.toHaveProperty('baseUrl');
+  });
+
   it('producción: exige HTTPS, Postgres, clave de firma y al menos un proveedor', () => {
     expect(() => loadConfig({ NODE_ENV: 'production', DEV_LOGIN: 'true' }, '/')).toThrow(
       ConfigError,

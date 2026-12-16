@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { useIsDesktop } from '../lib/media.ts';
+import { useIsRoomy } from '../lib/media.ts';
 import type { AdventureState } from '../lib/types.ts';
 import { type ElementName, liveElements } from './event-helpers.ts';
 
@@ -34,7 +34,7 @@ export function StoryContext({
   elementName: ElementName;
 }) {
   const { t } = useTranslation();
-  const isDesktop = useIsDesktop();
+  const isRoomy = useIsRoomy();
   const [open, setOpen] = useState<boolean | null>(null);
   const threads = liveElements(state.lists.threads);
   const characters = liveElements(state.lists.characters);
@@ -44,7 +44,7 @@ export function StoryContext({
 
   return (
     <details
-      open={open ?? isDesktop}
+      open={open ?? isRoomy}
       onToggle={(e) => {
         setOpen(e.currentTarget.open);
       }}

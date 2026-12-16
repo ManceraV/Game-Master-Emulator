@@ -664,6 +664,8 @@ export interface EventCardProps {
   /** Corregir al GM (`note`) o volver a antes de esta tarjeta (`back`). */
   onCorrect?: (event: OracleEvent, way: 'note' | 'back') => void;
   onAddToJournal?: (event: OracleEvent) => void;
+  /** Pintar el momento de esta tarjeta (D26). */
+  onIllustrate?: (event: OracleEvent) => void;
   onCreateElement?: (event: OracleEvent, list: 'threads' | 'characters') => void;
   /** The One Ring: tras fallar una tirada de habilidad, abrir otra con otra habilidad. */
   onTorRetry?: (event: SystemRollEventT) => void;
@@ -730,6 +732,7 @@ export function EventCard({
   onRetcon,
   onCorrect,
   onAddToJournal,
+  onIllustrate,
   onCreateElement,
   onTorRetry,
   onTorQuest,
@@ -745,6 +748,16 @@ export function EventCard({
             label: t('table.feed.addToJournal'),
             run: () => {
               onAddToJournal(event);
+            },
+          },
+        ]
+      : []),
+    ...(onIllustrate && !retconned && !ABOUT_THE_TABLE.has(event.kind)
+      ? [
+          {
+            label: t('illustrations.menu'),
+            run: () => {
+              onIllustrate(event);
             },
           },
         ]

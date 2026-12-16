@@ -4,6 +4,7 @@
  * aquí no compila.
  */
 import { buildPath, type EndpointName, endpoints } from '@gme/contracts';
+import { illustrations } from '@gme/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { api, Client, createTestApp, type TestApp } from './helpers.ts';
 import { connectMcp } from './mcp-helpers.ts';
@@ -63,6 +64,22 @@ beforeAll(async () => {
     owner.client.post(api(`/campaigns/${created.campaign.id}/invites`)),
   );
   ids['inviteId'] = invite.id;
+  // Directa a la base de datos: en las pruebas no hay ningún servicio que la pinte.
+  const [illustration] = await t.handle.db
+    .insert(illustrations)
+    .values({
+      adventureId: created.adventureId,
+      authorId: ids['userId'],
+      caption: 'Privada',
+      description: 'Privada',
+      style: 'oil',
+      shape: 'square',
+      service: 'openai',
+      model: 'x',
+      source: 'user',
+    })
+    .returning({ id: illustrations.id });
+  ids['illustrationId'] = illustration?.id ?? '';
   // Los endpoints de héroes de TOR solo necesitan un id con forma válida: el intruso no llega.
   ids['heroId'] = '00000000-0000-4000-8000-000000000001';
 });
@@ -173,6 +190,13 @@ const SAMPLE_BODIES = {
   backtrack: { to: 'lastPlay' },
   previewBacktrack: { to: 'sceneStart' },
   correctGm: { op: 'add', text: 'La puerta estaba abierta.' },
+  getImages: undefined,
+  listIllustrations: undefined,
+  listCampaignIllustrations: undefined,
+  createIllustration: { description: 'La torre.' },
+  updateIllustration: { caption: 'Mía' },
+  retryIllustration: undefined,
+  deleteIllustration: undefined,
 } satisfies Record<EndpointName, unknown>;
 
 const scoped = (Object.keys(endpoints) as EndpointName[]).filter((name) =>
