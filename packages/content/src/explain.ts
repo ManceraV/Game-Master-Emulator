@@ -4,8 +4,8 @@
  */
 import type { OracleEvent } from '@gme/contracts';
 import { CHAOS_MODIFIER, ODDS_MODIFIER, type FateQuestionResult, type RuleId } from '@gme/engine';
-import { label, type LabelGroup } from './labels.ts';
-import { formatNumber, formatSigned, joinList, type Locale } from './locale.ts';
+import { internalLabel, label, type LabelGroup } from './labels.ts';
+import { capitalize, formatNumber, formatSigned, joinList, type Locale } from './locale.ts';
 import { tableName } from './packs/index.ts';
 import { torEventLine } from './tor/explain.ts';
 
@@ -63,6 +63,13 @@ class Explainer {
   name(elementId: string | null): string {
     const known = elementId === null ? undefined : this.context.elementName?.(elementId);
     return known ?? (this.locale === 'es' ? 'un elemento de la lista' : 'a list item');
+  }
+
+  /** «Nombre del hilo», o «el hilo» si no se conoce. */
+  thread(threadId: string): string {
+    const known = this.context.elementName?.(threadId);
+    if (known !== undefined) return this.locale === 'es' ? `«${known}»` : `"${known}"`;
+    return this.locale === 'es' ? 'el hilo' : 'the thread';
   }
 
   /** "Sí" o "Sí excepcional, que cuenta como Sí". */
@@ -143,6 +150,8 @@ class Explainer {
       text = es
         ? `Foco: ${rolled}, pero la lista está vacía → ${focus}`
         : `Focus: ${rolled}, but the list is empty → ${focus}`;
+    } else if (event.input.cause === 'flashpoint' || event.input.cause === 'conclusion') {
+      text = es ? `Foco fijado por la regla: ${focus}` : `Focus set by the rule: ${focus}`;
     } else if (v.chosen) {
       text = es ? `Foco elegido: ${focus}` : `Chosen focus: ${focus}`;
     } else {
@@ -158,6 +167,9 @@ class Explainer {
     }
     if (v.plotArmor) {
       text += es ? ' (hilo protegido: no se cierra)' : ' (protected thread: it does not close)';
+    }
+    if (event.input.cause === 'flashpoint' || event.input.cause === 'conclusion') {
+      text = `${this.l('randomEventCause', event.input.cause)} (${event.input.context ?? ''}). ${text}`;
     }
     if (v.meaning) {
       text += es
@@ -204,6 +216,11 @@ class Explainer {
     const cf =
       traceNumber(event, prepared ? 'SCENE.PREPARED_TEST' : 'SCENE.TEST', 'chaosFactor') ?? null;
     const type = this.l('sceneType', v.type);
+    if (v.roll === null) {
+      return es
+        ? `${scene}: sin prueba; la Conclusión del marcador la abre como se esperaba.`
+        : `${scene}: not tested; the track Conclusion opens it as expected.`;
+    }
     if (cf === null) return `${scene}: 1d10 = ${v.roll} → ${type}.`;
     const cmp = v.roll <= cf ? '≤' : '>';
     if (prepared) {
@@ -384,6 +401,80 @@ class Explainer {
       : `Retcon of an earlier play: ${reason}.`;
   }
 
+  trackUpdate(event: EventOf<'trackUpdate'>): string {
+    const v = event.value;
+    const thread = this.thread(v.threadId);
+    if (v.op === 'remove') {
+      return this.locale === 'es'
+        ? `${capitalize(thread)} se queda sin marcador de progreso.`
+        : `${capitalize(thread)} no longer has a progress track.`;
+    }
+    return this.locale === 'es'
+      ? `Marcador de progreso de ${v.length} puntos para ${thread}.`
+      : `${v.length}-point progress track for ${thread}.`;
+  }
+
+  trackProgress(event: EventOf<'trackProgress'>): string {
+    const v = event.value;
+    const es = this.locale === 'es';
+    const kind = internalLabel('progressKind', event.input.kind, this.locale);
+    const thread = this.thread(v.threadId);
+    let text = es
+      ? `Progreso en ${thread}: ${kind} +${event.input.points} → ${v.after} de ${v.length}`
+      : `Track for ${thread}: ${kind} +${event.input.points} → ${v.after} of ${v.length}`;
+    const later = event.input.atSceneEnd === true;
+    if (v.triggeredFlashpointPhases.length > 0) {
+      text += es
+        ? later
+          ? '; el marcador provoca un Punto crítico al empezar la escena siguiente'
+          : '; el marcador provoca un Punto crítico'
+        : later
+          ? '; the track causes a Flashpoint at the start of the next scene'
+          : '; the track causes a Flashpoint';
+    }
+    if (v.concluded) {
+      text += es
+        ? later
+          ? '; la Conclusión abre la escena siguiente'
+          : '; llega la Conclusión'
+        : later
+          ? '; the Conclusion opens the next scene'
+          : '; the Conclusion arrives';
+    }
+    return `${text}.`;
+  }
+
+  discoveryCheck(event: EventOf<'discoveryCheck'>): string {
+    const v = event.value;
+    const es = this.locale === 'es';
+    const odds = this.l('odds', v.fate.odds);
+    const head = es
+      ? `¿Se descubre algo? ${this.answer(v.fate)} (${odds}, salió ${this.fateRoll(v.fate)})`
+      : `Is something discovered? ${this.answer(v.fate)} (${odds}, rolled ${this.fateRoll(v.fate)})`;
+    if (v.discoveries.length === 0) {
+      const blocked = v.fate.answer === 'exceptionalNo';
+      return `${head}${
+        blocked
+          ? es
+            ? ': nada, y no hay más pruebas en esta escena.'
+            : ': nothing, and no more checks this scene.'
+          : es
+            ? ': nada útil.'
+            : ': nothing useful.'
+      }`;
+    }
+    const found = v.discoveries
+      .map(
+        (d) =>
+          `1d10 ${d.roll} + ${d.total - d.roll} = ${d.total} → ${internalLabel('discoveryKind', d.kind, this.locale)} +${d.points}`,
+      )
+      .join('; ');
+    const progress = es
+      ? `${v.before} → ${v.track.points} de ${v.track.length}`
+      : `${v.before} → ${v.track.points} of ${v.track.length}`;
+    return `${head}: ${found} (${progress}).`;
+  }
+
   narration(event: EventOf<'narration'>): string {
     const text = truncate(event.value.plain.replace(/\s+/g, ' '), 80);
     return this.locale === 'es' ? `Narración del GM: «${text}».` : `GM narration: "${text}".`;
@@ -425,6 +516,12 @@ class Explainer {
         return torEventLine(event, this.locale);
       case 'narration':
         return this.narration(event);
+      case 'trackUpdate':
+        return this.trackUpdate(event);
+      case 'trackProgress':
+        return this.trackProgress(event);
+      case 'discoveryCheck':
+        return this.discoveryCheck(event);
     }
   }
 }

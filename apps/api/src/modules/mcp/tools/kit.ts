@@ -107,6 +107,15 @@ const NPC_HINTS: Readonly<Record<string, string>> = {
     'The NPC does the opposite, or the next most expected thing with more intensity.',
 };
 
+const DISCOVERY_HINTS: Readonly<Record<string, string>> = {
+  progress: 'a real step toward the thread',
+  flashpoint: 'a Flashpoint: make the find dramatic and important',
+  track: 'a small lead that moves the track',
+  strengthenProgress: 'a find that strengthens what the PCs already know',
+};
+
+const thread = (names: Map<string, string>, id: string) => `"${names.get(id) ?? 'the thread'}"`;
+
 /** Pistas en inglés para que el modelo interprete cada evento. */
 export function interpretationHint(event: OracleEvent, names: Map<string, string>): string | null {
   switch (event.kind) {
@@ -129,7 +138,13 @@ export function interpretationHint(event: OracleEvent, names: Map<string, string
       const words = event.value.meaning
         ? `Inspiration words: "${event.value.meaning.words.join(' / ')}" — read them as a clue, not literally.`
         : null;
-      return [FOCUS_HINTS[event.value.focus], pick, words]
+      const cause =
+        event.input.cause === 'flashpoint'
+          ? `Flashpoint of the progress track for "${event.input.context ?? 'the thread'}": a dramatic, important event tied to that thread that does NOT resolve it yet.`
+          : event.input.cause === 'conclusion'
+            ? `Conclusion of the progress track for "${event.input.context ?? 'the thread'}": this event is the thread's chance to be resolved (well or badly); after it the thread can be closed.`
+            : null;
+      return [cause, FOCUS_HINTS[event.value.focus], pick, words]
         .filter(Boolean)
         .join(' ')
         .concat(
@@ -141,7 +156,42 @@ export function interpretationHint(event: OracleEvent, names: Map<string, string
     case 'fourW':
       return 'Who/What/Where/Why seed for the opening scene: combine the four answers into one situation.';
     case 'sceneTest':
-      return SCENE_HINTS[event.value.type] ?? null;
+      return event.value.roll === null
+        ? 'Not tested: a progress track reached its Conclusion at the end of the last scene, so the expected scene happens and the Conclusion random event follows. Build the scene around resolving that thread.'
+        : (SCENE_HINTS[event.value.type] ?? null);
+    case 'trackUpdate':
+      return event.value.op === 'create'
+        ? `Progress track opened for ${thread(names, event.value.threadId)} (${String(event.value.length)} points). Record meaningful steps with mythic_track_progress; when the players are stuck on it, use mythic_discovery_check. The thread cannot be crossed out before its Conclusion.`
+        : `Progress track removed: ${thread(names, event.value.threadId)} is an ordinary thread again.`;
+    case 'trackProgress': {
+      const v = event.value;
+      const later = event.input.atSceneEnd === true;
+      return [
+        `Track ${thread(names, v.threadId)}: ${String(v.before)} → ${String(v.after)} of ${String(v.length)}.`,
+        v.triggeredFlashpointPhases.length > 0
+          ? later
+            ? 'A phase ended without a Flashpoint: the track causes one at the start of the next scene.'
+            : 'A phase ended without a Flashpoint: the track causes one now (the next random event).'
+          : null,
+        v.concluded
+          ? later
+            ? 'The track is full: the next scene is not tested and opens with the Conclusion.'
+            : 'The track is full: the Conclusion follows (a random event to resolve the thread).'
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' ');
+    }
+    case 'discoveryCheck': {
+      const v = event.value;
+      if (v.discoveries.length === 0) {
+        return v.fate.answer === 'exceptionalNo'
+          ? 'Exceptional No: a dead end. No more discovery checks on this track this scene.'
+          : 'Nothing useful is found. The PCs may try another approach.';
+      }
+      const finds = v.discoveries.map((d) => DISCOVERY_HINTS[d.kind] ?? d.kind).join('; and ');
+      return `Something is discovered: ${finds}. Track ${String(v.before)} → ${String(v.track.points)} of ${String(v.track.length)}. Interpret the find with the meaning words that follow${v.discoveries.length > 1 ? ', combining both results' : ''}.`;
+    }
     case 'sceneAdjustment':
       return `Apply these changes to the expected scene: ${event.value.adjustments.join(', ')}.`;
     case 'sceneEnd':
@@ -211,6 +261,23 @@ function listLines(state: State, kind: 'threads' | 'characters' | 'features') {
     });
 }
 
+function progressTracks(state: State) {
+  const names = elementNames(state);
+  return state.tracks.map((t) => ({
+    trackId: t.id,
+    threadId: t.threadId,
+    thread: names.get(t.threadId) ?? '?',
+    points: t.points,
+    length: t.length,
+    status: t.status,
+    /** ¿Hubo Punto crítico en cada fase (de 5 puntos) antes de la última? */
+    flashpointInPhase: t.flashpointInPhase,
+    ...(t.discoveryBlockedThisScene && { discoveryBlockedThisScene: true }),
+    ...(t.pendingFlashpoints.length > 0 && { pendingFlashpoints: t.pendingFlashpoints.length }),
+    ...(t.pendingConclusion && { pendingConclusion: true }),
+  }));
+}
+
 const NEXT_STEP: Readonly<Record<State['phase'], string>> = {
   needsFirstScene:
     'No scene yet. Ask the players how the story should open, then call mythic_start_first_scene.',
@@ -254,6 +321,7 @@ export function summarizeState(state: State) {
     threads: listLines(state, 'threads'),
     characters: listLines(state, 'characters'),
     features: listLines(state, 'features'),
+    ...(state.tracks.length > 0 && { progressTracks: progressTracks(state) }),
     playerCharacters: state.characters.map((c) => ({
       id: c.id,
       name: c.name,

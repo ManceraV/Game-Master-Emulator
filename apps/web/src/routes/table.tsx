@@ -47,6 +47,7 @@ import { QuestionBar } from '../table/question-bar.tsx';
 import { SceneClosePanel } from '../table/scene-close.tsx';
 import { FirstScenePanel, NextScenePanel, SceneBanner } from '../table/scene-panels.tsx';
 import { type ListActions, StatePanel } from '../table/side-panels.tsx';
+import type { TrackActions } from '../table/tracks-panel.tsx';
 import { WhyPanel } from '../table/why-panel.tsx';
 import { StoryContext } from '../table/story-context.tsx';
 import { CombatBanner, CombatDialog } from '../table/tor/combat-panel.tsx';
@@ -410,6 +411,18 @@ export function TablePage() {
     },
   };
 
+  const trackActions: TrackActions = {
+    onCreate: (threadId, length) =>
+      run('updateTrack', { params, body: { op: 'create', threadId, length } }),
+    onProgress: (trackId, kind) => {
+      void run('addTrackProgress', { params, body: { trackId, kind } }).catch(() => undefined);
+    },
+    onDiscover: (trackId, odds) => run('discoveryCheck', { params, body: { trackId, odds } }),
+    onRemove: (trackId) => {
+      void run('updateTrack', { params, body: { op: 'remove', trackId } }).catch(() => undefined);
+    },
+  };
+
   const onWhy = (event: OracleEvent) => {
     setSelectedId(event.id);
     if (!isDesktop) setWhyOpen(true);
@@ -498,6 +511,8 @@ export function TablePage() {
         state={state}
         elementName={elementName}
         actions={listActions}
+        trackActions={trackActions}
+        pending={play.isPending}
         onOverrideChaos={(chaosFactor, reason) =>
           run('overrideChaos', {
             params,

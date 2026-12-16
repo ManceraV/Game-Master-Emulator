@@ -18,8 +18,8 @@ import {
   ODDS_MODIFIER,
 } from '@gme/engine';
 import { type ExplainContext, explainEvent } from './explain.ts';
-import { label } from './labels.ts';
-import { formatNumber, formatSigned, joinList, type Locale } from './locale.ts';
+import { internalLabel, label } from './labels.ts';
+import { capitalize, formatNumber, formatSigned, joinList, type Locale } from './locale.ts';
 import { tableName as packTableName } from './packs/index.ts';
 import { torNext, torStory, torWhy } from './tor/explain.ts';
 
@@ -222,6 +222,11 @@ class Plain {
   name(elementId: string | null): string {
     const known = elementId === null ? undefined : this.ctx.elementName?.(elementId);
     return known ?? (this.es ? 'alguien de la lista' : 'someone on the list');
+  }
+
+  /** Nombre del hilo de un marcador, o «el hilo» si no se conoce. */
+  thread(threadId: string): string {
+    return this.ctx.elementName?.(threadId) ?? (this.es ? 'el hilo' : 'the thread');
   }
 
   table(tableId: string): string {
@@ -474,6 +479,12 @@ class Plain {
           headline: es ? 'Narración del GM' : 'GM narration',
           hint: null,
         };
+      case 'trackUpdate':
+        return this.trackUpdateStory(event);
+      case 'trackProgress':
+        return this.trackProgressStory(event);
+      case 'discoveryCheck':
+        return this.discoveryStory(event);
       case 'retcon':
         return {
           headline: es ? 'Jugada anulada' : 'Play undone',
@@ -532,9 +543,105 @@ class Plain {
     return { headline: es ? 'Empieza la aventura' : 'The adventure begins', hint };
   }
 
+  trackUpdateStory(event: EventOf<'trackUpdate'>): PlainStory {
+    const es = this.es;
+    const thread = this.thread(event.value.threadId);
+    if (event.value.op === 'remove') {
+      return {
+        headline: es ? `Sin marcador: ${thread}` : `No track: ${thread}`,
+        hint: es
+          ? 'El hilo sigue en la lista como cualquier otro y ya puede cerrarse.'
+          : 'The thread stays on the list like any other and can now be closed.',
+      };
+    }
+    return {
+      headline: es
+        ? `Marcador de progreso: ${thread} (${event.value.length} puntos)`
+        : `Progress track: ${thread} (${event.value.length} points)`,
+      hint: es
+        ? 'Cada paso importante hacia el hilo suma 2 puntos; un momento dramático es un Punto crítico. El hilo no se cierra hasta llenar el marcador.'
+        : 'Each important step toward the thread adds 2 points; a dramatic moment is a Flashpoint. The thread cannot close until the track is full.',
+    };
+  }
+
+  trackProgressStory(event: EventOf<'trackProgress'>): PlainStory {
+    const es = this.es;
+    const v = event.value;
+    const thread = capitalize(this.thread(v.threadId));
+    const later = event.input.atSceneEnd === true;
+    const parts: string[] = [];
+    if (v.triggeredFlashpointPhases.length > 0) {
+      parts.push(
+        es
+          ? later
+            ? 'Se completó una fase sin Punto crítico: el marcador lo provoca al empezar la escena siguiente.'
+            : 'Se completó una fase sin Punto crítico: el marcador lo provoca ahora (evento de abajo).'
+          : later
+            ? 'A phase ended without a Flashpoint: the track causes one at the start of the next scene.'
+            : 'A phase ended without a Flashpoint: the track causes one now (event below).',
+      );
+    }
+    if (v.concluded) {
+      parts.push(
+        es
+          ? later
+            ? 'El marcador está lleno: la escena siguiente empieza con la Conclusión, tal como la esperes.'
+            : 'El marcador está lleno: llega la Conclusión (evento de abajo) y el hilo ya puede resolverse.'
+          : later
+            ? 'The track is full: the next scene opens with the Conclusion, just as you expect it.'
+            : 'The track is full: the Conclusion arrives (event below) and the thread can now be resolved.',
+      );
+    }
+    return {
+      headline: es
+        ? `${thread}: ${v.after} de ${v.length} puntos`
+        : `${thread}: ${v.after} of ${v.length} points`,
+      hint: parts.length > 0 ? parts.join(' ') : null,
+    };
+  }
+
+  discoveryStory(event: EventOf<'discoveryCheck'>): PlainStory {
+    const es = this.es;
+    const v = event.value;
+    if (v.discoveries.length === 0) {
+      return {
+        headline: es ? 'No se descubre nada útil' : 'Nothing useful is found',
+        hint:
+          v.fate.answer === 'exceptionalNo'
+            ? es
+              ? 'Callejón sin salida: en esta escena no puedes volver a buscar. Inténtalo en otra.'
+              : 'Dead end: you cannot search again this scene. Try in another one.'
+            : es
+              ? 'Puedes volver a intentarlo con otra acción, o seguir por otro camino.'
+              : 'You can try again with another action, or follow another lead.',
+      };
+    }
+    const kinds = v.discoveries.map((d) =>
+      internalLabel('discoveryKind', d.kind, this.locale).toLowerCase(),
+    );
+    return {
+      headline: es
+        ? `¡Descubres algo! ${capitalize(joinList(kinds, this.locale))}`
+        : `You discover something! ${capitalize(joinList(kinds, this.locale))}`,
+      hint: es
+        ? `El marcador pasa de ${v.before} a ${v.track.points} puntos. Interpreta el hallazgo con las palabras de la tarjeta siguiente; si es un Punto crítico, que sea dramático.`
+        : `The track goes from ${v.before} to ${v.track.points} points. Interpret the find with the words on the next card; if it is a Flashpoint, make it dramatic.`,
+    };
+  }
+
   sceneTestStory(event: EventOf<'sceneTest'>): PlainStory {
     const es = this.es;
     const n = event.value.sceneNumber;
+    if (event.value.roll === null) {
+      return {
+        headline: es
+          ? `La escena ${n} es la Conclusión del marcador`
+          : `Scene ${n} is the track's Conclusion`,
+        hint: es
+          ? 'No se prueba contra el Caos: empieza tal como la esperabas, con el desenlace del hilo al alcance.'
+          : 'It is not tested against Chaos: it starts just as you expected, with the thread’s ending within reach.',
+      };
+    }
     switch (event.value.type) {
       case 'expected':
         return {
@@ -657,6 +764,19 @@ class Plain {
             ? 'El GM escribió esta narración para leerla en voz alta en la Mesa. No tira dados ni cambia nada de la partida.'
             : 'The GM wrote this narration to be read aloud at the Table. It rolls no dice and changes nothing in the game.',
         ];
+      case 'trackUpdate':
+        return [
+          es
+            ? 'Un marcador de progreso lleva un hilo importante hasta su desenlace: se divide en fases de 5 puntos y cada fase necesita un Punto crítico; si no ocurre, el propio marcador lo provoca.'
+            : 'A progress track carries an important thread to its ending: it is split into 5-point phases and each phase needs a Flashpoint; if none happens, the track causes one.',
+          es
+            ? 'Mientras el marcador esté abierto, el hilo está protegido: nada lo cierra antes de la Conclusión.'
+            : 'While the track is open the thread is protected: nothing closes it before the Conclusion.',
+        ];
+      case 'trackProgress':
+        return this.trackProgressWhy(event);
+      case 'discoveryCheck':
+        return this.discoveryWhy(event);
       case 'retcon':
         return [
           es
@@ -684,13 +804,25 @@ class Plain {
       firstScene: es
         ? 'Pediste que el GM te sorprendiera para empezar la aventura.'
         : 'You asked the GM to surprise you to start the adventure.',
+      flashpoint: es
+        ? 'Una fase del marcador de progreso terminó sin Punto crítico, así que el marcador lo provoca: un evento dramático e importante ligado al hilo, sin resolverlo todavía.'
+        : 'A phase of the progress track ended without a Flashpoint, so the track causes one: a dramatic, important event tied to the thread, without resolving it yet.',
+      conclusion: es
+        ? 'El marcador de progreso llegó al final: es la Conclusión, la oportunidad de resolver el hilo. Ya no está protegido.'
+        : 'The progress track reached its end: this is the Conclusion, the chance to resolve the thread. It is no longer protected.',
     }[event.input.cause];
     out.push(cause);
 
     // En llano: «algo cambia en la situación actual», no «Contexto actual».
     const plainFocus = (f: EventFocus) => lowerFirst(focusGuide(f, this.locale).what);
     const focus = plainFocus(v.focus);
-    if (v.chosen) {
+    if (event.input.cause === 'flashpoint' || event.input.cause === 'conclusion') {
+      out.push(
+        es
+          ? `La regla fija hacia dónde va el evento: ${focus}.`
+          : `The rule sets where the event goes: ${focus}.`,
+      );
+    } else if (v.chosen) {
       out.push(
         es
           ? `Elegiste tú hacia dónde va el evento: ${focus}.`
@@ -744,9 +876,114 @@ class Plain {
     return out;
   }
 
+  trackProgressWhy(event: EventOf<'trackProgress'>): string[] {
+    const es = this.es;
+    const v = event.value;
+    const out: string[] = [];
+    const points = event.input.points;
+    switch (event.input.kind) {
+      case 'progress':
+        out.push(
+          es
+            ? `Anotaste un avance hacia el hilo: +${points} puntos.`
+            : `You recorded progress toward the thread: +${points} points.`,
+        );
+        break;
+      case 'flashpoint':
+        out.push(
+          es
+            ? `Anotaste un Punto crítico, un momento dramático del hilo: +${points} puntos, y esta fase ya no necesita otro.`
+            : `You recorded a Flashpoint, a dramatic moment for the thread: +${points} points, and this phase needs no other.`,
+        );
+        break;
+      case 'triggeredFlashpoint':
+        out.push(
+          es
+            ? `El Punto crítico que provocó el marcador también suma sus ${points} puntos.`
+            : `The Flashpoint the track caused also adds its ${points} points.`,
+        );
+        break;
+      case 'track':
+        out.push(
+          es
+            ? `El intento de descubrir algo hace avanzar el marcador: +${points}.`
+            : `The attempt to discover something moves the track: +${points}.`,
+        );
+        break;
+    }
+    if (v.triggeredFlashpointPhases.length > 0) {
+      out.push(
+        es
+          ? 'Cada 5 puntos termina una fase. Esta terminó sin Punto crítico, así que el marcador provoca uno: un evento sorpresa centrado en lo que está pasando y ligado al hilo.'
+          : 'Every 5 points a phase ends. This one ended without a Flashpoint, so the track causes one: a surprise event about what is going on, tied to the thread.',
+      );
+    }
+    if (v.concluded) {
+      out.push(
+        es
+          ? 'El marcador llegó al final: la Conclusión es un evento sorpresa que da la oportunidad de resolver el hilo, y el hilo deja de estar protegido.'
+          : 'The track reached its end: the Conclusion is a surprise event that gives the chance to resolve the thread, and the thread is no longer protected.',
+      );
+    }
+    if (
+      event.input.atSceneEnd === true &&
+      (v.triggeredFlashpointPhases.length > 0 || v.concluded)
+    ) {
+      out.push(
+        es
+          ? 'Como lo anotaste al cerrar la escena, ocurre al empezar la siguiente.'
+          : 'Since you recorded it while closing the scene, it happens at the start of the next one.',
+      );
+    }
+    return out;
+  }
+
+  discoveryWhy(event: EventOf<'discoveryCheck'>): string[] {
+    const es = this.es;
+    const v = event.value;
+    const out = [
+      es
+        ? 'Cuando la historia se atasca, tu personaje hace algo para buscar pistas y preguntas «¿Se descubre algo?». La probabilidad nunca baja de 50/50.'
+        : 'When the story stalls, your character does something to look for clues and you ask "Is something discovered?". The odds never go below 50/50.',
+      ...this.fateWhy(v.fate, false),
+    ];
+    for (const d of v.discoveries) {
+      out.push(
+        es
+          ? `En la tabla de descubrimiento se tira 1d10 y se suman los puntos del marcador: ${d.roll} + ${d.total - d.roll} = ${d.total}, «${internalLabel('discoveryKind', d.kind, this.locale)}» (+${d.points}).`
+          : `On the discovery table you roll 1d10 and add the track's points: ${d.roll} + ${d.total - d.roll} = ${d.total}, "${internalLabel('discoveryKind', d.kind, this.locale)}" (+${d.points}).`,
+      );
+    }
+    if (v.discoveries.length > 1) {
+      out.push(
+        es
+          ? 'Un Sí excepcional da dos tiradas: combina los dos hallazgos.'
+          : 'An exceptional Yes gives two rolls: combine both finds.',
+      );
+    }
+    if (v.fate.answer === 'exceptionalNo') {
+      out.push(
+        es
+          ? 'Un No excepcional cierra esa vía: no hay más pruebas de descubrimiento en esta escena.'
+          : 'An exceptional No closes that path: no more discovery checks this scene.',
+      );
+    }
+    return out;
+  }
+
   sceneTestWhy(event: EventOf<'sceneTest'>): string[] {
     const es = this.es;
     const v = event.value;
+    if (v.roll === null) {
+      return [
+        es
+          ? 'El marcador de progreso se llenó al cerrar la escena anterior, así que su Conclusión se aplazó a esta.'
+          : 'The progress track filled up when the previous scene closed, so its Conclusion was delayed to this one.',
+        es
+          ? 'Una Conclusión aplazada garantiza la escena: no se prueba contra el Caos y empieza tal como la esperabas.'
+          : 'A delayed Conclusion guarantees the scene: it is not tested against Chaos and starts just as you expected.',
+      ];
+    }
     const step = event.trace.find(
       (s) => s.rule === 'SCENE.TEST' || s.rule === 'SCENE.PREPARED_TEST',
     );
@@ -821,6 +1058,19 @@ class Plain {
           : base;
       }
       case 'randomEvent':
+        if (event.input.cause === 'conclusion') {
+          return es
+            ? 'Juega la Conclusión: usa este evento para que el hilo se resuelva, bien o mal. Cuando se resuelva, quítalo de la lista.'
+            : 'Play the Conclusion: use this event to resolve the thread, for better or worse. Once it is resolved, take it off the list.';
+        }
+        if (event.input.cause === 'flashpoint') {
+          return es
+            ? 'Haz de este evento un momento dramático del hilo: sube la tensión, pero todavía no lo resuelvas.'
+            : 'Make this event a dramatic moment for the thread: raise the stakes, but do not resolve it yet.';
+        }
+        return es
+          ? 'Imagina qué ocurre combinando la pista con lo que está pasando, escríbelo en una nota y haz que tu personaje reaccione.'
+          : 'Imagine what happens by combining the clue with what is going on, write it in a note and have your character react.';
       case 'meaning':
       case 'fourW':
         return es
@@ -855,6 +1105,18 @@ class Plain {
         return es
           ? 'Escuchen la narración y respondan como sus personajes a lo que pregunta el GM.'
           : 'Listen to the narration and answer as your characters what the GM asks.';
+      case 'trackUpdate':
+        return event.value.op === 'create'
+          ? es
+            ? 'Juega buscando el hilo. Cuando des un paso importante, anótalo en el marcador; si te atascas, usa «Descubrir».'
+            : 'Play toward the thread. When you take an important step, record it on the track; if you get stuck, use "Discover".'
+          : null;
+      case 'discoveryCheck':
+        return event.value.discoveries.length > 0
+          ? es
+            ? 'Combina el hallazgo con las dos palabras de la tarjeta siguiente y cuéntalo en una nota.'
+            : 'Combine the find with the two words on the next card and tell it in a note.'
+          : null;
     }
     return es
       ? 'Sigue jugando: pregunta al GM cuando dudes.'
@@ -864,10 +1126,6 @@ class Plain {
 
 function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
-}
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** Capa 1: qué significa la jugada para tu historia. */

@@ -187,6 +187,7 @@ const ES: LabelTable = {
     perilSpent: 'Punto de Peligro',
     systemRoll: 'Tirada del sistema',
     narration: 'Narración del GM',
+    trackUpdate: 'Marcador de progreso',
   },
   meaningFamily: { actions: 'Acciones', descriptions: 'Descripciones', elements: 'Elementos' },
   firstSceneStrategy: {
@@ -201,6 +202,8 @@ const ES: LabelTable = {
     sceneInterrupt: 'Por una escena interrumpida',
     preparedScene: 'Al empezar una escena de aventura preparada',
     firstScene: 'Para la primera escena',
+    flashpoint: 'Por un Punto crítico del marcador',
+    conclusion: 'Por la Conclusión del marcador',
   },
 };
 
@@ -311,6 +314,7 @@ const EN: LabelTable = {
     perilSpent: 'Peril Point',
     systemRoll: 'System roll',
     narration: 'GM narration',
+    trackUpdate: 'Progress track',
   },
   meaningFamily: { actions: 'Actions', descriptions: 'Descriptions', elements: 'Elements' },
   firstSceneStrategy: {
@@ -325,6 +329,8 @@ const EN: LabelTable = {
     sceneInterrupt: 'From an Interrupt Scene',
     preparedScene: 'At the start of a prepared-adventure scene',
     firstScene: 'For the first scene',
+    flashpoint: 'From a track Flashpoint',
+    conclusion: 'From the track Conclusion',
   },
 };
 
@@ -416,9 +422,9 @@ export const INTERNAL_LABELS: Readonly<Record<Locale, InternalTable>> = {
     },
     progressKind: {
       progress: 'avance',
-      flashpoint: 'punto crítico',
-      track: 'marcador',
-      triggeredFlashpoint: 'punto crítico disparado',
+      flashpoint: 'Punto crítico',
+      track: 'avance por la búsqueda',
+      triggeredFlashpoint: 'Punto crítico provocado',
     },
     discoveryKind: {
       progress: 'Avance',
@@ -458,9 +464,9 @@ export const INTERNAL_LABELS: Readonly<Record<Locale, InternalTable>> = {
     },
     progressKind: {
       progress: 'progress',
-      flashpoint: 'flashpoint',
-      track: 'track',
-      triggeredFlashpoint: 'triggered flashpoint',
+      flashpoint: 'Flashpoint',
+      track: 'progress from the search',
+      triggeredFlashpoint: 'Flashpoint caused by the track',
     },
     discoveryKind: {
       progress: 'Progress',

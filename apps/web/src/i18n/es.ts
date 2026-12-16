@@ -407,6 +407,10 @@ export const es = {
       exceptionalNo: 'No, y además algo empeora o se complica.',
     },
     cards: {
+      trackUpdate: 'Marcador de progreso',
+      trackProgress: 'Marcador · {{kind}} +{{points}}',
+      discoveryCheck: 'Prueba de descubrimiento',
+      discovery: '1d10: {{roll}} + {{bonus}} = {{total}} → {{kind}} (+{{points}})',
       narration: 'Narración del GM',
       randomEventTriggered: '¡Además, algo inesperado! Mira la tarjeta siguiente.',
       randomEventSuppressed:
@@ -554,7 +558,7 @@ export const es = {
   },
   sceneClose: {
     title: 'Cerrar la escena {{number}}',
-    steps: { summary: 'Resumen', lists: 'Listas', control: 'Caos' },
+    steps: { summary: 'Resumen', lists: 'Listas', tracks: 'Marcadores', control: 'Caos' },
     summary: 'Resumen para el diario',
     summaryHint: 'Una o dos líneas bastan.',
     listsHint:
@@ -582,6 +586,62 @@ export const es = {
     explainDown: 'Con menos caos, la historia se vuelve más predecible y controlada.',
     submit: 'Cerrar escena',
     required: 'Indica si tu PJ tuvo el control.',
+    guarded: 'Protegido por su marcador',
+    tracksHint:
+      'Anota lo que avanzaron tus hilos con marcador: cada paso importante son 2 puntos. Lo que provoque el marcador ocurre al empezar la escena siguiente.',
+    trackLess: 'Un avance menos en {{name}}',
+    trackMore: 'Un avance más en {{name}}',
+    trackAdvances_one: '{{count}} avance (+2)',
+    trackAdvances_other: '{{count}} avances (+{{points}})',
+    trackFlashpoint: 'Hubo un Punto crítico (fase {{phase}})',
+    trackPreview: 'Quedará en {{points}} de {{length}}.',
+    trackPreviewFlashpoint_one: 'El marcador provocará un Punto crítico en la escena siguiente.',
+    trackPreviewFlashpoint_other:
+      'El marcador provocará {{count}} Puntos críticos en la escena siguiente.',
+    trackPreviewConclusion: '¡Se llena! La escena siguiente será su Conclusión.',
+  },
+  tracks: {
+    title: 'Marcadores de progreso',
+    empty:
+      'Un marcador lleva un hilo importante hasta su desenlace, para que no se alargue sin fin. Ponle uno al hilo central de tu aventura.',
+    add: 'Marcador',
+    meter: '{{name}}: {{points}} de {{length}} puntos',
+    points: '{{points}}/{{length}}',
+    conclusionPhase: 'Última fase: termina en la Conclusión',
+    phaseDone: 'Fase {{phase}}: ya tuvo su Punto crítico',
+    phasePending: 'Fase {{phase}}: sin Punto crítico todavía',
+    concluded: 'Concluido',
+    pendingConclusion: 'Conclusión al empezar la escena',
+    pendingFlashpoints_one: 'Punto crítico al empezar la escena',
+    pendingFlashpoints_other: '{{count}} Puntos críticos al empezar la escena',
+    discoveryBlocked: 'Sin más búsquedas en esta escena',
+    progress: '+2 Avance',
+    progressHint: 'Tu personaje dio un paso importante hacia el hilo.',
+    flashpoint: 'Punto crítico',
+    flashpointHint:
+      'Pasó algo dramático e importante para el hilo: suma 2 y cuenta como el Punto crítico de esta fase.',
+    discover: 'Descubrir',
+    discoverHint: 'Tu personaje busca pistas: ¿se descubre algo?',
+    remove: 'Quitar el marcador',
+    removeConfirm: '¿Quitar el marcador de «{{name}}»? El hilo sigue en la lista.',
+    protected:
+      'Tiene un marcador abierto: se cierra con su Conclusión (o quita antes el marcador).',
+    createTitle: 'Nuevo marcador de progreso',
+    createHint:
+      'Cada paso importante suma 2 puntos y cada 5 puntos hace falta un Punto crítico; si no llega, el marcador lo provoca. Al llenarse llega la Conclusión, la oportunidad de resolver el hilo.',
+    thread: 'Hilo',
+    length: 'Duración',
+    lengths: {
+      '10': 'Corto: una meta que se resuelve en pocas escenas.',
+      '15': 'Normal: el hilo central de una aventura.',
+      '20': 'Épico: una búsqueda larga.',
+    },
+    create: 'Crear marcador',
+    discoverTitle: 'Descubrir: {{name}}',
+    discoverExplain:
+      'Cuando la historia se atasca, tu personaje hace algo para buscar pistas. Elige la probabilidad según lo que hace: nunca menos de 50/50. Con un Sí, el marcador avanza y dos palabras te ayudan a imaginar el hallazgo.',
+    odds: 'Probabilidad',
+    discoverSubmit: '¿Se descubre algo?',
   },
   voice: {
     button: 'Voz',

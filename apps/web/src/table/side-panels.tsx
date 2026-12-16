@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, cx, Dialog, SelectField, TextField, WeightDots } from '../components/ui.tsx';
 import type { AdventureState, ListKind } from '../lib/types.ts';
 import { type ElementName, entryCount, liveElements } from './event-helpers.ts';
+import { protectedThreads, type TrackActions, TracksPanel } from './tracks-panel.tsx';
 
 const CHAOS_COLORS = [
   'bg-chaos-1',
@@ -143,6 +144,7 @@ export function ListPanel({
   const { t } = useTranslation();
   const list = state.lists[kind];
   const ids = liveElements(list);
+  const guarded = kind === 'threads' ? protectedThreads(state) : new Set<string>();
   const listName = t(`table.lists.${kind}`);
   const headingId = `list-${kind}`;
 
@@ -196,9 +198,10 @@ export function ListPanel({
                     </button>
                     <button
                       type="button"
-                      className="rounded px-1 text-xs text-muted hover:text-no"
+                      disabled={guarded.has(id)}
+                      className="rounded px-1 text-xs text-muted hover:text-no disabled:opacity-30"
                       aria-label={`${t('table.removeFromList')}: ${name}`}
-                      title={t('table.removeFromList')}
+                      title={guarded.has(id) ? t('tracks.protected') : t('table.removeFromList')}
                       onClick={() => {
                         actions.onRemove(kind, id);
                       }}
@@ -233,11 +236,16 @@ export function StatePanel({
   state,
   elementName,
   actions,
+  trackActions,
+  pending = false,
   onOverrideChaos,
 }: {
   state: AdventureState;
   elementName: ElementName;
   actions: ListActions;
+  /** Marcadores de progreso (reglas avanzadas de Mythic). */
+  trackActions?: TrackActions;
+  pending?: boolean;
   onOverrideChaos: (chaosFactor: number, reason: string) => Promise<unknown>;
 }) {
   const readOnly = state.phase === 'completed';
@@ -255,6 +263,14 @@ export function StatePanel({
         actions={actions}
         readOnly={readOnly}
       />
+      {trackActions ? (
+        <TracksPanel
+          state={state}
+          elementName={elementName}
+          actions={trackActions}
+          pending={pending}
+        />
+      ) : null}
       <ListPanel
         kind="characters"
         state={state}

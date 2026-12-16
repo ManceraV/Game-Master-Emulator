@@ -52,6 +52,10 @@ export function elementIdsInEvent(event: OracleEvent): string[] {
       return event.input.npcElementId ? [event.input.npcElementId] : [];
     case 'listUpdate':
       return event.value.elementId ? [event.value.elementId] : [];
+    case 'trackUpdate':
+    case 'trackProgress':
+    case 'discoveryCheck':
+      return [event.value.threadId];
     default:
       return [];
   }
@@ -113,6 +117,10 @@ export function cardTitle(
       const text = event.value.plain.replace(/\s+/g, ' ');
       return text.length > 80 ? `${text.slice(0, 79)}…` : text;
     }
+    case 'trackUpdate':
+    case 'trackProgress':
+    case 'discoveryCheck':
+      return safeStory(event, locale, { elementName }).headline;
   }
 }
 

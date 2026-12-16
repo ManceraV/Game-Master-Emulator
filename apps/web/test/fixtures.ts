@@ -80,6 +80,7 @@ export function makeState(overrides: Partial<AdventureState> = {}): AdventureSta
     elements: [element(THREAD_A, 'Encontrar al traidor'), element(THREAD_B, 'Salir de la ciudad')],
     characters: [],
     canChooseFocus: false,
+    tracks: [],
     ...overrides,
   };
 }

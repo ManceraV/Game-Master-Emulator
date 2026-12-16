@@ -51,6 +51,8 @@ import {
   ChaosFactor,
   DiceResult,
   DiceRoll,
+  DiscoveryCheckRequest,
+  DiscoveryCheckResult,
   EndSceneRequest,
   EventFocus,
   FateQuestionResult,
@@ -69,6 +71,7 @@ import {
   NpcStatisticRequest,
   NpcStatisticResult,
   OptionalText,
+  ProgressTrack,
   RandomEventResult,
   RollDiceRequest,
   RollMeaningRequest,
@@ -78,6 +81,9 @@ import {
   SceneTestResult,
   StartFirstSceneRequest,
   TestExpectedSceneRequest,
+  TrackLength,
+  TrackProgressChange,
+  TrackProgressKind,
   Text,
   TraceStep,
 } from './schemas.ts';
@@ -330,6 +336,17 @@ export const AdventuresResponse = z.object({ adventures: z.array(AdventureSummar
  */
 export const AdventurePhase = z.enum(['needsFirstScene', 'inScene', 'betweenScenes', 'completed']);
 
+/**
+ * Marcador de progreso de un hilo (docs/02 §2.9). `pendingFlashpoints` (fases, desde 0) y
+ * `pendingConclusion` se anotaron en un cierre de escena: ocurren al empezar la siguiente.
+ */
+export const TrackDto = ProgressTrack.extend({
+  id: Id,
+  threadId: Id,
+  pendingFlashpoints: z.array(z.int().nonnegative()),
+  pendingConclusion: z.boolean(),
+});
+
 /** Todo lo que necesita la Mesa en una sola lectura. */
 export const AdventureState = z.object({
   adventure: AdventureSummary.extend({ version: z.int().nonnegative() }),
@@ -356,6 +373,8 @@ export const AdventureState = z.object({
   characters: z.array(PlayerCharacter),
   /** Si la política de foco permite elegirlo ahora (docs/02 §2.4). */
   canChooseFocus: z.boolean(),
+  /** Marcadores de progreso de la aventura, activos y concluidos. */
+  tracks: z.array(TrackDto),
 });
 
 export const CreateAdventureRequest = z.object({
@@ -384,6 +403,12 @@ export const SceneAdjustmentBody = z.object({ manualRolls: ManualRolls.optional(
 export const ListRollBody = z.object({ list: ListKind, manualRolls: ManualRolls.optional() });
 export const ListUpdateBody = ListUpdate;
 export const ChaosOverrideBody = z.object({ chaosFactor: ChaosFactor, reason: Text(300) });
+export const TrackUpdateBody = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('create'), threadId: Id, length: TrackLength }),
+  z.object({ op: z.literal('remove'), trackId: Id }),
+]);
+export const TrackProgressBody = TrackProgressChange;
+export const DiscoveryCheckBody = DiscoveryCheckRequest.omit({ adventureId: true });
 export const RetconBody = z.object({ reason: Text(500) });
 
 // ── Eventos del oráculo (registro encadenado, docs/01 §1.8.2) ──────────────
@@ -398,6 +423,10 @@ export const RandomEventCause = z.enum([
   'sceneInterrupt',
   'preparedScene',
   'firstScene',
+  /** Un Marcador de progreso cruzó una fase sin Punto crítico (p. 134). */
+  'flashpoint',
+  /** Un Marcador de progreso llegó al final (p. 139). */
+  'conclusion',
 ]);
 
 /** Cambio aplicado a una lista (cierre de escena o edición suelta). */
@@ -469,7 +498,12 @@ export const FirstSceneEvent = event('firstScene', StartFirstSceneBody, SceneRef
 export const SceneTestEvent = event(
   'sceneTest',
   TestExpectedSceneBody,
-  SceneTestResult.extend(SceneRef.shape),
+  SceneTestResult.extend(SceneRef.shape).extend({
+    /** `null` si la escena no se probó: la Conclusión de un marcador la garantiza (p. 139). */
+    roll: z.int().nullable(),
+    /** Marcador cuya Conclusión aplazada abre esta escena tal como se esperaba. */
+    conclusionTrackId: Id.optional(),
+  }),
 );
 export const SceneAdjustmentEvent = event(
   'sceneAdjustment',
@@ -503,6 +537,37 @@ export const SystemRollEvent = event('systemRoll', SystemRollInput, SystemRollVa
 /** Narración del GM para leer en voz alta (D15). */
 export const NarrationEvent = event('narration', NarrateBody, NarrationResult);
 
+/** Marcadores de progreso (docs/02 §2.9). */
+const TrackRef = z.object({ trackId: Id, threadId: Id });
+export const TrackUpdateEvent = event(
+  'trackUpdate',
+  TrackUpdateBody,
+  TrackRef.extend({ op: z.enum(['create', 'remove']), length: TrackLength }),
+);
+export const TrackProgressEvent = event(
+  'trackProgress',
+  z.object({
+    trackId: Id,
+    kind: TrackProgressKind,
+    points: z.int().positive(),
+    /** Se anotó en el cierre de escena: sus disparos esperan a la escena siguiente. */
+    atSceneEnd: z.boolean().optional(),
+  }),
+  TrackRef.extend({
+    before: z.int().nonnegative(),
+    after: z.int().nonnegative(),
+    length: TrackLength,
+    /** Fases (desde 0) cuyo Punto crítico provoca el marcador. */
+    triggeredFlashpointPhases: z.array(z.int().nonnegative()),
+    concluded: z.boolean(),
+  }),
+);
+export const DiscoveryCheckEvent = event(
+  'discoveryCheck',
+  DiscoveryCheckBody,
+  DiscoveryCheckResult.extend(TrackRef.shape).extend({ before: z.int().nonnegative() }),
+);
+
 export const OracleEvent = z.discriminatedUnion('kind', [
   FateQuestionEvent,
   RandomEventEvent,
@@ -521,6 +586,9 @@ export const OracleEvent = z.discriminatedUnion('kind', [
   RetconEvent,
   SystemRollEvent,
   NarrationEvent,
+  TrackUpdateEvent,
+  TrackProgressEvent,
+  DiscoveryCheckEvent,
 ]);
 export type OracleEvent = z.infer<typeof OracleEvent>;
 
@@ -928,6 +996,30 @@ export const endpoints = {
     play: true,
   }),
   getVoice: def({ method: 'GET', path: '/voice', response: VoiceStatus }),
+  updateTrack: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/tracks',
+    params: AdventureParams,
+    body: TrackUpdateBody,
+    response: PlayResponse,
+    play: true,
+  }),
+  addTrackProgress: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/tracks/progress',
+    params: AdventureParams,
+    body: TrackProgressBody,
+    response: PlayResponse,
+    play: true,
+  }),
+  discoveryCheck: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/tracks/discovery',
+    params: AdventureParams,
+    body: DiscoveryCheckBody,
+    response: PlayResponse,
+    play: true,
+  }),
   retcon: def({
     method: 'POST',
     path: '/events/:eventId/retcon',

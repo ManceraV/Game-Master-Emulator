@@ -1,8 +1,14 @@
 /**
- * Cierre de escena (docs/03 §3.6): resumen, listas (lo que apareció en las tarjetas) y si el PJ
- * tuvo el control, con la vista previa del nuevo Caos. Los contadores llegan en la fase 3.
+ * Cierre de escena (docs/03 §3.6): resumen, listas (lo que apareció en las tarjetas), el progreso
+ * de los marcadores y si el PJ tuvo el control, con la vista previa del nuevo Caos.
  */
-import { adjustChaosFactor, type ChaosFactor } from '@gme/engine';
+import {
+  addProgress,
+  adjustChaosFactor,
+  type ChaosFactor,
+  PHASE_SIZE,
+  type ProgressTrack,
+} from '@gme/engine';
 import { useTranslation } from 'react-i18next';
 import { type SubmitEvent, useId, useMemo, useState } from 'react';
 import { useLocale } from '../i18n/index.ts';
@@ -23,8 +29,15 @@ import {
   listOfElement,
   liveElements,
 } from './event-helpers.ts';
+import { protectedThreads } from './tracks-panel.tsx';
 
 export type ElementChoice = 'none' | 'important' | 'irrelevant';
+
+/** Progreso de un marcador ganado en la escena: avances de 2 puntos y si hubo Punto crítico. */
+export interface TrackDraft {
+  progress: number;
+  flashpoint: boolean;
+}
 
 export interface SceneCloseDraft {
   summary: string;
@@ -32,6 +45,36 @@ export interface SceneCloseDraft {
   newThreads: string;
   newCharacters: string;
   pcInControl: boolean | null;
+  tracks?: Record<string, TrackDraft>;
+}
+
+const MAX_ADVANCES = 3;
+
+/** Cambios de un marcador en el orden en que se anotan: el Punto crítico marca antes su fase. */
+export function trackChanges(trackId: string, draft: TrackDraft) {
+  return [
+    ...(draft.flashpoint ? [{ trackId, kind: 'flashpoint' as const, points: 2 }] : []),
+    ...Array.from({ length: draft.progress }, () => ({
+      trackId,
+      kind: 'progress' as const,
+      points: 2,
+    })),
+  ];
+}
+
+/** Lo que dejaría el cierre en un marcador: puntos y lo que provoca en la escena siguiente. */
+export function previewTrack(track: AdventureState['tracks'][number], draft: TrackDraft) {
+  let current: ProgressTrack = track;
+  let flashpoints = 0;
+  let concluded = false;
+  for (const change of trackChanges(track.id, draft)) {
+    if (current.status === 'concluded') break;
+    const update = addProgress(current, change).value;
+    current = update.track;
+    flashpoints += update.triggeredFlashpointPhases.length;
+    concluded ||= update.concluded;
+  }
+  return { points: current.points, flashpoints, concluded };
 }
 
 /** Cuerpo de `endScene` a partir del borrador. */
@@ -55,7 +98,12 @@ export function buildEndSceneBody(state: AdventureState, draft: SceneCloseDraft)
   create('threads', draft.newThreads);
   create('characters', draft.newCharacters);
 
+  const trackProgress = Object.entries(draft.tracks ?? {})
+    .filter(([trackId]) => state.tracks.some((tr) => tr.id === trackId && tr.status === 'active'))
+    .flatMap(([trackId, change]) => trackChanges(trackId, change));
+
   const body: EndSceneBody = { summary: draft.summary.trim(), listUpdates };
+  if (trackProgress.length > 0) body.trackProgress = trackProgress;
   if (draft.pcInControl !== null) body.pcInControl = draft.pcInControl;
   return body;
 }
@@ -80,11 +128,14 @@ function ChoiceGroup({
   value,
   onChange,
   maxed,
+  guarded,
 }: {
   name: string;
   value: ElementChoice;
   onChange: (choice: ElementChoice) => void;
   maxed: boolean;
+  /** Hilo con marcador abierto: no se tacha antes de su Conclusión. */
+  guarded: boolean;
 }) {
   const { t } = useTranslation();
   const options: { id: ElementChoice; label: string; disabled?: boolean }[] = [
@@ -94,7 +145,11 @@ function ChoiceGroup({
       label: maxed ? t('sceneClose.maxed') : t('sceneClose.important'),
       disabled: maxed,
     },
-    { id: 'irrelevant', label: t('sceneClose.irrelevant') },
+    {
+      id: 'irrelevant',
+      label: guarded ? t('sceneClose.guarded') : t('sceneClose.irrelevant'),
+      disabled: guarded,
+    },
   ];
   return (
     <div
@@ -170,8 +225,19 @@ export function SceneClosePanel({
     newThreads: '',
     newCharacters: '',
     pcInControl: null,
+    tracks: {},
   }));
   const [error, setError] = useState<string | null>(null);
+  const guarded = useMemo(() => protectedThreads(state), [state]);
+  const activeTracks = state.tracks.filter((tr) => tr.status === 'active');
+  const trackDraft = (id: string): TrackDraft =>
+    draft.tracks?.[id] ?? { progress: 0, flashpoint: false };
+  const setTrack = (id: string, change: Partial<TrackDraft>) => {
+    setDraft((d) => ({
+      ...d,
+      tracks: { ...d.tracks, [id]: { ...trackDraft(id), ...change } },
+    }));
+  };
 
   const setChoice = (id: string, choice: ElementChoice) => {
     setDraft((d) => ({ ...d, choices: { ...d.choices, [id]: choice } }));
@@ -203,6 +269,7 @@ export function SceneClosePanel({
           name={name}
           value={draft.choices[id] ?? 'none'}
           maxed={count >= 3}
+          guarded={list === 'threads' && guarded.has(id)}
           onChange={(choice) => {
             setChoice(id, choice);
           }}
@@ -272,8 +339,101 @@ export function SceneClosePanel({
         </div>
       </section>
 
+      {activeTracks.length > 0 ? (
+        <section className="flex flex-col gap-2">
+          {sectionTitle(3, t('sceneClose.steps.tracks'))}
+          <p className="text-sm text-muted">{t('sceneClose.tracksHint')}</p>
+          <ul>
+            {activeTracks.map((track) => {
+              const name = elementName(track.threadId) ?? t('table.cards.unknownElement');
+              const change = trackDraft(track.id);
+              const preview = previewTrack(track, change);
+              const changed = change.progress > 0 || change.flashpoint;
+              const phase = Math.min(
+                Math.floor(track.points / PHASE_SIZE) + 1,
+                track.length / PHASE_SIZE,
+              );
+              return (
+                <li
+                  key={track.id}
+                  className="flex flex-col gap-1.5 border-b border-line py-2 last:border-b-0"
+                >
+                  <span className="flex items-center justify-between gap-2 text-sm">
+                    <span className="font-medium">{name}</span>
+                    <span className="font-mono text-xs text-muted">
+                      {t('tracks.points', { points: track.points, length: track.length })}
+                    </span>
+                  </span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="flex items-center gap-1 text-sm">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={t('sceneClose.trackLess', { name })}
+                        disabled={change.progress === 0}
+                        onClick={() => {
+                          setTrack(track.id, { progress: change.progress - 1 });
+                        }}
+                      >
+                        −
+                      </Button>
+                      <span aria-live="polite" className="min-w-24 text-center">
+                        {t('sceneClose.trackAdvances', {
+                          count: change.progress,
+                          points: change.progress * 2,
+                        })}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={t('sceneClose.trackMore', { name })}
+                        disabled={change.progress >= MAX_ADVANCES}
+                        onClick={() => {
+                          setTrack(track.id, { progress: change.progress + 1 });
+                        }}
+                      >
+                        +
+                      </Button>
+                    </span>
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={change.flashpoint}
+                      onClick={() => {
+                        setTrack(track.id, { flashpoint: !change.flashpoint });
+                      }}
+                      className={cx(
+                        'rounded-md border px-2 py-1 text-xs',
+                        change.flashpoint
+                          ? 'border-accent bg-raised text-ink'
+                          : 'border-line text-muted hover:text-ink',
+                      )}
+                    >
+                      <span aria-hidden="true">◆ </span>
+                      {t('sceneClose.trackFlashpoint', { phase })}
+                    </button>
+                  </div>
+                  {changed ? (
+                    <p className="text-xs text-muted" aria-live="polite">
+                      {t('sceneClose.trackPreview', {
+                        points: preview.points,
+                        length: track.length,
+                      })}
+                      {preview.flashpoints > 0
+                        ? ` ${t('sceneClose.trackPreviewFlashpoint', { count: preview.flashpoints })}`
+                        : ''}
+                      {preview.concluded ? ` ${t('sceneClose.trackPreviewConclusion')}` : ''}
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       <section className="flex flex-col gap-3">
-        {sectionTitle(3, t('sceneClose.steps.control'))}
+        {sectionTitle(activeTracks.length > 0 ? 4 : 3, t('sceneClose.steps.control'))}
         <fieldset>
           <legend className="mb-1 text-sm font-medium">{t('sceneClose.control')}</legend>
           <p className="mb-2 text-sm text-muted">{t('sceneClose.controlHint')}</p>

@@ -162,6 +162,9 @@ const SAMPLE_BODIES = {
   torQuestEnd: { outcome: 'completed' },
   torFocusHarm: { heroId: '00000000-0000-4000-8000-000000000001' },
   narrate: { text: 'La puerta cede.' },
+  updateTrack: { op: 'create', threadId: '00000000-0000-4000-8000-000000000001', length: 10 },
+  addTrackProgress: { trackId: '00000000-0000-4000-8000-000000000001' },
+  discoveryCheck: { trackId: '00000000-0000-4000-8000-000000000001', odds: 'fiftyFifty' },
   getVoice: undefined,
 } satisfies Record<EndpointName, unknown>;
 

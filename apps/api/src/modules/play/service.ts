@@ -27,7 +27,14 @@ import {
   type StartFirstSceneBody,
   type TestExpectedSceneBody,
 } from '@gme/contracts';
-import { type Database, elements, type Executor, journalEntries, scenes } from '@gme/db';
+import {
+  type AdventureAdvanced,
+  type Database,
+  elements,
+  type Executor,
+  journalEntries,
+  scenes,
+} from '@gme/db';
 import * as engine from '@gme/engine';
 import { and, eq } from 'drizzle-orm';
 import type { z } from 'zod';
@@ -54,6 +61,13 @@ import {
   saveHead,
 } from './ledger.ts';
 import type { OracleSigner } from './signer.ts';
+import {
+  occurPending,
+  pendingConclusion,
+  protectedThreadIds,
+  recordProgress,
+  resetDiscoveries,
+} from './tracks.ts';
 
 export interface PlayDeps {
   db: Database;
@@ -79,7 +93,9 @@ export interface PlayContext {
   lastSceneNumber: number;
   chaos: engine.ChaosFactor;
   events: PendingEvent[];
-  patch: { chaosFactor?: number; lastFocusChoiceWindow?: number };
+  /** Reglas avanzadas de la aventura (marcadores…); se guardan si cambian (`patch.advanced`). */
+  advanced: AdventureAdvanced;
+  patch: { chaosFactor?: number; lastFocusChoiceWindow?: number; advanced?: AdventureAdvanced };
 }
 
 export interface DiceSource {
@@ -159,6 +175,7 @@ export async function play(
       lastSceneNumber: await lastSceneNumber(tx, adventureId),
       chaos,
       events: [],
+      advanced: loaded.adventure.advanced,
       patch: {},
     };
     await run(ctx);
@@ -182,18 +199,18 @@ export async function play(
 
 // ── Piezas comunes ─────────────────────────────────────────────────────────
 
-function meaningTable(ctx: PlayContext, tableId: string): engine.MeaningTable {
+export function meaningTable(ctx: PlayContext, tableId: string): engine.MeaningTable {
   const table = ctx.deps.catalog.get(tableId);
   if (!table) throw notFound(`La tabla de significado "${tableId}"`);
   return table;
 }
 
-function requireScene(ctx: PlayContext): SceneRow {
+export function requireScene(ctx: PlayContext): SceneRow {
   if (!ctx.scene) throw conflict('No hay ninguna escena abierta.');
   return ctx.scene;
 }
 
-function fateInput(ctx: PlayContext, odds: engine.Odds): engine.FateQuestionInput {
+export function fateInput(ctx: PlayContext, odds: engine.Odds): engine.FateQuestionInput {
   return {
     odds,
     chaosFactor: ctx.chaos,
@@ -220,14 +237,17 @@ interface RandomEventOptions {
   cause: z.infer<typeof RandomEventCause>;
   causeEventId: string | null;
   context: string | null;
+  /** Foco elegido por el jugador: lo limita la política de la campaña. */
   focus?: engine.EventFocus | undefined;
+  /** Foco que impone una regla (Punto crítico, Conclusión): no cuenta como elección. */
+  forcedFocus?: engine.EventFocus | undefined;
   meaningTableId?: string | undefined;
   dice?: DiceSource;
   manualRolls?: number[] | undefined;
 }
 
 /** Evento Aleatorio completo: foco, elemento de lista y significado (docs/02 §2.4). */
-function randomEvent(ctx: PlayContext, options: RandomEventOptions): string {
+export function randomEvent(ctx: PlayContext, options: RandomEventOptions): string {
   const settings = ctx.loaded.settings;
   const tableId = options.meaningTableId ?? ctx.deps.catalog.defaults(ctx.actor.locale).actions;
   const table = meaningTable(ctx, tableId);
@@ -248,11 +268,11 @@ function randomEvent(ctx: PlayContext, options: RandomEventOptions): string {
   const dice = options.dice ?? diceFor(ctx.deps, undefined);
   const outcome = engine.generateRandomEvent(dice.rng, {
     focusTable: settings.preparedAdventure.enabled ? 'preparedAdventure' : 'standard',
-    chosenFocus: options.focus,
+    chosenFocus: options.focus ?? options.forcedFocus,
     lists: ctx.lists,
     onEmptyListLine: settings.onEmptyListLine,
     meaningTable: table,
-    plotArmorThreadIds: [],
+    plotArmorThreadIds: protectedThreadIds(ctx),
   });
   dice.finish();
   return push(
@@ -260,7 +280,7 @@ function randomEvent(ctx: PlayContext, options: RandomEventOptions): string {
     'randomEvent',
     {
       context: options.context,
-      focus: options.focus ?? null,
+      focus: options.focus ?? options.forcedFocus ?? null,
       meaningTableId: tableId,
       cause: options.cause,
       causeEventId: options.causeEventId,
@@ -282,7 +302,12 @@ async function applyListUpdate(
   let list = ctx.lists[update.list];
 
   if (update.op === 'remove') {
-    await elementOf(ctx, update.elementId, kind);
+    const element = await elementOf(ctx, update.elementId, kind);
+    if (update.list === 'threads' && protectedThreadIds(ctx).includes(element.id)) {
+      throw ruleViolation(
+        `«${element.name}» tiene un marcador de progreso abierto: no se cierra hasta su Conclusión (p. 138). Si lo abandonas, quita antes el marcador.`,
+      );
+    }
     const removed = engine.removeElement(list, update.elementId);
     trace.push(...removed.trace);
     list = removed.value.list;
@@ -425,6 +450,7 @@ async function openScene(
   if (!scene) throw new Error('No se pudo abrir la escena.');
   ctx.scene = scene;
   ctx.lastSceneNumber = scene.number;
+  resetDiscoveries(ctx);
   return scene;
 }
 
@@ -481,6 +507,7 @@ export function startFirstScene(
     } else {
       dice.finish();
     }
+    await occurPending(ctx, firstId);
   });
 }
 
@@ -494,6 +521,35 @@ export function startScene(
   return play(deps, actor, adventureId, async (ctx) => {
     if (ctx.lastSceneNumber === 0) throw conflict('Empieza por la primera escena.');
     if (ctx.scene) throw conflict('Cierra la escena actual antes de empezar otra.');
+    const concluding = pendingConclusion(ctx);
+    if (concluding) {
+      // Conclusión aplazada: la escena empieza tal como se espera, sin probarla (p. 139).
+      diceFor(deps, body.manualRolls).finish();
+      const scene = await openScene(ctx, {
+        type: 'expected',
+        expectedText: body.expectedScene,
+        testRoll: null,
+      });
+      const testId = push(ctx, 'sceneTest', body, {
+        value: {
+          roll: null,
+          type: 'expected',
+          startsWithRandomEvent: false,
+          conclusionTrackId: concluding.id,
+          sceneId: scene.id,
+          sceneNumber: scene.number,
+        },
+        rolls: [],
+        trace: [
+          {
+            rule: 'TRACK.CONCLUSION',
+            params: { points: concluding.points, length: concluding.length },
+          },
+        ],
+      });
+      await occurPending(ctx, testId);
+      return;
+    }
     const prepared = ctx.loaded.settings.preparedAdventure.enabled;
     const dice = diceFor(deps, body.manualRolls);
     const outcome = engine.testExpectedScene(dice.rng, {
@@ -520,6 +576,7 @@ export function startScene(
         context: body.expectedScene,
       });
     }
+    await occurPending(ctx, testId);
   });
 }
 
@@ -550,6 +607,10 @@ export function endScene(
     const mode = ctx.loaded.settings.chaosAdjustment;
     if (mode !== 'random' && body.pcInControl === undefined) {
       throw ruleViolation('Indica si tu PJ tuvo el control de la escena.');
+    }
+    // El progreso anotado al cerrar dispara sus Puntos críticos en la escena siguiente (p. 135).
+    for (const change of body.trackProgress) {
+      await recordProgress(ctx, change.trackId, change, { atSceneEnd: true });
     }
     const trace: engine.TraceStep[] = [];
     const listChanges: z.input<typeof ListChange>[] = [];

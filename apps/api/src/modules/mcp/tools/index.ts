@@ -13,6 +13,7 @@
  * uso que REST (nunca escribir en la base de datos por otro camino: el registro firmado lo exige).
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { advancedTools } from './advanced.ts';
 import { campaignTools } from './campaign.ts';
 import type { McpToolContext, McpToolModule } from './kit.ts';
 import { mythicTools } from './mythic.ts';
@@ -24,6 +25,7 @@ export type { McpToolContext, McpToolModule } from './kit.ts';
 
 export const TOOL_MODULES: readonly McpToolModule[] = [
   mythicTools,
+  advancedTools,
   campaignTools,
   torTools,
   tolkienTools,

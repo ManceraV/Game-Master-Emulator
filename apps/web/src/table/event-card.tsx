@@ -4,7 +4,7 @@
  * plegados en «Ver tiradas». Resultado con icono y texto (nunca solo color), sello de verificado,
  * marca de dados físicos y retcon.
  */
-import { label, type Locale } from '@gme/content';
+import { internalLabel, label, type Locale } from '@gme/content';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu, Badge, Button, cx } from '../components/ui.tsx';
@@ -233,6 +233,12 @@ function EventBody({
             <span aria-hidden="true">⚡ </span>
             {t('table.cards.randomEvent')}
           </Tag>
+          {event.input.cause === 'flashpoint' || event.input.cause === 'conclusion' ? (
+            <p className="text-sm font-semibold">
+              <span aria-hidden="true">{event.input.cause === 'flashpoint' ? '◆ ' : '★ '}</span>
+              {label('randomEventCause', event.input.cause, locale)}
+            </p>
+          ) : null}
           {event.input.context ? <p className="text-sm text-muted">{event.input.context}</p> : null}
           <p className="font-display text-xl leading-snug">{story.headline}</p>
           {v.listKind && v.listPick ? (
@@ -457,6 +463,62 @@ function EventBody({
       );
     case 'narration':
       return <NarrationBody event={event} />;
+    case 'trackUpdate':
+      return (
+        <>
+          <Tag>{t('table.cards.trackUpdate')}</Tag>
+          <p className="font-display text-lg leading-snug">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
+        </>
+      );
+    case 'trackProgress':
+      return (
+        <>
+          <Tag>
+            {t('table.cards.trackProgress', {
+              kind: internalLabel('progressKind', event.input.kind, locale),
+              points: event.input.points,
+            })}
+          </Tag>
+          <p className="font-display text-lg leading-snug">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
+        </>
+      );
+    case 'discoveryCheck': {
+      const v = event.value;
+      return (
+        <>
+          <Tag>
+            <span aria-hidden="true">🔍 </span>
+            {t('table.cards.discoveryCheck')}
+          </Tag>
+          <p className="font-display text-xl leading-snug">{story.headline}</p>
+          <Answer answer={v.fate.answer} />
+          {v.discoveries.length > 0 ? (
+            <ul className="text-sm">
+              {v.discoveries.map((d, i) => (
+                <li key={i}>
+                  {t('table.cards.discovery', {
+                    roll: d.roll,
+                    bonus: d.total - d.roll,
+                    total: d.total,
+                    kind: internalLabel('discoveryKind', d.kind, locale),
+                    points: d.points,
+                  })}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <Hint>{story.hint}</Hint>
+          <p className="text-xs text-muted">
+            {t('table.cards.questionMeta', {
+              odds: label('odds', v.fate.odds, locale),
+              chaos: v.fate.effectiveChaosFactor,
+            })}
+          </p>
+        </>
+      );
+    }
   }
 }
 
@@ -485,7 +547,11 @@ const borderFor = (event: OracleEvent): string => {
       return ANSWER_BORDER[event.value.answer];
     case 'npcBehavior':
     case 'npcStatistic':
+    case 'discoveryCheck':
       return ANSWER_BORDER[event.value.fate.answer];
+    case 'trackUpdate':
+    case 'trackProgress':
+      return 'border-l-4 border-l-accent';
     case 'randomEvent':
       return 'border-l-4 border-l-event';
     case 'sceneTest':

@@ -13,6 +13,11 @@ export function formatSigned(value: number, locale: Locale): string {
   return value < 0 ? `−${abs}` : `+${abs}`;
 }
 
+/** Primera letra en mayúscula. */
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Une una lista con la conjunción del idioma: "a, b y c" / "a, b and c". */
 export function joinList(items: readonly string[], locale: Locale): string {
   const conjunction = locale === 'es' ? ' y ' : ' and ';

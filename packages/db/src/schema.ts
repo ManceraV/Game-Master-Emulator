@@ -2,7 +2,7 @@
  * Esquema relacional (docs/01-arquitectura.md §1.7). Los nombres de columna se generan en
  * snake_case (`casing: 'snake_case'` en el cliente y en drizzle-kit).
  */
-import type { RuleSettings } from '@gme/engine';
+import type { ProgressTrack, RuleSettings } from '@gme/engine';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -65,6 +65,8 @@ export const oracleEventKind = pgEnum('oracle_event_kind', [
   'systemRoll',
   /** Narración del GM para leer en voz alta (D15). */
   'narration',
+  /** Crear o quitar un Marcador de progreso (docs/02 §2.9). */
+  'trackUpdate',
 ]);
 
 // ── Identidad ──────────────────────────────────────────────────────────────
@@ -203,6 +205,22 @@ export const elements = pgTable(
 
 // ── Aventuras y escenas ────────────────────────────────────────────────────
 
+/** Marcador de progreso guardado (docs/02 §2.9). */
+export interface StoredTrack extends ProgressTrack {
+  id: string;
+  /** El hilo de la lista que el marcador lleva a su desenlace. */
+  threadId: string;
+  /** Fases (desde 0) cuyo Punto crítico ocurre al empezar la escena siguiente (p. 135). */
+  pendingFlashpoints: number[];
+  /** La Conclusión llegó en un cierre de escena: abre la siguiente tal como se espera (p. 139). */
+  pendingConclusion: boolean;
+}
+
+/** Reglas avanzadas de Mythic de la aventura (docs/02 §2.9–2.11), en una sola columna. */
+export interface AdventureAdvanced {
+  tracks?: StoredTrack[];
+}
+
 export const adventures = pgTable(
   'adventures',
   {
@@ -215,6 +233,8 @@ export const adventures = pgTable(
     status: adventureStatus().notNull().default('active'),
     chaosFactor: smallint().notNull(),
     ruleOverrides: jsonb().$type<Partial<RuleSettings>>().notNull().default({}),
+    /** Marcadores de progreso y demás reglas avanzadas (`AdventureAdvanced`). */
+    advanced: jsonb().$type<AdventureAdvanced>().notNull().default({}),
     /** Bloque de 5 escenas en que se eligió el foco por última vez (política `onePerFiveScenes`). */
     lastFocusChoiceWindow: integer(),
     /** Cabeza de la cadena del registro: siguiente `seq` y hash del último evento. */

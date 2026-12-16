@@ -43,6 +43,13 @@
       "when": 1797398417438,
       "tag": "0005_voice",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797403640789,
+      "tag": "0006_progress_tracks",
+      "breakpoints": true
     }
   ]
 }

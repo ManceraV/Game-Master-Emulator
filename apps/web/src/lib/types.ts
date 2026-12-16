@@ -41,3 +41,4 @@ export type TorRisk = C.TorRisk;
 export type SystemRollEventT = Extract<C.OracleEvent, { kind: 'systemRoll' }>;
 export type NarrationEventT = Extract<C.OracleEvent, { kind: 'narration' }>;
 export type VoiceStatus = z.infer<typeof C.VoiceStatus>;
+export type Track = z.infer<typeof C.TrackDto>;

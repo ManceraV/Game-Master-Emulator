@@ -1,6 +1,15 @@
 import { EVENT_FOCI, FATE_ANSWERS, generateRandomEvent, scriptedRng } from '@gme/engine';
 import { describe, expect, it } from 'vitest';
-import { answerGuide, focusGuide, LOCALES, nextOf, storyOf, whyOf } from '../src/index.ts';
+import {
+  answerGuide,
+  explainEvent,
+  focusGuide,
+  LOCALES,
+  nextOf,
+  storyOf,
+  whyOf,
+} from '../src/index.ts';
+import { uuid } from './fixtures.ts';
 import { ALL, event, QUEEN, SAMPLES } from './samples.ts';
 
 const BROKEN = /[{}]|undefined|NaN|null|\[object Object\]/;
@@ -107,5 +116,43 @@ describe('lenguaje llano', () => {
     if (!meaning) throw new Error('falta la muestra');
     const why = whyOf(meaning, 'es', { tableName: () => 'Acciones del libro' });
     expect(why[0]).toContain('«Acciones del libro»');
+  });
+});
+
+describe('marcadores de progreso', () => {
+  const names = {
+    elementName: (id: string) => (id === uuid(600) ? 'Encontrar al traidor' : undefined),
+  };
+
+  it('nombran el hilo y avisan de lo que provoca el marcador', () => {
+    const [, crossed] = SAMPLES.trackProgress;
+    if (!crossed) throw new Error('falta la muestra');
+    expect(explainEvent(crossed, 'es', names)).toBe(
+      'Progreso en «Encontrar al traidor»: avance +2 → 5 de 10; el marcador provoca un Punto crítico al empezar la escena siguiente.',
+    );
+    expect(storyOf(crossed, 'es', names).headline).toBe('Encontrar al traidor: 5 de 10 puntos');
+    expect(whyOf(crossed, 'es', names).at(-1)).toContain('ocurre al empezar la siguiente');
+  });
+
+  it('el Punto crítico y la Conclusión dicen qué hacer con el hilo', () => {
+    const [flashpoint, conclusion] = SAMPLES.randomEvent.filter(
+      (e) =>
+        e.kind === 'randomEvent' && e.input.cause !== 'manual' && e.input.cause !== 'fateQuestion',
+    );
+    if (!flashpoint || !conclusion) throw new Error('faltan las muestras');
+    expect(nextOf(flashpoint, 'es')).toContain('todavía no lo resuelvas');
+    expect(nextOf(conclusion, 'es')).toContain('Juega la Conclusión');
+    expect(whyOf(conclusion, 'es')).toContain(
+      'La regla fija hacia dónde va el evento: algo cambia en la situación actual.',
+    );
+  });
+
+  it('la escena de la Conclusión no se prueba', () => {
+    const conclusionScene = SAMPLES.sceneTest.at(-1);
+    if (!conclusionScene) throw new Error('falta la muestra');
+    expect(storyOf(conclusionScene, 'es').headline).toBe(
+      'La escena 3 es la Conclusión del marcador',
+    );
+    expect(explainEvent(conclusionScene, 'es')).toContain('sin prueba');
   });
 });

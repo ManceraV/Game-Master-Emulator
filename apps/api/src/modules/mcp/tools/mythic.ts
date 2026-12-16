@@ -22,6 +22,7 @@ import {
   RollMeaningBody,
   StartFirstSceneBody,
   TestExpectedSceneBody,
+  TrackProgressChange,
 } from '@gme/contracts';
 import { z } from 'zod';
 import { listCampaigns, updateElement } from '../../campaigns/service.ts';
@@ -401,7 +402,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
     {
       title: 'End the current scene',
       description:
-        'Close the open scene when its dramatic question is answered or the action moves on. summary: one or two lines for the journal. pcInControl: true if the player characters mostly controlled events (chaos goes down), false if things got out of hand (chaos goes up). listUpdates: create new threads/NPCs that appeared, reinforce ones that mattered, remove resolved ones.',
+        'Close the open scene when its dramatic question is answered or the action moves on. summary: one or two lines for the journal. pcInControl: true if the player characters mostly controlled events (chaos goes down), false if things got out of hand (chaos goes up). listUpdates: create new threads/NPCs that appeared, reinforce ones that mattered, remove resolved ones. trackProgress: progress on open progress tracks earned in this scene; the Flashpoints or Conclusion it causes happen at the start of the next scene.',
       inputSchema: {
         adventureId,
         summary: z.string().max(5000).default('').describe('What happened in the scene, briefly.'),
@@ -415,6 +416,13 @@ export const mythicTools: McpToolModule = (server, ctx) => {
           .default([])
           .describe(
             'List changes: {op:"create", list:"threads"|"characters", name}, {op:"reinforce"|"remove", list, elementId}.',
+          ),
+        trackProgress: z
+          .array(TrackProgressChange)
+          .max(10)
+          .default([])
+          .describe(
+            'Progress tracks: {trackId, kind:"progress"|"flashpoint", points:1-3 (default 2)}.',
           ),
       },
       annotations: PLAY,
@@ -431,6 +439,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
               summary: args.summary,
               ...(args.pcInControl !== undefined && { pcInControl: args.pcInControl }),
               listUpdates: args.listUpdates,
+              trackProgress: args.trackProgress,
             }),
           ),
         ),

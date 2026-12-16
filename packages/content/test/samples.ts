@@ -23,7 +23,10 @@ import {
   startCouncil,
   tellingTable,
   type TorRollInput,
+  addProgress,
   createList,
+  createProgressTrack,
+  discoveryCheck,
   generateRandomEvent,
   npcBehavior,
   npcStatistic,
@@ -78,6 +81,45 @@ export function event(
 export const QUEEN = uuid(501);
 const characters = createList('characters', [QUEEN]);
 const sceneRef = (sceneNumber: number) => ({ sceneId: SCENE, sceneNumber });
+
+/** Marcador de 10 puntos sobre el hilo uuid(600), con 3 puntos ya anotados. */
+export const TRACK = uuid(700);
+const trackRef = { trackId: TRACK, threadId: uuid(600) };
+const track10 = createProgressTrack(10);
+const track3 = { ...track10, points: 3 };
+
+function progress(
+  track: typeof track10,
+  kind: 'progress' | 'flashpoint' | 'triggeredFlashpoint',
+  points: number,
+  atSceneEnd?: boolean,
+): OracleEvent {
+  const outcome = addProgress(track, { kind, points });
+  return event(
+    'trackProgress',
+    { trackId: TRACK, kind, points, ...(atSceneEnd === undefined ? {} : { atSceneEnd }) },
+    {
+      ...outcome,
+      value: {
+        ...trackRef,
+        before: track.points,
+        after: outcome.value.track.points,
+        length: track.length,
+        triggeredFlashpointPhases: outcome.value.triggeredFlashpointPhases,
+        concluded: outcome.value.concluded,
+      },
+    },
+  );
+}
+
+function discovery(rolls: number[], odds: 'fiftyFifty' | 'likely', track = track3): OracleEvent {
+  const outcome = discoveryCheck(scriptedRng(rolls), track, { odds, chaosFactor: 5 });
+  return event(
+    'discoveryCheck',
+    { trackId: TRACK, odds },
+    { ...outcome, value: { ...outcome.value, ...trackRef, before: track.points } },
+  );
+}
 
 function chaosEnd(
   pcInControl: boolean | undefined,
@@ -376,6 +418,28 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
       },
       generateRandomEvent(scriptedRng([10]), { chosenFocus: 'npcAction', lists: { characters } }),
     ),
+    event(
+      'randomEvent',
+      {
+        context: 'Encontrar al traidor',
+        focus: 'currentContext',
+        meaningTableId: 'gme-core-es.actions',
+        cause: 'flashpoint',
+        causeEventId: uuid(1),
+      },
+      generateRandomEvent(scriptedRng([50, 3, 9]), { chosenFocus: 'currentContext' }),
+    ),
+    event(
+      'randomEvent',
+      {
+        context: 'Encontrar al traidor',
+        focus: 'currentContext',
+        meaningTableId: 'gme-core-es.actions',
+        cause: 'conclusion',
+        causeEventId: uuid(1),
+      },
+      generateRandomEvent(scriptedRng([50, 4, 2]), { chosenFocus: 'currentContext' }),
+    ),
   ],
   meaning: [
     event(
@@ -416,14 +480,31 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
     ),
     event('firstScene', { strategy: 'fourW' }, { value: sceneRef(1) }),
   ],
-  sceneTest: [8, 3, 4].map((roll) => {
-    const outcome = testExpectedScene(scriptedRng([roll]), { chaosFactor: 5 });
-    return event(
+  sceneTest: [
+    ...[8, 3, 4].map((roll) => {
+      const outcome = testExpectedScene(scriptedRng([roll]), { chaosFactor: 5 });
+      return event(
+        'sceneTest',
+        { expectedScene: 'Llegamos a la posada' },
+        { ...outcome, value: { ...outcome.value, ...sceneRef(2) } },
+      );
+    }),
+    // La Conclusión de un marcador abre la escena sin probarla (p. 138).
+    event(
       'sceneTest',
-      { expectedScene: 'Llegamos a la posada' },
-      { ...outcome, value: { ...outcome.value, ...sceneRef(2) } },
-    );
-  }),
+      { expectedScene: 'El traidor, al descubierto' },
+      {
+        trace: [{ rule: 'TRACK.CONCLUSION', params: { points: 10, length: 10 } }],
+        value: {
+          type: 'expected',
+          startsWithRandomEvent: false,
+          roll: null,
+          conclusionTrackId: TRACK,
+          ...sceneRef(3),
+        },
+      },
+    ),
+  ],
   sceneAdjustment: [
     event('sceneAdjustment', {}, rollSceneAdjustment(scriptedRng([2]))),
     event('sceneAdjustment', {}, rollSceneAdjustment(scriptedRng([9, 1, 2]))),
@@ -616,6 +697,33 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
       { reason: 'Me equivoqué de probabilidad', targetEventId: uuid(1) },
       { value: { targetEventId: uuid(1) } },
     ),
+  ],
+  trackUpdate: [
+    event(
+      'trackUpdate',
+      { op: 'create', threadId: uuid(600), length: 10 },
+      { value: { ...trackRef, op: 'create', length: 10 } },
+    ),
+    event(
+      'trackUpdate',
+      { op: 'remove', trackId: TRACK },
+      { value: { ...trackRef, op: 'remove', length: 10 } },
+    ),
+  ],
+  trackProgress: [
+    progress(track10, 'progress', 2),
+    // Cruza el umbral de la fase 1 sin Punto crítico: el marcador lo provoca.
+    progress(track3, 'progress', 2, true),
+    progress(track3, 'flashpoint', 3),
+    progress({ ...track10, points: 8, flashpointInPhase: [true] }, 'triggeredFlashpoint', 2),
+  ],
+  discoveryCheck: [
+    // Sí: una tirada en la tabla de descubrimiento.
+    discovery([30, 6], 'fiftyFifty'),
+    // Sí excepcional: dos tiradas, sumadas.
+    discovery([5, 3, 8], 'likely'),
+    // No excepcional: no hay más pruebas en esta escena.
+    discovery([95], 'fiftyFifty'),
   ],
   narration: [
     event(

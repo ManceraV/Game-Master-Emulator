@@ -6,9 +6,11 @@ import type {
   AdventureSummary,
   CreateAdventureRequest,
   Scene,
+  TrackDto,
   UpdateAdventureRequest,
 } from '@gme/contracts';
 import {
+  type AdventureAdvanced,
   adventures,
   campaigns,
   type Database,
@@ -58,6 +60,8 @@ interface NewAdventure {
   seedCharacters: readonly string[];
   /** Listas de la aventura anterior (ya limpiadas) o `null`. */
   carriedLists: AdventureLists | null;
+  /** Marcadores que siguen abiertos en la aventura anterior. */
+  advanced?: AdventureAdvanced;
 }
 
 /** Inserta la aventura, sus tres listas y los elementos sembrados. Devuelve su id. */
@@ -70,6 +74,7 @@ export async function createAdventureRecords(tx: Executor, input: NewAdventure):
       number: input.number,
       title: input.title,
       chaosFactor: input.chaosFactor,
+      advanced: input.advanced ?? {},
     })
     .returning({ id: adventures.id });
   if (!adventure) throw new Error('No se pudo crear la aventura.');
@@ -191,6 +196,34 @@ const sceneDto = (row: SceneRow): z.input<typeof Scene> => ({
   endedAt: row.endedAt?.toISOString() ?? null,
 });
 
+const trackDto = (
+  track: NonNullable<AdventureAdvanced['tracks']>[number],
+): z.input<typeof TrackDto> => ({
+  id: track.id,
+  threadId: track.threadId,
+  length: track.length,
+  points: track.points,
+  flashpointInPhase: [...track.flashpointInPhase],
+  discoveryBlockedThisScene: track.discoveryBlockedThisScene,
+  status: track.status,
+  pendingFlashpoints: [...track.pendingFlashpoints],
+  pendingConclusion: track.pendingConclusion,
+});
+
+/**
+ * Lo que pasa a la aventura siguiente: los marcadores abiertos cuyo hilo sigue en la lista
+ * (p. 113–114: los hilos se arrastran).
+ */
+function carriedAdvanced(previous: AdventureAdvanced, threads: AdventureList): AdventureAdvanced {
+  const live = new Set(
+    threads.slots.filter((s) => s.elementId !== null && !s.crossedOut).map((s) => s.elementId),
+  );
+  const tracks = (previous.tracks ?? [])
+    .filter((t) => t.status === 'active' && live.has(t.threadId))
+    .map((t) => ({ ...t, discoveryBlockedThisScene: false }));
+  return tracks.length > 0 ? { tracks } : {};
+}
+
 function summaryDto(row: AdventureRow, sceneCount: number): z.input<typeof AdventureSummary> {
   return {
     id: row.id,
@@ -266,6 +299,7 @@ export async function adventureState(
       sceneForFocus,
       adventure.lastFocusChoiceWindow,
     ),
+    tracks: (adventure.advanced.tracks ?? []).map(trackDto),
   };
 }
 
@@ -304,6 +338,7 @@ export async function createAdventure(
       .limit(1);
     let carriedLists: AdventureLists | null = null;
     let chaosFactor: number = campaign.ruleSettings.startingChaosFactor;
+    let advanced: AdventureAdvanced = {};
     if (previous && input.carryOver) {
       const old = await loadLists(tx, previous.id);
       carriedLists = {
@@ -312,6 +347,7 @@ export async function createAdventure(
         features: cleanupList(old.features).value.list,
       };
       chaosFactor = previous.chaosFactor;
+      advanced = carriedAdvanced(previous.advanced, carriedLists.threads);
     }
     const number = (previous?.number ?? 0) + 1;
     const adventureId = await createAdventureRecords(tx, {
@@ -322,6 +358,7 @@ export async function createAdventure(
       seedThreads: [],
       seedCharacters: [],
       carriedLists,
+      advanced,
     });
     await tx.update(campaigns).set({ updatedAt: new Date() }).where(eq(campaigns.id, campaignId));
     return adventureState(tx, await adventureFor(tx, actor, adventureId));

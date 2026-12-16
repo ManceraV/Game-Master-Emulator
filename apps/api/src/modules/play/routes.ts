@@ -4,6 +4,7 @@ import { PLAY_ROLES } from '../campaigns/access.ts';
 import { adventureFor } from './adventures.ts';
 import { eventsPage, exportLog } from './ledger.ts';
 import * as play from './service.ts';
+import * as tracks from './tracks.ts';
 
 export function registerPlayRoutes(
   app: FastifyInstance,
@@ -49,6 +50,15 @@ export function registerPlayRoutes(
     play.overrideChaos(deps, actor, params.adventureId, body),
   );
   on('retcon', ({ actor, params, body }) => play.retcon(deps, actor, params.eventId, body));
+  on('updateTrack', ({ actor, params, body }) =>
+    tracks.updateTrack(deps, actor, params.adventureId, body),
+  );
+  on('addTrackProgress', ({ actor, params, body }) =>
+    tracks.addTrackProgress(deps, actor, params.adventureId, body),
+  );
+  on('discoveryCheck', ({ actor, params, body }) =>
+    tracks.discoveryCheck(deps, actor, params.adventureId, body),
+  );
 
   on('listEvents', async ({ actor, params, query }) => {
     await adventureFor(db, actor, params.adventureId);

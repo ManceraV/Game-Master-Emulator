@@ -14,6 +14,7 @@ import {
   LIST_KINDS,
   MEANING_FAMILIES,
   ODDS,
+  PROGRESS_KINDS,
   RULE_IDS,
   RULE_PRESETS,
   SCENE_ADJUSTMENTS,
@@ -39,6 +40,10 @@ export const SceneAdjustment = z.enum(SCENE_ADJUSTMENTS);
 export const RuleId = z.enum(RULE_IDS);
 export const RulePreset = z.enum(RULE_PRESETS);
 export const TrackLength = z.literal([...TRACK_LENGTHS]);
+/** Cómo avanza un Marcador de progreso (docs/02 §2.9). */
+export const TrackProgressKind = z.enum(PROGRESS_KINDS);
+/** Lo que se anota a mano: avance normal o Punto crítico (que marca la fase). */
+export const ManualProgressKind = z.enum(['progress', 'flashpoint']);
 
 /** Tiradas de dados físicos introducidas por el jugador; el servidor las marca como `manual`. */
 export const ManualRolls = z.array(z.int().min(1).max(100)).min(1).max(12);
@@ -136,9 +141,17 @@ export const ListUpdate = z.discriminatedUnion('op', [
   z.object({ op: z.literal('remove'), list: ListKind, elementId: Id }),
 ]);
 
+/** Progreso anotado en un Marcador de progreso: a mano o en el cierre de escena. */
+export const TrackProgressChange = z.object({
+  trackId: Id,
+  kind: ManualProgressKind.default('progress'),
+  /** El libro da 2 por avance o Punto crítico; las tiradas de descubrimiento, 1–3. */
+  points: z.int().min(1).max(3).default(2),
+});
+
 /**
- * Cierre de escena (docs/02 §2.7). Los contadores de Keyed Scenes y Progress Tracks llegan en la
- * fase 3, junto con su interfaz.
+ * Cierre de escena (docs/02 §2.7). El progreso de los marcadores que se anota aquí dispara sus
+ * Puntos críticos y su Conclusión al empezar la escena siguiente (p. 135).
  */
 export const EndSceneRequest = AdventureScoped.extend({
   /** Una o dos líneas para el diario; vacío = sin entrada. */
@@ -146,6 +159,7 @@ export const EndSceneRequest = AdventureScoped.extend({
   /** Obligatorio salvo con ajuste de caos aleatorio. */
   pcInControl: z.boolean().optional(),
   listUpdates: z.array(ListUpdate).max(50).default([]),
+  trackProgress: z.array(TrackProgressChange).max(10).default([]),
 });
 
 export const NpcBehaviorRequest = AdventureScoped.extend({
@@ -164,8 +178,10 @@ export const NpcStatisticRequest = AdventureScoped.extend({
 export const DiscoveryCheckRequest = AdventureScoped.extend({
   trackId: Id,
   odds: Odds.refine((odds) => ODDS.indexOf(odds) >= ODDS.indexOf('fiftyFifty'), {
-    error: 'Un Discovery Check necesita una probabilidad de 50/50 o mayor.',
+    error: 'Una prueba de descubrimiento necesita una probabilidad de 50/50 o mayor.',
   }),
+  /** Tabla para interpretar el hallazgo (p. 136); por defecto, Acciones. */
+  meaningTableId: Text(200).optional(),
 });
 
 export const RollDiceRequest = z.object({
@@ -345,6 +361,8 @@ export const OracleEventKind = z.enum([
   'chaosOverride',
   'listRoll',
   'listUpdate',
+  /** Crear o quitar un Marcador de progreso (docs/02 §2.9). */
+  'trackUpdate',
   'npcBehavior',
   'npcStatistic',
   'dice',
