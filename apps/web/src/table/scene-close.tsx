@@ -1,6 +1,7 @@
 /**
  * Cierre de escena (docs/03 §3.6): resumen, listas (lo que apareció en las tarjetas), el progreso
- * de los marcadores y si el PJ tuvo el control, con la vista previa del nuevo Caos.
+ * de los marcadores, los contadores de las escenas programadas y si el PJ tuvo el control, con la
+ * vista previa del nuevo Caos.
  */
 import {
   addProgress,
@@ -29,6 +30,7 @@ import {
   listOfElement,
   liveElements,
 } from './event-helpers.ts';
+import { diceText } from './keyed-panel.tsx';
 import { protectedThreads } from './tracks-panel.tsx';
 
 export type ElementChoice = 'none' | 'important' | 'irrelevant';
@@ -46,9 +48,32 @@ export interface SceneCloseDraft {
   newCharacters: string;
   pcInControl: boolean | null;
   tracks?: Record<string, TrackDraft>;
+  /** Cambio del contador de cada escena programada (+1 si su condición pasó en la escena). */
+  keyed?: Record<string, number>;
 }
 
 const MAX_ADVANCES = 3;
+const MAX_KEYED_DELTA = 5;
+
+type KeyedSceneT = AdventureState['keyedScenes'][number];
+
+/** Escenas programadas que el cierre comprueba: armadas y con contador o tirada. */
+export const checkableKeyed = (state: AdventureState): KeyedSceneT[] =>
+  state.keyedScenes.filter(
+    (k) => k.status === 'armed' && (k.counter !== null || k.diceCheck !== null),
+  );
+
+/** Contador tras el cierre (con el +1 de las que cuentan cada escena) y si ya llega. */
+export function previewKeyed(scene: KeyedSceneT, delta: number) {
+  if (!scene.counter) return null;
+  const after = Math.max(0, scene.counter.value + delta + (scene.everyScene ? 1 : 0));
+  return {
+    before: scene.counter.value,
+    after,
+    threshold: scene.counter.threshold,
+    reached: after >= scene.counter.threshold,
+  };
+}
 
 /** Cambios de un marcador en el orden en que se anotan: el Punto crítico marca antes su fase. */
 export function trackChanges(trackId: string, draft: TrackDraft) {
@@ -102,8 +127,19 @@ export function buildEndSceneBody(state: AdventureState, draft: SceneCloseDraft)
     .filter(([trackId]) => state.tracks.some((tr) => tr.id === trackId && tr.status === 'active'))
     .flatMap(([trackId, change]) => trackChanges(trackId, change));
 
+  const keyedCounters = Object.entries(draft.keyed ?? {})
+    .filter(
+      ([keyedId, delta]) =>
+        delta !== 0 &&
+        state.keyedScenes.some(
+          (k) => k.id === keyedId && k.status === 'armed' && k.counter !== null,
+        ),
+    )
+    .map(([keyedId, delta]) => ({ keyedId, delta }));
+
   const body: EndSceneBody = { summary: draft.summary.trim(), listUpdates };
   if (trackProgress.length > 0) body.trackProgress = trackProgress;
+  if (keyedCounters.length > 0) body.keyedCounters = keyedCounters;
   if (draft.pcInControl !== null) body.pcInControl = draft.pcInControl;
   return body;
 }
@@ -226,6 +262,7 @@ export function SceneClosePanel({
     newCharacters: '',
     pcInControl: null,
     tracks: {},
+    keyed: {},
   }));
   const [error, setError] = useState<string | null>(null);
   const guarded = useMemo(() => protectedThreads(state), [state]);
@@ -238,6 +275,14 @@ export function SceneClosePanel({
       tracks: { ...d.tracks, [id]: { ...trackDraft(id), ...change } },
     }));
   };
+
+  const keyedScenes = checkableKeyed(state);
+  const keyedDelta = (id: string) => draft.keyed?.[id] ?? 0;
+  const setKeyed = (id: string, delta: number) => {
+    setDraft((d) => ({ ...d, keyed: { ...d.keyed, [id]: delta } }));
+  };
+  const keyedStep = 3 + (activeTracks.length > 0 ? 1 : 0);
+  const controlStep = keyedStep + (keyedScenes.length > 0 ? 1 : 0);
 
   const setChoice = (id: string, choice: ElementChoice) => {
     setDraft((d) => ({ ...d, choices: { ...d.choices, [id]: choice } }));
@@ -432,8 +477,78 @@ export function SceneClosePanel({
         </section>
       ) : null}
 
+      {keyedScenes.length > 0 ? (
+        <section className="flex flex-col gap-2">
+          {sectionTitle(keyedStep, t('sceneClose.steps.keyed'))}
+          <p className="text-sm text-muted">{t('sceneClose.keyedHint')}</p>
+          <ul>
+            {keyedScenes.map((scene) => {
+              const delta = keyedDelta(scene.id);
+              const preview = previewKeyed(scene, delta);
+              const dice = scene.diceCheck ? diceText(t, scene.diceCheck) : null;
+              return (
+                <li
+                  key={scene.id}
+                  className="flex flex-col gap-1.5 border-b border-line py-2 last:border-b-0"
+                >
+                  <span className="text-sm font-medium">{scene.event}</span>
+                  <span className="text-xs text-muted">{scene.trigger}</span>
+                  {scene.counter ? (
+                    <span className="flex items-center gap-1 text-sm">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={t('sceneClose.keyedLess', { name: scene.event })}
+                        disabled={delta <= -MAX_KEYED_DELTA}
+                        onClick={() => {
+                          setKeyed(scene.id, delta - 1);
+                        }}
+                      >
+                        −
+                      </Button>
+                      <span aria-live="polite" className="min-w-24 text-center">
+                        {delta === 0
+                          ? t('sceneClose.keyedNoChange')
+                          : t('sceneClose.keyedDelta', {
+                              delta: delta > 0 ? `+${String(delta)}` : `−${String(-delta)}`,
+                            })}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={t('sceneClose.keyedMore', { name: scene.event })}
+                        disabled={delta >= MAX_KEYED_DELTA}
+                        onClick={() => {
+                          setKeyed(scene.id, delta + 1);
+                        }}
+                      >
+                        +
+                      </Button>
+                    </span>
+                  ) : null}
+                  <p className="text-xs text-muted" aria-live="polite">
+                    {preview
+                      ? t('sceneClose.keyedPreview', {
+                          before: preview.before,
+                          after: preview.after,
+                          threshold: preview.threshold,
+                        })
+                      : null}
+                    {preview && scene.everyScene ? ` ${t('sceneClose.keyedEveryScene')}` : ''}
+                    {preview?.reached
+                      ? ` ${dice ? t('sceneClose.keyedReachedDice', { dice }) : t('sceneClose.keyedReached')}`
+                      : ''}
+                    {!preview && dice ? t('sceneClose.keyedDiceOnly', { dice }) : ''}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       <section className="flex flex-col gap-3">
-        {sectionTitle(activeTracks.length > 0 ? 4 : 3, t('sceneClose.steps.control'))}
+        {sectionTitle(controlStep, t('sceneClose.steps.control'))}
         <fieldset>
           <legend className="mb-1 text-sm font-medium">{t('sceneClose.control')}</legend>
           <p className="mb-2 text-sm text-muted">{t('sceneClose.controlHint')}</p>

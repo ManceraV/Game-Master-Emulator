@@ -81,6 +81,7 @@ export function makeState(overrides: Partial<AdventureState> = {}): AdventureSta
     characters: [],
     canChooseFocus: false,
     tracks: [],
+    keyedScenes: [],
     ...overrides,
   };
 }

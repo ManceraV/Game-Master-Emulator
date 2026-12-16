@@ -4,6 +4,7 @@ import { PLAY_ROLES } from '../campaigns/access.ts';
 import { adventureFor } from './adventures.ts';
 import { eventsPage, exportLog } from './ledger.ts';
 import * as play from './service.ts';
+import * as keyed from './keyed.ts';
 import * as tracks from './tracks.ts';
 
 export function registerPlayRoutes(
@@ -58,6 +59,9 @@ export function registerPlayRoutes(
   );
   on('discoveryCheck', ({ actor, params, body }) =>
     tracks.discoveryCheck(deps, actor, params.adventureId, body),
+  );
+  on('updateKeyedScene', ({ actor, params, body }) =>
+    keyed.updateKeyedScene(deps, actor, params.adventureId, body),
   );
 
   on('listEvents', async ({ actor, params, query }) => {

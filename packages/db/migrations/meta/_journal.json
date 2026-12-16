@@ -50,6 +50,13 @@
       "when": 1797403640789,
       "tag": "0006_progress_tracks",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797405227132,
+      "tag": "0007_keyed_scenes",
+      "breakpoints": true
     }
   ]
 }

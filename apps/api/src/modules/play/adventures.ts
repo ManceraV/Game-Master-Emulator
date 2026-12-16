@@ -212,7 +212,8 @@ const trackDto = (
 
 /**
  * Lo que pasa a la aventura siguiente: los marcadores abiertos cuyo hilo sigue en la lista
- * (p. 113–114: los hilos se arrastran).
+ * (p. 113–114: los hilos se arrastran). Las escenas programadas son reglas de cada aventura
+ * (p. 149) y no pasan.
  */
 function carriedAdvanced(previous: AdventureAdvanced, threads: AdventureList): AdventureAdvanced {
   const live = new Set(
@@ -300,6 +301,11 @@ export async function adventureState(
       adventure.lastFocusChoiceWindow,
     ),
     tracks: (adventure.advanced.tracks ?? []).map(trackDto),
+    keyedScenes: (adventure.advanced.keyedScenes ?? []).map((k) => ({
+      ...k,
+      counter: k.counter ? { ...k.counter } : null,
+      diceCheck: k.diceCheck ? { ...k.diceCheck } : null,
+    })),
   };
 }
 

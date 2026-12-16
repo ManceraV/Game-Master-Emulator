@@ -149,9 +149,20 @@ export const TrackProgressChange = z.object({
   points: z.int().min(1).max(3).default(2),
 });
 
+/** Cambio del contador de una Escena programada en el cierre de escena (p. 154). */
+export const KeyedCounterChange = z.object({
+  keyedId: Id,
+  delta: z
+    .int()
+    .min(-5)
+    .max(5)
+    .refine((delta) => delta !== 0, { error: 'El cambio del contador no puede ser 0.' }),
+});
+
 /**
  * Cierre de escena (docs/02 §2.7). El progreso de los marcadores que se anota aquí dispara sus
- * Puntos críticos y su Conclusión al empezar la escena siguiente (p. 135).
+ * Puntos críticos y su Conclusión al empezar la escena siguiente (p. 135). Los contadores de las
+ * escenas programadas se ajustan y sus condiciones se comprueban al cerrar (p. 150).
  */
 export const EndSceneRequest = AdventureScoped.extend({
   /** Una o dos líneas para el diario; vacío = sin entrada. */
@@ -160,6 +171,7 @@ export const EndSceneRequest = AdventureScoped.extend({
   pcInControl: z.boolean().optional(),
   listUpdates: z.array(ListUpdate).max(50).default([]),
   trackProgress: z.array(TrackProgressChange).max(10).default([]),
+  keyedCounters: z.array(KeyedCounterChange).max(20).default([]),
 });
 
 export const NpcBehaviorRequest = AdventureScoped.extend({
@@ -363,6 +375,8 @@ export const OracleEventKind = z.enum([
   'listUpdate',
   /** Crear o quitar un Marcador de progreso (docs/02 §2.9). */
   'trackUpdate',
+  /** Crear, disparar, anular o quitar una Escena programada (docs/02 §2.10). */
+  'keyedUpdate',
   'npcBehavior',
   'npcStatistic',
   'dice',

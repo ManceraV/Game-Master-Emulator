@@ -42,6 +42,7 @@ import { EventCard, NoteCard } from '../table/event-card.tsx';
 import { buildFeed, cardTitle, elementNameLookup, sceneEvents } from '../table/event-helpers.ts';
 import { type DialogKind, type ElementDraft, PlayDialogs } from '../table/play-dialogs.tsx';
 import { GmTools } from '../table/gm-tools.tsx';
+import type { KeyedActions } from '../table/keyed-panel.tsx';
 import { PlayGuide, usePlayGuide } from '../table/play-guide.tsx';
 import { QuestionBar } from '../table/question-bar.tsx';
 import { SceneClosePanel } from '../table/scene-close.tsx';
@@ -423,6 +424,16 @@ export function TablePage() {
     },
   };
 
+  const keyedOp = (op: 'trigger' | 'done' | 'remove') => (keyedId: string) => {
+    void run('updateKeyedScene', { params, body: { op, keyedId } }).catch(() => undefined);
+  };
+  const keyedActions: KeyedActions = {
+    onCreate: (draft) => run('updateKeyedScene', { params, body: { op: 'create', ...draft } }),
+    onTrigger: keyedOp('trigger'),
+    onDone: keyedOp('done'),
+    onRemove: keyedOp('remove'),
+  };
+
   const onWhy = (event: OracleEvent) => {
     setSelectedId(event.id);
     if (!isDesktop) setWhyOpen(true);
@@ -512,6 +523,7 @@ export function TablePage() {
         elementName={elementName}
         actions={listActions}
         trackActions={trackActions}
+        keyedActions={keyedActions}
         pending={play.isPending}
         onOverrideChaos={(chaosFactor, reason) =>
           run('overrideChaos', {

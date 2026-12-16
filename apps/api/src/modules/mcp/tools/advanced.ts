@@ -1,9 +1,15 @@
 /**
  * Reglas avanzadas de Mythic (docs/02 §2.9–2.11): marcadores de progreso con su prueba de
- * descubrimiento. Pasan por los mismos casos de uso que REST.
+ * descubrimiento y escenas programadas. Pasan por los mismos casos de uso que REST.
  */
-import { DiscoveryCheckBody, TrackProgressBody, TrackUpdateBody } from '@gme/contracts';
+import {
+  DiscoveryCheckBody,
+  KeyedUpdateBody,
+  TrackProgressBody,
+  TrackUpdateBody,
+} from '@gme/contracts';
 import { z } from 'zod';
+import * as keyed from '../../play/keyed.ts';
 import * as tracks from '../../play/tracks.ts';
 import { type McpToolModule, PLAY, playResult, run } from './kit.ts';
 
@@ -110,5 +116,46 @@ export const advancedTools: McpToolModule = (server, ctx) => {
           ),
         ),
       ),
+  );
+
+  server.registerTool(
+    'mythic_keyed_scene',
+    {
+      title: 'Set up, trigger or retire a Keyed Scene',
+      description:
+        'Keyed Scenes are "if X happens, then Y" rules for this adventure, set up with the players to make sure something they want happens (more zombie attacks, a boss fight before it drags on, a strange relic). op "create": event (what happens), trigger (the condition in words) and how it is checked: threshold (a counter you raise in mythic_end_scene keyedCounters when the condition happens in a scene; everyScene true adds 1 by itself at every scene close, for "after N scenes"), and/or diceCheck {sides, atMost} rolled at every scene close once the counter (if any) is reached ("1-3 on 1d10" = {sides:10, atMost:3}). With neither, it only fires with op "trigger". repeatable: it re-arms after happening. randomEvent (default true): when it happens, a random event with Current Context focus shapes it. Triggered scenes happen at the start of the next scene, whatever its type. op "trigger" fires it by hand, "done" retires it when it already happened on its own, "remove" deletes it. Ids come from get_adventure_state → keyedScenes.',
+      inputSchema: {
+        adventureId,
+        op: z.enum(['create', 'trigger', 'done', 'remove']),
+        event: z.string().max(300).optional().describe('What happens (op "create").'),
+        trigger: z.string().max(300).optional().describe('The condition, in words (op "create").'),
+        threshold: z.int().min(1).max(99).optional(),
+        everyScene: z.boolean().optional(),
+        diceCheck: z.object({ sides: z.int(), atMost: z.int() }).optional(),
+        repeatable: z.boolean().optional(),
+        randomEvent: z.boolean().optional(),
+        keyedId: z.uuid().optional().describe('Keyed Scene id (ops other than "create").'),
+      },
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...rest } = args;
+        const body = KeyedUpdateBody.parse(
+          rest.op === 'create'
+            ? {
+                op: 'create',
+                event: rest.event,
+                trigger: rest.trigger,
+                ...(rest.threshold !== undefined && { threshold: rest.threshold }),
+                ...(rest.everyScene !== undefined && { everyScene: rest.everyScene }),
+                ...(rest.diceCheck !== undefined && { diceCheck: rest.diceCheck }),
+                ...(rest.repeatable !== undefined && { repeatable: rest.repeatable }),
+                ...(rest.randomEvent !== undefined && { randomEvent: rest.randomEvent }),
+              }
+            : { op: rest.op, keyedId: rest.keyedId },
+        );
+        return playResult(ctx, await keyed.updateKeyedScene(deps, actor, id, body));
+      }),
   );
 };

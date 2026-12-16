@@ -120,6 +120,8 @@ export function cardTitle(
     case 'trackUpdate':
     case 'trackProgress':
     case 'discoveryCheck':
+    case 'keyedUpdate':
+    case 'keyedTrigger':
       return safeStory(event, locale, { elementName }).headline;
   }
 }

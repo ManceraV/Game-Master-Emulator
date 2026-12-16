@@ -114,6 +114,16 @@ const DISCOVERY_HINTS: Readonly<Record<string, string>> = {
   strengthenProgress: 'a find that strengthens what the PCs already know',
 };
 
+const KEYED_UPDATE_HINTS: Readonly<
+  Record<'create' | 'trigger' | 'done' | 'remove', (event: string) => string>
+> = {
+  create: (e) =>
+    `Keyed Scene armed: "${e}". Raise its counter in mythic_end_scene (keyedCounters) when its condition happens in a scene; dice and counters are checked at every scene close.`,
+  trigger: (e) => `Keyed Scene triggered by hand: "${e}" happens at the start of the next scene.`,
+  done: (e) => `Keyed Scene retired: "${e}" already happened on its own.`,
+  remove: (e) => `Keyed Scene removed: "${e}" will not happen.`,
+};
+
 const thread = (names: Map<string, string>, id: string) => `"${names.get(id) ?? 'the thread'}"`;
 
 /** Pistas en inglés para que el modelo interprete cada evento. */
@@ -143,7 +153,9 @@ export function interpretationHint(event: OracleEvent, names: Map<string, string
           ? `Flashpoint of the progress track for "${event.input.context ?? 'the thread'}": a dramatic, important event tied to that thread that does NOT resolve it yet.`
           : event.input.cause === 'conclusion'
             ? `Conclusion of the progress track for "${event.input.context ?? 'the thread'}": this event is the thread's chance to be resolved (well or badly); after it the thread can be closed.`
-            : null;
+            : event.input.cause === 'keyedScene'
+              ? `Keyed Scene "${event.input.context ?? 'the keyed event'}": that event happens now; use this random event to shape how it shows up.`
+              : null;
       return [cause, FOCUS_HINTS[event.value.focus], pick, words]
         .filter(Boolean)
         .join(' ')
@@ -191,6 +203,24 @@ export function interpretationHint(event: OracleEvent, names: Map<string, string
       }
       const finds = v.discoveries.map((d) => DISCOVERY_HINTS[d.kind] ?? d.kind).join('; and ');
       return `Something is discovered: ${finds}. Track ${String(v.before)} → ${String(v.track.points)} of ${String(v.track.length)}. Interpret the find with the meaning words that follow${v.discoveries.length > 1 ? ', combining both results' : ''}.`;
+    }
+    case 'keyedUpdate':
+      return KEYED_UPDATE_HINTS[event.value.op](event.value.event);
+    case 'keyedTrigger': {
+      const v = event.value;
+      if (v.phase === 'occurs') {
+        return [
+          `Keyed Scene: "${v.event}" happens in this scene. Put it on stage, whatever the scene type.`,
+          v.randomEvent ? 'The random event that follows shapes it.' : null,
+          v.repeatable ? 'It is repeatable: it is armed again with its counter at 0.' : null,
+        ]
+          .filter(Boolean)
+          .join(' ');
+      }
+      const fired = v.checks.filter((c) => c.triggered).map((c) => `"${c.event}"`);
+      return fired.length > 0
+        ? `Triggered: ${fired.join(', ')}. It happens at the start of the next scene.`
+        : 'No keyed scene triggered yet.';
     }
     case 'sceneAdjustment':
       return `Apply these changes to the expected scene: ${event.value.adjustments.join(', ')}.`;
@@ -261,6 +291,22 @@ function listLines(state: State, kind: 'threads' | 'characters' | 'features') {
     });
 }
 
+function keyedScenes(state: State) {
+  return state.keyedScenes.map((k) => ({
+    keyedId: k.id,
+    event: k.event,
+    trigger: k.trigger,
+    status: k.status,
+    ...(k.counter && { counter: `${String(k.counter.value)}/${String(k.counter.threshold)}` }),
+    ...(k.everyScene && { everyScene: true }),
+    ...(k.diceCheck && {
+      diceCheck: `1-${String(k.diceCheck.atMost)} on 1d${String(k.diceCheck.sides)}`,
+    }),
+    ...(k.repeatable && { repeatable: true }),
+    ...(!k.randomEvent && { randomEvent: false }),
+  }));
+}
+
 function progressTracks(state: State) {
   const names = elementNames(state);
   return state.tracks.map((t) => ({
@@ -322,6 +368,7 @@ export function summarizeState(state: State) {
     characters: listLines(state, 'characters'),
     features: listLines(state, 'features'),
     ...(state.tracks.length > 0 && { progressTracks: progressTracks(state) }),
+    ...(state.keyedScenes.length > 0 && { keyedScenes: keyedScenes(state) }),
     playerCharacters: state.characters.map((c) => ({
       id: c.id,
       name: c.name,

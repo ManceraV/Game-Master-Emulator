@@ -24,9 +24,11 @@ import {
   tellingTable,
   type TorRollInput,
   addProgress,
+  adjustKeyedCounter,
   createList,
   createProgressTrack,
   discoveryCheck,
+  evaluateKeyedScenes,
   generateRandomEvent,
   npcBehavior,
   npcStatistic,
@@ -107,6 +109,40 @@ function progress(
         length: track.length,
         triggeredFlashpointPhases: outcome.value.triggeredFlashpointPhases,
         concluded: outcome.value.concluded,
+      },
+    },
+  );
+}
+
+/** Escena programada «Ataque de zombis»: 3 escenas sin zombis y 1–3 en 1d10. */
+export const KEYED = uuid(710);
+const zombies = {
+  id: KEYED,
+  trigger: { counter: { value: 2, threshold: 3 }, diceCheck: { sides: 10, atMost: 3 } },
+  status: 'armed' as const,
+  repeatable: true,
+};
+
+function keyedCheck(roll: number): OracleEvent {
+  const counted = adjustKeyedCounter(zombies, 1);
+  const evaluated = evaluateKeyedScenes(scriptedRng([roll]), [counted.value]);
+  return event(
+    'keyedTrigger',
+    { phase: 'check' },
+    {
+      rolls: evaluated.rolls,
+      trace: [...counted.trace, ...evaluated.trace],
+      value: {
+        phase: 'check',
+        checks: [
+          {
+            keyedId: KEYED,
+            event: 'Ataque de zombis',
+            counter: { before: 2, after: 3, threshold: 3 },
+            dice: { roll, sides: 10, atMost: 3 },
+            triggered: evaluated.value.triggeredIds.length > 0,
+          },
+        ],
       },
     },
   );
@@ -440,6 +476,17 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
       },
       generateRandomEvent(scriptedRng([50, 4, 2]), { chosenFocus: 'currentContext' }),
     ),
+    event(
+      'randomEvent',
+      {
+        context: 'Ataque de zombis',
+        focus: 'currentContext',
+        meaningTableId: 'gme-core-es.actions',
+        cause: 'keyedScene',
+        causeEventId: uuid(1),
+      },
+      generateRandomEvent(scriptedRng([50, 7, 1]), { chosenFocus: 'currentContext' }),
+    ),
   ],
   meaning: [
     event(
@@ -724,6 +771,69 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
     discovery([5, 3, 8], 'likely'),
     // No excepcional: no hay más pruebas en esta escena.
     discovery([95], 'fiftyFifty'),
+  ],
+  keyedUpdate: [
+    event(
+      'keyedUpdate',
+      {
+        op: 'create',
+        event: 'Ataque de zombis',
+        trigger: '3 escenas sin zombis',
+        threshold: 3,
+        everyScene: false,
+        diceCheck: { sides: 10, atMost: 3 },
+        repeatable: true,
+        randomEvent: true,
+      },
+      { value: { op: 'create', keyedId: KEYED, event: 'Ataque de zombis', status: 'armed' } },
+    ),
+    event(
+      'keyedUpdate',
+      {
+        op: 'create',
+        event: 'Una reliquia extraña',
+        trigger: 'Cuando lo decida',
+        everyScene: false,
+        repeatable: false,
+        randomEvent: false,
+      },
+      {
+        value: { op: 'create', keyedId: uuid(711), event: 'Una reliquia extraña', status: 'armed' },
+      },
+    ),
+    ...(['trigger', 'done', 'remove'] as const).map((op) =>
+      event(
+        'keyedUpdate',
+        { op, keyedId: KEYED },
+        {
+          value: {
+            op,
+            keyedId: KEYED,
+            event: 'Ataque de zombis',
+            status: op === 'trigger' ? 'triggered' : op === 'done' ? 'spent' : 'armed',
+          },
+        },
+      ),
+    ),
+  ],
+  keyedTrigger: [
+    // El contador llega a 3 y la tirada (2 ≤ 3) la dispara.
+    keyedCheck(2),
+    // La tirada (8) falla: sigue esperando.
+    keyedCheck(8),
+    event(
+      'keyedTrigger',
+      { phase: 'occurs' },
+      {
+        value: {
+          phase: 'occurs',
+          keyedId: KEYED,
+          event: 'Ataque de zombis',
+          repeatable: true,
+          randomEvent: true,
+        },
+      },
+    ),
   ],
   narration: [
     event(

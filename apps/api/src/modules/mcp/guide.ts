@@ -52,6 +52,13 @@ A progress track carries one important thread to its ending so it does not drag 
 - When the track fills, the Conclusion arrives: a random event that is the thread's chance to be resolved. Until then the thread is protected and cannot be crossed out. If the Conclusion came at the end of a scene, the next scene is not tested: it happens as expected and opens with the Conclusion.
 - If the players abandon the thread, remove the track (op "remove") before crossing the thread out.
 
+## Keyed Scenes (optional)
+A keyed scene is an "if X happens, then Y" rule the players set up to make sure something they want happens: more zombie attacks after three quiet scenes, a boss fight once the adventure runs long, a strange relic now and then.
+- Set one up with mythic_keyed_scene (op "create") only when the players ask for it: event (what happens), trigger (the condition, in words) and how it is checked: a counter (threshold, with everyScene for "after N scenes"), a die (diceCheck, e.g. 1-3 on 1d10) or both (the die is rolled once the counter is reached). get_adventure_state lists them under keyedScenes.
+- When a scene ends, raise the counters whose condition happened in it with mythic_end_scene (keyedCounters, usually +1; negative if something in the story lowered it). Then counters and dice are checked by themselves.
+- A triggered keyed scene happens at the start of the next scene, whatever its type, usually shaped by a random event with Current Context focus. Weave it in; do not skip it.
+- op "trigger" fires one by hand, "done" retires one that already happened on its own, "remove" deletes it. Repeatable ones re-arm after happening. Keyed scenes belong to the adventure: they do not carry over to the next one.
+
 ## Chaos Factor (1–9)
 High chaos = the world is out of control: more "yes", more random events, scenes more often altered or interrupted. Low chaos = the players are in control. It changes when a scene ends; mythic_set_chaos changes it by hand only when the story clearly calls for it.
 

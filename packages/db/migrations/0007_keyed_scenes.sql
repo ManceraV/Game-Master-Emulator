@@ -1,0 +1,1 @@
+ALTER TYPE "public"."oracle_event_kind" ADD VALUE 'keyedUpdate';

@@ -150,7 +150,7 @@ class Explainer {
       text = es
         ? `Foco: ${rolled}, pero la lista está vacía → ${focus}`
         : `Focus: ${rolled}, but the list is empty → ${focus}`;
-    } else if (event.input.cause === 'flashpoint' || event.input.cause === 'conclusion') {
+    } else if (FORCED_FOCUS_CAUSES.has(event.input.cause)) {
       text = es ? `Foco fijado por la regla: ${focus}` : `Focus set by the rule: ${focus}`;
     } else if (v.chosen) {
       text = es ? `Foco elegido: ${focus}` : `Chosen focus: ${focus}`;
@@ -168,7 +168,7 @@ class Explainer {
     if (v.plotArmor) {
       text += es ? ' (hilo protegido: no se cierra)' : ' (protected thread: it does not close)';
     }
-    if (event.input.cause === 'flashpoint' || event.input.cause === 'conclusion') {
+    if (FORCED_FOCUS_CAUSES.has(event.input.cause)) {
       text = `${this.l('randomEventCause', event.input.cause)} (${event.input.context ?? ''}). ${text}`;
     }
     if (v.meaning) {
@@ -475,6 +475,71 @@ class Explainer {
     return `${head}: ${found} (${progress}).`;
   }
 
+  keyedUpdate(event: EventOf<'keyedUpdate'>): string {
+    const es = this.locale === 'es';
+    const name = es ? `«${event.value.event}»` : `"${event.value.event}"`;
+    switch (event.input.op) {
+      case 'create':
+        return es
+          ? `Escena programada: ${name} (condición: ${event.input.trigger}).`
+          : `Keyed Scene: ${name} (trigger: ${event.input.trigger}).`;
+      case 'trigger':
+        return es
+          ? `Se cumple la condición de ${name}: ocurre al empezar la escena siguiente.`
+          : `${name} is triggered: it happens at the start of the next scene.`;
+      case 'done':
+        return es
+          ? `${name} ya ocurrió por su cuenta: queda hecha.`
+          : `${name} already happened on its own: it is done.`;
+      case 'remove':
+        return es
+          ? `Se quita la escena programada ${name}.`
+          : `The Keyed Scene ${name} is removed.`;
+    }
+  }
+
+  keyedTrigger(event: EventOf<'keyedTrigger'>): string {
+    const es = this.locale === 'es';
+    const v = event.value;
+    if (v.phase === 'occurs') {
+      const shaped = v.randomEvent
+        ? es
+          ? ', con un evento sorpresa que le da forma'
+          : ', shaped by a surprise event'
+        : '';
+      return es
+        ? `Escena programada: ocurre «${v.event}»${shaped}.`
+        : `Keyed Scene: "${v.event}" happens${shaped}.`;
+    }
+    const parts = v.checks.map((check) => {
+      const bits: string[] = [];
+      if (check.counter) {
+        bits.push(
+          es
+            ? `contador ${check.counter.before} → ${check.counter.after} de ${check.counter.threshold}`
+            : `counter ${check.counter.before} → ${check.counter.after} of ${check.counter.threshold}`,
+        );
+      }
+      if (check.dice) {
+        bits.push(
+          es
+            ? `1d${check.dice.sides} = ${check.dice.roll} (necesita ${check.dice.atMost} o menos)`
+            : `1d${check.dice.sides} = ${check.dice.roll} (needs ${check.dice.atMost} or less)`,
+        );
+      }
+      const result = check.triggered
+        ? es
+          ? 'ocurre en la escena siguiente'
+          : 'it happens next scene'
+        : es
+          ? 'todavía no'
+          : 'not yet';
+      const name = es ? `«${check.event}»` : `"${check.event}"`;
+      return `${name}: ${bits.join(', ')} → ${result}`;
+    });
+    return es ? `Escenas programadas: ${parts.join('; ')}.` : `Keyed Scenes: ${parts.join('; ')}.`;
+  }
+
   narration(event: EventOf<'narration'>): string {
     const text = truncate(event.value.plain.replace(/\s+/g, ' '), 80);
     return this.locale === 'es' ? `Narración del GM: «${text}».` : `GM narration: "${text}".`;
@@ -522,9 +587,20 @@ class Explainer {
         return this.trackProgress(event);
       case 'discoveryCheck':
         return this.discoveryCheck(event);
+      case 'keyedUpdate':
+        return this.keyedUpdate(event);
+      case 'keyedTrigger':
+        return this.keyedTrigger(event);
     }
   }
 }
+
+/** Eventos aleatorios cuyo foco fija la regla (Contexto actual). */
+const FORCED_FOCUS_CAUSES: ReadonlySet<string> = new Set([
+  'flashpoint',
+  'conclusion',
+  'keyedScene',
+]);
 
 /** Nivel 1 de explicación: "Probable con Caos 5 da 65 %; salió 42 → Sí." */
 export function explainEvent(

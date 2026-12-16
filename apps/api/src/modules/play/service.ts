@@ -60,6 +60,7 @@ import {
   type PendingEvent,
   saveHead,
 } from './ledger.ts';
+import { checkKeyedScenes, occurKeyedScenes } from './keyed.ts';
 import type { OracleSigner } from './signer.ts';
 import {
   occurPending,
@@ -508,6 +509,7 @@ export function startFirstScene(
       dice.finish();
     }
     await occurPending(ctx, firstId);
+    occurKeyedScenes(ctx);
   });
 }
 
@@ -548,6 +550,7 @@ export function startScene(
         ],
       });
       await occurPending(ctx, testId);
+      occurKeyedScenes(ctx);
       return;
     }
     const prepared = ctx.loaded.settings.preparedAdventure.enabled;
@@ -577,6 +580,7 @@ export function startScene(
       });
     }
     await occurPending(ctx, testId);
+    occurKeyedScenes(ctx);
   });
 }
 
@@ -661,6 +665,8 @@ export function endScene(
       },
       { source: dice.source },
     );
+    // Contadores y condiciones de las escenas programadas (p. 150).
+    checkKeyedScenes(ctx, body.keyedCounters);
     // El evento pertenece a la escena que se cierra, pero ya no hay escena abierta.
     ctx.scene = null;
   });

@@ -347,6 +347,35 @@ export const TrackDto = ProgressTrack.extend({
   pendingConclusion: z.boolean(),
 });
 
+export const KeyedStatus = z.enum(['armed', 'triggered', 'spent']);
+const KeyedCounter = z.object({ value: z.int().min(0), threshold: z.int().min(1).max(99) });
+export const KeyedDice = z
+  .object({ sides: z.int().min(2).max(100), atMost: z.int().min(1).max(99) })
+  .refine((dice) => dice.atMost < dice.sides, {
+    error: 'La tirada tiene que poder fallar: el tope debe ser menor que las caras del dado.',
+  });
+
+/**
+ * Escena programada (Keyed Scene, docs/02 §2.10): «si pasa X, ocurre Y». `armed` espera su
+ * condición; `triggered` ocurre al empezar la escena siguiente; `spent` ya ocurrió.
+ */
+export const KeyedSceneDto = z.object({
+  id: Id,
+  /** Lo que ocurre («Un ataque de zombis»). */
+  event: z.string(),
+  /** La condición, en palabras de quien juega («3 escenas sin zombis»). */
+  trigger: z.string(),
+  counter: KeyedCounter.nullable(),
+  /** El contador suma 1 al cerrar cada escena («tras la escena 15»). */
+  everyScene: z.boolean(),
+  /** Tirada al cerrar cada escena, cuando el contador (si lo hay) ya llegó. */
+  diceCheck: KeyedDice.nullable(),
+  repeatable: z.boolean(),
+  /** Al ocurrir, un Evento Aleatorio con foco Contexto actual le da forma (p. 152). */
+  randomEvent: z.boolean(),
+  status: KeyedStatus,
+});
+
 /** Todo lo que necesita la Mesa en una sola lectura. */
 export const AdventureState = z.object({
   adventure: AdventureSummary.extend({ version: z.int().nonnegative() }),
@@ -375,6 +404,8 @@ export const AdventureState = z.object({
   canChooseFocus: z.boolean(),
   /** Marcadores de progreso de la aventura, activos y concluidos. */
   tracks: z.array(TrackDto),
+  /** Escenas programadas de la aventura. */
+  keyedScenes: z.array(KeyedSceneDto),
 });
 
 export const CreateAdventureRequest = z.object({
@@ -409,6 +440,24 @@ export const TrackUpdateBody = z.discriminatedUnion('op', [
 ]);
 export const TrackProgressBody = TrackProgressChange;
 export const DiscoveryCheckBody = DiscoveryCheckRequest.omit({ adventureId: true });
+export const KeyedUpdateBody = z.discriminatedUnion('op', [
+  z.object({
+    op: z.literal('create'),
+    event: Text(300),
+    trigger: Text(300),
+    /** Con contador: la condición se cumple al llegar a este número. */
+    threshold: z.int().min(1).max(99).optional(),
+    everyScene: z.boolean().default(false),
+    diceCheck: KeyedDice.optional(),
+    repeatable: z.boolean().default(false),
+    randomEvent: z.boolean().default(true),
+  }),
+  /** Se cumple la condición a mano: ocurre al empezar la escena siguiente. */
+  z.object({ op: z.literal('trigger'), keyedId: Id }),
+  /** Ya ocurrió por su cuenta: no hace falta (p. 155). */
+  z.object({ op: z.literal('done'), keyedId: Id }),
+  z.object({ op: z.literal('remove'), keyedId: Id }),
+]);
 export const RetconBody = z.object({ reason: Text(500) });
 
 // ── Eventos del oráculo (registro encadenado, docs/01 §1.8.2) ──────────────
@@ -427,6 +476,8 @@ export const RandomEventCause = z.enum([
   'flashpoint',
   /** Un Marcador de progreso llegó al final (p. 139). */
   'conclusion',
+  /** Ocurre una Escena programada (p. 152). */
+  'keyedScene',
 ]);
 
 /** Cambio aplicado a una lista (cierre de escena o edición suelta). */
@@ -568,6 +619,34 @@ export const DiscoveryCheckEvent = event(
   DiscoveryCheckResult.extend(TrackRef.shape).extend({ before: z.int().nonnegative() }),
 );
 
+/** Escenas programadas (docs/02 §2.10). */
+const KeyedRef = z.object({ keyedId: Id, event: z.string() });
+export const KeyedUpdateEvent = event(
+  'keyedUpdate',
+  KeyedUpdateBody,
+  KeyedRef.extend({ op: z.enum(['create', 'trigger', 'done', 'remove']), status: KeyedStatus }),
+);
+export const KeyedCheck = KeyedRef.extend({
+  counter: z.object({ before: z.int(), after: z.int(), threshold: z.int() }).nullable(),
+  dice: z.object({ roll: z.int(), sides: z.int(), atMost: z.int() }).nullable(),
+  /** Se cumplió la condición: ocurre al empezar la escena siguiente. */
+  triggered: z.boolean(),
+});
+export const KeyedTriggerEvent = event(
+  'keyedTrigger',
+  z.object({ phase: z.enum(['check', 'occurs']) }),
+  z.discriminatedUnion('phase', [
+    /** Al cerrar una escena: contadores y tiradas. */
+    z.object({ phase: z.literal('check'), checks: z.array(KeyedCheck) }),
+    /** Al empezar la escena: ocurre lo programado. */
+    KeyedRef.extend({
+      phase: z.literal('occurs'),
+      repeatable: z.boolean(),
+      randomEvent: z.boolean(),
+    }),
+  ]),
+);
+
 export const OracleEvent = z.discriminatedUnion('kind', [
   FateQuestionEvent,
   RandomEventEvent,
@@ -589,6 +668,8 @@ export const OracleEvent = z.discriminatedUnion('kind', [
   TrackUpdateEvent,
   TrackProgressEvent,
   DiscoveryCheckEvent,
+  KeyedUpdateEvent,
+  KeyedTriggerEvent,
 ]);
 export type OracleEvent = z.infer<typeof OracleEvent>;
 
@@ -1017,6 +1098,14 @@ export const endpoints = {
     path: '/adventures/:adventureId/tracks/discovery',
     params: AdventureParams,
     body: DiscoveryCheckBody,
+    response: PlayResponse,
+    play: true,
+  }),
+  updateKeyedScene: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/keyed-scenes',
+    params: AdventureParams,
+    body: KeyedUpdateBody,
     response: PlayResponse,
     play: true,
   }),

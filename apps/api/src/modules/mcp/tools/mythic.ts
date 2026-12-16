@@ -13,6 +13,7 @@ import {
   FirstSceneStrategy,
   GenerateRandomEventBody,
   JournalList,
+  KeyedCounterChange,
   ListKind,
   ListUpdate,
   NpcBehaviorBody,
@@ -402,7 +403,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
     {
       title: 'End the current scene',
       description:
-        'Close the open scene when its dramatic question is answered or the action moves on. summary: one or two lines for the journal. pcInControl: true if the player characters mostly controlled events (chaos goes down), false if things got out of hand (chaos goes up). listUpdates: create new threads/NPCs that appeared, reinforce ones that mattered, remove resolved ones. trackProgress: progress on open progress tracks earned in this scene; the Flashpoints or Conclusion it causes happen at the start of the next scene.',
+        'Close the open scene when its dramatic question is answered or the action moves on. summary: one or two lines for the journal. pcInControl: true if the player characters mostly controlled events (chaos goes down), false if things got out of hand (chaos goes up). listUpdates: create new threads/NPCs that appeared, reinforce ones that mattered, remove resolved ones. trackProgress: progress on open progress tracks earned in this scene; the Flashpoints or Conclusion it causes happen at the start of the next scene. keyedCounters: raise (or lower) the counters of keyed scenes whose condition happened in this scene. After closing, keyed scenes are checked (counters and dice) and the ones triggered happen at the start of the next scene.',
       inputSchema: {
         adventureId,
         summary: z.string().max(5000).default('').describe('What happened in the scene, briefly.'),
@@ -424,6 +425,13 @@ export const mythicTools: McpToolModule = (server, ctx) => {
           .describe(
             'Progress tracks: {trackId, kind:"progress"|"flashpoint", points:1-3 (default 2)}.',
           ),
+        keyedCounters: z
+          .array(KeyedCounterChange)
+          .max(20)
+          .default([])
+          .describe(
+            'Keyed scene counters: {keyedId, delta} (usually +1; negative if something lowered it). Skip scenes with everyScene: they add 1 by themselves.',
+          ),
       },
       annotations: PLAY,
     },
@@ -440,6 +448,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
               ...(args.pcInControl !== undefined && { pcInControl: args.pcInControl }),
               listUpdates: args.listUpdates,
               trackProgress: args.trackProgress,
+              keyedCounters: args.keyedCounters,
             }),
           ),
         ),

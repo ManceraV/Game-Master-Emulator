@@ -40,6 +40,9 @@ const ANSWER_CLASS: Record<FateAnswer, string> = {
   exceptionalNo: 'text-no-strong',
 };
 
+/** Icono de los Eventos Aleatorios que provoca una regla avanzada. */
+const CAUSE_ICONS = { flashpoint: '◆', conclusion: '★', keyedScene: '🔑' } as const;
+
 const ANSWER_BORDER: Record<FateAnswer, string> = {
   exceptionalYes: 'border-yes-strong gme-exceptional',
   yes: 'border-l-4 border-l-yes',
@@ -233,9 +236,11 @@ function EventBody({
             <span aria-hidden="true">⚡ </span>
             {t('table.cards.randomEvent')}
           </Tag>
-          {event.input.cause === 'flashpoint' || event.input.cause === 'conclusion' ? (
+          {event.input.cause === 'flashpoint' ||
+          event.input.cause === 'conclusion' ||
+          event.input.cause === 'keyedScene' ? (
             <p className="text-sm font-semibold">
-              <span aria-hidden="true">{event.input.cause === 'flashpoint' ? '◆ ' : '★ '}</span>
+              <span aria-hidden="true">{CAUSE_ICONS[event.input.cause]} </span>
               {label('randomEventCause', event.input.cause, locale)}
             </p>
           ) : null}
@@ -484,6 +489,67 @@ function EventBody({
           <Hint>{story.hint}</Hint>
         </>
       );
+    case 'keyedUpdate':
+      return (
+        <>
+          <Tag>
+            <span aria-hidden="true">🔑 </span>
+            {t('table.cards.keyedUpdate')}
+          </Tag>
+          <p className="font-display text-lg leading-snug">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
+        </>
+      );
+    case 'keyedTrigger': {
+      const v = event.value;
+      if (v.phase === 'occurs') {
+        return (
+          <>
+            <Tag tone="event">
+              <span aria-hidden="true">🔑 </span>
+              {t('table.cards.keyedOccurs')}
+            </Tag>
+            <p className="font-display text-xl leading-snug">{story.headline}</p>
+            <Hint label={t('table.cards.howTo')}>{story.hint}</Hint>
+          </>
+        );
+      }
+      return (
+        <>
+          <Tag>
+            <span aria-hidden="true">🔑 </span>
+            {t('table.cards.keyedCheck')}
+          </Tag>
+          <p className="font-display text-lg leading-snug">{story.headline}</p>
+          <ul className="text-sm">
+            {v.checks.map((c) => (
+              <li key={c.keyedId}>
+                <span className="font-medium">{c.event}</span>
+                {c.counter
+                  ? ` · ${t('table.cards.keyedCounter', {
+                      before: c.counter.before,
+                      after: c.counter.after,
+                      threshold: c.counter.threshold,
+                    })}`
+                  : ''}
+                {c.dice
+                  ? ` · ${t('table.cards.keyedDice', {
+                      sides: c.dice.sides,
+                      roll: c.dice.roll,
+                      atMost: c.dice.atMost,
+                    })}`
+                  : ''}
+                {' → '}
+                <strong>
+                  {c.triggered ? t('table.cards.keyedFires') : t('table.cards.keyedWaits')}
+                </strong>
+              </li>
+            ))}
+          </ul>
+          <Hint>{story.hint}</Hint>
+        </>
+      );
+    }
     case 'discoveryCheck': {
       const v = event.value;
       return (
@@ -551,7 +617,12 @@ const borderFor = (event: OracleEvent): string => {
       return ANSWER_BORDER[event.value.fate.answer];
     case 'trackUpdate':
     case 'trackProgress':
+    case 'keyedUpdate':
       return 'border-l-4 border-l-accent';
+    case 'keyedTrigger':
+      return event.value.phase === 'occurs'
+        ? 'border-l-4 border-l-event'
+        : 'border-l-4 border-l-accent';
     case 'randomEvent':
       return 'border-l-4 border-l-event';
     case 'sceneTest':

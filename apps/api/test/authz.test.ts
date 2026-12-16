@@ -165,6 +165,7 @@ const SAMPLE_BODIES = {
   updateTrack: { op: 'create', threadId: '00000000-0000-4000-8000-000000000001', length: 10 },
   addTrackProgress: { trackId: '00000000-0000-4000-8000-000000000001' },
   discoveryCheck: { trackId: '00000000-0000-4000-8000-000000000001', odds: 'fiftyFifty' },
+  updateKeyedScene: { op: 'create', event: 'Zombis', trigger: 'Cada escena' },
   getVoice: undefined,
 } satisfies Record<EndpointName, unknown>;
 

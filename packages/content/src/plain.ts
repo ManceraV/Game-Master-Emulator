@@ -485,6 +485,10 @@ class Plain {
         return this.trackProgressStory(event);
       case 'discoveryCheck':
         return this.discoveryStory(event);
+      case 'keyedUpdate':
+        return this.keyedUpdateStory(event);
+      case 'keyedTrigger':
+        return this.keyedTriggerStory(event);
       case 'retcon':
         return {
           headline: es ? 'Jugada anulada' : 'Play undone',
@@ -626,6 +630,86 @@ class Plain {
       hint: es
         ? `El marcador pasa de ${v.before} a ${v.track.points} puntos. Interpreta el hallazgo con las palabras de la tarjeta siguiente; si es un Punto crítico, que sea dramático.`
         : `The track goes from ${v.before} to ${v.track.points} points. Interpret the find with the words on the next card; if it is a Flashpoint, make it dramatic.`,
+    };
+  }
+
+  keyedUpdateStory(event: EventOf<'keyedUpdate'>): PlainStory {
+    const es = this.es;
+    const name = event.value.event;
+    switch (event.input.op) {
+      case 'create':
+        return {
+          headline: es ? `Escena programada: ${name}` : `Keyed Scene: ${name}`,
+          hint: es
+            ? `Ocurrirá cuando se cumpla esto: ${event.input.trigger}.`
+            : `It will happen when this is met: ${event.input.trigger}.`,
+        };
+      case 'trigger':
+        return {
+          headline: es ? `«${name}» ocurrirá en la próxima escena` : `"${name}" happens next scene`,
+          hint: es
+            ? 'Se cumplió la condición: al empezar la escena siguiente, lo programado entra al principio.'
+            : 'The condition was met: when the next scene starts, the keyed event comes in at the beginning.',
+        };
+      case 'done':
+        return {
+          headline: es ? `«${name}» ya ocurrió` : `"${name}" already happened`,
+          hint: es
+            ? 'Pasó por su cuenta en la historia, así que la escena programada queda hecha.'
+            : 'It happened on its own in the story, so the Keyed Scene is done.',
+        };
+      case 'remove':
+        return {
+          headline: es ? `Sin escena programada: ${name}` : `Keyed Scene removed: ${name}`,
+          hint: null,
+        };
+    }
+  }
+
+  keyedTriggerStory(event: EventOf<'keyedTrigger'>): PlainStory {
+    const es = this.es;
+    const v = event.value;
+    if (v.phase === 'occurs') {
+      return {
+        headline: es ? `Ocurre: ${v.event}` : `It happens: ${v.event}`,
+        hint: v.randomEvent
+          ? es
+            ? 'Mételo al principio de la escena, junto con lo que esperabas. El evento sorpresa de abajo le da forma.'
+            : 'Bring it in at the start of the scene, together with what you expected. The surprise event below shapes it.'
+          : es
+            ? 'Mételo al principio de la escena, junto con lo que esperabas.'
+            : 'Bring it in at the start of the scene, together with what you expected.',
+      };
+    }
+    const fired = v.checks.filter((c) => c.triggered).map((c) => `«${c.event}»`);
+    const waiting = v.checks
+      .filter((c) => !c.triggered)
+      .map((c) => {
+        const name = es ? `«${c.event}»` : `"${c.event}"`;
+        if (c.dice) {
+          return es
+            ? `${name}: la tirada no salió (${c.dice.roll})`
+            : `${name}: the roll failed (${c.dice.roll})`;
+        }
+        const after = c.counter?.after ?? 0;
+        const threshold = c.counter?.threshold ?? 0;
+        return es ? `${name}: ${after} de ${threshold}` : `${name}: ${after} of ${threshold}`;
+      });
+    if (fired.length > 0) {
+      return {
+        headline: es
+          ? `¡${joinList(fired, this.locale)} en la próxima escena!`
+          : `${joinList(fired, this.locale)} next scene!`,
+        hint: es
+          ? 'Se cumplió la condición: la escena siguiente empieza con lo programado, sea del tipo que sea.'
+          : 'The condition was met: the next scene starts with the keyed event, whatever its type.',
+      };
+    }
+    return {
+      headline: es
+        ? 'Las escenas programadas siguen esperando'
+        : 'The Keyed Scenes are still waiting',
+      hint: waiting.length > 0 ? `${waiting.join('; ')}.` : null,
     };
   }
 
@@ -777,6 +861,10 @@ class Plain {
         return this.trackProgressWhy(event);
       case 'discoveryCheck':
         return this.discoveryWhy(event);
+      case 'keyedUpdate':
+        return this.keyedUpdateWhy(event);
+      case 'keyedTrigger':
+        return this.keyedTriggerWhy(event);
       case 'retcon':
         return [
           es
@@ -810,13 +898,20 @@ class Plain {
       conclusion: es
         ? 'El marcador de progreso llegó al final: es la Conclusión, la oportunidad de resolver el hilo. Ya no está protegido.'
         : 'The progress track reached its end: this is the Conclusion, the chance to resolve the thread. It is no longer protected.',
+      keyedScene: es
+        ? 'Ocurre una escena programada que preparaste: este evento sorpresa le da forma.'
+        : 'A Keyed Scene you set up happens: this surprise event gives it shape.',
     }[event.input.cause];
     out.push(cause);
 
     // En llano: «algo cambia en la situación actual», no «Contexto actual».
     const plainFocus = (f: EventFocus) => lowerFirst(focusGuide(f, this.locale).what);
     const focus = plainFocus(v.focus);
-    if (event.input.cause === 'flashpoint' || event.input.cause === 'conclusion') {
+    if (
+      event.input.cause === 'flashpoint' ||
+      event.input.cause === 'conclusion' ||
+      event.input.cause === 'keyedScene'
+    ) {
       out.push(
         es
           ? `La regla fija hacia dónde va el evento: ${focus}.`
@@ -971,6 +1066,76 @@ class Plain {
     return out;
   }
 
+  keyedUpdateWhy(event: EventOf<'keyedUpdate'>): string[] {
+    const es = this.es;
+    const out = [
+      es
+        ? 'Una escena programada es un «si pasa X, ocurre Y» que preparas tú: asegura que en la aventura pase algo que quieres.'
+        : 'A Keyed Scene is an "if X happens, then Y" you set up: it makes sure something you want happens in the adventure.',
+    ];
+    if (event.input.op === 'trigger') {
+      out.push(
+        es
+          ? 'La disparaste a mano: ocurre al empezar la escena siguiente, sea Esperada, Alterada o Interrumpida.'
+          : 'You triggered it by hand: it happens at the start of the next scene, whether Expected, Altered or Interrupted.',
+      );
+    } else if (event.input.op === 'done') {
+      out.push(
+        es
+          ? 'Si lo que querías ya pasó por su cuenta, la escena programada ya no hace falta.'
+          : 'If what you wanted already happened on its own, the Keyed Scene is no longer needed.',
+      );
+    }
+    return out;
+  }
+
+  keyedTriggerWhy(event: EventOf<'keyedTrigger'>): string[] {
+    const es = this.es;
+    const v = event.value;
+    if (v.phase === 'occurs') {
+      return [
+        es
+          ? 'La condición se cumplió al cerrar la escena anterior, así que lo programado ocurre ahora, al principio de la escena.'
+          : 'The condition was met when the last scene closed, so the keyed event happens now, at the start of the scene.',
+        v.repeatable
+          ? es
+            ? 'Como se repite, vuelve a esperar su condición (con el contador a cero).'
+            : 'Since it repeats, it waits for its condition again (with the counter back at zero).'
+          : es
+            ? 'No se repite: queda hecha.'
+            : 'It does not repeat: it is done.',
+      ];
+    }
+    const out: string[] = [];
+    for (const check of v.checks) {
+      const name = es ? `«${check.event}»` : `"${check.event}"`;
+      if (check.counter) {
+        out.push(
+          es
+            ? `El contador de ${name} pasa de ${check.counter.before} a ${check.counter.after} (la condición pide ${check.counter.threshold}).`
+            : `The counter of ${name} goes from ${check.counter.before} to ${check.counter.after} (the condition needs ${check.counter.threshold}).`,
+        );
+      }
+      if (check.dice) {
+        out.push(
+          es
+            ? `Se tira 1d${check.dice.sides}: salió ${check.dice.roll}, y hacía falta ${check.dice.atMost} o menos.`
+            : `1d${check.dice.sides} is rolled: it came up ${check.dice.roll}, and it needed ${check.dice.atMost} or less.`,
+        );
+      }
+      out.push(
+        check.triggered
+          ? es
+            ? `${name} ocurrirá al empezar la escena siguiente, sea del tipo que sea.`
+            : `${name} will happen at the start of the next scene, whatever its type.`
+          : es
+            ? `${name} sigue esperando.`
+            : `${name} is still waiting.`,
+      );
+    }
+    return out;
+  }
+
   sceneTestWhy(event: EventOf<'sceneTest'>): string[] {
     const es = this.es;
     const v = event.value;
@@ -1063,6 +1228,11 @@ class Plain {
             ? 'Juega la Conclusión: usa este evento para que el hilo se resuelva, bien o mal. Cuando se resuelva, quítalo de la lista.'
             : 'Play the Conclusion: use this event to resolve the thread, for better or worse. Once it is resolved, take it off the list.';
         }
+        if (event.input.cause === 'keyedScene') {
+          return es
+            ? 'Mete lo programado al principio de la escena, con la forma que sugiere este evento, y combínalo con lo que esperabas.'
+            : 'Bring the keyed event in at the start of the scene, shaped by this event, and combine it with what you expected.';
+        }
         if (event.input.cause === 'flashpoint') {
           return es
             ? 'Haz de este evento un momento dramático del hilo: sube la tensión, pero todavía no lo resuelvas.'
@@ -1116,6 +1286,30 @@ class Plain {
           ? es
             ? 'Combina el hallazgo con las dos palabras de la tarjeta siguiente y cuéntalo en una nota.'
             : 'Combine the find with the two words on the next card and tell it in a note.'
+          : null;
+      case 'keyedUpdate':
+        if (event.input.op !== 'create') return null;
+        return event.input.threshold !== undefined
+          ? es
+            ? 'Juega como siempre. Al cerrar cada escena, suma al contador si se cumplió la condición.'
+            : 'Play as usual. When closing each scene, add to the counter if the condition was met.'
+          : event.input.diceCheck
+            ? es
+              ? 'Juega como siempre: al cerrar cada escena se tira el dado.'
+              : 'Play as usual: the die is rolled when closing each scene.'
+            : es
+              ? 'Cuando se cumpla la condición, dispárala desde el panel «Escenas programadas».'
+              : 'When the condition is met, trigger it from the "Keyed Scenes" panel.';
+      case 'keyedTrigger':
+        if (event.value.phase === 'occurs') {
+          return es
+            ? 'Empieza la escena con lo programado, combinado con lo que esperabas, y deja que tu personaje reaccione.'
+            : 'Start the scene with the keyed event, combined with what you expected, and let your character react.';
+        }
+        return event.value.checks.some((c) => c.triggered)
+          ? es
+            ? 'Piensa la escena siguiente: empezará con lo programado.'
+            : 'Think about the next scene: it will start with the keyed event.'
           : null;
     }
     return es

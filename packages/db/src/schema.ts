@@ -67,6 +67,8 @@ export const oracleEventKind = pgEnum('oracle_event_kind', [
   'narration',
   /** Crear o quitar un Marcador de progreso (docs/02 §2.9). */
   'trackUpdate',
+  /** Crear, disparar, anular o quitar una Escena programada (docs/02 §2.10). */
+  'keyedUpdate',
 ]);
 
 // ── Identidad ──────────────────────────────────────────────────────────────
@@ -217,8 +219,26 @@ export interface StoredTrack extends ProgressTrack {
 }
 
 /** Reglas avanzadas de Mythic de la aventura (docs/02 §2.9–2.11), en una sola columna. */
+/** Escena programada (Keyed Scene, docs/02 §2.10): «si pasa X, ocurre Y». */
+export interface StoredKeyedScene {
+  id: string;
+  /** Lo que ocurre. */
+  event: string;
+  /** La condición, en palabras de quien juega. */
+  trigger: string;
+  counter: { value: number; threshold: number } | null;
+  /** El contador suma 1 al cerrar cada escena. */
+  everyScene: boolean;
+  diceCheck: { sides: number; atMost: number } | null;
+  repeatable: boolean;
+  /** Al ocurrir, un Evento Aleatorio con foco Contexto actual le da forma. */
+  randomEvent: boolean;
+  status: 'armed' | 'triggered' | 'spent';
+}
+
 export interface AdventureAdvanced {
   tracks?: StoredTrack[];
+  keyedScenes?: StoredKeyedScene[];
 }
 
 export const adventures = pgTable(

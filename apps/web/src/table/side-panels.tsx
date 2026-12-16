@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, cx, Dialog, SelectField, TextField, WeightDots } from '../components/ui.tsx';
 import type { AdventureState, ListKind } from '../lib/types.ts';
 import { type ElementName, entryCount, liveElements } from './event-helpers.ts';
+import { type KeyedActions, KeyedPanel } from './keyed-panel.tsx';
 import { protectedThreads, type TrackActions, TracksPanel } from './tracks-panel.tsx';
 
 const CHAOS_COLORS = [
@@ -237,6 +238,7 @@ export function StatePanel({
   elementName,
   actions,
   trackActions,
+  keyedActions,
   pending = false,
   onOverrideChaos,
 }: {
@@ -245,6 +247,8 @@ export function StatePanel({
   actions: ListActions;
   /** Marcadores de progreso (reglas avanzadas de Mythic). */
   trackActions?: TrackActions;
+  /** Escenas programadas (reglas avanzadas de Mythic). */
+  keyedActions?: KeyedActions;
   pending?: boolean;
   onOverrideChaos: (chaosFactor: number, reason: string) => Promise<unknown>;
 }) {
@@ -287,6 +291,7 @@ export function StatePanel({
           readOnly={readOnly}
         />
       ) : null}
+      {keyedActions ? <KeyedPanel state={state} actions={keyedActions} pending={pending} /> : null}
     </div>
   );
 }

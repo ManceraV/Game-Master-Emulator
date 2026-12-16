@@ -188,6 +188,7 @@ const ES: LabelTable = {
     systemRoll: 'Tirada del sistema',
     narration: 'Narración del GM',
     trackUpdate: 'Marcador de progreso',
+    keyedUpdate: 'Cambio de escena programada',
   },
   meaningFamily: { actions: 'Acciones', descriptions: 'Descripciones', elements: 'Elementos' },
   firstSceneStrategy: {
@@ -204,6 +205,7 @@ const ES: LabelTable = {
     firstScene: 'Para la primera escena',
     flashpoint: 'Por un Punto crítico del marcador',
     conclusion: 'Por la Conclusión del marcador',
+    keyedScene: 'Por una escena programada',
   },
 };
 
@@ -315,6 +317,7 @@ const EN: LabelTable = {
     systemRoll: 'System roll',
     narration: 'GM narration',
     trackUpdate: 'Progress track',
+    keyedUpdate: 'Keyed Scene change',
   },
   meaningFamily: { actions: 'Actions', descriptions: 'Descriptions', elements: 'Elements' },
   firstSceneStrategy: {
@@ -331,6 +334,7 @@ const EN: LabelTable = {
     firstScene: 'For the first scene',
     flashpoint: 'From a track Flashpoint',
     conclusion: 'From the track Conclusion',
+    keyedScene: 'From a Keyed Scene',
   },
 };
 
