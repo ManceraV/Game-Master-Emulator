@@ -189,6 +189,7 @@ const ES: LabelTable = {
     narration: 'Narración del GM',
     trackUpdate: 'Marcador de progreso',
     keyedUpdate: 'Cambio de escena programada',
+    playSession: 'Sesión de juego',
   },
   meaningFamily: { actions: 'Acciones', descriptions: 'Descripciones', elements: 'Elementos' },
   firstSceneStrategy: {
@@ -318,6 +319,7 @@ const EN: LabelTable = {
     narration: 'GM narration',
     trackUpdate: 'Progress track',
     keyedUpdate: 'Keyed Scene change',
+    playSession: 'Play session',
   },
   meaningFamily: { actions: 'Actions', descriptions: 'Descriptions', elements: 'Elements' },
   firstSceneStrategy: {

@@ -1,15 +1,19 @@
 /**
  * Reglas avanzadas de Mythic (docs/02 §2.9–2.11): marcadores de progreso con su prueba de
- * descubrimiento y escenas programadas. Pasan por los mismos casos de uso que REST.
+ * descubrimiento, escenas programadas, Puntos de Peligro y sesiones de juego. Pasan por los mismos
+ * casos de uso que REST.
  */
 import {
   DiscoveryCheckBody,
   KeyedUpdateBody,
+  PlaySessionBody,
+  SpendPerilBody,
   TrackProgressBody,
   TrackUpdateBody,
 } from '@gme/contracts';
 import { z } from 'zod';
 import * as keyed from '../../play/keyed.ts';
+import * as peril from '../../play/peril.ts';
 import * as tracks from '../../play/tracks.ts';
 import { type McpToolModule, PLAY, playResult, run } from './kit.ts';
 
@@ -157,5 +161,54 @@ export const advancedTools: McpToolModule = (server, ctx) => {
         );
         return playResult(ctx, await keyed.updateKeyedScene(deps, actor, id, body));
       }),
+  );
+
+  server.registerTool(
+    'mythic_spend_peril_point',
+    {
+      title: 'Spend a Peril Point',
+      description:
+        "Peril Points (if enabled in the campaign settings; get_adventure_state → perilPoints) save the player character when the adventure is about to end and the players do not want it to: a killing blow, certain doom. Spending one changes the narrative so that something less serious happens instead (the bridge breaks and the PC falls into the river, out of harm's way). Ask the players before spending one: they are few on purpose. note: what changes, in one line.",
+      inputSchema: {
+        adventureId,
+        note: z.string().max(300).optional().describe('What changes to save the PC.'),
+      },
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () =>
+        playResult(
+          ctx,
+          await peril.spendPerilPoint(
+            deps,
+            actor,
+            args.adventureId,
+            SpendPerilBody.parse(args.note !== undefined ? { note: args.note } : {}),
+          ),
+        ),
+      ),
+  );
+
+  server.registerTool(
+    'mythic_session',
+    {
+      title: 'Start or end a play session',
+      description:
+        'Mark when the players sit down to play (op "start") and when they stop (op "end"). Starting a session restores Peril Points if the campaign settings say so. Sessions carry over from one adventure to the next; get_adventure_state → session shows the current one. At the start of a session, recap where the story stands before playing.',
+      inputSchema: { adventureId, op: z.enum(['start', 'end']) },
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () =>
+        playResult(
+          ctx,
+          await peril.playSession(
+            deps,
+            actor,
+            args.adventureId,
+            PlaySessionBody.parse({ op: args.op }),
+          ),
+        ),
+      ),
   );
 };

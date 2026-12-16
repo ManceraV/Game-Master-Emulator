@@ -489,6 +489,10 @@ class Plain {
         return this.keyedUpdateStory(event);
       case 'keyedTrigger':
         return this.keyedTriggerStory(event);
+      case 'perilSpent':
+        return this.perilStory(event);
+      case 'playSession':
+        return this.sessionStory(event);
       case 'retcon':
         return {
           headline: es ? 'Jugada anulada' : 'Play undone',
@@ -664,6 +668,44 @@ class Plain {
           hint: null,
         };
     }
+  }
+
+  perilStory(event: EventOf<'perilSpent'>): PlainStory {
+    const es = this.es;
+    const { note } = event.input;
+    return {
+      headline: es
+        ? 'Punto de Peligro: tu personaje se salva'
+        : 'Peril Point: your character is saved',
+      hint: note
+        ? es
+          ? `Lo que cambia: ${note}.`
+          : `What changes: ${note}.`
+        : es
+          ? 'Cambia lo que iba a pasar por algo menos grave que no acabe la aventura.'
+          : 'Change what was about to happen into something less serious that does not end the adventure.',
+    };
+  }
+
+  sessionStory(event: EventOf<'playSession'>): PlainStory {
+    const es = this.es;
+    const v = event.value;
+    if (event.input.op === 'end') {
+      return {
+        headline: es ? `Termina la sesión ${v.number}` : `Session ${v.number} ends`,
+        hint: es
+          ? 'Antes de irte, deja una nota con dónde quedó la historia.'
+          : 'Before you go, leave a note on where the story stands.',
+      };
+    }
+    return {
+      headline: es ? `Empieza la sesión ${v.number}` : `Session ${v.number} begins`,
+      hint: v.peril
+        ? es
+          ? `Recuperas tus Puntos de Peligro: ${v.peril.before} → ${v.peril.after}.`
+          : `You get your Peril Points back: ${v.peril.before} → ${v.peril.after}.`
+        : null,
+    };
   }
 
   keyedTriggerStory(event: EventOf<'keyedTrigger'>): PlainStory {
@@ -865,6 +907,10 @@ class Plain {
         return this.keyedUpdateWhy(event);
       case 'keyedTrigger':
         return this.keyedTriggerWhy(event);
+      case 'perilSpent':
+        return this.perilWhy(event);
+      case 'playSession':
+        return this.sessionWhy(event);
       case 'retcon':
         return [
           es
@@ -1089,6 +1135,40 @@ class Plain {
     return out;
   }
 
+  perilWhy(event: EventOf<'perilSpent'>): string[] {
+    const es = this.es;
+    const v = event.value;
+    return [
+      es
+        ? 'Un Punto de Peligro cambia la historia para que la aventura no acabe de golpe: en lugar de la catástrofe, pasa algo menos grave.'
+        : 'A Peril Point changes the story so the adventure does not end outright: instead of the catastrophe, something less serious happens.',
+      v.remaining === 0
+        ? es
+          ? 'Ya no te quedan: desde ahora, las consecuencias van en serio.'
+          : 'You have none left: from now on, consequences are for real.'
+        : es
+          ? `Te ${v.remaining === 1 ? 'queda' : 'quedan'} ${v.remaining} de ${v.quantity}: son pocos a propósito, para que el peligro siga siendo real.`
+          : `You have ${v.remaining} of ${v.quantity} left: there are few on purpose, so danger stays real.`,
+    ];
+  }
+
+  sessionWhy(event: EventOf<'playSession'>): string[] {
+    const es = this.es;
+    const out = [
+      es
+        ? 'Las sesiones marcan cuándo juegas: ayudan a retomar la historia donde la dejaste.'
+        : 'Sessions mark when you play: they help you pick the story up where you left it.',
+    ];
+    if (event.value.peril) {
+      out.push(
+        es
+          ? 'Los ajustes de la campaña reponen los Puntos de Peligro al empezar cada sesión.'
+          : 'The campaign settings restore Peril Points at the start of each session.',
+      );
+    }
+    return out;
+  }
+
   keyedTriggerWhy(event: EventOf<'keyedTrigger'>): string[] {
     const es = this.es;
     const v = event.value;
@@ -1300,6 +1380,18 @@ class Plain {
             : es
               ? 'Cuando se cumpla la condición, dispárala desde el panel «Escenas programadas».'
               : 'When the condition is met, trigger it from the "Keyed Scenes" panel.';
+      case 'perilSpent':
+        return es
+          ? 'Cuenta en una nota cómo se salva tu personaje y sigue jugando.'
+          : 'Tell in a note how your character is saved and keep playing.';
+      case 'playSession':
+        return event.input.op === 'start'
+          ? es
+            ? 'Repasa las últimas escenas y sigue donde lo dejaste.'
+            : 'Review the last scenes and pick up where you left off.'
+          : es
+            ? 'Cuando vuelvas, empieza otra sesión.'
+            : 'When you come back, start another session.';
       case 'keyedTrigger':
         if (event.value.phase === 'occurs') {
           return es

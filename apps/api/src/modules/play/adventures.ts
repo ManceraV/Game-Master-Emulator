@@ -31,6 +31,7 @@ import {
   LIST_KINDS,
   type ListKind,
   mergeSettings,
+  type PerilState,
   type RuleSettings,
 } from '@gme/engine';
 import { and, asc, count, desc, eq, max } from 'drizzle-orm';
@@ -211,18 +212,44 @@ const trackDto = (
 });
 
 /**
- * Lo que pasa a la aventura siguiente: los marcadores abiertos cuyo hilo sigue en la lista
- * (p. 113–114: los hilos se arrastran). Las escenas programadas son reglas de cada aventura
- * (p. 149) y no pasan.
+ * Puntos de Peligro con los ajustes de la campaña (p. 170); `null` si están apagados. Sin gastar
+ * ninguno quedan todos; si se bajó la cantidad, no quedan más que esos.
  */
-function carriedAdvanced(previous: AdventureAdvanced, threads: AdventureList): AdventureAdvanced {
+export function perilState(settings: RuleSettings, advanced: AdventureAdvanced): PerilState | null {
+  const { enabled, quantity, replenishEachSession } = settings.perilPoints;
+  if (!enabled) return null;
+  return {
+    quantity,
+    remaining: Math.min(advanced.peril?.remaining ?? quantity, quantity),
+    replenishEachSession,
+  };
+}
+
+const NO_SESSION = { number: 0, active: false, startedAt: null, endedAt: null } as const;
+
+/**
+ * Lo que pasa a la aventura siguiente. Siempre: los Puntos de Peligro y la sesión de juego, que son
+ * de quien juega y no de la historia. Con arrastre (`threads`): los marcadores abiertos cuyo hilo
+ * sigue en la lista (p. 113–114). Las escenas programadas son reglas de cada aventura (p. 149) y
+ * no pasan.
+ */
+function carriedAdvanced(
+  previous: AdventureAdvanced,
+  threads: AdventureList | null,
+): AdventureAdvanced {
   const live = new Set(
-    threads.slots.filter((s) => s.elementId !== null && !s.crossedOut).map((s) => s.elementId),
+    (threads?.slots ?? [])
+      .filter((s) => s.elementId !== null && !s.crossedOut)
+      .map((s) => s.elementId),
   );
   const tracks = (previous.tracks ?? [])
     .filter((t) => t.status === 'active' && live.has(t.threadId))
     .map((t) => ({ ...t, discoveryBlockedThisScene: false }));
-  return tracks.length > 0 ? { tracks } : {};
+  return {
+    ...(tracks.length > 0 && { tracks }),
+    ...(previous.peril && { peril: { ...previous.peril } }),
+    ...(previous.session && { session: { ...previous.session } }),
+  };
 }
 
 function summaryDto(row: AdventureRow, sceneCount: number): z.input<typeof AdventureSummary> {
@@ -306,6 +333,8 @@ export async function adventureState(
       counter: k.counter ? { ...k.counter } : null,
       diceCheck: k.diceCheck ? { ...k.diceCheck } : null,
     })),
+    perilPoints: perilState(settings, adventure.advanced),
+    session: { ...(adventure.advanced.session ?? NO_SESSION) },
   };
 }
 
@@ -353,8 +382,8 @@ export async function createAdventure(
         features: cleanupList(old.features).value.list,
       };
       chaosFactor = previous.chaosFactor;
-      advanced = carriedAdvanced(previous.advanced, carriedLists.threads);
     }
+    if (previous) advanced = carriedAdvanced(previous.advanced, carriedLists?.threads ?? null);
     const number = (previous?.number ?? 0) + 1;
     const adventureId = await createAdventureRecords(tx, {
       campaignId,

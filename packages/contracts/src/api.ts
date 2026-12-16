@@ -376,6 +376,21 @@ export const KeyedSceneDto = z.object({
   status: KeyedStatus,
 });
 
+/** Puntos de Peligro (docs/02 §2.11, p. 170): evitan un final que acabaría la aventura. */
+export const PerilDto = z.object({
+  quantity: z.int().min(0).max(10),
+  remaining: z.int().min(0),
+  replenishEachSession: z.boolean(),
+});
+
+/** Sesión de juego: `number` 0 si aún no se empezó ninguna. Pasa de una aventura a la siguiente. */
+export const PlaySessionDto = z.object({
+  number: z.int().nonnegative(),
+  active: z.boolean(),
+  startedAt: Timestamp.nullable(),
+  endedAt: Timestamp.nullable(),
+});
+
 /** Todo lo que necesita la Mesa en una sola lectura. */
 export const AdventureState = z.object({
   adventure: AdventureSummary.extend({ version: z.int().nonnegative() }),
@@ -406,6 +421,9 @@ export const AdventureState = z.object({
   tracks: z.array(TrackDto),
   /** Escenas programadas de la aventura. */
   keyedScenes: z.array(KeyedSceneDto),
+  /** Puntos de Peligro; `null` si el ajuste está apagado. */
+  perilPoints: PerilDto.nullable(),
+  session: PlaySessionDto,
 });
 
 export const CreateAdventureRequest = z.object({
@@ -458,6 +476,9 @@ export const KeyedUpdateBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('done'), keyedId: Id }),
   z.object({ op: z.literal('remove'), keyedId: Id }),
 ]);
+/** Gastar un Punto de Peligro: qué se cambió para salvar al PJ. */
+export const SpendPerilBody = z.object({ note: Text(300).optional() });
+export const PlaySessionBody = z.object({ op: z.enum(['start', 'end']) });
 export const RetconBody = z.object({ reason: Text(500) });
 
 // ── Eventos del oráculo (registro encadenado, docs/01 §1.8.2) ──────────────
@@ -620,6 +641,22 @@ export const DiscoveryCheckEvent = event(
 );
 
 /** Escenas programadas (docs/02 §2.10). */
+/** Puntos de Peligro y sesiones de juego (docs/02 §2.11). */
+export const PerilSpentEvent = event(
+  'perilSpent',
+  SpendPerilBody,
+  z.object({ before: z.int(), remaining: z.int(), quantity: z.int() }),
+);
+export const PlaySessionEvent = event(
+  'playSession',
+  PlaySessionBody,
+  z.object({
+    number: z.int().positive(),
+    /** Al empezar: los Puntos de Peligro repuestos, si así se ajustó. */
+    peril: z.object({ before: z.int(), after: z.int() }).nullable(),
+  }),
+);
+
 const KeyedRef = z.object({ keyedId: Id, event: z.string() });
 export const KeyedUpdateEvent = event(
   'keyedUpdate',
@@ -670,6 +707,8 @@ export const OracleEvent = z.discriminatedUnion('kind', [
   DiscoveryCheckEvent,
   KeyedUpdateEvent,
   KeyedTriggerEvent,
+  PerilSpentEvent,
+  PlaySessionEvent,
 ]);
 export type OracleEvent = z.infer<typeof OracleEvent>;
 
@@ -1106,6 +1145,22 @@ export const endpoints = {
     path: '/adventures/:adventureId/keyed-scenes',
     params: AdventureParams,
     body: KeyedUpdateBody,
+    response: PlayResponse,
+    play: true,
+  }),
+  spendPerilPoint: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/peril',
+    params: AdventureParams,
+    body: SpendPerilBody,
+    response: PlayResponse,
+    play: true,
+  }),
+  playSession: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/session',
+    params: AdventureParams,
+    body: PlaySessionBody,
     response: PlayResponse,
     play: true,
   }),

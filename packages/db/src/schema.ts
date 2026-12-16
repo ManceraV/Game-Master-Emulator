@@ -69,6 +69,8 @@ export const oracleEventKind = pgEnum('oracle_event_kind', [
   'trackUpdate',
   /** Crear, disparar, anular o quitar una Escena programada (docs/02 §2.10). */
   'keyedUpdate',
+  /** Empezar o terminar una sesión de juego (repone los Puntos de Peligro si así se ajustó). */
+  'playSession',
 ]);
 
 // ── Identidad ──────────────────────────────────────────────────────────────
@@ -236,9 +238,24 @@ export interface StoredKeyedScene {
   status: 'armed' | 'triggered' | 'spent';
 }
 
+/** Puntos de Peligro que quedan (p. 170); sin guardar, los del ajuste. */
+export interface StoredPeril {
+  remaining: number;
+}
+
+/** Sesión de juego: el número de la última y si sigue abierta. */
+export interface StoredPlaySession {
+  number: number;
+  active: boolean;
+  startedAt: string | null;
+  endedAt: string | null;
+}
+
 export interface AdventureAdvanced {
   tracks?: StoredTrack[];
   keyedScenes?: StoredKeyedScene[];
+  peril?: StoredPeril;
+  session?: StoredPlaySession;
 }
 
 export const adventures = pgTable(

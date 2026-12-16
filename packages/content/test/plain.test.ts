@@ -156,3 +156,25 @@ describe('marcadores de progreso', () => {
     expect(explainEvent(conclusionScene, 'es')).toContain('sin prueba');
   });
 });
+
+describe('Puntos de Peligro y sesiones', () => {
+  it('el Punto de Peligro cuenta lo que cambia y cuántos quedan', () => {
+    const [withNote, last] = SAMPLES.perilSpent;
+    if (!withNote || !last) throw new Error('faltan las muestras');
+    expect(explainEvent(withNote, 'es')).toBe(
+      'Punto de Peligro gastado «El puente cede y caigo al río»: queda 1 de 2.',
+    );
+    expect(storyOf(withNote, 'es').hint).toBe('Lo que cambia: El puente cede y caigo al río.');
+    expect(whyOf(last, 'es').at(-1)).toContain('Ya no te quedan');
+  });
+
+  it('la sesión avisa si repone los Puntos de Peligro', () => {
+    const [replenished, plain, ended] = SAMPLES.playSession;
+    if (!replenished || !plain || !ended) throw new Error('faltan las muestras');
+    expect(explainEvent(replenished, 'es')).toBe(
+      'Empieza la sesión 3. Los Puntos de Peligro se reponen: 0 → 2.',
+    );
+    expect(storyOf(plain, 'es')).toEqual({ headline: 'Empieza la sesión 1', hint: null });
+    expect(storyOf(ended, 'en').headline).toBe('Session 3 ends');
+  });
+});

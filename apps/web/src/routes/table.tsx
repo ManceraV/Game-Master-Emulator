@@ -43,6 +43,7 @@ import { buildFeed, cardTitle, elementNameLookup, sceneEvents } from '../table/e
 import { type DialogKind, type ElementDraft, PlayDialogs } from '../table/play-dialogs.tsx';
 import { GmTools } from '../table/gm-tools.tsx';
 import type { KeyedActions } from '../table/keyed-panel.tsx';
+import type { PerilActions } from '../table/peril-panel.tsx';
 import { PlayGuide, usePlayGuide } from '../table/play-guide.tsx';
 import { QuestionBar } from '../table/question-bar.tsx';
 import { SceneClosePanel } from '../table/scene-close.tsx';
@@ -434,6 +435,13 @@ export function TablePage() {
     onRemove: keyedOp('remove'),
   };
 
+  const perilActions: PerilActions = {
+    onSpend: (note) => run('spendPerilPoint', { params, body: note ? { note } : {} }),
+    onSession: (op) => {
+      void run('playSession', { params, body: { op } }).catch(() => undefined);
+    },
+  };
+
   const onWhy = (event: OracleEvent) => {
     setSelectedId(event.id);
     if (!isDesktop) setWhyOpen(true);
@@ -506,6 +514,20 @@ export function TablePage() {
           },
         ]
       : []),
+    ...(readOnly
+      ? []
+      : [
+          {
+            id: 'session',
+            label: state.session.active
+              ? t('palette.commands.endSession', { number: state.session.number })
+              : t('palette.commands.startSession'),
+            keywords: 'sesión session',
+            run: () => {
+              perilActions.onSession(state.session.active ? 'end' : 'start');
+            },
+          },
+        ]),
     {
       id: 'journal',
       label: t('palette.commands.journal'),
@@ -524,6 +546,7 @@ export function TablePage() {
         actions={listActions}
         trackActions={trackActions}
         keyedActions={keyedActions}
+        perilActions={perilActions}
         pending={play.isPending}
         onOverrideChaos={(chaosFactor, reason) =>
           run('overrideChaos', {

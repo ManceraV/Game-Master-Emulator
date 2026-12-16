@@ -222,6 +222,20 @@ export function interpretationHint(event: OracleEvent, names: Map<string, string
         ? `Triggered: ${fired.join(', ')}. It happens at the start of the next scene.`
         : 'No keyed scene triggered yet.';
     }
+    case 'perilSpent':
+      return `Peril Point spent (${String(event.value.remaining)} of ${String(event.value.quantity)} left): change what was about to happen into something less serious that does not end the adventure${event.input.note ? ` (${event.input.note})` : ''}. Narrate it as a dramatic stroke of luck, not a cheat.`;
+    case 'playSession':
+      return event.input.op === 'start'
+        ? [
+            `Session ${String(event.value.number)} begins.`,
+            event.value.peril
+              ? `Peril Points restored: ${String(event.value.peril.before)} → ${String(event.value.peril.after)}.`
+              : null,
+            'Recap where the story stands (the last scenes and open threads) before playing.',
+          ]
+            .filter(Boolean)
+            .join(' ')
+        : `Session ${String(event.value.number)} ends. Offer a short recap of what happened and where the story stands; next time, start with mythic_session (op "start").`;
     case 'sceneAdjustment':
       return `Apply these changes to the expected scene: ${event.value.adjustments.join(', ')}.`;
     case 'sceneEnd':
@@ -369,6 +383,12 @@ export function summarizeState(state: State) {
     features: listLines(state, 'features'),
     ...(state.tracks.length > 0 && { progressTracks: progressTracks(state) }),
     ...(state.keyedScenes.length > 0 && { keyedScenes: keyedScenes(state) }),
+    ...(state.perilPoints && { perilPoints: state.perilPoints }),
+    session: {
+      number: state.session.number,
+      active: state.session.active,
+      ...(state.session.startedAt && { startedAt: state.session.startedAt }),
+    },
     playerCharacters: state.characters.map((c) => ({
       id: c.id,
       name: c.name,

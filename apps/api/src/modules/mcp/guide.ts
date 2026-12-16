@@ -59,6 +59,10 @@ A keyed scene is an "if X happens, then Y" rule the players set up to make sure 
 - A triggered keyed scene happens at the start of the next scene, whatever its type, usually shaped by a random event with Current Context focus. Weave it in; do not skip it.
 - op "trigger" fires one by hand, "done" retires one that already happened on its own, "remove" deletes it. Repeatable ones re-arm after happening. Keyed scenes belong to the adventure: they do not carry over to the next one.
 
+## Sessions and Peril Points
+- When the players sit down to play, call mythic_session (op "start") and recap where the story stands; when they stop, mythic_session (op "end"). get_adventure_state → session shows the current one.
+- If the campaign uses Peril Points (get_adventure_state → perilPoints), the players can spend one with mythic_spend_peril_point when the adventure is about to end and they do not want it to: a killing blow, certain doom. Something less serious happens instead. Offer it when it fits, but let the players decide: they are few on purpose. Depending on the settings, they come back at the start of each session or never.
+
 ## Chaos Factor (1–9)
 High chaos = the world is out of control: more "yes", more random events, scenes more often altered or interrupted. Low chaos = the players are in control. It changes when a scene ends; mythic_set_chaos changes it by hand only when the story clearly calls for it.
 

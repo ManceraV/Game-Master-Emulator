@@ -540,6 +540,29 @@ class Explainer {
     return es ? `Escenas programadas: ${parts.join('; ')}.` : `Keyed Scenes: ${parts.join('; ')}.`;
   }
 
+  perilSpent(event: EventOf<'perilSpent'>): string {
+    const es = this.locale === 'es';
+    const v = event.value;
+    const note = event.input.note ? (es ? ` «${event.input.note}»` : ` "${event.input.note}"`) : '';
+    return es
+      ? `Punto de Peligro gastado${note}: ${v.remaining === 1 ? 'queda' : 'quedan'} ${v.remaining} de ${v.quantity}.`
+      : `Peril Point spent${note}: ${v.remaining} of ${v.quantity} left.`;
+  }
+
+  playSession(event: EventOf<'playSession'>): string {
+    const es = this.locale === 'es';
+    const v = event.value;
+    if (event.input.op === 'end') {
+      return es ? `Termina la sesión ${v.number}.` : `Session ${v.number} ends.`;
+    }
+    const peril = v.peril
+      ? es
+        ? ` Los Puntos de Peligro se reponen: ${v.peril.before} → ${v.peril.after}.`
+        : ` Peril Points are replenished: ${v.peril.before} → ${v.peril.after}.`
+      : '';
+    return es ? `Empieza la sesión ${v.number}.${peril}` : `Session ${v.number} begins.${peril}`;
+  }
+
   narration(event: EventOf<'narration'>): string {
     const text = truncate(event.value.plain.replace(/\s+/g, ' '), 80);
     return this.locale === 'es' ? `Narración del GM: «${text}».` : `GM narration: "${text}".`;
@@ -591,6 +614,10 @@ class Explainer {
         return this.keyedUpdate(event);
       case 'keyedTrigger':
         return this.keyedTrigger(event);
+      case 'perilSpent':
+        return this.perilSpent(event);
+      case 'playSession':
+        return this.playSession(event);
     }
   }
 }

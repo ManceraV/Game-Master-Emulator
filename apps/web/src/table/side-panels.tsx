@@ -5,6 +5,7 @@ import { Button, cx, Dialog, SelectField, TextField, WeightDots } from '../compo
 import type { AdventureState, ListKind } from '../lib/types.ts';
 import { type ElementName, entryCount, liveElements } from './event-helpers.ts';
 import { type KeyedActions, KeyedPanel } from './keyed-panel.tsx';
+import { type PerilActions, PerilPanel } from './peril-panel.tsx';
 import { protectedThreads, type TrackActions, TracksPanel } from './tracks-panel.tsx';
 
 const CHAOS_COLORS = [
@@ -239,6 +240,7 @@ export function StatePanel({
   actions,
   trackActions,
   keyedActions,
+  perilActions,
   pending = false,
   onOverrideChaos,
 }: {
@@ -249,6 +251,8 @@ export function StatePanel({
   trackActions?: TrackActions;
   /** Escenas programadas (reglas avanzadas de Mythic). */
   keyedActions?: KeyedActions;
+  /** Puntos de Peligro y sesión de juego (si están activados en los ajustes). */
+  perilActions?: PerilActions;
   pending?: boolean;
   onOverrideChaos: (chaosFactor: number, reason: string) => Promise<unknown>;
 }) {
@@ -260,6 +264,7 @@ export function StatePanel({
         value={state.adventure.chaosFactor}
         {...(readOnly ? {} : { onOverride: onOverrideChaos })}
       />
+      {perilActions ? <PerilPanel state={state} actions={perilActions} pending={pending} /> : null}
       <ListPanel
         kind="threads"
         state={state}

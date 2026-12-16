@@ -385,6 +385,8 @@ export const OracleEventKind = z.enum([
   'trackProgress',
   'keyedTrigger',
   'perilSpent',
+  /** Empezar o terminar una sesión de juego (docs/02 §2.11). */
+  'playSession',
   'systemRoll',
   /** Narración del GM para leer en voz alta en la Mesa (D15). */
   'narration',

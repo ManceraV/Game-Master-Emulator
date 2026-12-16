@@ -550,6 +550,28 @@ function EventBody({
         </>
       );
     }
+    case 'perilSpent':
+      return (
+        <>
+          <Tag tone="event">
+            <span aria-hidden="true">◆ </span>
+            {t('table.cards.perilSpent', {
+              remaining: event.value.remaining,
+              quantity: event.value.quantity,
+            })}
+          </Tag>
+          <p className="font-display text-xl leading-snug">{story.headline}</p>
+          <Hint label={t('table.cards.howTo')}>{story.hint}</Hint>
+        </>
+      );
+    case 'playSession':
+      return (
+        <>
+          <Tag>{t('table.cards.playSession')}</Tag>
+          <p className="font-display text-lg leading-snug">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
+        </>
+      );
     case 'discoveryCheck': {
       const v = event.value;
       return (
@@ -618,7 +640,10 @@ const borderFor = (event: OracleEvent): string => {
     case 'trackUpdate':
     case 'trackProgress':
     case 'keyedUpdate':
+    case 'playSession':
       return 'border-l-4 border-l-accent';
+    case 'perilSpent':
+      return 'border-l-4 border-l-event';
     case 'keyedTrigger':
       return event.value.phase === 'occurs'
         ? 'border-l-4 border-l-event'

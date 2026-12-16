@@ -26,6 +26,7 @@ import {
   addProgress,
   adjustKeyedCounter,
   createList,
+  createPerilState,
   createProgressTrack,
   discoveryCheck,
   evaluateKeyedScenes,
@@ -39,6 +40,8 @@ import {
   rollOnList,
   rollSceneAdjustment,
   scriptedRng,
+  spendPerilPoint,
+  startPlaySession,
   testExpectedScene,
 } from '@gme/engine';
 import { esTable, uuid } from './fixtures.ts';
@@ -834,6 +837,34 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
         },
       },
     ),
+  ],
+  perilSpent: [
+    (() => {
+      const spent = spendPerilPoint(createPerilState(2));
+      return event(
+        'perilSpent',
+        { note: 'El puente cede y caigo al río' },
+        { ...spent, value: { before: 2, remaining: spent.value.remaining, quantity: 2 } },
+      );
+    })(),
+    // El último: ya no quedan.
+    event('perilSpent', {}, { value: { before: 1, remaining: 0, quantity: 2 } }),
+  ],
+  playSession: [
+    (() => {
+      const replenished = startPlaySession({
+        quantity: 2,
+        remaining: 0,
+        replenishEachSession: true,
+      });
+      return event(
+        'playSession',
+        { op: 'start' },
+        { ...replenished, value: { number: 3, peril: { before: 0, after: 2 } } },
+      );
+    })(),
+    event('playSession', { op: 'start' }, { value: { number: 1, peril: null } }),
+    event('playSession', { op: 'end' }, { value: { number: 3, peril: null } }),
   ],
   narration: [
     event(

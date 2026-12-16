@@ -82,6 +82,8 @@ export function makeState(overrides: Partial<AdventureState> = {}): AdventureSta
     canChooseFocus: false,
     tracks: [],
     keyedScenes: [],
+    perilPoints: null,
+    session: { number: 0, active: false, startedAt: null, endedAt: null },
     ...overrides,
   };
 }
