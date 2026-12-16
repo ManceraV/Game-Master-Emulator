@@ -3,6 +3,7 @@
  * servidor (ElevenLabs). Las dos se cortan con un `AbortSignal`.
  */
 import { type NarrationStyle, parseNarration } from '@gme/content';
+import { browserVoiceFor, type Casting } from './casting.ts';
 
 export interface VoiceSettings {
   /** «Narrar en esta pantalla»: lee sola cada narración nueva. */
@@ -118,17 +119,19 @@ function say(utterance: SpeechSynthesisUtterance, signal: AbortSignal): Promise<
 
 /**
  * Lee la narración con la voz del navegador, frase a frase (las voces de Google en Chrome se cortan
- * a los ~14 s), con el estilo y las pausas del marcado.
+ * a los ~14 s), con el estilo y las pausas del marcado y la voz de cada personaje (D27).
  */
 export async function speakWithBrowser(
   raw: string,
   settings: VoiceSettings,
   locale: 'es' | 'en',
   signal: AbortSignal,
+  casting: Casting,
 ): Promise<void> {
   if (!speechSupported()) throw new Error('speech-unsupported');
   const synth = window.speechSynthesis;
-  const voice = pickVoice(synth.getVoices(), locale, settings.voiceURI);
+  const voices = voicesFor(synth.getVoices(), locale);
+  const narrator = pickVoice(voices, locale, settings.voiceURI);
   const onAbort = () => {
     synth.cancel();
   };
@@ -139,9 +142,13 @@ export async function speakWithBrowser(
       if (piece.text) {
         const utterance = new SpeechSynthesisUtterance(piece.text);
         const prosody = PROSODY[piece.style];
+        const { voice, pitch, rate } = piece.speaker
+          ? browserVoiceFor(casting(piece.speaker), voices, narrator)
+          : { voice: narrator, pitch: 1, rate: 1 };
         utterance.lang = voice?.lang ?? (locale === 'es' ? 'es-MX' : 'en-US');
         if (voice) utterance.voice = voice;
-        utterance.rate = clamp(settings.rate * prosody.rate, 0.5, 2);
+        utterance.pitch = pitch;
+        utterance.rate = clamp(settings.rate * prosody.rate * rate, 0.5, 2);
         utterance.volume = clamp(settings.volume * prosody.volume, 0, 1);
         await say(utterance, signal);
       }

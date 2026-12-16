@@ -33,8 +33,19 @@ services:
       # del navegador. La clave se pega en el panel de Render; nunca llega al navegador.
       - key: ELEVENLABS_API_KEY
         sync: false
-      # Id de la voz de la Voice Library elegida tras oír sus muestras (docs/08 §7).
+      # Id de la voz del narrador: la de la Voice Library elegida tras oír sus muestras (docs/08 §7).
       - key: ELEVENLABS_VOICE_ID
+        sync: false
+      # Voces de los personajes (D27, docs/08 §0.6). Opcionales: sin una, se usa la más parecida.
+      # También valen ELEVENLABS_VOICE_OLD_MAN, _OLD_WOMAN y _CREATURE, y cada campaña puede poner
+      # las suyas en la app.
+      - key: ELEVENLABS_VOICE_MALE
+        sync: false
+      - key: ELEVENLABS_VOICE_DEEP_MALE
+        sync: false
+      - key: ELEVENLABS_VOICE_FEMALE
+        sync: false
+      - key: ELEVENLABS_VOICE_HIGH
         sync: false
       - key: ELEVENLABS_MODEL
         value: eleven_v4_turbo

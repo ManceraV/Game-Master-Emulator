@@ -85,6 +85,13 @@
       "when": 1797459051793,
       "tag": "0011_illustrations",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797460877753,
+      "tag": "0012_campaign_voices",
+      "breakpoints": true
     }
   ]
 }

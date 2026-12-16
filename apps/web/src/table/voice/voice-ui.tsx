@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Checkbox, cx, Dialog, SelectField } from '../../components/ui.tsx';
 import { useLocale } from '../../i18n/index.ts';
 import type { NarrationEventT } from '../../lib/types.ts';
+import { CastSection } from './cast-ui.tsx';
 import { voicesFor } from './engines.ts';
 import { useGmVoice } from './gm-voice.tsx';
 
@@ -169,6 +170,7 @@ function VoiceDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
             update({ volume });
           }}
         />
+        <CastSection campaignId={voice.campaignId} />
       </div>
     </Dialog>
   );

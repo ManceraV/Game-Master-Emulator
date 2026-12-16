@@ -27,6 +27,7 @@ describe('Configuración', () => {
       provider: 'elevenlabs',
       apiKey: 'clave',
       voiceId: 'qMcg3QC5gVYdQWvgdscG',
+      voices: {},
       model: 'eleven_v4_turbo',
       monthlyCredits: 121_000,
     });
@@ -52,6 +53,22 @@ describe('Configuración', () => {
     ).voice;
     expect(fallback?.model).toBe('eleven_v4_turbo');
     expect(fallback?.monthlyCredits).toBe(121_000);
+  });
+
+  it('varias voces: una variable por tipo de personaje; las que no valen se ignoran', () => {
+    const voice = loadConfig(
+      {
+        ELEVENLABS_API_KEY: 'clave',
+        ELEVENLABS_VOICE_ID: 'narrador1',
+        ELEVENLABS_VOICE_DEEP_MALE: ' vozgrave1 ',
+        ELEVENLABS_VOICE_FEMALE: 'vozfemenina1',
+        ELEVENLABS_VOICE_HIGH: 'no/vale',
+        ELEVENLABS_DIALOGUE_MODEL: 'eleven_v4',
+      },
+      '/',
+    ).voice;
+    expect(voice?.voices).toEqual({ deepMale: 'vozgrave1', female: 'vozfemenina1' });
+    expect(voice?.dialogueModel).toBe('eleven_v4');
   });
 
   it('imágenes: un servicio por cada clave; el elegido va primero, y la de la voz no basta', () => {

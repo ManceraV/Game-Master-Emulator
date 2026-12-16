@@ -3,8 +3,9 @@
  * con el audio del servidor si hay créditos o con la voz del navegador. Las preferencias son de cada
  * pantalla (`localStorage`): en la misma habitación, que narre una sola.
  */
+import { narrationSpeakers } from '@gme/content';
 import { API_PREFIX, NARRATION_AUDIO_PATH } from '@gme/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   type ReactNode,
@@ -16,8 +17,9 @@ import {
   useState,
 } from 'react';
 import { useLocale } from '../../i18n/index.ts';
-import { voiceQuery } from '../../lib/queries.ts';
+import { campaignVoicesQuery, voiceQuery } from '../../lib/queries.ts';
 import type { NarrationEventT, OracleEvent, VoiceStatus } from '../../lib/types.ts';
+import { castingOf } from './casting.ts';
 import {
   DEFAULT_SETTINGS,
   playServerAudio,
@@ -59,6 +61,7 @@ const needsGesture = (): boolean =>
   !navigator.userActivation.hasBeenActive;
 
 export interface GmVoice {
+  campaignId: string;
   settings: VoiceSettings;
   update: (patch: Partial<VoiceSettings>) => void;
   /** Voz del servidor (proveedor y créditos), si ya se sabe. */
@@ -89,14 +92,18 @@ interface Item {
   text: string;
   /** Sin audio del servidor (la prueba de voz). */
   browserOnly: boolean;
+  /** Acaba de llegar: quien habla puede no estar aún en el reparto que tiene esta pantalla. */
+  fresh?: boolean;
 }
 
 export function GmVoiceProvider({
+  campaignId,
   adventureId,
   events,
   ready,
   children,
 }: {
+  campaignId: string;
   adventureId: string;
   /** El registro de la aventura: lo nuevo que sea narración se lee solo. */
   events: readonly OracleEvent[];
@@ -105,20 +112,24 @@ export function GmVoiceProvider({
   children: ReactNode;
 }) {
   const locale = useLocale();
+  const queryClient = useQueryClient();
   const [settings, setSettings] = useState<VoiceSettings>(loadSettings);
   const status = useQuery(voiceQuery).data;
+  const voices = useQuery(campaignVoicesQuery(campaignId)).data;
   const [speaking, setSpeaking] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<Item[]>([]);
   const browserSupported = speechSupported();
 
   const settingsRef = useRef(settings);
   const statusRef = useRef(status);
+  const voicesRef = useRef(voices);
   const localeRef = useRef(locale);
   useEffect(() => {
     settingsRef.current = settings;
     statusRef.current = status;
+    voicesRef.current = voices;
     localeRef.current = locale;
-  }, [settings, status, locale]);
+  }, [settings, status, voices, locale]);
 
   const queue = useRef<Item[]>([]);
   const current = useRef<AbortController | null>(null);
@@ -136,9 +147,18 @@ export function GmVoiceProvider({
           // Sin créditos, sin red o sin gesto: la voz del navegador.
         }
       }
-      if (speechSupported()) await speakWithBrowser(item.text, prefs, localeRef.current, signal);
+      if (!speechSupported()) return;
+      let latest = voicesRef.current;
+      if (item.fresh && narrationSpeakers(item.text).length > 0) {
+        // Sin conexión, con el reparto que haya.
+        latest = await queryClient
+          .query({ ...campaignVoicesQuery(campaignId), staleTime: 0 })
+          .catch(() => latest);
+      }
+      const casting = castingOf(latest?.cast ?? []);
+      await speakWithBrowser(item.text, prefs, localeRef.current, signal, casting);
     },
-    [adventureId],
+    [adventureId, campaignId, queryClient],
   );
 
   const drain = useCallback(async () => {
@@ -199,7 +219,7 @@ export function GmVoiceProvider({
     if (!settingsRef.current.enabled) return;
     const items = fresh
       .sort((a, b) => a.seq - b.seq)
-      .map((e) => ({ id: e.id, text: e.input.text, browserOnly: false }));
+      .map((e) => ({ id: e.id, text: e.input.text, browserOnly: false, fresh: true }));
     if (needsGesture()) {
       setWaiting((w) => [...w, ...items]);
       return;
@@ -212,6 +232,7 @@ export function GmVoiceProvider({
 
   const value = useMemo<GmVoice>(
     () => ({
+      campaignId,
       settings,
       update: (patch) => {
         const next = { ...settings, ...patch };
@@ -244,7 +265,7 @@ export function GmVoiceProvider({
       },
       stop,
     }),
-    [settings, status, browserSupported, speaking, waiting, playItems, stop],
+    [campaignId, settings, status, browserSupported, speaking, waiting, playItems, stop],
   );
 
   return <GmVoiceContext.Provider value={value}>{children}</GmVoiceContext.Provider>;

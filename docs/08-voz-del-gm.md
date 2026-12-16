@@ -1,6 +1,6 @@
 # 08 · Voz del GM
 
-Las fases 1 y 2 están implementadas desde el 2026-12-15 ([D15](04-decisiones-abiertas.md#d15)). El §0 cuenta cómo funcionan y cómo se configuran. Desde el §1, el documento es la evaluación del 2026-12-14, que respondía a tres preguntas:
+Las fases 1 y 2 están implementadas desde el 2026-12-15 ([D15](04-decisiones-abiertas.md#d15)), y las voces de los personajes, desde el 2026-12-16 ([D27](04-decisiones-abiertas.md#d27)). El §0 cuenta cómo funcionan y cómo se configuran. Desde el §1, el documento es la evaluación del 2026-12-14, que respondía a tres preguntas:
 
 - cómo hacer que la narración de Claude como GM se oiga con voz de narrador teatral en español mexicano, con pausas y tensión, en las dos PCs de la Mesa;
 - cómo hablarle al GM por voz;
@@ -25,11 +25,13 @@ En el panel de Render, *Environment* del servicio:
 | Variable | Valor |
 |---|---|
 | `ELEVENLABS_API_KEY` | Clave de la API de ElevenLabs (*Developers → API Keys*), con permiso de Text to Speech |
-| `ELEVENLABS_VOICE_ID` | Id de la voz elegida tras oír sus muestras (§7). Conviene añadirla antes a *My Voices* en la Voice Library *(no verificado si la API lo exige)* |
+| `ELEVENLABS_VOICE_ID` | Id de la voz del narrador, elegida tras oír sus muestras (§7). Conviene añadirla antes a *My Voices* en la Voice Library *(no verificado si la API lo exige)* |
 | `ELEVENLABS_MODEL` | `eleven_v4_turbo`, ya puesto por `render.yaml` |
 | `TTS_MONTHLY_CREDITS` | Tope de créditos al mes: 121 000 (plan Creator), ya puesto por `render.yaml`. Bájalo para gastar menos |
 
-- Sin la clave o sin la voz, la Mesa usa la voz del navegador. Un valor inválido se ignora y no tumba el servicio.
+Las voces de los personajes son opcionales y van aparte (§0.6).
+
+- Sin la clave o sin la voz del narrador, la Mesa usa la voz del navegador. Un valor inválido se ignora y no tumba el servicio.
 - **Coste:** `eleven_v4_turbo` gasta 0,5 créditos por carácter enviado, etiquetas incluidas. Una narración de 500 caracteres son unos 250 créditos; 121 000 créditos dan para unas 480 narraciones al mes.
 - **Tope:** al llegar al tope, la Mesa vuelve a la voz del navegador hasta el mes siguiente (mes UTC). Si ElevenLabs falla, se devuelven los créditos reservados.
 - El panel de la voz muestra los créditos gastados del mes. El contador es el de la app; el de la cuenta de ElevenLabs puede diferir un poco.
@@ -40,6 +42,7 @@ En el panel de Render, *Environment* del servicio:
   - «Narrar en esta pantalla»;
   - «Usar la voz del servidor», con los créditos del mes;
   - la voz del navegador, la velocidad y el volumen;
+  - las voces de los personajes (§0.6);
   - «Probar la voz», que usa siempre la voz del navegador y no gasta créditos.
 - Los ajustes se guardan en cada navegador. Si están en la misma habitación, activen la narración en **una sola PC**.
 - Usen **Edge**: tiene las voces naturales es-MX (Jorge, Dalia). Chrome solo ve las locales, más robóticas.
@@ -62,6 +65,8 @@ Claude escribe las marcas entre corchetes. Las mayúsculas y las tildes dan igua
 | `[tenso]` | `[nervous]` | Velocidad ×1,05, volumen ×0,9 | `[nervous]` |
 | `[suave]` | `[softly]` | Velocidad ×0,95, volumen ×0,7 | `[softly]` |
 | `[normal]` | | Velocidad y volumen de los ajustes | `[normal voice]` |
+| `[voz: Nombre]` | `[voice: Name]` | Desde aquí habla ese personaje (§0.6) | Un trozo con su voz |
+| `[narrador]` | `[narrator]` | Vuelve el narrador | Un trozo con la del narrador |
 
 - La voz del navegador lee frase a frase y espera 600 ms entre párrafos.
 - Con un modelo de ElevenLabs sin etiquetas (`eleven_multilingual_v2`, Flash), las pausas se envían como `<break time="…" />` y los estilos se quitan.
@@ -73,11 +78,57 @@ Claude escribe las marcas entre corchetes. Las mayúsculas y las tildes dan igua
 - `GET /api/v1/adventures/:adventureId/narrations/:eventId/audio` sirve el MP3 con sesión y comprobación de pertenencia; lo ajeno da 404. El audio sale de nuestro origen, así que la CSP no cambia.
 - `GET /api/v1/voice` da el estado: proveedor, modelo, créditos usados, tope y si hay audio del servidor.
 - `POST /api/v1/adventures/:adventureId/narrate` es el caso de uso que usa `gm_narrate`.
+- `GET` y `PATCH /api/v1/campaigns/:campaignId/voices` leen y cambian el reparto, que vive en `campaigns.voices`.
 - La narración sale hacia ElevenLabs, y hacia Microsoft o Google con las voces en línea del navegador. Las voces locales no envían nada.
 
-### 0.6 Qué cambió respecto al plan del §4
+### 0.6 Varias voces
 
-- Una sola voz para el narrador y los PNJ: no hay `speaker`.
+El narrador cuenta y cada personaje habla con su voz. Claude marca quién habla dentro del texto:
+
+```text
+La puerta cede. [voz: Berit] [grito] ¡Al suelo! [narrador] La viga se parte en dos.
+```
+
+Un salto de línea devuelve la palabra al narrador, y cada voz empieza con el estilo normal. Sin marcas, lo lee todo el narrador. La tarjeta quita las marcas, así que el texto tiene que dejar claro quién habla.
+
+**El reparto.** Cada personaje tiene un tipo de voz: masculina, masculina grave, anciano, femenina, anciana, aguda (niños, duendes) o criatura. Se guarda en la campaña y vale para todas sus aventuras. La primera vez que alguien habla, su tipo lo elige:
+
+1. Claude, con `cast` en `gm_narrate`, según quién es el personaje;
+2. si Claude no dice nada, la app: busca palabras claras («anciana», «niño», «guerrera»…) en el nombre, las notas o el concepto del personaje y, si no hay ninguna, reparte el tipo menos usado. No adivina por el nombre propio.
+
+En «Voz del GM → Voces de los personajes», cualquiera que juegue lo cambia, añade a alguien o lo quita. Lo que pone la mesa manda: Claude ya no puede cambiarlo.
+
+**Con ElevenLabs**, cada tipo suena con la voz que se le ponga, en uno de estos dos sitios:
+
+- En Render, para todas las campañas. Todas son opcionales:
+
+| Variable | Tipo |
+|---|---|
+| `ELEVENLABS_VOICE_MALE` | Masculina |
+| `ELEVENLABS_VOICE_DEEP_MALE` | Masculina grave |
+| `ELEVENLABS_VOICE_OLD_MAN` | Anciano |
+| `ELEVENLABS_VOICE_FEMALE` | Femenina |
+| `ELEVENLABS_VOICE_OLD_WOMAN` | Anciana |
+| `ELEVENLABS_VOICE_HIGH` | Aguda |
+| `ELEVENLABS_VOICE_CREATURE` | Criatura |
+
+- En la app, para una campaña: «Voces de ElevenLabs de esta campaña», en el mismo panel. Solo lo ve quien la creó, y manda sobre Render. También se puede cambiar ahí la del narrador.
+
+Un tipo sin voz usa la más parecida (la grave usa la masculina, la anciana usa la femenina…) y, si no hay ninguna, la del narrador. Con dos, `MALE` y `FEMALE`, ya se nota.
+
+El id se copia en ElevenLabs: *Voices → menú de la voz → Copy voice ID*. Con el plan gratuito, la API no admite las voces de la Voice Library.
+
+- **Cómo se genera.** Si en la narración hay más de una voz, se pide de una vez al servicio de diálogos de ElevenLabs (*Text to Dialogue*), que las une en un solo audio. Si hay una sola, se pide como siempre.
+- **Coste.** Se cuenta igual, por carácter. ElevenLabs no publica un precio aparte para los diálogos *(no verificado)*.
+- **El modelo.** La documentación dice que los diálogos funcionan con Eleven v4 y v3, pero no nombra `eleven_v4_turbo` *(no verificado)*. Si lo rechaza, el narrador lee toda la narración y el panel dice el código del error. En ese caso pon `ELEVENLABS_DIALOGUE_MODEL=eleven_v4`: solo se usa con más de una voz y gasta 1 crédito por carácter en lugar de 0,5.
+- **Modelos sin etiquetas** (`eleven_multilingual_v2`, Flash): no hay diálogos, salvo con `ELEVENLABS_DIALOGUE_MODEL`.
+- El audio ya generado (7 días) no cambia al cambiar el reparto, y volver atrás en la partida no lo deshace.
+
+**Con el navegador**, cada tipo busca una voz del registro que le va, distinta de la del narrador, y cambia el tono y la velocidad. Las voces naturales de Edge no cambian de tono: con solo Jorge y Dalia se distinguen dos personajes, no más.
+
+### 0.7 Qué cambió respecto al plan del §4
+
+- Quién habla no es un campo aparte (`speaker`), sino una marca dentro del texto: una narración puede tener varias voces.
 - No hay botón «Activar voz del GM»: cada pantalla tiene su interruptor, y el aviso «Escuchar» cubre el bloqueo del navegador.
 - El tope cuenta créditos, no caracteres: `TTS_MONTHLY_CREDITS` en lugar de `TTS_MONTHLY_CHAR_LIMIT`.
 - Hay más marcas: `[pausa corta]`, `[suspiro]`, `[dramático]`, `[tenso]`, `[suave]` y `[normal]`.

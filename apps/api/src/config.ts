@@ -5,7 +5,13 @@
 import { createHash, createPrivateKey } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
-import { IMAGE_SERVICES, ImageService } from '@gme/contracts';
+import {
+  IMAGE_SERVICES,
+  ImageService,
+  VOICE_ID,
+  VOICE_TYPES,
+  type VoiceType,
+} from '@gme/contracts';
 import { z } from 'zod';
 
 const bool = z
@@ -48,16 +54,18 @@ const Env = z.object({
    * raro no tumba el servicio: la voz queda apagada o con su valor por defecto.
    */
   ELEVENLABS_API_KEY: z.string().max(200).optional().catch(undefined),
-  ELEVENLABS_VOICE_ID: z
-    .string()
-    .regex(/^[A-Za-z0-9]{8,40}$/)
-    .optional()
-    .catch(undefined),
+  ELEVENLABS_VOICE_ID: z.string().regex(VOICE_ID).optional().catch(undefined),
   ELEVENLABS_MODEL: z
     .string()
     .regex(/^[a-z0-9_]{3,60}$/)
     .default('eleven_v4_turbo')
     .catch('eleven_v4_turbo'),
+  /** Modelo para las narraciones a varias voces (D27); por defecto, el mismo si lo admite. */
+  ELEVENLABS_DIALOGUE_MODEL: z
+    .string()
+    .regex(/^[a-z0-9_]{3,60}$/)
+    .optional()
+    .catch(undefined),
   /** Créditos de voz al mes (los del plan; Creator da 121 000). 0 apaga la voz del servidor. */
   TTS_MONTHLY_CREDITS: z.coerce.number().int().min(0).default(121_000).catch(121_000),
   /** Servicio de imágenes por defecto (D26); sin elegir, el primero con clave. */
@@ -70,6 +78,26 @@ const Env = z.object({
     .optional()
     .catch(undefined),
 });
+
+/** Variable con la voz de ElevenLabs de cada tipo de personaje (D27). */
+export const VOICE_ENV: Readonly<Record<VoiceType, string>> = {
+  male: 'ELEVENLABS_VOICE_MALE',
+  deepMale: 'ELEVENLABS_VOICE_DEEP_MALE',
+  oldMan: 'ELEVENLABS_VOICE_OLD_MAN',
+  female: 'ELEVENLABS_VOICE_FEMALE',
+  oldWoman: 'ELEVENLABS_VOICE_OLD_WOMAN',
+  high: 'ELEVENLABS_VOICE_HIGH',
+  creature: 'ELEVENLABS_VOICE_CREATURE',
+};
+
+function characterVoices(raw: RawEnv): Partial<Record<VoiceType, string>> {
+  const voices: Partial<Record<VoiceType, string>> = {};
+  for (const type of VOICE_TYPES) {
+    const id = raw[VOICE_ENV[type]]?.trim();
+    if (id && VOICE_ID.test(id)) voices[type] = id;
+  }
+  return voices;
+}
 
 /** Variables de cada servicio de imágenes: su clave y, si se quiere otro, su modelo (D26). */
 const IMAGE_ENV: Readonly<Record<ImageService, { key: string; model: string }>> = {
@@ -127,8 +155,13 @@ function imageServices(
 export interface VoiceConfig {
   provider: 'elevenlabs';
   apiKey: string;
+  /** La del narrador. */
   voiceId: string;
+  /** Las de los personajes, por tipo (D27). Las campañas pueden poner las suyas. */
+  voices: Partial<Record<VoiceType, string>>;
   model: string;
+  /** Modelo para hablar a varias voces; sin él, el de siempre si lo admite. */
+  dialogueModel?: string;
   monthlyCredits: number;
 }
 
@@ -223,6 +256,7 @@ export function loadConfig(raw: RawEnv, cwd: string): Config {
     ELEVENLABS_API_KEY: secret(raw, 'ELEVENLABS_API_KEY')?.trim() || undefined,
     ELEVENLABS_VOICE_ID: raw['ELEVENLABS_VOICE_ID']?.trim() || undefined,
     ELEVENLABS_MODEL: raw['ELEVENLABS_MODEL']?.trim() || undefined,
+    ELEVENLABS_DIALOGUE_MODEL: raw['ELEVENLABS_DIALOGUE_MODEL']?.trim() || undefined,
     IMAGE_SERVICE: raw['IMAGE_SERVICE']?.trim().toLowerCase() || undefined,
     IMAGE_MONTHLY_LIMIT: raw['IMAGE_MONTHLY_LIMIT']?.trim() || undefined,
     OPENAI_BASE_URL: raw['OPENAI_BASE_URL']?.trim() || undefined,
@@ -264,7 +298,9 @@ export function loadConfig(raw: RawEnv, cwd: string): Config {
             provider: 'elevenlabs',
             apiKey: e.ELEVENLABS_API_KEY,
             voiceId: e.ELEVENLABS_VOICE_ID,
+            voices: characterVoices(raw),
             model: e.ELEVENLABS_MODEL,
+            ...(e.ELEVENLABS_DIALOGUE_MODEL && { dialogueModel: e.ELEVENLABS_DIALOGUE_MODEL }),
             monthlyCredits: e.TTS_MONTHLY_CREDITS,
           }
         : null,

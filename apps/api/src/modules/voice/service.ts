@@ -4,16 +4,24 @@
  * PCs piden el mismo), lo guarda unos días y lleva la cuenta de los créditos del mes. Sin
  * proveedor, sin créditos o si falla, la Mesa lee con la voz del navegador.
  */
-import { plainNarration } from '@gme/content';
-import type { NarrateBody, VoiceStatus } from '@gme/contracts';
-import { type Database, narrationAudio, oracleEvents, voiceUsage } from '@gme/db';
+import { narrationSpeakers, plainNarration } from '@gme/content';
+import type { CastMember, NarrateBody, VoiceStatus } from '@gme/contracts';
+import {
+  type Database,
+  narrationAudio,
+  oracleEvents,
+  type StoredVoices,
+  voiceUsage,
+} from '@gme/db';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import type { z } from 'zod';
+import type { VoiceConfig } from '../../config.ts';
 import { badRequest, conflict, notFound } from '../../http/errors.ts';
 import type { Actor } from '../identity/actor.ts';
 import { adventureFor } from '../play/adventures.ts';
 import { eventDtos, eventRow } from '../play/ledger.ts';
 import { dropCorrections, type PlayContext, type PlayDeps, play, push } from '../play/service.ts';
+import { castSpeakers, voiceResolver } from './cast.ts';
 import { type TtsAudio, TtsError, type TtsProvider } from './provider.ts';
 
 /** Días que se guarda el audio de una narración. */
@@ -26,6 +34,8 @@ export interface VoiceLog {
 export interface VoiceDeps {
   db: Database;
   provider: TtsProvider | null;
+  /** Voces de los personajes configuradas en el servidor (D27). */
+  voices: VoiceConfig['voices'];
   monthlyCredits: number;
   now: () => Date;
   log: VoiceLog;
@@ -33,8 +43,10 @@ export interface VoiceDeps {
 
 export interface VoiceService {
   status(): Promise<z.input<typeof VoiceStatus>>;
+  /** Voces del servidor, o `null` si no hay. */
+  readonly server: Pick<VoiceConfig, 'voiceId' | 'voices'> | null;
   /** Empieza a generar el audio en segundo plano, para que esté listo cuando la Mesa lo pida. */
-  warm(eventId: string, raw: string): void;
+  warm(eventId: string, raw: string, voices: StoredVoices): void;
   audio(actor: Actor, adventureId: string, eventId: string): Promise<TtsAudio>;
 }
 
@@ -42,7 +54,10 @@ const monthOf = (date: Date) => date.toISOString().slice(0, 7);
 
 export function createVoiceService(deps: VoiceDeps): VoiceService {
   const { db, provider, monthlyCredits, now, log } = deps;
+  const server = provider ? { voiceId: provider.voiceId, voices: deps.voices } : null;
   const inflight = new Map<string, Promise<TtsAudio>>();
+  /** Por qué la última narración a varias voces la leyó entera el narrador. */
+  let castProblem: string | null = null;
 
   async function creditsUsed(month: string): Promise<number> {
     const [row] = await db
@@ -75,10 +90,16 @@ export function createVoiceService(deps: VoiceDeps): VoiceService {
       .where(eq(voiceUsage.month, month));
   }
 
-  async function generate(tts: TtsProvider, eventId: string, raw: string): Promise<TtsAudio> {
-    const text = tts.prepare(raw);
-    if (!text) throw conflict('La narración no tiene nada que decir.');
-    const credits = tts.credits(text);
+  async function generate(
+    tts: TtsProvider,
+    eventId: string,
+    raw: string,
+    stored: StoredVoices,
+  ): Promise<TtsAudio> {
+    const voiceOf = voiceResolver(stored, { voiceId: tts.voiceId, voices: deps.voices });
+    const lines = tts.prepare(raw, voiceOf);
+    if (lines.length === 0) throw conflict('La narración no tiene nada que decir.');
+    const credits = tts.credits(lines);
     const month = monthOf(now());
     if (!(await reserve(month, credits))) {
       throw conflict('Se acabaron los créditos de voz de este mes: la Mesa usa la del navegador.', {
@@ -87,20 +108,24 @@ export function createVoiceService(deps: VoiceDeps): VoiceService {
     }
     let result: TtsAudio;
     try {
-      result = await tts.synthesize(text);
+      result = await tts.synthesize(lines);
     } catch (error) {
       await refund(month, credits);
       const message = error instanceof TtsError ? error.message : 'Error desconocido.';
       log.warn({ eventId, status: error instanceof TtsError ? error.status : null }, message);
       throw conflict(`La voz del servidor falló: ${message}`);
     }
+    if (result.castProblem) {
+      log.warn({ eventId, code: result.castProblem }, 'La narración no salió a varias voces.');
+    }
+    if (lines.length > 1) castProblem = result.castProblem ?? null;
     await db
       .insert(narrationAudio)
       .values({
         eventId,
         provider: tts.id,
         model: tts.model,
-        voiceId: tts.voiceId,
+        voiceId: voiceOf(null),
         mime: result.mime,
         audio: result.audio,
       })
@@ -111,10 +136,15 @@ export function createVoiceService(deps: VoiceDeps): VoiceService {
   }
 
   /** Una sola generación por narración: quien llega mientras se genera espera a la primera. */
-  function once(tts: TtsProvider, eventId: string, raw: string): Promise<TtsAudio> {
+  function once(
+    tts: TtsProvider,
+    eventId: string,
+    raw: string,
+    stored: StoredVoices,
+  ): Promise<TtsAudio> {
     const pending = inflight.get(eventId);
     if (pending) return pending;
-    const job = generate(tts, eventId, raw).finally(() => inflight.delete(eventId));
+    const job = generate(tts, eventId, raw, stored).finally(() => inflight.delete(eventId));
     inflight.set(eventId, job);
     return job;
   }
@@ -129,6 +159,8 @@ export function createVoiceService(deps: VoiceDeps): VoiceService {
   }
 
   return {
+    server: monthlyCredits > 0 ? server : null,
+
     async status() {
       const used = await creditsUsed(monthOf(now()));
       const on = provider !== null && monthlyCredits > 0;
@@ -138,18 +170,19 @@ export function createVoiceService(deps: VoiceDeps): VoiceService {
         creditsUsed: used,
         creditsLimit: on ? monthlyCredits : 0,
         available: on && used < monthlyCredits,
+        castProblem: on ? castProblem : null,
       };
     },
 
-    warm(eventId, raw) {
+    warm(eventId, raw, stored) {
       if (!provider || monthlyCredits <= 0) return;
-      once(provider, eventId, raw).catch(() => {
+      once(provider, eventId, raw, stored).catch(() => {
         // Ya registrado en `generate`; la Mesa lo volverá a pedir o usará la voz del navegador.
       });
     },
 
     async audio(actor, adventureId, eventId) {
-      await adventureFor(db, actor, adventureId);
+      const { campaign } = await adventureFor(db, actor, adventureId);
       const [event] = await db
         .select({ input: oracleEvents.input })
         .from(oracleEvents)
@@ -169,7 +202,7 @@ export function createVoiceService(deps: VoiceDeps): VoiceService {
       }
       const text = (event.input as { text?: unknown }).text;
       if (typeof text !== 'string') throw notFound('La narración');
-      return once(provider, eventId, text);
+      return once(provider, eventId, text, campaign.voices);
     },
   };
 }
@@ -193,7 +226,7 @@ async function replaceNarration(ctx: PlayContext, eventId: string): Promise<void
   );
 }
 
-/** Publica una narración del GM en el registro y empieza a generar su audio. */
+/** Publica una narración del GM en el registro, reparte sus voces y empieza a generar su audio. */
 export async function narrate(
   deps: PlayDeps,
   voice: VoiceService,
@@ -203,18 +236,27 @@ export async function narrate(
 ) {
   const plain = plainNarration(body.text);
   if (!plain) throw badRequest('La narración solo tiene marcas: falta el texto que se lee.');
+  const { cast = [], ...narration } = body;
+  let stored: StoredVoices = {};
+  let speaking: CastMember[] = [];
   const result = await play(deps, actor, adventureId, async (ctx) => {
     const { replaces } = body;
     if (replaces !== undefined) await replaceNarration(ctx, replaces);
     // Al volver a narrar, el GM ya sabe que la mesa volvió atrás (D24).
     if (actor.type === 'mcpClient') dropCorrections(ctx, (c) => c.kind === 'backtrack');
-    push(ctx, 'narration', body, {
+    ({ stored, speaking } = await castSpeakers(
+      ctx.tx,
+      ctx.loaded.campaign.id,
+      narrationSpeakers(body.text),
+      cast,
+    ));
+    push(ctx, 'narration', narration, {
       value: { plain, characters: plain.length },
       rolls: [],
       trace: [],
     });
   });
   const event = result.events.at(-1);
-  if (event) voice.warm(event.id, body.text);
-  return result;
+  if (event) voice.warm(event.id, body.text, stored);
+  return { result, speaking };
 }

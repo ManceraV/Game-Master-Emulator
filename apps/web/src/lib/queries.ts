@@ -31,6 +31,7 @@ export const keys = {
   members: (campaignId: string) => ['members', campaignId] as const,
   torCompany: (campaignId: string) => ['torCompany', campaignId] as const,
   voice: ['voice'] as const,
+  campaignVoices: (campaignId: string) => ['campaignVoices', campaignId] as const,
   images: ['images'] as const,
   illustrations: (adventureId: string) => ['illustrations', adventureId] as const,
   album: (campaignId: string) => ['album', campaignId] as const,
@@ -121,6 +122,14 @@ export const voiceQuery = queryOptions({
   queryFn: () => api('getVoice'),
   staleTime: 60_000,
 });
+
+/** Reparto de voces de la campaña (D27). */
+export const campaignVoicesQuery = (campaignId: string) =>
+  queryOptions({
+    queryKey: keys.campaignVoices(campaignId),
+    queryFn: () => api('getCampaignVoices', { params: { campaignId } }),
+    staleTime: 60_000,
+  });
 
 /** Compañía de The One Ring (héroes, Comunidad, Ojo). En la Mesa se refresca como el feed. */
 export const torCompanyQuery = (campaignId: string, live: Interval = false) =>

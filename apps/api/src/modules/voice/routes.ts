@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { type EndpointDeps, endpointRegistrar } from '../../http/endpoint.ts';
 import { unauthenticated } from '../../http/errors.ts';
 import type { PlayDeps } from '../play/service.ts';
+import { getCampaignVoices, updateCampaignVoices } from './cast.ts';
 import { narrate, type VoiceService } from './service.ts';
 
 const AudioParams = z.object({ adventureId: Id, eventId: Id });
@@ -15,10 +16,19 @@ export function registerVoiceRoutes(
   endpointDeps: EndpointDeps,
 ): void {
   const on = endpointRegistrar(app, endpointDeps);
-  on('narrate', ({ actor, params, body }) =>
-    narrate(deps.play, deps.voice, actor, params.adventureId, body),
+  const { db } = deps.play;
+  on(
+    'narrate',
+    async ({ actor, params, body }) =>
+      (await narrate(deps.play, deps.voice, actor, params.adventureId, body)).result,
   );
   on('getVoice', () => deps.voice.status());
+  on('getCampaignVoices', ({ actor, params }) =>
+    getCampaignVoices(db, deps.voice.server, actor, params.campaignId),
+  );
+  on('updateCampaignVoices', ({ actor, params, body }) =>
+    updateCampaignVoices(db, deps.voice.server, actor, params.campaignId, body),
+  );
 
   // MP3 del mismo origen: la Mesa lo reproduce con <audio src> y la CSP no cambia (D15).
   app.get(

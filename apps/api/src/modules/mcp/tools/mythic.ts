@@ -31,6 +31,7 @@ import { createJournalEntry, listJournal } from '../../journal/service.ts';
 import { getAdventure, listAdventures } from '../../play/adventures.ts';
 import { eventsPage } from '../../play/ledger.ts';
 import * as play from '../../play/service.ts';
+import { getCampaignVoices } from '../../voice/cast.ts';
 import { HOW_TO_GM } from '../guide.ts';
 import { illustrationView } from './illustrations.ts';
 import {
@@ -157,7 +158,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
     {
       title: 'Get adventure state',
       description:
-        'Current state of an adventure: phase, chaos factor, open scene, previous scene summaries, threads and characters lists (with line numbers and ids), player characters, the last events explained, and the suggested next step. Call it when you start or resume play.',
+        'Current state of an adventure: phase, chaos factor, open scene, previous scene summaries, threads and characters lists (with line numbers and ids), player characters, the voice each character speaks with (voiceCast, see gm_narrate), the last events explained, and the suggested next step. Call it when you start or resume play.',
       inputSchema: {
         adventureId,
         recentEvents: z
@@ -177,9 +178,16 @@ export const mythicTools: McpToolModule = (server, ctx) => {
             ? EventsPage.parse(await eventsPage(db, args.adventureId, { limit: args.recentEvents }))
             : { events: [] };
         const summary = summarizeState(state);
+        const { cast } = await getCampaignVoices(db, null, actor, state.campaign.id);
         return ok(
           `"${state.adventure.title}" · ${state.phase} · Chaos ${state.adventure.chaosFactor}. ${summary.nextStep}`,
-          { ...summary, recentEvents: explainEvents(page.events, state, locale) },
+          {
+            ...summary,
+            ...(cast.length > 0 && {
+              voiceCast: Object.fromEntries(cast.map((c) => [c.name, c.voice])),
+            }),
+            recentEvents: explainEvents(page.events, state, locale),
+          },
         );
       }),
   );

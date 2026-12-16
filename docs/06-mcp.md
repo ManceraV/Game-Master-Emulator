@@ -30,7 +30,7 @@ Para desconectar una app, ve a **Ajustes → Apps conectadas → Desconectar**. 
 |------|----------|
 | `how_to_gm` | Explica el método para dirigir con el emulador. También está como recurso `gme://guide` y como prompt `run_session` |
 | `list_campaigns` | Lista campañas y aventuras con su id, estado, Caos y número de escenas |
-| `get_adventure_state` | Devuelve la fase, el Caos, la escena abierta, los resúmenes de escenas anteriores, los hilos y personajes (con línea, id y notas), los PJ, los marcadores, las escenas programadas, los Puntos de Peligro, la sesión, los últimos eventos explicados y el siguiente paso sugerido |
+| `get_adventure_state` | Devuelve la fase, el Caos, la escena abierta, los resúmenes de escenas anteriores, los hilos y personajes (con línea, id y notas), los PJ, los marcadores, las escenas programadas, los Puntos de Peligro, la sesión, la voz de cada personaje (`voiceCast`), los últimos eventos explicados y el siguiente paso sugerido |
 | `read_journal` | Lee el diario de la aventura, con el id de cada nota |
 | `create_campaign` | Crea una campaña con su primera aventura: genérica (sistema, géneros y PJ) o de The One Ring (`ruleset: "tor-strider"`) |
 | `start_adventure` | Empieza la siguiente aventura. Por defecto cierra la activa y arrastra listas y Caos |
@@ -64,7 +64,7 @@ Para desconectar una app, ve a **Ajustes → Apps conectadas → Desconectar**. 
 | `mythic_session` | Empieza o termina una sesión de juego; al empezar, repone los Puntos de Peligro si el ajuste lo pide |
 | `roll_dice` | Tira los dados del RPG con notación estándar (`1d20+5`, `4d6kh3`…) |
 | `add_journal_note` | Escribe una nota en el diario. Se asocia a la escena abierta |
-| `gm_narrate` | Publica una narración en la Mesa para leerla en voz alta, con marcas de pausa y estilo (`[pausa]`, `[susurro]`…). No tira dados ni cambia la partida. Con `replaces`, sustituye a una narración anterior que la mesa corrigió. Ver [doc 8](08-voz-del-gm.md) |
+| `gm_narrate` | Publica una narración en la Mesa para leerla en voz alta, con marcas de pausa y estilo (`[pausa]`, `[susurro]`…) y de quién habla (`[voz: Nombre]`, `[narrador]`). No tira dados ni cambia la partida. Con `cast`, elige el tipo de voz de los personajes que hablan por primera vez. Con `replaces`, sustituye a una narración anterior que la mesa corrigió. Ver [doc 8](08-voz-del-gm.md) |
 | `gm_illustrate` | Encarga a un servicio de imágenes que pinte un momento clave. Responde al instante; la imagen aparece sola en la Mesa y en el diario, y `read_journal` dice cómo fue. Ver [doc 10](10-ilustraciones.md) |
 
 Cada resultado empieza con una frase legible: la explicación de cada evento en el idioma del usuario. Le sigue un JSON con los eventos (`id` para un retcon, `explanation` para el usuario, `interpretation` con pistas en inglés para el modelo, `value`) y un estado resumido con `nextStep`. Los errores de reglas, como cerrar una escena que no está abierta, llegan como resultado con `isError` y no como fallo del protocolo, para que el modelo pueda corregirse.

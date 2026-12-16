@@ -4,7 +4,8 @@
  * con sus etiquetas en inglés) y la tarjeta lo quita.
  *
  * Una marca de estilo vale hasta la siguiente; `[normal]` vuelve a la voz de siempre. Las pausas y
- * los suspiros son instantáneos. Las marcas se escriben en español o en inglés, con o sin tildes;
+ * los suspiros son instantáneos. `[voz: Nombre]` dice quién habla (D27): vale hasta `[narrador]`,
+ * otra voz o el final del párrafo, y empieza siempre con el estilo normal. Las marcas se escriben en español o en inglés, con o sin tildes;
  * lo que va entre corchetes y no es una marca se quita.
  */
 
@@ -22,6 +23,7 @@ export type NarrationStyle = (typeof NARRATION_STYLES)[number];
 type Mark =
   | { kind: 'pause'; ms: number; tag: string }
   | { kind: 'style'; style: NarrationStyle; tag: string };
+type Speaker = { kind: 'speaker'; name: string | null };
 
 const PAUSE_SHORT: Mark = { kind: 'pause', ms: 250, tag: '[short pause]' };
 const PAUSE: Mark = { kind: 'pause', ms: 500, tag: '[pause]' };
@@ -69,7 +71,16 @@ export const NARRATION_MARKS = [
   '[normal]',
 ] as const;
 
-const BRACKET = /\[([^\]\n]{1,40})\]/g;
+const BRACKET = /\[([^\]\n]{1,80})\]/g;
+const SPEAKER = /^\s*(?:voz|voice|habla|speaks)\s*:\s*(\S.*?)\s*$/i;
+const NARRATOR = /^\s*(?:narrador|narradora|narrator)\s*$/i;
+
+function speakerOf(inside: string): Speaker | null {
+  if (NARRATOR.test(inside)) return { kind: 'speaker', name: null };
+  const name = SPEAKER.exec(inside)?.[1];
+  if (!name) return null;
+  return { kind: 'speaker', name: NARRATOR.test(name) ? null : name };
+}
 
 function markOf(inside: string): Mark | null {
   const key = inside
@@ -116,8 +127,48 @@ export function taggedNarration(raw: string, tags: boolean): string {
   );
 }
 
+/** Lo que dice de seguido una misma voz, con las demás marcas aún puestas. */
+export interface NarrationLine {
+  /** El personaje que habla; `null`, el narrador. */
+  speaker: string | null;
+  raw: string;
+}
+
+/** Reparte la narración por voces, en orden. Los párrafos seguidos de una misma voz van juntos. */
+export function narrationLines(raw: string): NarrationLine[] {
+  const lines: NarrationLine[] = [];
+  const add = (speaker: string | null, text: string) => {
+    const last = lines.at(-1);
+    if (last?.speaker === speaker) last.raw += text;
+    else if (plainNarration(text)) lines.push({ speaker, raw: text });
+    // Una pausa suelta antes de que hable otro: cierra lo anterior.
+    else if (last) last.raw += text;
+  };
+  for (const [index, paragraph] of raw.split('\n').entries()) {
+    let speaker: string | null = null;
+    let from = 0;
+    if (index > 0) add(lines.at(-1)?.speaker ?? null, '\n');
+    for (const match of paragraph.matchAll(BRACKET)) {
+      const change = speakerOf(match[1] ?? '');
+      if (!change) continue;
+      add(speaker, paragraph.slice(from, match.index));
+      from = match.index + match[0].length;
+      speaker = change.name;
+    }
+    add(speaker, paragraph.slice(from));
+  }
+  return lines;
+}
+
+/** Los personajes que hablan, una vez cada uno, en orden. */
+export function narrationSpeakers(raw: string): string[] {
+  return [...new Set(narrationLines(raw).flatMap((line) => line.speaker ?? []))];
+}
+
 /** Un trozo que la voz del navegador dice de una vez: una frase, con su estilo y la pausa tras ella. */
 export interface NarrationPiece {
+  /** El personaje que la dice; sin él, el narrador. */
+  speaker?: string;
   text: string;
   style: NarrationStyle;
   pauseAfterMs: number;
@@ -135,6 +186,7 @@ const SENTENCE = /[^.!?…]*[.!?…]+[»"”')]*\s*|[^.!?…]+$/g;
 export function parseNarration(raw: string): NarrationPiece[] {
   const pieces: NarrationPiece[] = [];
   let current: NarrationStyle = 'normal';
+  let speaker: string | null = null;
   const addPause = (ms: number) => {
     const last = pieces.at(-1);
     if (last) last.pauseAfterMs = Math.max(last.pauseAfterMs, ms);
@@ -143,15 +195,24 @@ export function parseNarration(raw: string): NarrationPiece[] {
   const addText = (text: string) => {
     for (const sentence of text.match(SENTENCE) ?? []) {
       const clean = tidy(sentence);
-      if (clean) pieces.push({ text: clean, style: current, pauseAfterMs: 0 });
+      if (!clean) continue;
+      pieces.push({ ...(speaker && { speaker }), text: clean, style: current, pauseAfterMs: 0 });
     }
   };
   for (const [index, paragraph] of raw.split(/\n+/).entries()) {
     if (index > 0) addPause(PARAGRAPH_MS);
+    if (speaker) current = 'normal';
+    speaker = null;
     let from = 0;
     for (const match of paragraph.matchAll(BRACKET)) {
       addText(paragraph.slice(from, match.index));
       from = match.index + match[0].length;
+      const change = speakerOf(match[1] ?? '');
+      if (change) {
+        if (change.name !== speaker) current = 'normal';
+        speaker = change.name;
+        continue;
+      }
       const mark = markOf(match[1] ?? '');
       if (mark?.kind === 'pause') addPause(mark.ms);
       else if (mark?.kind === 'style') current = mark.style;

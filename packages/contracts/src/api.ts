@@ -91,6 +91,7 @@ import {
 } from './schemas.ts';
 import { imageEndpoints } from './images.ts';
 import { MemberRole, sharingEndpoints } from './sharing.ts';
+import { SPEAKER_NAME_MAX, voiceEndpoints, VoiceType } from './voices.ts';
 
 export const API_PREFIX = '/api/v1';
 export const IDEMPOTENCY_HEADER = 'idempotency-key';
@@ -489,6 +490,11 @@ export const RollDiceBody = RollDiceRequest.omit({ adventureId: true });
 export const NarrateBody = NarrateRequest.omit({ adventureId: true }).extend({
   /** Narración que esta sustituye: queda tachada y su corrección, resuelta (D24). */
   replaces: Id.optional(),
+  /** Voz de los personajes que hablan por primera vez o cambian (D27). No se guarda en el evento. */
+  cast: z
+    .array(z.object({ name: z.string().trim().min(1).max(SPEAKER_NAME_MAX), voice: VoiceType }))
+    .max(12)
+    .optional(),
 });
 /** Hasta dónde volver (D24). El punto elegido y todo lo posterior quedan deshechos. */
 export const BacktrackTarget = z.discriminatedUnion('to', [
@@ -943,6 +949,8 @@ export const VoiceStatus = z.object({
   creditsLimit: z.int().nonnegative(),
   /** `false` si el tope del mes ya no da para una narración más. */
   available: z.boolean(),
+  /** Código del fallo, si la última narración a varias voces la tuvo que leer el narrador (D27). */
+  castProblem: z.string().nullable(),
 });
 
 /** Ruta del audio de una narración (no está en `endpoints`: responde MP3, no JSON). */
@@ -1690,6 +1698,9 @@ export const endpoints = {
 
   // Ilustraciones (D26)
   ...imageEndpoints,
+
+  // Reparto de voces (D27)
+  ...voiceEndpoints,
 } as const;
 
 export type Endpoints = typeof endpoints;

@@ -92,6 +92,8 @@ export function refreshCampaign(queryClient: QueryClient, campaignId: string): v
     ['journal'],
     ['illustrations'],
     ['album'],
+    ['voice'],
+    ['campaignVoices'],
   ]) {
     void queryClient.invalidateQueries({ queryKey });
   }

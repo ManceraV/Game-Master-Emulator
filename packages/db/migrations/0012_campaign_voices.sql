@@ -1,0 +1,1 @@
+ALTER TABLE "campaigns" ADD COLUMN "voices" jsonb DEFAULT '{}'::jsonb NOT NULL;

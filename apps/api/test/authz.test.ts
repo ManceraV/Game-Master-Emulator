@@ -197,6 +197,8 @@ const SAMPLE_BODIES = {
   updateIllustration: { caption: 'Mía' },
   retryIllustration: undefined,
   deleteIllustration: undefined,
+  getCampaignVoices: undefined,
+  updateCampaignVoices: { cast: [{ name: 'x', voice: 'male' }] },
 } satisfies Record<EndpointName, unknown>;
 
 const scoped = (Object.keys(endpoints) as EndpointName[]).filter((name) =>

@@ -787,7 +787,12 @@ export function TablePage() {
     : levelFromChaos(state.adventure.chaosFactor);
 
   return (
-    <GmVoiceProvider adventureId={adventureId} events={events} ready={eventsData.isSuccess}>
+    <GmVoiceProvider
+      campaignId={state.campaign.id}
+      adventureId={adventureId}
+      events={events}
+      ready={eventsData.isSuccess}
+    >
       {/* `isolate`: el ambiente (z negativo) queda encima del fondo de la Mesa y debajo de todo lo demás. */}
       <div data-accent={accent} className="gme-paper isolate flex h-dvh flex-col">
         {ambience.active ? (

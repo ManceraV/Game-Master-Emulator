@@ -127,6 +127,13 @@ export const sessions = pgTable(
 
 // ── Campañas ───────────────────────────────────────────────────────────────
 
+/** Lo valida `@gme/contracts` (`CampaignVoices`) al leerlo. */
+export interface StoredVoices {
+  cast?: { name: string; voice: string; by: string }[];
+  /** Ids de voz por hueco (`narrator`, `male`…). */
+  ids?: Record<string, string>;
+}
+
 export const campaigns = pgTable(
   'campaigns',
   {
@@ -147,6 +154,8 @@ export const campaigns = pgTable(
     /** Estado de campaña del sistema (p. ej. la Compañía de The One Ring); lo valida su módulo. */
     systemState: jsonb().$type<Record<string, unknown>>().notNull().default({}),
     ruleSettings: jsonb().$type<RuleSettings>().notNull(),
+    /** Reparto de voces (D27): qué voz tiene cada personaje y las voces propias de la campaña. */
+    voices: jsonb().$type<StoredVoices>().notNull().default({}),
     suggestedMeaningTables: text()
       .array()
       .notNull()

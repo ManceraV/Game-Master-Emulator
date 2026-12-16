@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D26, el 2026-12-16. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -28,6 +28,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D24 | Corregir al GM y volver atrás | Notas de corrección que Claude atiende, y vuelta a un punto anterior con puntos de retorno guardados; nada se borra y se puede deshacer | Implementada, pendiente de revisión (2026-12-16) |
 | D25 | Efectos especiales | Un efecto breve sobre la Mesa para cada resultado, la runa, el Ojo y las palabras de inspiración; en 2D, decorativo y apagable | Implementada, pendiente de revisión (2026-12-16) |
 | D26 | Ilustrar momentos clave | La mesa o Claude describen un momento y un servicio de imágenes lo pinta; ocho servicios, claves en el servidor y tope mensual; se guarda en el diario y en el álbum | Implementada, sin probar con claves reales; pendiente de revisión (2026-12-16) |
+| D27 | Varias voces | El narrador cuenta y cada personaje habla con un tipo de voz; lo reparte Claude o la app, y la mesa lo cambia; cada tipo admite una voz de ElevenLabs | Implementada, sin probar con ElevenLabs; pendiente de revisión (2026-12-16) |
 
 ---
 
@@ -181,7 +182,7 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
 1. **`gm_narrate`.** Claude publica cada narración que debe oírse con esta tool MCP. Queda como evento firmado del registro (`narration`) y la Mesa la muestra como una tarjeta con «▶ Escuchar» y «■ Detener». Solo se lee lo que Claude narra: las tiradas y el historial no se leen.
 2. **Misma habitación.** Cada pantalla tiene su interruptor «Narrar en esta pantalla», apagado por defecto, para que hable una sola PC. La Mesa no tiene micrófono: para hablarle al GM se usa el modo de voz de Claude o el dictado del sistema (Win+H).
 3. **Dos motores.** El audio del servidor, si está configurado y hay créditos; si no, o si falla, la voz del navegador (Web Speech API), que prefiere es-MX y en Edge usa las voces naturales en línea.
-4. **ElevenLabs con `eleven_v4_turbo`**, una sola voz para el narrador y los PNJ. El usuario elige la voz oyendo gratis las muestras de la Voice Library y la pone en `ELEVENLABS_VOICE_ID`.
+4. **ElevenLabs con `eleven_v4_turbo`**, una sola voz para el narrador y los PNJ (desde [D27](#d27), varias). El usuario elige la voz oyendo gratis las muestras de la Voice Library y la pone en `ELEVENLABS_VOICE_ID`.
 5. **Presupuesto: plan Creator (22 USD/mes).** `TTS_MONTHLY_CREDITS` (121 000 por defecto) es el tope de créditos al mes. Al llegar, la Mesa vuelve a la voz del navegador hasta el mes siguiente.
 6. **Marcado neutro.** Claude escribe marcas en español (`[pausa]`, `[pausa larga]`, `[susurro]`, `[tenso]`…). Cada motor las traduce: la voz del navegador, a pausas, velocidad y volumen; ElevenLabs, a sus etiquetas en inglés. La tarjeta las quita.
 7. ElevenLabs Agents queda aparcado.
@@ -489,3 +490,26 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - No se pueden subir imágenes propias ni usar una anterior como referencia para que los personajes se parezcan más.
 
 **Estado:** implementada, pendiente de revisión (2026-12-16). Falta probarla con una clave real.
+
+<a id="d27"></a>
+
+## D27. Varias voces
+
+**Contexto:** con [D15](#d15), una sola voz lee la narración y también lo que dicen los personajes. Se pidió poder añadir más voces (una grave masculina, una femenina, una aguda…) y que Claude o el sistema decidan cuál usa cada personaje.
+
+**Resolución:** cada personaje tiene un *tipo* de voz, y cada tipo, una voz de ElevenLabs o del navegador. Cómo funciona y cómo se configura: [doc 8 §0.6](08-voz-del-gm.md#06-varias-voces).
+
+- **Siete tipos y el narrador:** masculina, masculina grave, anciano, femenina, anciana, aguda y criatura. Claude elige un tipo, no un id: así no necesita saber qué voces hay, y el reparto vale también para el navegador.
+- **Quién habla va en el texto**, con `[voz: Nombre]` y `[narrador]`. Una misma narración puede tener diálogo y relato sin partirse en varias tarjetas.
+- **El reparto es de la campaña**, para que un personaje suene igual en la siguiente aventura.
+- **Manda la mesa.** Claude propone y la app rellena lo que falte; lo que cambien los jugadores ya no lo toca Claude.
+- **Los ids van en Render o en la campaña.** No son secretos. Solo los cambia quien creó la campaña, porque gastan sus créditos.
+- **Si las voces fallan, no se queda muda:** lee todo el narrador y el panel dice por qué.
+
+**A revisar:**
+- La app no adivina el tipo por el nombre propio: «Berit» puede salir con voz masculina si ni Claude ni sus notas dicen otra cosa.
+- Los personajes jugadores también tienen voz si Claude les pone una frase, aunque la guía le recuerda que lo que hacen lo deciden los jugadores.
+- Cambiar el reparto no vuelve a generar el audio que ya existe.
+- El reparto admite 100 personajes por campaña; al llenarse, sale el más antiguo.
+
+**Estado:** implementada, pendiente de revisión (2026-12-16). Falta probarla con ElevenLabs: no se ha gastado ningún crédito, y su documentación no aclara si `eleven_v4_turbo` admite diálogos.

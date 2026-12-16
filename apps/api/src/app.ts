@@ -124,6 +124,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         : config.voice
           ? elevenLabsProvider(config.voice)
           : null,
+    voices: config.voice?.voices ?? {},
     monthlyCredits: config.voice?.monthlyCredits ?? 0,
     now,
     log: {

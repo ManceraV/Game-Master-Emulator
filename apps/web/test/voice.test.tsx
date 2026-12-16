@@ -3,9 +3,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '../src/components/toast.tsx';
 import { keys } from '../src/lib/queries.ts';
 import type { NarrationEventT, OracleEvent, VoiceStatus } from '../src/lib/types.ts';
+import type { CampaignVoices } from '@gme/contracts';
 import { EventCard } from '../src/table/event-card.tsx';
+import { browserVoiceFor, castingOf } from '../src/table/voice/casting.ts';
 import {
   DEFAULT_SETTINGS,
   pickVoice,
@@ -14,7 +17,7 @@ import {
 } from '../src/table/voice/engines.ts';
 import { GmVoiceProvider, narrationAudioUrl } from '../src/table/voice/gm-voice.tsx';
 import { VoiceBanner, VoiceButton } from '../src/table/voice/voice-ui.tsx';
-import { fateEvent } from './fixtures.ts';
+import { CAMPAIGN_ID, fateEvent, json } from './fixtures.ts';
 
 // ── Voz del navegador y audio falsos ────────────────────────────────────────
 
@@ -23,6 +26,7 @@ class FakeUtterance {
   lang = '';
   voice: unknown = null;
   rate = 1;
+  pitch = 1;
   volume = 1;
   onend: (() => void) | null = null;
   onerror: ((e: { error: string }) => void) | null = null;
@@ -116,6 +120,7 @@ const OFF: VoiceStatus = {
   creditsUsed: 0,
   creditsLimit: 0,
   available: false,
+  castProblem: null,
 };
 const ON: VoiceStatus = {
   provider: 'elevenlabs',
@@ -123,21 +128,31 @@ const ON: VoiceStatus = {
   creditsUsed: 12_300,
   creditsLimit: 121_000,
   available: true,
+  castProblem: null,
 };
 
-function table(status: VoiceStatus) {
-  const client = new QueryClient();
+const NO_CAST: CampaignVoices = { cast: [], ids: {}, serverSlots: [] };
+
+function table(status: VoiceStatus, voices: CampaignVoices = NO_CAST, role = 'owner') {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
   client.setQueryData(keys.voice, status);
+  client.setQueryData(keys.campaignVoices(CAMPAIGN_ID), voices);
+  client.setQueryData(keys.campaign(CAMPAIGN_ID), { id: CAMPAIGN_ID, role });
+  client.setQueryData(keys.elements(CAMPAIGN_ID), { elements: [] });
   const ui = (events: OracleEvent[], extra: ReactNode = null) => (
     <QueryClientProvider client={client}>
-      <GmVoiceProvider adventureId="adv" events={events} ready>
-        <VoiceBanner />
-        <VoiceButton />
-        {events.map((e) => (
-          <EventCard key={e.id} event={e} elementName={() => undefined} />
-        ))}
-        {extra}
-      </GmVoiceProvider>
+      <ToastProvider>
+        <GmVoiceProvider campaignId={CAMPAIGN_ID} adventureId="adv" events={events} ready>
+          <VoiceBanner />
+          <VoiceButton />
+          {events.map((e) => (
+            <EventCard key={e.id} event={e} elementName={() => undefined} />
+          ))}
+          {extra}
+        </GmVoiceProvider>
+      </ToastProvider>
     </QueryClientProvider>
   );
   return ui;
@@ -168,6 +183,7 @@ describe('voces del navegador', () => {
       { ...DEFAULT_SETTINGS, rate: 1, volume: 1 },
       'es',
       new AbortController().signal,
+      castingOf([]),
     );
     expect(spoken.map((u) => [u.text, u.rate, u.volume, u.lang])).toEqual([
       ['Nadie la tocó.', 0.85, 0.5, 'es-MX'],
@@ -268,5 +284,121 @@ describe('el panel «Voz del GM»', () => {
     });
     // La prueba es siempre con la voz del navegador: no gasta créditos.
     expect(audios).toHaveLength(0);
+  });
+});
+
+describe('varias voces (D27)', () => {
+  const CAST: CampaignVoices = {
+    cast: [
+      { name: 'Osric', voice: 'deepMale', by: 'gm' },
+      { name: 'Berit', voice: 'female', by: 'table' },
+    ],
+    ids: { female: 'vozfemenina1' },
+    serverSlots: ['narrator', 'male'],
+  };
+  const openPanel = async (ui: ReactNode) => {
+    const user = userEvent.setup();
+    render(ui);
+    await user.click(screen.getByRole('button', { name: 'Voz del GM' }));
+    const dialog = screen.getByRole('dialog', { name: 'Voz del GM' });
+    return {
+      user,
+      section: within(dialog).getByRole('region', { name: 'Voces de los personajes' }),
+    };
+  };
+  /** Contesta a los PATCH con lo mismo y apunta sus cuerpos. */
+  const patches = () => {
+    const bodies: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) => {
+        if (init?.method === 'PATCH') bodies.push(JSON.parse(init.body as string));
+        return Promise.resolve(json(200, CAST));
+      }),
+    );
+    return bodies;
+  };
+
+  it('el navegador usa otra voz para cada personaje y, si no alcanza, cambia el tono', () => {
+    const ours = voicesFor(
+      [...VOICES, voice('Microsoft Jorge Online (Natural) - Spanish (Mexico)', 'es-MX')],
+      'es',
+    );
+    const narrator = pickVoice(ours, 'es', null);
+    const name = (type: Parameters<typeof browserVoiceFor>[0]) =>
+      browserVoiceFor(type, ours, narrator).voice?.name;
+    expect(narrator?.name).toContain('Dalia');
+    expect(name('male')).toContain('Jorge');
+    expect(name('female')).toBe('Microsoft Sabina');
+    // Solo hay una grave: el tono los distingue.
+    expect(name('creature')).toContain('Jorge');
+    expect(browserVoiceFor('creature', ours, narrator).pitch).toBeLessThan(
+      browserVoiceFor('male', ours, narrator).pitch,
+    );
+    const only = VOICES.slice(1, 2);
+    expect(browserVoiceFor('male', only, only[0] ?? null).voice).toBe(only[0]);
+  });
+
+  it('lee cada frase con la voz de quien habla', async () => {
+    await speakWithBrowser(
+      'La puerta cede. [voz: Osric] ¡Atrás! [narrador] Silencio.',
+      DEFAULT_SETTINGS,
+      'es',
+      new AbortController().signal,
+      castingOf(CAST.cast),
+    );
+    expect(spoken.map((u) => [u.text, u.pitch])).toEqual([
+      ['La puerta cede.', 1],
+      ['¡Atrás!', 0.7],
+      ['Silencio.', 1],
+    ]);
+    expect(spoken[1]?.voice).not.toBe(spoken[0]?.voice);
+    expect(spoken[2]?.voice).toBe(spoken[0]?.voice);
+  });
+
+  it('el panel enseña el reparto y lo cambia', async () => {
+    const bodies = patches();
+    const { user, section } = await openPanel(table(OFF, CAST)([]));
+    expect(section).toHaveTextContent('la eligió Claude');
+    await user.selectOptions(within(section).getByLabelText(/^Osric/), 'creature');
+    await user.type(within(section).getByLabelText('Personaje'), 'Guardia');
+    await user.click(within(section).getByRole('button', { name: 'Añadir' }));
+    await user.click(within(section).getByRole('button', { name: 'Quitar la voz de Berit' }));
+    await waitFor(() => {
+      expect(bodies).toEqual([
+        { cast: [{ name: 'Osric', voice: 'creature' }] },
+        { cast: [{ name: 'Guardia', voice: 'male' }] },
+        { cast: [{ name: 'Berit', voice: null }] },
+      ]);
+    });
+    // Sin ElevenLabs no hay ids que poner.
+    expect(within(section).queryByText('Voces de ElevenLabs de esta campaña')).toBeNull();
+  });
+
+  it('quien creó la campaña pone los ids de ElevenLabs', async () => {
+    const bodies = patches();
+    const { user, section } = await openPanel(
+      table({ ...ON, castProblem: 'voice_not_found' }, CAST)([]),
+    );
+    expect(within(section).getByRole('alert')).toHaveTextContent('voice_not_found');
+    await user.click(within(section).getByText('Voces de ElevenLabs de esta campaña'));
+    const field = (name: string) => within(section).getByRole('textbox', { name });
+    expect(field('Masculina')).toHaveAttribute('placeholder', 'La del servidor');
+    expect(field('Anciano')).toHaveAttribute('placeholder', 'La más parecida');
+    const save = within(section).getByRole('button', { name: 'Guardar' });
+    expect(save).toBeDisabled();
+    await user.type(field('Masculina grave'), 'corto');
+    expect(save).toBeDisabled();
+    await user.type(field('Masculina grave'), 'YaNo123');
+    await user.clear(field('Femenina'));
+    await user.click(save);
+    await waitFor(() => {
+      expect(bodies).toEqual([{ ids: { deepMale: 'cortoYaNo123', female: null } }]);
+    });
+  });
+
+  it('quien solo juega no ve los ids', async () => {
+    const { section } = await openPanel(table(ON, CAST, 'player')([]));
+    expect(within(section).queryByText('Voces de ElevenLabs de esta campaña')).toBeNull();
   });
 });

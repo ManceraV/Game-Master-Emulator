@@ -109,6 +109,8 @@ Móvil: el feed ocupa la pantalla; Caos y listas están en una hoja inferior des
 
 **Ilustrar** ([D26](04-decisiones-abiertas.md#d26)): «Ilustrar este momento…» en el menú de cada tarjeta y «🎨 Ilustrar» en las herramientas del GM. La imagen se pinta sin parar la partida, aparece entre las tarjetas y se queda en el diario y en el álbum de la campaña.
 
+**Varias voces** ([D27](04-decisiones-abiertas.md#d27)): en «Voz del GM», la sección «Voces de los personajes» enseña quién habla con qué tipo de voz y quién la eligió. Se cambia ahí mismo, sin botón de guardar. Los ids de ElevenLabs están plegados y solo los ve quien creó la campaña.
+
 **Pantallas bajas:** en un portátil con poca altura, las explicaciones de las herramientas se esconden, «Lo que el GM tiene en cuenta» empieza plegado y el registro conserva siempre casi un tercio del alto; si no cabe todo, se desplazan los controles.
 
 **Barra de pregunta**

@@ -131,7 +131,7 @@ La columna **Fase** indica cuándo se crea cada tabla; las de la fase 1 ya exist
 |-------|--------------|------|
 | `users`, `accounts`, `sessions` | Propias ([D10](04-decisiones-abiertas.md#d10)). `accounts(user_id, provider, provider_account_id)` vincula Google y/o Discord a un usuario. `sessions` guarda solo el SHA-256 del token, más `expires_at` y `revoked_at`. | 1 |
 | `rpg_systems` | `id, name, genre_tags[], is_custom, owner_id?, profile_id?`. En la fase 1 los sistemas son contenido (`@gme/content`) y la campaña guarda su id como texto. | 4 |
-| `campaigns` | `id, owner_id, title, kind (one_shot/adventure/campaign), rpg_system, genres[], rule_settings jsonb, suggested_meaning_tables[], locale, archived_at` | 1 |
+| `campaigns` | `id, owner_id, title, kind (one_shot/adventure/campaign), rpg_system, genres[], rule_settings jsonb, suggested_meaning_tables[], locale, archived_at`, `voices jsonb` (reparto de voces, [D27](04-decisiones-abiertas.md#d27)) | 1 |
 | `campaign_members` | `campaign_id, user_id, role (owner/player/viewer)`: preparado para juego en grupo | 1 |
 | `player_characters` | `id, campaign_id, name, concept, notes, controlled_by` | 1 |
 | `adventures` | `id, campaign_id, number, title, status, chaos_factor, rule_overrides jsonb, last_focus_choice_window, next_seq, head_hash, version`. `next_seq` y `head_hash` son la cabeza de la cadena del registro (§1.8.2). `advanced jsonb` guarda las reglas avanzadas: marcadores, escenas programadas, Puntos de Peligro y sesión ([D19](04-decisiones-abiertas.md#d19)). | 1 |

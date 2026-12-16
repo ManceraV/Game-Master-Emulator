@@ -162,6 +162,16 @@ Ilustraciones ([D26](04-decisiones-abiertas.md#d26)), bajo `/api/v1`. No son jug
 | `deleteIllustration` | `DELETE /illustrations/:illustrationId` | |
 | (imagen) | `GET /illustrations/:illustrationId/image` | Responde la imagen, no JSON; no aparece en el OpenAPI |
 
+Voces ([D15](04-decisiones-abiertas.md#d15), [D27](04-decisiones-abiertas.md#d27)), bajo `/api/v1`:
+
+| Endpoint | Ruta | Cuerpo |
+|----------|------|--------|
+| `narrate` (jugada) | `POST /adventures/:adventureId/narrate` | `{text, replaces?, cast?: [{name, voice}]}`. `cast` da tipo de voz a quien habla en el texto; no cambia lo que puso la mesa |
+| `getVoice` | `GET /voice` | Responde proveedor, modelo, créditos del mes, si hay audio del servidor y `castProblem`: el código del fallo si la última narración a varias voces la tuvo que leer el narrador |
+| `getCampaignVoices` | `GET /campaigns/:campaignId/voices` | Responde `{cast: [{name, voice, by}], ids, serverSlots}`. `by` es `table`, `gm` o `auto` |
+| `updateCampaignVoices` | `PATCH /campaigns/:campaignId/voices` | `{cast?: [{name, voice}], ids?: {<hueco>: id}}`. `voice: null` quita a alguien del reparto; un id `null` vuelve a la voz del servidor. `ids`, solo quien creó la campaña |
+| (audio) | `GET /adventures/:adventureId/narrations/:eventId/audio` | Responde el MP3, no JSON; no aparece en el OpenAPI |
+
 ## 5.9 Canal en vivo
 
 `GET /api/v1/campaigns/:campaignId/live` abre un flujo `text/event-stream` ([D23](04-decisiones-abiertas.md#d23)). Pide sesión (401) y ser miembro (404). No aparece en el OpenAPI porque no responde JSON.

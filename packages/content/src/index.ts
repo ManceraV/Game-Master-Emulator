@@ -22,12 +22,16 @@ export {
 export {
   NARRATION_MARKS,
   NARRATION_STYLES,
+  narrationLines,
+  narrationSpeakers,
   parseNarration,
   plainNarration,
   taggedNarration,
+  type NarrationLine,
   type NarrationPiece,
   type NarrationStyle,
 } from './narration.ts';
+export { speakerKey, suggestVoice, voiceFor } from './voices.ts';
 export {
   answerGuide,
   focusGuide,
