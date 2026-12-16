@@ -56,7 +56,7 @@ flowchart LR
 | Base de datos | PostgreSQL 17+ con Drizzle ORM y drizzle-kit | SQL explícito, buen tipado, migraciones versionadas. En desarrollo y tests, PGlite con las mismas migraciones ([D11](04-decisiones-abiertas.md#d11)). |
 | Auth | `arctic` + `jose` + sesiones propias en Postgres | Login con Google y Discord con PKCE. El servidor OAuth para MCP será propio (fase 2). Se descartó Better Auth: ver [D10](04-decisiones-abiertas.md#d10). |
 | MCP | `@modelcontextprotocol/sdk` (TS), transporte Streamable HTTP | Montado en la misma API, así comparte casos de uso, auth y base de datos. |
-| Tiempo real | SSE para el feed de la mesa | Solo si hay juego en grupo ([D3](04-decisiones-abiertas.md#d3)); las escrituras siguen yendo por REST. |
+| Tiempo real | SSE: un canal por campaña que avisa de que algo cambió | Hecho ([D23](04-decisiones-abiertas.md#d23)). No lleva datos; las lecturas y las escrituras siguen yendo por REST. |
 | Pruebas | Vitest, fast-check, Playwright | Unitarias, de propiedades y estadísticas en el motor; e2e en la web. |
 | Observabilidad | pino (logs JSON sin PII) + OpenTelemetry | Trazas por petición, también en las llamadas MCP. |
 | Infra | Docker Compose: `caddy` + `api` (sirve también la SPA) + `postgres` | Un VPS basta para empezar. Ver [D6](04-decisiones-abiertas.md#d6). |
@@ -136,7 +136,7 @@ La columna **Fase** indica cuándo se crea cada tabla; las de la fase 1 ya exist
 | `player_characters` | `id, campaign_id, name, concept, notes, controlled_by` | 1 |
 | `adventures` | `id, campaign_id, number, title, status, chaos_factor, rule_overrides jsonb, last_focus_choice_window, next_seq, head_hash, version`. `next_seq` y `head_hash` son la cabeza de la cadena del registro (§1.8.2). `advanced jsonb` guarda las reglas avanzadas: marcadores, escenas programadas, Puntos de Peligro y sesión ([D19](04-decisiones-abiertas.md#d19)). | 1 |
 | `elements` | `id, campaign_id, kind (thread/character/feature), name, notes, status (active/closed)` | 1 |
-| `lists` | `id, adventure_id, kind, label, is_default, slots jsonb`. Los 25 huecos (`element_id?`, `crossed_out`) van en un jsonb porque siempre se leen y escriben juntos. | 1 |
+| `lists` | `id, adventure_id, kind, label, is_default, slots jsonb`. Hasta 8 por tipo ([D22](04-decisiones-abiertas.md#d22)); la que está en uso, en `adventures.advanced`. Los 25 huecos (`element_id?`, `crossed_out`) van en un jsonb porque siempre se leen y escriben juntos. | 1 |
 | `scenes` | `id, adventure_id, number, expected_text, test_roll, type (first/expected/altered/interrupt), alteration jsonb, summary, pc_in_control, chaos_before, chaos_after, started_at, ended_at` | 1 |
 | `oracle_events` | `id, adventure_id, scene_id?, seq, kind, actor_type (user/mcp_client), actor_id, input jsonb, value jsonb, trace jsonb, rolls jsonb, roll_source (server/manual), engine_version, content_versions jsonb, prev_hash, hash, signature, retcon_of?, created_at`. **Solo inserción.** | 1 |
 | `journal_entries` | `id, adventure_id, scene_id?, author_id, body, linked_event_ids[]` | 1 |
@@ -288,5 +288,5 @@ v1 incluye un tirador de dados genérico (`2d6+1`, `4d6kh3`, pools) porque cualq
 | 0. Fundaciones | Monorepo, CI, `engine` con todas las reglas del doc 2 y sus tests, `contracts` | El motor pasa todas las pruebas, incluidas las estadísticas |
 | 1. MVP solo | Auth, campañas, onboarding, mesa, diario, explicaciones, tablas originales, registro con hash | Se juega una aventura completa en solitario desde el móvil y el ordenador |
 | 2. MCP | OAuth, tools, resources, prompts, distintivo de verificado, puente stdio | Una IA dirige una partida de principio a fin usando solo el servidor |
-| 3. Avanzado | UI de Progress Track, Keyed Scenes y Peril Points con sesiones (hecho, [D19](04-decisiones-abiertas.md#d19)); aventuras preparadas, listas múltiples; juego en grupo si se decide | — |
+| 3. Avanzado | UI de Progress Track, Keyed Scenes y Peril Points con sesiones (hecho, [D19](04-decisiones-abiertas.md#d19)); aventuras preparadas (hecho, [D20](04-decisiones-abiertas.md#d20)); listas múltiples (hecho, [D22](04-decisiones-abiertas.md#d22)); mesa compartida y tiempo real (hecho, [D14](04-decisiones-abiertas.md#d14) y [D23](04-decisiones-abiertas.md#d23)) | Todas las variantes del libro se juegan desde la web y por MCP |
 | 4. Sistemas | Perfiles por RPG, hojas de personaje | — |

@@ -60,7 +60,7 @@ La app expone un servidor MCP en `<PUBLIC_URL>/mcp` con OAuth: Claude pide permi
 - **claude.ai o Claude Desktop:** _Settings → Connectors → Add custom connector_ con `https://<servicio>.onrender.com/mcp`.
 - **Claude Code:** `claude mcp add --transport http gme https://<servicio>.onrender.com/mcp`. En desarrollo, `http://localhost:5173/mcp`.
 
-La URL tiene que ser exactamente `<PUBLIC_URL>/mcp`. Las conexiones se revocan en _Ajustes → Apps conectadas_. Con la Mesa abierta, las jugadas de Claude aparecen solas (se refresca cada 4 segundos). En Render gratis, despierta el servicio abriendo la web antes de conectar a Claude.
+La URL tiene que ser exactamente `<PUBLIC_URL>/mcp`. Las conexiones se revocan en _Ajustes → Apps conectadas_. Con la Mesa abierta, las jugadas de Claude aparecen solas (al momento, por el canal en vivo). En Render gratis, despierta el servicio abriendo la web antes de conectar a Claude.
 
 ## Despliegue gratuito: Render + Neon
 

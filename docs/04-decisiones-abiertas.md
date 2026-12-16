@@ -1,12 +1,12 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19, el 2026-12-16. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D23, el 2026-12-16. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
 | D1 | Distribución y contenido de Mythic | Uso personal, con permiso de la autora para usar el contenido del libro | Aceptada |
 | D2 | IA integrada en la web | Sin IA en la web en v1; MCP primero; narrador opcional con clave del usuario (BYOK) más adelante | Aceptada |
-| D3 | Juego en grupo en tiempo real | Modelo de datos preparado en v1; tiempo real en la fase 3 | Aceptada |
+| D3 | Juego en grupo en tiempo real | Modelo de datos preparado en v1; mesa compartida (D14) y tiempo real (D23) hechos | Aceptada |
 | D4 | Cifrado de extremo a extremo de notas | No. TLS 1.3, cifrado en reposo y registro firmado | Aceptada |
 | D5 | Stack y estilo de API | TypeScript de punta a punta; REST + OpenAPI | Aceptada |
 | D6 | Hosting | Docker (Compose: Caddy + api + Postgres) | Aceptada |
@@ -15,12 +15,16 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D9 | Clientes MCP objetivo | Claude | Aceptada |
 | D10 | Biblioteca de autenticación | `arctic` para el login y sesiones propias; servidor OAuth propio para MCP en la fase 2 | Implementada, pendiente de revisión (2026-12-14) |
 | D11 | Base de datos en desarrollo y tests | PGlite (Postgres en WASM) sin Docker; Postgres 17 en producción | Implementada, pendiente de revisión (2026-12-14) |
-| D14 | Mesa compartida entre cuentas | Enlace de invitación; dueño y jugadores; la Mesa se refresca cada 2,5 s, sin websockets | Implementada, pendiente de revisión (2026-12-14) |
+| D14 | Mesa compartida entre cuentas | Enlace de invitación; dueño y jugadores; la Mesa se refrescaba cada 2,5 s hasta el tiempo real (D23) | Implementada, pendiente de revisión (2026-12-14) |
 | D15 | Voz del GM | `gm_narrate` publica la narración en la Mesa; cada pantalla la lee con la voz del navegador o con audio de ElevenLabs (`eleven_v4_turbo`) generado en el servidor, con tope mensual de créditos | Implementada, pendiente de revisión (2026-12-15) |
 | D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados (2026-12-14), ambiente de mesa, combate y mapa de viaje (2026-12-15) implementados, pendientes de revisión |
 | D17 | Subir de nivel en The One Ring | Hitos de Strider con sugerencias en las tarjetas; panel «Fase de Comunidad» con descanso, Sombra, mejoras y todas las empresas | Implementada, pendiente de revisión (2026-12-15) |
 | D18 | Integración de Claude con The One Ring y Mythic | Cuatro bloques de tools MCP: ciclo de la partida, consejos, locura y Sendero de la Sombra, misiones de Mecenas; extra: Foco de Comunidad y papeles de viaje | Bloques 1-4 desplegados; el extra, pendiente de revisión (2026-12-15) |
-| D19 | Mythic avanzado | Marcadores de progreso, escenas programadas y Puntos de Peligro con sesiones, en la Mesa y por MCP; los Puntos críticos se generan solos, los contadores se ajustan al cerrar escena y las sesiones son botones | Implementada, pendiente de revisión (2026-12-16) |
+| D19 | Mythic avanzado | Marcadores de progreso, escenas programadas y Puntos de Peligro con sesiones, en la Mesa y por MCP; los Puntos críticos se generan solos, los contadores se ajustan al cerrar escena y las sesiones son botones | Desplegada; pendiente de revisión (2026-12-16) |
+| D20 | Aventuras preparadas de Mythic | Se activa por aventura, en el asistente, en «Nueva aventura» o en la Mesa; Disminuidor a la vista con calculadora y lista de Rasgos | Implementada, pendiente de revisión (2026-12-16) |
+| D21 | The One Ring: viaje y combate a fondo | Viaje a caballo, Zonas Peligrosas y sucesos que cambian los días; adversarios propios, nombres, «Odio», armas a dos manos e iconos en orden | Implementada, pendiente de revisión (2026-12-16) |
+| D22 | Listas múltiples de Mythic | Hasta 8 listas por tipo, con una en uso; se cambia al empezar la escena | Implementada, pendiente de revisión (2026-12-16) |
+| D23 | Tiempo real | Un canal SSE por campaña que solo avisa de que algo cambió; el sondeo queda de respaldo | Implementada, pendiente de revisión (2026-12-16) |
 
 ---
 
@@ -46,6 +50,8 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 **Resolución:** `campaign_members` con roles existe desde v1. El feed en tiempo real (SSE), la presencia y los permisos finos llegan en la fase 3.
 
 **Actualización (2026-12-14):** la mesa compartida entre cuentas se adelantó sin tiempo real; ver [D14](#d14).
+
+**Actualización (2026-12-16):** el tiempo real ya está, por SSE; ver [D23](#d23). La presencia (quién está mirando) y los permisos finos siguen sin hacerse: de momento no hacen falta.
 
 <a id="d4"></a>
 ## D4. Cifrado de extremo a extremo de notas y diario
@@ -152,7 +158,7 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
 - **The One Ring.** La Compañía es de toda la mesa: `owner` y `player` crean héroes, editan o retiran cualquiera, llevan los marcadores de la Compañía y tiran por cualquier héroe; `viewer` solo mira.
 - **Salir y expulsar.** El dueño quita a un miembro; un miembro puede abandonar la campaña. El dueño no puede irse: si ya no la quiere, la borra.
 - **Autoría.** Eventos y notas llevan el nombre visible de quien jugó (`actorName`, `authorName`). En la Mesa se ve «Ana preguntó» o «Claude (vía Ana)» solo si la campaña tiene más de un miembro.
-- **Sincronización.** Sin websockets: con más de un miembro, la Mesa refresca aventura, feed, diario y listas cada 2,5 s (4 s en solitario) y solo con la pestaña visible. Los miembros se revisan cada 15 s.
+- **Sincronización.** Sin websockets: con más de un miembro, la Mesa refresca aventura, feed, diario y listas cada 2,5 s (4 s en solitario) y solo con la pestaña visible. Los miembros se revisan cada 15 s. *Desde el 2026-12-16 esto es solo el respaldo del canal en vivo ([D23](#d23)).*
 
 **Consecuencias de seguridad:**
 - Quien no es miembro recibe 404 en todo lo que cuelga de la campaña, como antes (`authz.test.ts`). Un miembro sin el papel necesario recibe 403 con un mensaje claro.
@@ -331,5 +337,80 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - Un hilo con marcador abierto está protegido: no se tacha de la lista hasta su Conclusión (o hasta quitar el marcador).
 - Tools nuevas: `mythic_track`, `mythic_track_progress`, `mythic_discovery_check`, `mythic_keyed_scene`, `mythic_spend_peril_point` y `mythic_session`. `mythic_end_scene` añade `trackProgress` y `keyedCounters`.
 - Detalle: [doc 2 §2.9–2.11](02-motor-de-reglas.md#29-thread-progress-track-p-132140), [doc 5 §5.8](05-api.md#58-reglas-avanzadas-de-mythic) y [doc 6](06-mcp.md#62-tools).
+
+**Estado:** desplegada; pendiente de revisión (2026-12-16).
+
+> D20–D23 se hicieron seguidas, con el orden elegido por el usuario el 2026-12-16. En los detalles que no estaban decididos se tomó la opción más fiel al libro; van marcados con **(a revisar)**.
+
+<a id="d20"></a>
+## D20. Aventuras preparadas de Mythic
+
+**Contexto:** el libro explica cómo jugar sin GM una aventura publicada (p. 156–165). El motor ya tenía la prueba de escena y la tabla de foco propias, pero la web no dejaba activarlas bien.
+
+**Resolución:**
+- **El ajuste es de cada aventura**, no de la campaña: la campaña solo da el valor por defecto. Se activa al crear la campaña, en «Nueva aventura» o desde la Mesa. **(a revisar)**
+- **El Disminuidor no entra en ninguna tirada.** El libro lo da como guía para reducir los retos, así que la Mesa lo muestra con una calculadora y quien juega decide cuándo usarlo.
+- **Los Rasgos de la aventura** son una tercera lista. Se siembran al crear la aventura y se amplían en el cierre de escena. Solo pasan a otra aventura que también sea preparada. **(a revisar)**
+- **La primera escena** parte de la idea del libro.
+- Claude la activa con `create_campaign`, `start_adventure` o `update_adventure`, y la guía del MCP le explica cómo jugarla.
+
+**Estado:** implementada, pendiente de revisión (2026-12-16). Detalle: [doc 2 §2.12](02-motor-de-reglas.md#212-aventuras-preparadas-p-156165).
+
+<a id="d21"></a>
+## D21. The One Ring: viaje y combate a fondo
+
+**Contexto:** el viaje y el combate funcionaban, pero faltaban reglas que cambian decisiones en la mesa.
+
+**Resolución, viaje:**
+- **La tirada que pide un suceso** (`tor_roll` con `resolveEvent`) ya trae la habilidad, el héroe y los dados del terreno. Los días del Contratiempo y del Atajo cambian solos; la Fatiga, la Sombra, las heridas y la Esperanza se anuncian y las anota la mesa.
+- **A caballo**, los días se parten a la mitad sobre el total de la etapa, terreno difícil incluido, y se redondean hacia arriba. **(a revisar)**
+- **Zonas Peligrosas.** La Compañía se detiene al entrar y no sale hasta vivir tantos sucesos como el Peligro de la zona. Dentro no se monta y cada hexágono cuesta 2 días, salvo por camino. Si la etapa termina ahí, manda la llegada. **(a revisar)**
+
+**Resolución, combate:**
+- **Adversarios propios.** Al empezar un combate se copian los números de uno del libro y se cambian. Son de ese combate: todavía no se guardan para otro.
+- **Nombre y pueblo odiado** también para los del libro.
+- **Armas versátiles:** a dos manos si no se lleva escudo, y se puede cambiar.
+- **Iconos de éxito:** en qué se gastan (hasta 3) se elige antes de tirar, para que la tirada salga resuelta de una vez. **(a revisar)**
+
+**Sin cambios en la base de datos:** todo son eventos `systemRoll` y estado de la Compañía en `campaigns.system_state`.
+
+**Estado:** implementada, pendiente de revisión (2026-12-16). Detalle: [doc 7](07-the-one-ring.md#5-decisiones-de-reglas) y [doc 9 §6](09-graficos-3d.md#6-mapa-de-viaje-en-3d). Lo que falta está en la sección «Pendiente» de cada uno.
+
+<a id="d22"></a>
+## D22. Listas múltiples de Mythic
+
+**Contexto:** cuando la historia se complica, el libro propone llevar varias listas (p. 169): la gente de la ciudad y la de la mazmorra, o un juego por PJ.
+
+**Resolución:**
+- **Cada tipo tiene una lista principal** que se puede renombrar y no se puede quitar, y hasta 7 más. Los nombres no se repiten dentro de un tipo.
+- **Una en uso por tipo.** De ella salen los eventos y las tiradas, y es la que edita el cierre de escena. Se cambia en la columna de listas o al empezar la escena (`useLists`, antes de la prueba). En la web, las listas de hilos y de personajes con el mismo nombre cambian juntas. **(a revisar)**
+- **Mover conserva el peso** (hasta 3 entradas en el destino) y tacha el origen; **copiar entra con una entrada**. Si el destino está lleno, se limpia antes.
+- **Quitar un elemento** lo tacha solo en la lista en uso; si está en varias, la web pregunta y `everywhere` lo tacha en todas.
+- Un hilo con marcador abierto no puede quedarse sin lista: no se quita la única que lo tiene.
+- Con arrastre, pasan todas las listas, limpias, y sigue en uso la misma.
+
+**Consecuencias:** evento firmado `listSet` (migración 0009), `lists.label` e `is_default` en uso, endpoint `updateListSet` y tool `mythic_lists`. Quien no crea listas no ve nada nuevo, salvo la opción en el menú.
+
+**Estado:** implementada, pendiente de revisión (2026-12-16). Detalle: [doc 2 §2.6](02-motor-de-reglas.md#26-listas-hilos-personajes-features-p-4446-6062-111113-166169) y [doc 5 §5.8](05-api.md#58-reglas-avanzadas-de-mythic).
+
+<a id="d23"></a>
+## D23. Tiempo real
+
+**Contexto:** la Mesa preguntaba al servidor cada 2,5 s (compartida) o cada 4 s (en solitario, por si jugaba Claude). Era lento para la voz del GM, gastaba peticiones y no servía con la pestaña en segundo plano, que es lo normal mientras se habla con Claude en otra.
+
+**Resolución:**
+- **Un canal SSE por campaña** (`GET /api/v1/campaigns/:campaignId/live`). Las escrituras siguen por REST y por MCP, así que no hacía falta un WebSocket.
+- **El canal no lleva datos.** Solo dice «algo cambió» y qué pestaña lo hizo. La web vuelve a pedir por REST lo que tiene en pantalla, con la autorización de siempre: no hay una segunda vía por la que se pueda escapar algo de la partida.
+- **Avisa cualquier escritura**, también las futuras: `campaignFor` anota la campaña cuando autoriza un cambio y el borde (REST o MCP) avisa al terminar bien. Una jugada rechazada no avisa.
+- **Cada pestaña se identifica** (`X-Live-Client`) para no refrescarse por lo que hizo ella.
+- **El sondeo queda de respaldo.** Con el canal conectado, cada 60 s; sin él, como antes. La web no da el canal por bueno hasta recibir el saludo del servidor (`ready`), por si un proxy retuviera el flujo.
+- También se ponen al día solas las páginas de la campaña, del diario, de la Compañía y de cada héroe.
+
+**Límites:**
+- Los suscriptores viven en la memoria del proceso, así que vale para **una sola instancia**, que es lo que hay ([D12](#d12-despliegue-gratuito)). Con más de una haría falta un canal común, como `LISTEN/NOTIFY` de Postgres.
+- Cada canal dura como mucho 15 minutos: el navegador se reconecta solo y se vuelven a comprobar la sesión y la pertenencia. Hay un tope de 12 canales por persona.
+- Con `pnpm dev` (HTTP/1.1) el navegador admite 6 conexiones por sitio: con más de 5 pestañas de la app abiertas, las demás esperan. En producción, con HTTP/2, no pasa.
+
+**De paso:** si un refresco en segundo plano falla por un corte o un despliegue, la página ya no se cambia por una pantalla de error. Perder el acceso, sí.
 
 **Estado:** implementada, pendiente de revisión (2026-12-16).

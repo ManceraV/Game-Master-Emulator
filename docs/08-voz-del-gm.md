@@ -14,7 +14,7 @@ Las cifras de precios son del 2026-12-14 y salen de las páginas oficiales citad
 
 1. Claude llama a `gm_narrate` con el texto de la narración (hasta 2 000 caracteres). Queda como evento `narration` del registro firmado y aparece en la Mesa como tarjeta «🎙 Narración del GM», sin las marcas. No tira dados ni cambia la partida; se puede anular con un retcon.
 2. Si la voz del servidor está configurada y quedan créditos del mes, el servidor empieza a generar el audio con ElevenLabs en ese momento, antes de que la Mesa lo pida.
-3. Cada pantalla con «Narrar en esta pantalla» activado lee sola las narraciones nuevas cuando llegan (sondeo de 4 s). Si la opción «Usar la voz del servidor» está activada y hay audio, lo reproduce; si no, o si falla, lee con la voz del navegador.
+3. Cada pantalla con «Narrar en esta pantalla» activado lee sola las narraciones nuevas cuando llegan (al momento, por el canal en vivo de [D23](04-decisiones-abiertas.md#d23), también con la pestaña en segundo plano). Si la opción «Usar la voz del servidor» está activada y hay audio, lo reproduce; si no, o si falla, lee con la voz del navegador.
 4. El historial no se lee al abrir la Mesa. Cualquier tarjeta se puede oír con «▶ Escuchar».
 5. Los navegadores no hablan hasta que alguien toca la página. Si llega una narración antes, la Mesa muestra un aviso «Hay 1 narración nueva del GM» con «Escuchar».
 
@@ -233,7 +233,7 @@ Una sesión de 2 h costaría unos 9,60 USD de plataforma más el LLM. El GM deja
 
 - **Autoplay.** Ningún navegador reproduce voz sin un gesto previo del usuario. El botón «Activar voz del GM» es obligatorio y hay que pulsarlo cada vez que se abre la Mesa.
 - **Cada PC suena distinto.** Las voces neurales de Windows solo aparecen en Edge. Chrome y Firefox ven otras, y un Mac otras (Paulina, es-MX). Hay que recomendar Edge y dejar elegir la voz.
-- **Eco en la misma habitación.** Cada PC sondea por su cuenta y puede ir hasta 4 s desfasada. Si están juntos, debe narrar una sola PC. El retraso del sondeo desaparece con el SSE de la fase 3 de D3.
+- **Eco en la misma habitación.** Con el canal en vivo las PCs se enteran casi a la vez, pero cada una carga el audio a su ritmo. Si están juntos, debe narrar una sola PC.
 - **Privacidad del texto.** Las voces en línea de Edge mandan el texto a Microsoft; las de Google en Chrome, a Google. ElevenLabs, Gemini y Azure reciben la narración. En el nivel gratuito, Google usa ese contenido para mejorar sus productos. Las voces locales (Sabina, Raúl) no envían nada.
 - **Modo de voz de Claude.**
   - Que funcione con conectores personalizados no está documentado.

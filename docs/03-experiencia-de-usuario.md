@@ -97,6 +97,12 @@ Móvil: el feed ocupa la pantalla; Caos y listas están en una hoja inferior des
 - **Marcadores de progreso**, bajo los hilos: barra por fases con sus Puntos críticos, «+2 Avance», «Punto crítico» y «Descubrir».
 - **Escenas programadas**, al final: cada regla con su contador o tirada, «Disparar» y «Ya ocurrió».
 
+**Aventura preparada** ([D20](04-decisiones-abiertas.md#d20)): el Disminuidor queda a la vista con una calculadora («un grupo de 8 → 3») y la lista de Rasgos se suma a las de hilos y personajes.
+
+**Varias listas** ([D22](04-decisiones-abiertas.md#d22)): «Separar en varias listas…» está en el menú de la lista. Con más de una, aparece un selector con la que está en uso, y al empezar la escena se pregunta si cambia. Quien no las usa no ve el selector.
+
+**Al día sola** ([D23](04-decisiones-abiertas.md#d23)): lo que hacen los demás y Claude aparece al momento, sin botones ni avisos. Si se corta la conexión, lo que hay en pantalla se queda y se pone al día al volver.
+
 **Barra de pregunta**
 
 - Selector de probabilidad como control segmentado de 9 posiciones, con 50/50 por defecto. Atajos: `1`–`9` o `←`/`→`; `Enter` tira.

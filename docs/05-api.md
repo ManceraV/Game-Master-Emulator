@@ -121,7 +121,7 @@ Una campaña puede tener varios miembros, cada uno con su cuenta ([D14](04-decis
 
 ## 5.8 Reglas avanzadas de Mythic
 
-Jugadas (`play: true`) de las reglas del capítulo *Variations* ([D19](04-decisiones-abiertas.md#d19), doc 2 §2.9–2.11). Todas cuelgan de `/api/v1/adventures/:adventureId`:
+Jugadas (`play: true`) de las reglas del capítulo *Variations* ([D19](04-decisiones-abiertas.md#d19) y [D22](04-decisiones-abiertas.md#d22), doc 2 §2.6 y §2.9–2.11). Todas cuelgan de `/api/v1/adventures/:adventureId`:
 
 | Endpoint | Ruta | Cuerpo |
 |----------|------|--------|
@@ -131,5 +131,20 @@ Jugadas (`play: true`) de las reglas del capítulo *Variations* ([D19](04-decisi
 | `updateKeyedScene` | `POST /keyed-scenes` | `{op: "create", event, trigger, threshold?, everyScene, diceCheck?, repeatable, randomEvent}` o `{op: "trigger" \| "done" \| "remove", keyedId}` |
 | `spendPerilPoint` | `POST /peril` | `{note?}`. 422 si los Puntos de Peligro están apagados; 409 si no quedan |
 | `playSession` | `POST /session` | `{op: "start" \| "end"}`. 409 si la sesión ya estaba en ese estado |
+| `updateListSet` | `POST /list-sets` | `{op: "create", kinds, label}`, `{op: "use", listIds}`, `{op: "rename", listId, label}`, `{op: "remove", listId}` o `{op: "move" \| "copy", elementId, fromListId, toListId}`. La lista principal no se quita |
 
 `endScene` acepta además `trackProgress` (avances de los marcadores) y `keyedCounters` (`{keyedId, delta}` de −5 a 5). El estado de la aventura trae `tracks`, `keyedScenes`, `perilPoints` (`null` si están apagados) y `session`.
+
+Con varias listas por tipo, `startScene` acepta `useLists` (se aplica antes de la prueba) y quitar un elemento acepta `everywhere: true` para tacharlo en todas; sin él, solo en la lista en uso.
+
+## 5.9 Canal en vivo
+
+`GET /api/v1/campaigns/:campaignId/live` abre un flujo `text/event-stream` ([D23](04-decisiones-abiertas.md#d23)). Pide sesión (401) y ser miembro (404). No aparece en el OpenAPI porque no responde JSON.
+
+| Mensaje | Cuándo |
+|---------|--------|
+| `event: ready` | Al abrir. Hasta que llega, el cliente no debe fiarse de la conexión |
+| `data: {"by": "<pestaña>" \| null}` | Algo de la campaña cambió. `by` es la cabecera `X-Live-Client` de quien lo hizo (8–64 letras, números, `-` o `_`); `null` si fue Claude por MCP o un cliente que no la manda |
+| Comentario (`:`) | Cada 25 s, para que los proxies no corten |
+
+El canal nunca trae datos de la partida: al recibir un aviso, se vuelve a pedir lo que haga falta. Se cierra a los 15 minutos y el navegador se reconecta solo. Como lo que cambió durante un corte no se repite, hay que ponerse al día en cada `ready`.

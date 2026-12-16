@@ -44,10 +44,11 @@ Para desconectar una app, ve a **Ajustes → Apps conectadas → Desconectar**. 
 | `mythic_random_event` | Genera un evento aleatorio: foco, elemento de lista y dos palabras |
 | `mythic_meaning` | Da dos palabras de inspiración (`actions`, `descriptions` o el id de una tabla) |
 | `mythic_start_first_scene` | Abre la primera escena con una de cuatro estrategias: `idea`, `randomEvent`, `meaning` o `fourW` |
-| `mythic_test_scene` | Abre la siguiente escena: comprueba si sale como se esperaba, alterada o interrumpida |
+| `mythic_test_scene` | Abre la siguiente escena: comprueba si sale como se esperaba, alterada o interrumpida. Con `useLists` cambia antes las listas en uso |
 | `mythic_scene_adjustment` | Da cambios concretos para una escena alterada |
 | `mythic_end_scene` | Cierra la escena con un resumen, indica si los PJ tuvieron el control (Caos ±1) y aplica cambios en las listas. Con `trackProgress` anota avances de los marcadores, y con `keyedCounters` sube o baja los contadores de las escenas programadas |
-| `mythic_update_list` | Crea, refuerza o quita un hilo o un personaje |
+| `mythic_update_list` | Crea, refuerza o quita un hilo o un personaje. Con `everywhere`, lo quita de todas las listas y no solo de la que está en uso |
+| `mythic_lists` | Lleva varias listas por tipo: crear, usar, renombrar o quitar una lista, y mover o copiar elementos entre ellas |
 | `mythic_edit_list_entry` | Renombra un hilo o un personaje, o guarda notas sobre él |
 | `mythic_roll_on_list` | Elige al azar una entrada de una lista |
 | `mythic_npc_behavior` | Comprueba si un PNJ hace lo que se espera |
