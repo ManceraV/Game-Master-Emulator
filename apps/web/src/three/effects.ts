@@ -1,6 +1,6 @@
 /**
- * Preferencias de los efectos 3D (docs/09): una para los dados y el combate, otra para el ambiente
- * de mesa. «auto» los enciende si el navegador tiene WebGL 2 y el sistema no pide menos movimiento
+ * Preferencias de los efectos (docs/09): una para los dados y el combate en 3D, otra para el
+ * ambiente de mesa y otra para los efectos especiales, que no necesitan 3D. «auto» los enciende si el navegador tiene WebGL 2 y el sistema no pide menos movimiento
  * (el ambiente, además, solo con tarjeta gráfica); «on» los fuerza (si hay WebGL); «off» los apaga.
  * Este módulo no importa Three.js: va en el paquete principal.
  */
@@ -10,6 +10,7 @@ import { useMediaQuery } from '../lib/media.ts';
 export type EffectsSetting = 'auto' | 'on' | 'off';
 export const EFFECTS_KEY = 'gme-effects-3d';
 export const AMBIENCE_KEY = 'gme-ambience-3d';
+export const FX_KEY = 'gme-fx';
 export const EFFECTS_SETTINGS: readonly EffectsSetting[] = ['auto', 'on', 'off'];
 
 /** Una preferencia guardada en localStorage, con su propia lista de suscriptores. */
@@ -41,11 +42,13 @@ function settingStore(key: string) {
 
 const dice = settingStore(EFFECTS_KEY);
 const ambience = settingStore(AMBIENCE_KEY);
+const fx = settingStore(FX_KEY);
 
 export const getEffectsSetting = dice.get;
 export const setEffectsSetting = dice.set;
 export const getAmbienceSetting = ambience.get;
 export const setAmbienceSetting = ambience.set;
+export const setFxSetting = fx.set;
 
 let webgl: boolean | null = null;
 let software = false;
@@ -92,6 +95,7 @@ export function resetEffectsForTests(
 ): void {
   dice.reset();
   ambience.reset();
+  fx.reset();
   webgl = webglAvailable;
   software = softwareRenderer;
 }
@@ -136,4 +140,19 @@ export function useAmbience3d(): Ambience3d {
   const active =
     setting === 'on' ? !unsupported : setting === 'auto' && !reducedMotion && !unsupported && !slow;
   return { setting, active, unsupported, software: slow, still: active && reducedMotion };
+}
+
+export interface SpecialFx {
+  setting: EffectsSetting;
+  active: boolean;
+  /** Encendidos con «Siempre» y menos movimiento: una imagen quieta en vez de la animación. */
+  still: boolean;
+}
+
+/** Efectos especiales: canvas 2D, así que valen en cualquier navegador. */
+export function useSpecialFx(): SpecialFx {
+  const setting = useSyncExternalStore(fx.subscribe, fx.get, fx.get);
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const active = setting === 'on' || (setting === 'auto' && !reducedMotion);
+  return { setting, active, still: active && reducedMotion };
 }

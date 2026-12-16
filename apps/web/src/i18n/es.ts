@@ -969,7 +969,14 @@ export const es = {
       'Tu sistema pide menos movimiento, así que en Automático está apagado. Con «Siempre» se ve quieto.',
     ambienceSoftware:
       'Este equipo pinta el 3D sin tarjeta gráfica, así que en Automático está apagado para no gastar. Elige «Siempre» para verlo.',
+    fx: 'Efectos especiales',
+    fxHint:
+      'Los éxitos brillan y los fracasos se apagan; en The One Ring, la runa de Gandalf estalla en luz y el Ojo de Sauron se abre. Las palabras de inspiración aparecen hechas de lo que evocan: fuego, tormenta, sombra… Duran uno o dos segundos y se quitan al tocar algo.',
+    fxReduced:
+      'Tu sistema pide menos movimiento, así que en Automático están apagados. Con «Siempre» se ven quietos.',
   },
+  // Efectos especiales sobre la Mesa (docs/09 §7).
+  fx: { rune: 'Runa de Gandalf', eye: 'Ojo de Sauron' },
   // Dados 3D sobre la Mesa (docs/09).
   dice: {
     skip: 'Saltar',

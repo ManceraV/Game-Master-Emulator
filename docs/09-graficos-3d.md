@@ -1,6 +1,6 @@
 # 9. Gráficos 3D
 
-Estado: **dados 3D, ambiente de mesa, combate y mapa de viaje en 3D hechos** · Actualizado: 2026-12-15
+Estado: **dados 3D, ambiente de mesa, combate, mapa de viaje en 3D y efectos especiales hechos** · Actualizado: 2026-12-16
 
 El 3D está para sumergirse en la partida, no para jugar: cada resolución sigue en su tarjeta, con su explicación, y el 3D solo la pone en escena en los momentos que lo merecen. Decisión: [D16](04-decisiones-abiertas.md#d16).
 
@@ -12,6 +12,7 @@ El 3D está para sumergirse en la partida, no para jugar: cada resolución sigue
 | 2 | Ambiente de mesa | Fondo vivo (vela, niebla, luz) que sigue al Caos de Mythic o a la Conciencia del Ojo en The One Ring y reacciona a los sucesos | Hecho |
 | 3 | Combate en 3D | Miniaturas talladas de héroes y enemigos en un tablero de franjas, según su postura, en el panel de combate de The One Ring | Hecho |
 | 4 | Mapa de viaje | Maqueta tallada de Eriador, de diseño propio, con la ruta de la Compañía, su avance por Tiradas de Marcha y cada suceso donde ocurrió, en el panel «Viaje» de The One Ring | Hecho |
+| 5 | Efectos especiales | Sobre la Mesa, uno o dos segundos: el éxito, el fracaso, la runa de Gandalf, el Ojo de Sauron y las palabras de inspiración hechas de lo que evocan (2D, sin Three.js) | Hecho |
 
 ## 2. Reglas comunes
 
@@ -342,7 +343,60 @@ Al probarlo salió un fallo de foco que afectaba a todos los diálogos. Si el bo
   - sin 3D, la tira lleva el viaje; corregir y terminar;
   - a caballo, por una Zona Peligrosa, con la tirada que resuelve el suceso.
 
-## 7. Pendiente
+## 7. Efectos especiales
+
+Decisión: [D25](04-decisiones-abiertas.md#d25).
+
+### 7.1 Qué se ve
+
+| Cuándo | Efecto |
+|---|---|
+| Sí, éxito | Resplandor verde, un anillo de luz que se abre y chispas que suben |
+| No, fracaso | La luz se apaga, el anillo se cierra y caen esquirlas grises |
+| Sí excepcional, gran éxito, Fortuna | Rayos y estallido dorados |
+| No excepcional, herida de un héroe, Mala Fortuna | Todo se oscurece en rojo, se agrieta y salta en pedazos |
+| Runa de Gandalf (12 en el dado de Proeza) | La runa se dibuja con luz y estalla en rayos, con su nombre debajo |
+| Ojo de Sauron (11 en el dado de Proeza, Episodio de Revelación) | El Ojo se abre entre llamas, mira a los lados y se cierra, con su nombre debajo |
+| Palabras de inspiración (Inspiración, evento sorpresa, 4W y Tabla de Saber) | Cada palabra se forma con partículas de lo que evoca y se deshace igual: «Quemar» arde, «Oculto» se vuelve sombra |
+
+- La runa y el Ojo mandan sobre el resultado. Si de una jugada llegan varios sucesos, se ve un solo signo (el que más pesa) y luego las palabras.
+- Cuando ataca un enemigo, se mira desde los héroes: que falle es un éxito, y que acierte, un fracaso.
+- También se ven las tiradas de Claude y las del resto de la mesa, en cada pantalla.
+
+### 7.2 Lo que evoca cada palabra
+
+`packages/content/src/evocation.ts` reparte las palabras en 22 temas (fuego, agua, hielo, tormenta, tierra, naturaleza, sombra, luz, sangre, ruina, magia, acero, oro, alegría, calidez, niebla, arena, camino, tinta, ataduras, máquina y estrellas) por sus raíces en español y en inglés. Reconoce más del 85 % de las palabras de las tablas propias y más del 90 % de las de la Tabla de Saber. Como trabaja con raíces, también vale para las tablas que cada quien importe, aunque ahí reconoce menos. Una palabra sin tema se forma con polvo de luz, sin nada propio.
+
+### 7.3 Sin estorbar
+
+- Espera a que paren los dados 3D y unos 450 ms más, para que primero se lea el resultado.
+- No recibe foco ni clics. Cualquier clic o tecla lo quita, y ese clic llega a donde iba.
+- Como mucho hay tres en espera; si la mesa va más deprisa, se ven los últimos. Con la pestaña oculta no se guardan.
+- Lo ya jugado no repite su efecto al entrar en la Mesa.
+- Es `aria-hidden`: los lectores de pantalla oyen el resultado como siempre.
+- En Ajustes, «Efectos especiales»: **Automático** (apagado si el sistema pide menos movimiento), **Siempre** (con menos movimiento, una imagen quieta) o **Nunca**. No necesita WebGL.
+
+### 7.4 Coste
+
+Se pinta en un `canvas` 2D solo mientras dura. Medido en un navegador sin ventana a 1280 × 720, entre 0,3 y 7 ms por fotograma. Lo que pinta se descarga aparte la primera vez que hace falta.
+
+### 7.5 Código
+
+| Archivo | Qué hace |
+|---|---|
+| `packages/content/src/evocation.ts` | Tema de cada palabra |
+| `apps/web/src/fx/cues.ts` | Qué efecto merece cada suceso; solo mira los eventos |
+| `apps/web/src/fx/fx-layer.tsx` | Cola de efectos y la capa sobre la Mesa |
+| `apps/web/src/fx/scene.ts` | Arranca la escena del signo (`sign-scene.ts`) o de las palabras (`words-scene.ts`) |
+| `apps/web/src/fx/particles.ts`, `sprites.ts`, `themes.ts` | Partículas, sus dibujos y el aspecto de cada tema |
+
+### 7.6 Pruebas
+
+- `packages/content/test/evocation.test.ts`: temas, idiomas y cuántas palabras de las tablas se reconocen.
+- `apps/web/test/fx.test.tsx`: qué efecto da cada suceso, la cola, la capa y el ajuste.
+- `e2e/tests/efectos.spec.ts`, en ordenador y móvil: las palabras, una respuesta, el clic que lo quita, volver a entrar y «Nunca».
+
+## 8. Pendiente
 
 - **Viaje:** la marcha forzada (p. 111); pintar las Zonas Peligrosas en la maqueta. Los nombres de las regiones están colocados a ojo.
 - **Ideas para los dados:** sonido sintetizado al chocar (sin archivos; necesita su propio interruptor) y elegir los colores de los dados en Ajustes.

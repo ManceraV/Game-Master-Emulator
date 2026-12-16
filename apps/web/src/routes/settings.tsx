@@ -20,8 +20,10 @@ import {
   type EffectsSetting,
   setAmbienceSetting,
   setEffectsSetting,
+  setFxSetting,
   useAmbience3d,
   useEffects3d,
+  useSpecialFx,
 } from '../three/effects.ts';
 import { api } from '../lib/api.ts';
 import { describeUserAgent, formatDate } from '../lib/format.ts';
@@ -177,6 +179,21 @@ function AmbienceField() {
   );
 }
 
+/** Efectos especiales: lo que pasa en pantalla con un resultado o con las palabras del GM. */
+function FxField() {
+  const { t } = useTranslation();
+  const fx = useSpecialFx();
+  return (
+    <EffectsSelect
+      label={t('settings.fx')}
+      setting={fx.setting}
+      onChange={setFxSetting}
+      status={fx.setting === 'auto' && !fx.active ? t('settings.fxReduced') : t('settings.fxHint')}
+      testId="fx-status"
+    />
+  );
+}
+
 export function SettingsPage() {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -291,6 +308,7 @@ export function SettingsPage() {
           </div>
           <EffectsField />
           <AmbienceField />
+          <FxField />
         </Section>
 
         <Section title={t('settings.sessions')}>

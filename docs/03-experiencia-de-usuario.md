@@ -105,6 +105,8 @@ Móvil: el feed ocupa la pantalla; Caos y listas están en una hoja inferior des
 
 **Corregir** ([D24](04-decisiones-abiertas.md#d24)): «↶ Corregir» está junto a «Cerrar escena» y también entre escenas. Abre un diálogo con dos caminos: decirle al GM qué cambiar, o volver atrás, con una vista previa de lo que se deshace antes de confirmar. Lo pendiente para el GM se ve encima de la barra de pregunta. Lo deshecho queda plegado en una línea («4 jugadas deshechas · motivo»), y la tarjeta de la vuelta atrás ofrece recuperarlo.
 
+**Efectos especiales** ([D25](04-decisiones-abiertas.md#d25)): al llegar un resultado, un efecto breve lo pone en escena: luz para el éxito, esquirlas grises para el fracaso, la runa de Gandalf, el Ojo de Sauron, y las palabras de inspiración hechas de lo que evocan. Esperan a los dados, se quitan al tocar algo y se apagan en Ajustes.
+
 **Barra de pregunta**
 
 - Selector de probabilidad como control segmentado de 9 posiciones, con 50/50 por defecto. Atajos: `1`–`9` o `←`/`→`; `Enter` tira.

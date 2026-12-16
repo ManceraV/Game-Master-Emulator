@@ -14,6 +14,7 @@ import { type Command, CommandPalette, usePaletteHotkey } from '../components/co
 import { ThemeToggle } from '../components/theme-toggle.tsx';
 import { useToast } from '../components/toast.tsx';
 import { Button, Dialog, Spinner, TextField } from '../components/ui.tsx';
+import { FxLayer, useFxQueue } from '../fx/fx-layer.tsx';
 import { useLocale } from '../i18n/index.ts';
 import { api, type CallArgs, isFinalError } from '../lib/api.ts';
 import { useIsDesktop } from '../lib/media.ts';
@@ -98,7 +99,7 @@ import {
 } from '../three/dice/dice-overlay.tsx';
 import { AmbienceLayer, useAmbiencePulses } from '../three/ambience/ambience-layer.tsx';
 import { isAccent, levelFromChaos, levelFromEye } from '../three/ambience/palette.ts';
-import { useAmbience3d, useEffects3d } from '../three/effects.ts';
+import { useAmbience3d, useEffects3d, useSpecialFx } from '../three/effects.ts';
 import { TolkienGlossaryButton } from '../tor/tolkien-glossary.tsx';
 import { QueryError } from './query-error.tsx';
 
@@ -248,6 +249,7 @@ export function TablePage() {
   const me = useQuery(sessionQuery).data;
   const effects = useEffects3d();
   const ambience = useAmbience3d();
+  const specialFx = useSpecialFx();
   const theme = useTheme();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -320,6 +322,15 @@ export function TablePage() {
     events,
     ready: eventsData.isSuccess,
     veiled: dice.veiled,
+  });
+  // Efectos especiales (docs/09 §7): resultados, la runa, el Ojo y las palabras de inspiración.
+  const fx = useFxQueue({
+    scope: adventureId,
+    events,
+    ready: eventsData.isSuccess,
+    veiled: dice.veiled,
+    active: specialFx.active,
+    locale,
   });
 
   const { run: runPlay } = play;
@@ -1310,6 +1321,8 @@ export function TablePage() {
         {effects.active ? (
           <DiceOverlay roll={dice.current} onDone={dice.next} onReveal={dice.reveal} />
         ) : null}
+
+        <FxLayer fx={fx.current} still={specialFx.still} onDone={fx.next} />
 
         <CommandPalette
           open={paletteOpen}

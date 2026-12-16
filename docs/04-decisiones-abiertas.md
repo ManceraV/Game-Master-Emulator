@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D24, el 2026-12-16. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D25, el 2026-12-16. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -26,6 +26,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D22 | Listas múltiples de Mythic | Hasta 8 listas por tipo, con una en uso; se cambia al empezar la escena | Implementada, pendiente de revisión (2026-12-16) |
 | D23 | Tiempo real | Un canal SSE por campaña que solo avisa de que algo cambió; el sondeo queda de respaldo | Implementada, pendiente de revisión (2026-12-16) |
 | D24 | Corregir al GM y volver atrás | Notas de corrección que Claude atiende, y vuelta a un punto anterior con puntos de retorno guardados; nada se borra y se puede deshacer | Implementada, pendiente de revisión (2026-12-16) |
+| D25 | Efectos especiales | Un efecto breve sobre la Mesa para cada resultado, la runa, el Ojo y las palabras de inspiración; en 2D, decorativo y apagable | Implementada, pendiente de revisión (2026-12-16) |
 
 ---
 
@@ -444,5 +445,24 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - En The One Ring, los cambios hechos a mano en la hoja de un héroe después de ese punto también se deshacen.
 - Si la Compañía ya empezó otra aventura, no se puede volver atrás en la anterior: cambiaría a sus héroes.
 - En una aventura terminada hay que reabrirla antes.
+
+**Estado:** implementada, pendiente de revisión (2026-12-16).
+
+<a id="d25"></a>
+
+## D25. Efectos especiales
+
+**Contexto:** los dados ya ruedan en 3D, pero el resultado y las palabras de inspiración eran solo texto. Se pidió que evoquen lo que salió: un éxito, un fracaso, la runa de Gandalf, el Ojo de Sauron o lo que sugieren las palabras.
+
+**Resolución:** una capa breve sobre la Mesa, pintada en un `canvas` 2D. Qué se ve y cómo funciona: [09 §7](09-graficos-3d.md#7-efectos-especiales).
+
+- **2D y no 3D.** Son partículas y luz: no necesitan Three.js, se ven también donde no hay WebGL y cuestan poco.
+- **Las palabras se entienden por sus raíces**, con un diccionario propio de 22 temas. No se pregunta a ninguna IA: es inmediato, gratis y siempre igual.
+- **Diseño propio.** El Ojo y la runa son los mismos glifos de los dados (D16); no se copia arte de ninguna película ni del libro.
+
+**A revisar:**
+- Todo resultado tiene efecto, también un Sí o un No normales, que son discretos. Si cansan, se pueden dejar solo los excepcionales.
+- En un ataque enemigo, los colores se ven desde los héroes.
+- Va sin sonido.
 
 **Estado:** implementada, pendiente de revisión (2026-12-16).

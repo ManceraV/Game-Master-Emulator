@@ -12,6 +12,7 @@ export { LOCALES, type Locale } from './locale.ts';
 // ── Catálogo de reglas ─────────────────────────────────────────────────────
 export { describeStep, RULE_SHAPES, ruleText, type RuleText } from './rules/index.ts';
 export { explainEvent, type ExplainContext } from './explain.ts';
+export { EVOCATIONS, type Evocation, evocationOf } from './evocation.ts';
 export {
   NARRATION_MARKS,
   NARRATION_STYLES,

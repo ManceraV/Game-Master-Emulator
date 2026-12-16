@@ -962,7 +962,14 @@ export const en: MessagesShape<typeof es> = {
       'Your system asks for less motion, so Automatic keeps it off. With “Always” it is shown still.',
     ambienceSoftware:
       'This device draws 3D without a graphics card, so Automatic keeps it off to save power. Choose “Always” to see it.',
+    fx: 'Special effects',
+    fxHint:
+      "Successes shine and failures fade; in The One Ring, Gandalf's rune bursts into light and the Eye of Sauron opens. Inspiration words appear made of what they evoke: fire, storm, shadow… They last a second or two and go away when you touch anything.",
+    fxReduced:
+      'Your system asks for less motion, so they are off in Automatic. With "Always" they are shown still.',
   },
+  // Efectos especiales sobre la Mesa (docs/09 §7).
+  fx: { rune: "Gandalf's rune", eye: 'Eye of Sauron' },
   // 3D dice over the Table (docs/09).
   dice: {
     skip: 'Skip',
