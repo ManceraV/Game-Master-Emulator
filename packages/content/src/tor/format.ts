@@ -18,6 +18,9 @@ export const TOR_PARAM_FORMATS = [
   'torFoePool',
   'torTask',
   'torCombatOutcome',
+  'torMilestone',
+  'torUndertaking',
+  'torAdvance',
 ] as const;
 export type TorParamFormat = (typeof TOR_PARAM_FORMATS)[number];
 
@@ -81,5 +84,16 @@ export function formatTorParam(format: TorParamFormat, value: string, locale: Lo
       return torName('combatTasks', value, locale);
     case 'torCombatOutcome':
       return torName('combatOutcomes', value, locale);
+    case 'torMilestone':
+      return torName('milestones', value, locale);
+    case 'torUndertaking':
+      return torName('undertakings', value, locale);
+    case 'torAdvance':
+      // Una habilidad, una competencia, VALOR o SABIDURÍA.
+      return value === 'valour' || value === 'wisdom'
+        ? torName('rollKinds', value, locale)
+        : torName('skills', value, locale) !== value
+          ? torName('skills', value, locale)
+          : torName('proficiencies', value, locale);
   }
 }

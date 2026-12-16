@@ -45,6 +45,9 @@ export const TOR_NAME_GROUPS = [
   'foePools',
   'combatOutcomes',
   'wounds',
+  'milestones',
+  'undertakings',
+  'songKinds',
 ] as const;
 export type TorNameGroup = (typeof TOR_NAME_GROUPS)[number];
 
@@ -776,6 +779,76 @@ const EN: Table = {
     grievous: ['Grievous injury', 'The hero drops to 0 Endurance and is dying.'],
     dying: ['Dying', 'A second wound: the hero is dying.'],
   },
+  milestones: {
+    'accept-patron-mission': [
+      'Accept a patron’s mission',
+      'A patron entrusts the Company with a task and it accepts. 1 Adventure point.',
+    ],
+    'achieve-personal-goal': [
+      'Achieve a notable personal goal',
+      'Only for the hero who achieves it. 1 Adventure point and 1 Skill point.',
+    ],
+    'complete-patron-mission': [
+      'Complete a patron’s mission',
+      '1 Adventure point and 1 Skill point.',
+    ],
+    'complete-meaningful-journey': [
+      'Complete a meaningful journey',
+      'The Company reaches the end of a journey that mattered. 2 Skill points.',
+    ],
+    'noteworthy-encounter': [
+      'Face a Noteworthy Encounter',
+      'A journey event turns into a scene with characters. 1 Skill point.',
+    ],
+    'reveal-location-or-discovery': [
+      'Reveal an important place or discovery',
+      '1 Adventure point.',
+    ],
+    'overcome-tricky-obstacle': ['Overcome a tricky obstacle', '1 Skill point.'],
+    'participate-in-council': ['Take part in a Council', '1 Skill point.'],
+    'survive-dangerous-combat': ['Survive a dangerous combat', '1 Adventure point.'],
+    'face-revelation-episode': ['Face a Revelation Episode', '1 Adventure point.'],
+  },
+  undertakings: {
+    'gather-rumours': [
+      'Gather Rumours',
+      'Listen for news and old tales to find a lead for the next adventure; here the Lore Table gives the rumour. Free with a Warden.',
+    ],
+    'heal-scars': ['Heal Scars', 'Yule only: spend 5 Adventure points to remove 1 Shadow scar.'],
+    'meet-patron': [
+      'Meet Patron',
+      'Visit one of the Company’s great allies, who may ask for help or offer a task; the Company can take them as patron. Free with a Messenger.',
+    ],
+    'ponder-maps': [
+      'Ponder Storied and Figured Maps',
+      'Study maps and old scrolls: +1 to the Feat die of journey events until the next Fellowship Phase. Free with a Scholar.',
+    ],
+    'raise-heir': [
+      'Raise an Heir',
+      'Yule only: put up to 5 Treasure and as many Adventure points into an heir’s reserve. At 10 the heir can take over; 20 at most.',
+    ],
+    'recount-story': [
+      'Recount a Story',
+      'Yule only: tell one of your adventures and swap a Distinctive Feature for a quality you showed in it.',
+    ],
+    'strengthen-fellowship': [
+      'Strengthen Fellowship',
+      '+1 to the Fellowship rating until the next Fellowship Phase. Free with a Captain.',
+    ],
+    'study-magical-items': [
+      'Study Magical Items',
+      'Learn all there is to know about the marvellous items the Company carries. Free with a Treasure Hunter.',
+    ],
+    'write-a-song': [
+      'Write a Song',
+      'Compose a lay, a song of victory or a walking-song for the Company’s list. Free with a Champion.',
+    ],
+  },
+  songKinds: {
+    lay: ['Lay', 'For councils.'],
+    victory: ['Song of Victory', 'For combat.'],
+    walking: ['Walking-song', 'For journeys.'],
+  },
 };
 
 const ES: Table = {
@@ -1039,7 +1112,7 @@ const ES: Table = {
     ],
     'dwarf-friend': [
       'Amigo de los Enanos',
-      'Si tu foco de Comunidad es un Enano y ambos estáis en postura defensiva, podéis Proteger a un compañero como acción secundaria; los Enanos te son Amistosos en los consejos.',
+      'Si tu foco de Comunidad es un Enano y ambos están en postura defensiva, pueden Proteger a un compañero como acción secundaria; los Enanos te son Amistosos en los consejos.',
     ],
     'fierce-shot': [
       'Disparo feroz',
@@ -1155,7 +1228,7 @@ const ES: Table = {
     ],
     'foresight-of-their-kindred': [
       'Presciencia de su linaje',
-      'Tantas veces por fase de aventura como tu Sabiduría, tú o un compañero podéis repetir todos los dados de una tirada, incluida la de un adversario contra él.',
+      'Tantas veces por fase de aventura como tu Sabiduría, tú o un compañero pueden repetir todos los dados de una tirada, incluida la de un adversario contra él.',
     ],
     'heir-of-arnor': [
       'Heredero de Arnor',
@@ -1564,6 +1637,79 @@ const ES: Table = {
     severe: ['Herida grave', 'Tarda en curarse tantos días como marcó el dado de Proeza.'],
     grievous: ['Herida gravísima', 'El héroe cae a 0 de Aguante y queda moribundo.'],
     dying: ['Moribundo', 'Una segunda herida: el héroe se muere.'],
+  },
+  milestones: {
+    'accept-patron-mission': [
+      'Aceptar la misión de un Mecenas',
+      'Un Mecenas les encarga una tarea y la aceptan. 1 punto de Aventura.',
+    ],
+    'achieve-personal-goal': [
+      'Lograr un objetivo personal importante',
+      'Solo para el héroe que lo logra. 1 punto de Aventura y 1 de Habilidad.',
+    ],
+    'complete-patron-mission': [
+      'Cumplir la misión de un Mecenas',
+      '1 punto de Aventura y 1 de Habilidad.',
+    ],
+    'complete-meaningful-journey': [
+      'Completar un viaje importante',
+      'La Compañía llega al final de un viaje que contaba. 2 puntos de Habilidad.',
+    ],
+    'noteworthy-encounter': [
+      'Afrontar un Encuentro Notable',
+      'Un suceso de viaje se vuelve una escena con personajes. 1 punto de Habilidad.',
+    ],
+    'reveal-location-or-discovery': [
+      'Revelar un lugar o un descubrimiento importante',
+      '1 punto de Aventura.',
+    ],
+    'overcome-tricky-obstacle': ['Superar un obstáculo complicado', '1 punto de Habilidad.'],
+    'participate-in-council': ['Participar en un Consejo', '1 punto de Habilidad.'],
+    'survive-dangerous-combat': ['Sobrevivir a un combate peligroso', '1 punto de Aventura.'],
+    'face-revelation-episode': ['Afrontar un Episodio de Revelación', '1 punto de Aventura.'],
+  },
+  undertakings: {
+    'gather-rumours': [
+      'Reunir rumores',
+      'Escuchar noticias y cuentos viejos para dar con una pista para la próxima aventura; aquí la Tabla del Saber da el rumor. Gratis con un Guardián.',
+    ],
+    'heal-scars': [
+      'Curar cicatrices',
+      'Solo en Yule: 5 puntos de Aventura para quitar 1 cicatriz de Sombra.',
+    ],
+    'meet-patron': [
+      'Visitar a un Mecenas',
+      'Ver a uno de los grandes aliados de la Compañía, que puede pedir ayuda u ofrecer una tarea; pueden tomarlo como Mecenas. Gratis con un Mensajero.',
+    ],
+    'ponder-maps': [
+      'Estudiar mapas e historias',
+      'Estudiar mapas y pergaminos antiguos: +1 al dado de Proeza de los sucesos de viaje hasta la próxima Fase de Comunidad. Gratis con un Erudito.',
+    ],
+    'raise-heir': [
+      'Criar un heredero',
+      'Solo en Yule: poner hasta 5 de Tesoro y otros tantos puntos de Aventura en la reserva de un heredero. Con 10 puede tomar el relevo; como mucho, 20.',
+    ],
+    'recount-story': [
+      'Contar una historia',
+      'Solo en Yule: narrar una de sus aventuras y cambiar un rasgo distintivo por una cualidad que mostró en ella.',
+    ],
+    'strengthen-fellowship': [
+      'Reforzar la comunidad',
+      '+1 a la Comunidad hasta la próxima Fase de Comunidad. Gratis con un Capitán.',
+    ],
+    'study-magical-items': [
+      'Estudiar objetos mágicos',
+      'Averiguar todo sobre los objetos maravillosos que lleva la Compañía. Gratis con un Cazatesoros.',
+    ],
+    'write-a-song': [
+      'Escribir una canción',
+      'Componer una balada, una canción de victoria o una canción de camino para la lista de la Compañía. Gratis con un Campeón.',
+    ],
+  },
+  songKinds: {
+    lay: ['Balada', 'Para los consejos.'],
+    victory: ['Canción de victoria', 'Para el combate.'],
+    walking: ['Canción de camino', 'Para los viajes.'],
   },
 };
 

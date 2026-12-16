@@ -11,6 +11,7 @@ import { api } from '../../lib/api.ts';
 import { keys } from '../../lib/queries.ts';
 import type { TorCompany } from '../../lib/types.ts';
 import { ConditionBadges, useTorNames } from '../../tor/ui.tsx';
+import { SongList } from './fellowship-panel.tsx';
 
 export function Bar({
   label,
@@ -117,6 +118,14 @@ export function CompanyPanel({ company }: { company: TorCompany }) {
                 <span className="font-mono">{hero.state.shadow + hero.state.shadowScars}</span>
               </p>
               <ConditionBadges conditions={hero.conditions} />
+              {hero.state.skillPoints + hero.state.adventurePoints > 0 ? (
+                <p className="text-xs text-muted" title={t('tor.company.pointsHint')}>
+                  {t('tor.company.points', {
+                    skill: hero.state.skillPoints,
+                    adventure: hero.state.adventurePoints,
+                  })}
+                </p>
+              ) : null}
             </div>
           </li>
         ))}
@@ -166,6 +175,7 @@ export function CompanyPanel({ company }: { company: TorCompany }) {
           {company.eye.threshold}
         </p>
       </div>
+      <SongList company={company} compact />
     </section>
   );
 }

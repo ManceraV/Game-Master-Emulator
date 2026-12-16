@@ -216,17 +216,22 @@ export interface JourneyEventResult {
   fatigue: number;
   /** Dados que gana o pierde la tirada de habilidad por el terreno (camino +1, difícil −1). */
   skillDiceModifier: number;
+  /** +1 al dado de Proeza por la empresa «Estudiar mapas» (el Ojo y la runa no cambian). */
+  featBonus: number;
 }
 
 export function journeyEvent(
   rng: Rng,
   region: TorRegion,
   terrain: 'hard' | 'road' | null = null,
+  featBonus = 0,
 ): Outcome<JourneyEventResult> {
   const r = new Resolver(rng);
-  const { kept: face } = rollFeat(r, REGION_FEAT_MODE[region], 'tor.journey');
+  const { kept: rolled } = rollFeat(r, REGION_FEAT_MODE[region], 'tor.journey');
+  const face: FeatFace =
+    typeof rolled === 'number' ? (Math.min(10, rolled + featBonus) as FeatFace) : rolled;
   const event = journeyEventFor(face);
-  r.step('TOR.JOURNEY.EVENT', { region, face: featKey(face), event });
+  r.step('TOR.JOURNEY.EVENT', { region, face: featKey(face), event, bonus: featBonus });
   const row = r.roll(6, 'tor.journey.detail');
   const data = JOURNEY_EVENT_DATA[event];
   const skill = data.details[row - 1] ?? null;
@@ -242,6 +247,7 @@ export function journeyEvent(
     noteworthyEncounter: skill === null,
     fatigue: data.fatigue,
     skillDiceModifier,
+    featBonus,
   });
 }
 

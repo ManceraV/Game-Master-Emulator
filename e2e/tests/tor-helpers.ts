@@ -38,3 +38,18 @@ export async function createHero(
   await page.getByRole('button', { name: 'Crear héroe' }).click();
   await expect(page.getByText(hero.name, { exact: true })).toBeVisible();
 }
+
+/** Una herramienta de The One Ring: en el ordenador, en la barra; en el móvil, en la hoja. */
+export async function openTorTool(page: Page, tool: string): Promise<void> {
+  const group = page.getByRole('group', { name: 'Herramientas de The One Ring' });
+  const button = group.getByRole('button', { name: tool, exact: true });
+  if (await button.isVisible()) {
+    await button.click();
+    return;
+  }
+  await group.getByRole('button', { name: 'The One Ring' }).click();
+  await page
+    .getByRole('dialog', { name: 'Herramientas de The One Ring' })
+    .getByRole('button', { name: new RegExp(`^${tool}`) })
+    .click();
+}

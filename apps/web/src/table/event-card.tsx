@@ -14,7 +14,12 @@ import { safeExplain, safeStory } from '../lib/plain-safe.ts';
 import type { JournalEntry, MeaningResult, OracleEvent, SystemRollEventT } from '../lib/types.ts';
 import type { ElementName } from './event-helpers.ts';
 import { ListCitation } from './list-citation.tsx';
-import { TorDiceDetails, TorEventBody, torBorder } from './tor/tor-card.tsx';
+import {
+  TorDiceDetails,
+  TorEventBody,
+  torBorder,
+  type TorMilestoneHandle,
+} from './tor/tor-card.tsx';
 
 type FateQuestionResult = Extract<OracleEvent, { kind: 'fateQuestion' }>['value'];
 
@@ -179,6 +184,7 @@ function EventBody({
   eventSeq,
   tableName,
   onTorRetry,
+  torMilestones,
 }: {
   event: OracleEvent;
   elementName: ElementName;
@@ -186,6 +192,7 @@ function EventBody({
   eventSeq: (id: string) => number | undefined;
   tableName: (id: string) => string;
   onTorRetry?: ((event: SystemRollEventT) => void) | undefined;
+  torMilestones?: TorMilestoneHandle | undefined;
 }) {
   const { t } = useTranslation();
   const name = (id: string) => elementName(id) ?? t('table.cards.unknownElement');
@@ -440,6 +447,7 @@ function EventBody({
         <TorEventBody
           event={event}
           story={story}
+          milestones={torMilestones}
           {...(onTorRetry ? { onRetry: onTorRetry } : {})}
         />
       );
@@ -459,6 +467,8 @@ export interface EventCardProps {
   onCreateElement?: (event: OracleEvent, list: 'threads' | 'characters') => void;
   /** The One Ring: tras fallar una tirada de habilidad, abrir otra con otra habilidad. */
   onTorRetry?: (event: SystemRollEventT) => void;
+  /** The One Ring: el hito que sugiere la tarjeta y si ya se dio. */
+  torMilestones?: TorMilestoneHandle | undefined;
 }
 
 const borderFor = (event: OracleEvent): string => {
@@ -493,6 +503,7 @@ export function EventCard({
   onAddToJournal,
   onCreateElement,
   onTorRetry,
+  torMilestones,
 }: EventCardProps) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -556,6 +567,7 @@ export function EventCard({
           eventSeq={eventSeq}
           tableName={tableName}
           onTorRetry={retconned ? undefined : onTorRetry}
+          torMilestones={retconned ? undefined : torMilestones}
         />
         <TechDetails
           event={event}

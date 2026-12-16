@@ -116,7 +116,7 @@ const JOURNEY_DETAILS: Readonly<Record<JourneyEvent, Twelve>> = {
     ['Savage storm', 'Tormenta salvaje'],
     ['Concealed danger', 'Peligro escondido'],
     ['Treacherous ground', 'Terreno traicionero'],
-    ['Something follows you', 'Algo os sigue'],
+    ['Something follows you', 'Algo los sigue'],
   ],
   despair: [
     ['Agents of the Shadow', 'Agentes de la Sombra'],

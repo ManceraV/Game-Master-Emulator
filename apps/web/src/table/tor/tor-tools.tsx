@@ -41,7 +41,13 @@ export type TorPlayName =
   | 'torCombatFoes'
   | 'torCombatTask'
   | 'torCombatRound'
-  | 'torCombatEnd';
+  | 'torCombatEnd'
+  | 'torMilestone'
+  | 'torFellowshipStart'
+  | 'torFellowshipShadow'
+  | 'torAdvance'
+  | 'torUndertaking'
+  | 'torFellowshipEnd';
 
 export type TorRun = <N extends TorPlayName>(
   name: N,
@@ -141,14 +147,18 @@ export function TellingBar({
 
 // ── Barra de herramientas ──────────────────────────────────────────────────
 
-export type TorTool = 'skill' | 'lore' | 'journey' | 'eye' | 'fortune';
+export type TorTool = 'skill' | 'lore' | 'journey' | 'eye' | 'fortune' | 'milestone' | 'fellowship';
 const TOOLS: readonly { id: TorTool; icon: string }[] = [
   { id: 'skill', icon: '🎲' },
   { id: 'lore', icon: '✦' },
   { id: 'journey', icon: '⛰' },
   { id: 'eye', icon: '👁' },
   { id: 'fortune', icon: '☘' },
+  { id: 'milestone', icon: '★' },
+  { id: 'fellowship', icon: '❦' },
 ];
+/** Herramientas con panel propio (viaje, hitos, Fase de Comunidad): no pasan por `TorDialogs`. */
+export const OWN_PANEL: ReadonlySet<TorTool> = new Set(['journey', 'milestone', 'fellowship']);
 
 function ToolButton({
   tool,
@@ -712,13 +722,21 @@ function FortuneForm({ company, adventureId, run, pending, onDone }: DialogProps
 
 const TITLES: Record<
   TorTool,
-  'tor.roll.title' | 'tor.lore.title' | 'tor.journey.title' | 'tor.eye.title' | 'tor.fortune.title'
+  | 'tor.roll.title'
+  | 'tor.lore.title'
+  | 'tor.journey.title'
+  | 'tor.eye.title'
+  | 'tor.fortune.title'
+  | 'tor.milestone.title'
+  | 'tor.fellowship.title'
 > = {
   skill: 'tor.roll.title',
   lore: 'tor.lore.title',
   journey: 'tor.journey.title',
   eye: 'tor.eye.title',
   fortune: 'tor.fortune.title',
+  milestone: 'tor.milestone.title',
+  fellowship: 'tor.fellowship.title',
 };
 
 export function TorDialogs({
@@ -736,7 +754,7 @@ export function TorDialogs({
   const formProps = { ...props, onDone: onClose };
   return (
     <Dialog
-      open={open !== null}
+      open={open !== null && !OWN_PANEL.has(open)}
       onClose={onClose}
       title={open ? t(TITLES[open]) : ''}
       placement="side"

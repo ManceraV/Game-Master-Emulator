@@ -3,7 +3,7 @@
  * ocupa la pantalla y el resto se abre en hojas.
  */
 import { GENRES } from '@gme/content';
-import type { ChaosFactor } from '@gme/engine';
+import type { ChaosFactor, TorMilestone } from '@gme/engine';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -52,6 +52,11 @@ import { StoryContext } from '../table/story-context.tsx';
 import { CombatBanner, CombatDialog } from '../table/tor/combat-panel.tsx';
 import { JourneyBanner, JourneyDialog } from '../table/tor/journey-panel.tsx';
 import { CompanyPanel } from '../table/tor/company-panel.tsx';
+import {
+  FellowshipBanner,
+  FellowshipDialog,
+  MilestoneDialog,
+} from '../table/tor/fellowship-panel.tsx';
 import {
   type SkillPreset,
   TellingBar,
@@ -251,6 +256,17 @@ export function TablePage() {
     [events, journal.data],
   );
   const selected = events.find((e) => e.id === selectedId) ?? events.at(-1) ?? null;
+  /** Hitos ya dados: por tarjeta que los sugirió y por escena (uno por escena: se avisa). */
+  const milestonesGiven = useMemo(() => {
+    const awarded = new Set<string>();
+    const scenes = new Set<string>();
+    for (const e of events) {
+      if (e.kind !== 'systemRoll' || e.value.action !== 'milestone' || e.retconnedBy) continue;
+      if (e.value.sourceEventId) awarded.add(e.value.sourceEventId);
+      if (e.sceneId) scenes.add(e.sceneId);
+    }
+    return { awarded, scenes };
+  }, [events]);
 
   // Dados 3D (docs/09): cada tirada nueva, propia o de la mesa compartida, rueda en una bandeja.
   const dice = useDiceQueue({
@@ -520,6 +536,20 @@ export function TablePage() {
           });
           setTorTool('skill');
         },
+        ...(isTor
+          ? {
+              torMilestones: {
+                ...milestonesGiven,
+                pending: play.isPending,
+                award: (event: SystemRollEventT, milestone: TorMilestone) => {
+                  void runTor('torMilestone', {
+                    params,
+                    body: { milestone, sourceEventId: event.id },
+                  }).catch(() => undefined);
+                },
+              },
+            }
+          : {}),
       };
 
   const accent = accentOf(state.campaign.genres);
@@ -641,6 +671,15 @@ export function TablePage() {
                   company={company.data}
                   onOpen={() => {
                     setCombatOpen(true);
+                  }}
+                />
+              ) : null}
+              {isTor && company.data && !readOnly ? (
+                <FellowshipBanner
+                  company={company.data}
+                  offerStart={!inScene}
+                  onOpen={() => {
+                    openTorTool('fellowship');
                   }}
                 />
               ) : null}
@@ -907,7 +946,7 @@ export function TablePage() {
 
       {isTor && company.data ? (
         <TorDialogs
-          open={torTool === 'journey' ? null : torTool}
+          open={torTool}
           onClose={() => {
             setTorTool(null);
           }}
@@ -930,6 +969,33 @@ export function TablePage() {
           adventureId={adventureId}
           run={runTor}
           pending={play.isPending}
+        />
+      ) : null}
+      {isTor && company.data ? (
+        <FellowshipDialog
+          open={torTool === 'fellowship' && !readOnly}
+          onClose={() => {
+            setTorTool(null);
+          }}
+          company={company.data}
+          adventureId={adventureId}
+          run={runTor}
+          pending={play.isPending}
+        />
+      ) : null}
+      {isTor && company.data ? (
+        <MilestoneDialog
+          open={torTool === 'milestone' && !readOnly}
+          onClose={() => {
+            setTorTool(null);
+          }}
+          company={company.data}
+          adventureId={adventureId}
+          run={runTor}
+          pending={play.isPending}
+          sceneMilestone={
+            state.currentScene ? milestonesGiven.scenes.has(state.currentScene.id) : false
+          }
         />
       ) : null}
       {isTor && company.data ? (

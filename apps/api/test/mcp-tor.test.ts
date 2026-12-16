@@ -65,6 +65,12 @@ describe('Claude dirige The One Ring por MCP', () => {
         'tor_combat_round',
         'tor_combat_status',
         'tor_combat_end',
+        'tor_milestone',
+        'tor_fellowship_start',
+        'tor_spiritual_recovery',
+        'tor_advance',
+        'tor_undertaking',
+        'tor_fellowship_end',
       ]),
     );
   });

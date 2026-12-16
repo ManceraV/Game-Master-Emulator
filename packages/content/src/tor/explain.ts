@@ -6,6 +6,12 @@ import type { OracleEvent, TorRisk } from '@gme/contracts';
 import { featIndex, type FeatFace } from '@gme/engine';
 import type { Locale } from '../locale.ts';
 import { combatLine, combatStory, combatWhy } from './combat-explain.ts';
+import {
+  fellowshipLine,
+  fellowshipNext,
+  fellowshipStory,
+  fellowshipWhy,
+} from './fellowship-explain.ts';
 import { torName } from './names.ts';
 import { fortuneText, journeyDetailText, loreWord, revelationText } from './tables.ts';
 
@@ -125,6 +131,13 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
     case 'combatTask':
     case 'combatEnd':
       return combatLine(v, locale);
+    case 'milestone':
+    case 'fellowshipStart':
+    case 'fellowshipShadow':
+    case 'advance':
+    case 'undertaking':
+    case 'fellowshipEnd':
+      return fellowshipLine(v, locale);
     case 'revelation':
       return `${es ? 'Revelación' : 'Revelation'}: ${revelationText(v.entry, locale)}`;
   }
@@ -188,7 +201,7 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
         headline: es ? `Conciencia del Ojo: ${v.eye.to}` : `Eye Awareness: ${v.eye.to}`,
         hint: v.eye.hunt
           ? es
-            ? '¡El Ojo os ha encontrado! Toca un Episodio de Revelación.'
+            ? '¡El Ojo los ha encontrado! Toca un Episodio de Revelación.'
             : 'The Eye has found you! A Revelation Episode follows.'
           : es
             ? `Faltan ${Math.max(0, v.eye.threshold - v.eye.to)} para el Umbral de Caza.`
@@ -203,11 +216,18 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
     case 'combatTask':
     case 'combatEnd':
       return combatStory(v, locale);
+    case 'milestone':
+    case 'fellowshipStart':
+    case 'fellowshipShadow':
+    case 'advance':
+    case 'undertaking':
+    case 'fellowshipEnd':
+      return fellowshipStory(v, locale);
     case 'revelation':
       return {
         headline: revelationText(v.entry, locale),
         hint: es
-          ? 'La Sombra mueve ficha: decide cómo os afecta. El Ojo vuelve a su valor inicial.'
+          ? 'La Sombra mueve ficha: decide cómo los afecta. El Ojo vuelve a su valor inicial.'
           : 'The Shadow makes its move: decide how it affects you. The Eye returns to its starting value.',
       };
   }
@@ -360,6 +380,13 @@ export function torNext(event: SystemRollEvent, locale: Locale): string | null {
       return es
         ? 'Narra cómo actúa la Sombra y cómo afecta a la Compañía; luego sigue con la escena.'
         : 'Narrate how the Shadow acts and how it affects the Company; then go on with the scene.';
+    case 'milestone':
+    case 'fellowshipStart':
+    case 'fellowshipShadow':
+    case 'advance':
+    case 'undertaking':
+    case 'fellowshipEnd':
+      return fellowshipNext(v, locale);
     default:
       return null;
   }
@@ -481,6 +508,13 @@ export function torWhy(event: SystemRollEvent, locale: Locale): string[] {
     case 'combatTask':
     case 'combatEnd':
       return combatWhy(v, locale);
+    case 'milestone':
+    case 'fellowshipStart':
+    case 'fellowshipShadow':
+    case 'advance':
+    case 'undertaking':
+    case 'fellowshipEnd':
+      return fellowshipWhy(v, locale);
     case 'revelation':
       return [
         es

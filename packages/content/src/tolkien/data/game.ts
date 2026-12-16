@@ -50,7 +50,7 @@ export const GAME: readonly TolkienEntryData[] = [
     es: {
       name: 'Conciencia del Ojo',
       short: 'Cuánto se fija el Enemigo en la Compañía; sube con cada Ojo que sale en el dado.',
-      long: 'El Ojo es el símbolo de Sauron, que todo lo vigila. Cuanto más llamáis la atención (con magia, con hazañas ruidosas, en tierras oscuras), más os busca. Si llega al umbral de Caza, la Sombra os encuentra.',
+      long: 'El Ojo es el símbolo de Sauron, que todo lo vigila. Cuanto más llaman la atención (con magia, con hazañas ruidosas, en tierras oscuras), más los busca. Si llega al umbral de Caza, la Sombra los encuentra.',
     },
     en: {
       name: 'Eye Awareness',
@@ -68,7 +68,7 @@ export const GAME: readonly TolkienEntryData[] = [
     es: {
       name: 'Caza y Revelación',
       short:
-        'Cuando el Ojo alcanza el umbral de Caza, ocurre una Revelación: algo malo os ha encontrado.',
+        'Cuando el Ojo alcanza el umbral de Caza, ocurre una Revelación: algo malo los ha encontrado.',
       long: 'Una Revelación es un giro de la historia: una traición, una emboscada, una debilidad que sale a la luz. Después, la Conciencia del Ojo baja y la partida sigue. El umbral depende de lo peligrosa que sea la región.',
     },
     en: {
@@ -267,7 +267,7 @@ export const GAME: readonly TolkienEntryData[] = [
     es: {
       name: 'Refugio',
       short: 'Un lugar seguro donde la Compañía puede descansar de verdad, como Bree o Rivendel.',
-      long: 'En un Refugio los héroes recuperan fuerzas, Esperanza y ánimo. Elegir uno es elegir también a qué gente os sentís unidos.',
+      long: 'En un Refugio los héroes recuperan fuerzas, Esperanza y ánimo. Elegir uno es elegir también a qué gente se sienten unidos.',
     },
     en: {
       name: 'Safe Haven',

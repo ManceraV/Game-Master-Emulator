@@ -9,6 +9,13 @@
 import {
   type CreateTorHeroRequest,
   type PreviewTorHeroRequest,
+  TorAdvancement,
+  type TorAdvanceRequest,
+  type TorFellowshipEndRequest,
+  type TorFellowshipShadowRequest,
+  type TorFellowshipStartRequest,
+  type TorMilestoneRequest,
+  type TorUndertakingRequest,
   type SystemRollValue,
   type TorCombatAttackRequest,
   type TorCombatEndRequest,
@@ -48,11 +55,14 @@ type HeroRow = typeof playerCharacters.$inferSelect;
 type CompanyState = z.output<typeof TorCompanyState>;
 type Build = z.output<typeof TorHeroBuild>;
 type State = engine.TorHeroState;
+type Advancement = z.output<typeof TorAdvancement>;
 
 interface LoadedHero {
   row: HeroRow;
   build: Build;
   state: State;
+  /** Lo ganado en las Fases de Comunidad (rangos, Virtudes, Recompensas, heredero). */
+  advancement: Advancement;
 }
 
 // ── Lectura y DTO ──────────────────────────────────────────────────────────
@@ -70,13 +80,19 @@ function companyState(campaign: CampaignRow): CompanyState {
 
 /** El motor espera `TorHeroState`; lo guardado puede venir de una versión anterior. */
 function readHero(row: HeroRow): LoadedHero {
-  const sheet = row.sheet as { build?: unknown; state?: unknown };
+  const sheet = row.sheet as { build?: unknown; state?: unknown; advancement?: unknown };
   const build = TorHeroBuild.parse(sheet.build);
-  const fresh = engine.initialTorState(engine.computeTorSheet(build));
+  const storedAdvancement = TorAdvancement.safeParse(sheet.advancement ?? {});
+  const advancement = storedAdvancement.success ? storedAdvancement.data : TorAdvancement.parse({});
+  const fresh = engine.initialTorState(engine.computeTorSheet(build, 'company', advancement));
   const stored = TorHeroState.partial().safeParse(sheet.state ?? {});
   const state = { ...fresh, ...(stored.success ? stripUndefined(stored.data) : {}) };
-  return { row, build, state };
+  return { row, build, state, advancement };
 }
+
+/** Hoja del héroe con lo ganado en las Fases de Comunidad. */
+const sheetOf = (hero: LoadedHero, mode: engine.TorRulesMode): engine.TorSheet =>
+  engine.computeTorSheet(hero.build, mode, hero.advancement);
 
 function stripUndefined<T extends Record<string, unknown>>(value: T): Partial<T> {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as Partial<T>;
@@ -95,10 +111,18 @@ async function loadHeroes(db: Executor, campaignId: string): Promise<LoadedHero[
 /** Lo que depende de la Compañía entera: modo, Comunidad, Ojo y Umbral de Caza. */
 function derived(state: CompanyState, heroes: readonly LoadedHero[]) {
   const mode = engine.torModeFor(Math.max(1, heroes.length));
-  const fellowshipMax = engine.fellowshipScore(
-    heroes.length > 0 ? heroes.map((h) => h.build.culture) : [],
-    state.patron,
-  );
+  // «Tres son compañía» (+1 por héroe con la Virtud) y «Reforzar la comunidad» (+1 hasta la
+  // próxima Fase) suben la puntuación de Comunidad.
+  const threeIsCompany = heroes.filter((h) =>
+    engine.virtueIds(h.build, h.advancement).includes('three-is-company'),
+  ).length;
+  const fellowshipMax =
+    engine.fellowshipScore(
+      heroes.length > 0 ? heroes.map((h) => h.build.culture) : [],
+      state.patron,
+    ) +
+    threeIsCompany +
+    (state.strengthened ? 1 : 0);
   const startingEye = engine.startingEyeAwareness(
     heroes.map((h) => ({
       culture: h.build.culture,
@@ -113,7 +137,7 @@ function derived(state: CompanyState, heroes: readonly LoadedHero[]) {
 }
 
 function heroDto(hero: LoadedHero, mode: engine.TorRulesMode): z.input<typeof TorHero> {
-  const sheet = engine.computeTorSheet(hero.build, mode);
+  const sheet = sheetOf(hero, mode);
   return {
     id: hero.row.id,
     campaignId: hero.row.campaignId,
@@ -123,6 +147,7 @@ function heroDto(hero: LoadedHero, mode: engine.TorRulesMode): z.input<typeof To
     build: hero.build,
     sheet,
     state: hero.state,
+    advancement: hero.advancement,
     conditions: engine.torConditions(sheet, hero.state),
     problems: engine.validateTorBuild(hero.build, mode),
   };
@@ -147,6 +172,10 @@ function companyDto(
     useFortuneTables: state.useFortuneTables,
     notes: state.notes,
     combat: state.combat,
+    fellowshipPhase: state.fellowshipPhase,
+    strengthened: state.strengthened,
+    ponderedMaps: state.ponderedMaps,
+    songs: state.songs,
     fellowship: { current: d.fellowship, max: d.fellowshipMax },
     eye: { current: d.eye, starting: d.startingEye, threshold: d.threshold },
     experienceBudget: engine.previousExperienceBudget(Math.min(4, heroes.length + 1)),
@@ -175,7 +204,7 @@ async function saveHero(tx: Executor, hero: LoadedHero): Promise<void> {
     .set({
       name: hero.build.name,
       concept: `${hero.build.culture} · ${hero.build.calling}`,
-      sheet: { build: hero.build, state: hero.state },
+      sheet: { build: hero.build, state: hero.state, advancement: hero.advancement },
     })
     .where(eq(playerCharacters.id, hero.row.id));
 }
@@ -213,8 +242,11 @@ export function updateTorCompany(
       next.fellowship = null;
     }
     if (body.phase === 'adventuring' && state.phase === 'fellowship') {
-      // Nueva Fase de Aventuras: el Ojo vuelve a su valor inicial (Strider Mode p. 13).
+      // Nueva Fase de Aventuras: el Ojo vuelve a su valor inicial (Strider Mode p. 13) y las
+      // canciones se pueden cantar otra vez.
       next.eyeAwareness = null;
+      next.fellowshipPhase = null;
+      next.songs = next.songs.map((song) => ({ ...song, used: false }));
     }
     await saveCompany(tx, campaign.id, next);
     return companyDto(campaign, next, await loadHeroes(tx, campaign.id));
@@ -240,23 +272,100 @@ export function createTorHero(
     const campaign = await lockCampaign(tx, campaignId);
     requireTor(campaign);
     const heroes = await loadHeroes(tx, campaign.id);
-    if (heroes.length >= engine.MAX_COMPANY_HEROES) {
+    const parent = body.heirOf ? heroes.find((h) => h.row.id === body.heirOf?.parentId) : null;
+    if (body.heirOf && !parent) throw notFound('El héroe que se retira');
+    if (!parent && heroes.length >= engine.MAX_COMPANY_HEROES) {
       throw conflict(`La Compañía ya tiene ${engine.MAX_COMPANY_HEROES} héroes.`);
     }
-    const mode = engine.torModeFor(heroes.length + 1);
-    const problems = engine.validateTorBuild(body.build, mode);
+    // Un heredero ocupa el sitio del héroe que se retira: la Compañía no crece.
+    const mode = engine.torModeFor(parent ? heroes.length : heroes.length + 1);
+    const { build, advancement } = parent
+      ? heirBuild(parent, body.build, body.heirOf?.heirlooms ?? [], mode)
+      : { build: { ...body.build, heir: null }, advancement: TorAdvancement.parse({}) };
+    const problems = engine.validateTorBuild(build, mode);
     if (problems.length > 0) failBuild(problems);
-    const sheet = engine.computeTorSheet(body.build, mode);
+    const sheet = engine.computeTorSheet(build, mode, advancement);
     await tx.insert(playerCharacters).values({
       campaignId: campaign.id,
-      name: body.build.name,
-      concept: `${body.build.culture} · ${body.build.calling}`,
-      playerName: body.playerName,
-      sortOrder: heroes.length,
-      sheet: { build: body.build, state: engine.initialTorState(sheet) },
+      name: build.name,
+      concept: `${build.culture} · ${build.calling}`,
+      playerName: parent ? parent.row.playerName : body.playerName,
+      sortOrder: parent ? parent.row.sortOrder : heroes.length,
+      sheet: { build, state: engine.initialTorState(sheet), advancement },
     });
+    if (parent) {
+      await tx
+        .delete(playerCharacters)
+        .where(
+          and(eq(playerCharacters.id, parent.row.id), eq(playerCharacters.campaignId, campaign.id)),
+        );
+    }
     return companyDto(campaign, companyState(campaign), await loadHeroes(tx, campaign.id));
   });
+}
+
+/**
+ * Heredero (reglas básicas p. 57): presupuesto = la reserva del héroe que se retira (10+), su nivel
+ * de vida, una de sus habilidades Favorecidas como herencia y, con 15+ de reserva, sus piezas con
+ * Recompensas como reliquias (1; 2 con 20).
+ */
+function heirBuild(
+  parent: LoadedHero,
+  build: Build,
+  heirlooms: readonly engine.TorRewardTarget[],
+  mode: engine.TorRulesMode,
+): { build: Build; advancement: Advancement } {
+  const reserve = parent.advancement.heir?.reserve ?? 0;
+  if (reserve < engine.TOR_HEIR_READY) {
+    throw ruleViolation(
+      `${parent.build.name} necesita un heredero con ${engine.TOR_HEIR_READY} puntos de reserva o más (empresa «Criar un heredero», en Yule).`,
+    );
+  }
+  const parentSheet = sheetOf(parent, mode);
+  const heritage = build.heir?.heritage;
+  if (!heritage || !parentSheet.skills[heritage].favoured) {
+    throw ruleViolation(
+      `La herencia tiene que ser una habilidad Favorecida de ${parent.build.name}.`,
+    );
+  }
+  const allowed = engine.heirloomsFor(reserve);
+  const unique = [...new Set(heirlooms)];
+  if (unique.length > allowed) {
+    throw ruleViolation(
+      allowed === 0
+        ? 'Las reliquias llegan con 15 puntos de reserva o más.'
+        : `Con ${reserve} puntos de reserva se hereda${allowed === 1 ? ' una reliquia' : 'n dos reliquias'}.`,
+    );
+  }
+  const own = engine.heroRewards(build);
+  const rewards: engine.TorRewardChoice[] = [];
+  for (const target of unique) {
+    const inherited = engine.gearRewards(parent.build, parent.advancement, target);
+    if (inherited.length === 0) {
+      throw ruleViolation(
+        'Una reliquia es una pieza del héroe que se retira con alguna Recompensa.',
+      );
+    }
+    if (!engine.ownsGear(build, target)) {
+      throw ruleViolation('El heredero tiene que llevar la pieza que hereda: añádela a su equipo.');
+    }
+    for (const reward of inherited) {
+      const repeated = [...own, ...rewards].some((r) => r.reward === reward && r.target === target);
+      if (!repeated) rewards.push({ reward, target });
+    }
+  }
+  return {
+    build: {
+      ...build,
+      heir: {
+        parentName: parent.build.name,
+        heritage,
+        standard: parentSheet.standard,
+        budget: reserve,
+      },
+    },
+    advancement: TorAdvancement.parse({ rewards }),
+  };
 }
 
 async function heroIn(tx: Executor, campaignId: string, heroId: string): Promise<LoadedHero> {
@@ -293,7 +402,7 @@ export function updateTorHero(
       }
       hero.state = { ...hero.state, ...stripUndefined(body.state) };
     }
-    hero.state = engine.clampTorState(engine.computeTorSheet(hero.build, mode), hero.state);
+    hero.state = engine.clampTorState(sheetOf(hero, mode), hero.state);
     await saveHero(tx, hero);
     if (body.playerName !== undefined || body.sortOrder !== undefined) {
       await tx
@@ -448,9 +557,9 @@ interface RollPlan {
 function planRoll(
   body: Body<typeof TorRollRequest>,
   sheet: engine.TorSheet,
-  state: State,
-  build: Build,
+  hero: LoadedHero,
 ): RollPlan {
+  const { state } = hero;
   const favouredRoll = (kind: 'valour' | 'wisdom') => sheet.favouredRolls.includes(kind);
   switch (body.kind) {
     case 'skill': {
@@ -472,13 +581,13 @@ function planRoll(
       return { baseDice: state.wisdom, tn: sheet.tn.wits, favoured: favouredRoll('wisdom') };
     case 'protection': {
       if (body.injury === undefined) throw ruleViolation('Indica la Herida del arma enemiga.');
-      const closeFitting =
-        build.reward === 'close-fitting' &&
-        ((build.rewardTarget === 'armour' && build.armour !== null) ||
-          (build.rewardTarget === 'helm' && build.helm));
+      // «Ajustada»: -2 al NO por pieza (armadura y yelmo).
+      const closeFitting = (['armour', 'helm'] as const).filter((slot) =>
+        engine.gearRewards(hero.build, hero.advancement, slot).includes('close-fitting'),
+      ).length;
       return {
         baseDice: sheet.protection,
-        tn: body.injury - (closeFitting ? 2 : 0),
+        tn: body.injury - 2 * closeFitting,
         favoured: false,
       };
     }
@@ -500,9 +609,9 @@ export function torRoll(
   return torPlay(deps, actor, adventureId, (t) => {
     const hero = heroOf(t, body.heroId);
     const d = derived(t.company, t.heroes);
-    const sheet = engine.computeTorSheet(hero.build, d.mode);
+    const sheet = sheetOf(hero, d.mode);
     const conditions = engine.torConditions(sheet, hero.state);
-    const plan = planRoll(body, sheet, hero.state, hero.build);
+    const plan = planRoll(body, sheet, hero);
     const journey = body.march ? marchingJourney(t, body) : null;
     const inspired =
       body.inspired || ((body.journey || body.march) && sheet.strider && body.kind === 'skill');
@@ -704,7 +813,13 @@ export function torJourneyEvent(
     const here = journey ? engine.terrainAt(journey.terrain, journey.progress) : 'open';
     const terrain = body.terrain !== undefined ? body.terrain : here === 'open' ? null : here;
     const dice = diceFor(deps, body.manualRolls);
-    const outcome = engine.journeyEvent(dice.rng, body.region ?? t.company.region, terrain);
+    // «Estudiar mapas»: +1 al dado de Proeza hasta la próxima Fase de Comunidad.
+    const outcome = engine.journeyEvent(
+      dice.rng,
+      body.region ?? t.company.region,
+      terrain,
+      t.company.ponderedMaps ? 1 : 0,
+    );
     dice.finish();
     const eventId = pushValue(
       t,
@@ -778,7 +893,7 @@ export function torRevelation(
 function combatHeroes(t: TorContext): engine.TorCombatHero[] {
   const { mode } = derived(t.company, t.heroes);
   return t.heroes.map((h) =>
-    engine.torCombatHero(h.row.id, h.build, engine.computeTorSheet(h.build, mode), h.state),
+    engine.torCombatHero(h.row.id, h.build, sheetOf(h, mode), h.state, h.advancement),
   );
 }
 
@@ -798,7 +913,7 @@ function applyCombat(
   const { mode } = derived(t.company, t.heroes);
   for (const [heroId, patch] of Object.entries(vitals)) {
     const hero = heroOf(t, heroId);
-    const sheet = engine.computeTorSheet(hero.build, mode);
+    const sheet = sheetOf(hero, mode);
     hero.state = engine.clampTorState(sheet, { ...hero.state, ...patch });
     t.dirtyHeroes.add(hero);
   }
@@ -1036,5 +1151,302 @@ export function torCombatEnd(
         ...outcome.value,
       });
     }
+  });
+}
+
+// ── Experiencia y Fase de Comunidad (docs/07-the-one-ring.md §Experiencia) ─
+//
+// Los hitos dan puntos durante la aventura; la Fase de Comunidad (en `system_state.fellowshipPhase`)
+// recupera a los héroes, quita Sombra, gasta los puntos y hace las empresas. Cada paso es un evento
+// `systemRoll` sin dados.
+
+export function torMilestone(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorMilestoneRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const heroes = body.heroIds ? [...new Set(body.heroIds)].map((id) => heroOf(t, id)) : t.heroes;
+    if (heroes.length === 0) throw conflict('La Compañía necesita al menos un héroe.');
+    const outcome = engine.awardMilestone(
+      body.milestone,
+      heroes.map((h) => ({
+        id: h.row.id,
+        name: h.build.name,
+        skillPoints: h.state.skillPoints,
+        adventurePoints: h.state.adventurePoints,
+      })),
+    );
+    for (const line of outcome.value.heroes) {
+      const hero = heroOf(t, line.heroId);
+      hero.state = {
+        ...hero.state,
+        skillPoints: line.skillPoints.to,
+        adventurePoints: line.adventurePoints.to,
+      };
+      t.dirtyHeroes.add(hero);
+    }
+    pushValue(t, { action: 'milestone', ...body }, outcome, {
+      action: 'milestone',
+      ...outcome.value,
+      sourceEventId: body.sourceEventId ?? null,
+    });
+  });
+}
+
+function phaseOf(t: TorContext) {
+  const phase = t.company.fellowshipPhase;
+  if (!phase) throw conflict('No hay ninguna Fase de Comunidad en curso: empieza una primero.');
+  return phase;
+}
+
+export function torFellowshipStart(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorFellowshipStartRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    if (t.company.combat) throw conflict('Terminen el combate antes de la Fase de Comunidad.');
+    if (t.company.fellowshipPhase) throw conflict('Ya hay una Fase de Comunidad en curso.');
+    if (t.heroes.length === 0) throw conflict('La Compañía necesita al menos un héroe.');
+    const { mode } = derived(t.company, t.heroes);
+    const outcome = engine.startFellowshipPhase({
+      yule: body.yule,
+      days: body.days,
+      heroes: t.heroes.map((h) => {
+        const sheet = sheetOf(h, mode);
+        return {
+          id: h.row.id,
+          name: h.build.name,
+          culture: h.build.culture,
+          strength: sheet.attributes.strength,
+          heart: sheet.attributes.heart,
+          wits: sheet.attributes.wits,
+          virtues: engine.virtueIds(h.build, h.advancement),
+          endurance: h.state.endurance,
+          maxEndurance: sheet.maxEndurance,
+          hope: h.state.hope,
+          maxHope: sheet.maxHope,
+          fatigue: h.state.fatigue,
+          wounded: h.state.wounded,
+          injuryDays: h.state.injuryDays,
+          skillPoints: h.state.skillPoints,
+          age: h.build.age ?? null,
+        };
+      }),
+    });
+    for (const line of outcome.value.heroes) {
+      const hero = heroOf(t, line.heroId);
+      hero.state = {
+        ...hero.state,
+        hope: line.hope.to,
+        endurance: line.endurance.to,
+        fatigue: line.fatigue.to,
+        wounded: line.wounded,
+        injuryDays: line.injuryDays === null ? null : Math.min(30, line.injuryDays),
+        skillPoints: line.skillPoints.to,
+      };
+      if (line.age) hero.build = { ...hero.build, age: Math.min(500, line.age.to) };
+      t.dirtyHeroes.add(hero);
+    }
+    const haven = body.haven?.trim() || t.company.safeHaven;
+    t.company = {
+      ...t.company,
+      phase: 'fellowship',
+      safeHaven: haven,
+      // La Comunidad se recupera entera; lo que daban las empresas de la Fase anterior se acaba.
+      fellowship: null,
+      strengthened: false,
+      ponderedMaps: false,
+      fellowshipPhase: {
+        yule: outcome.value.yule,
+        days: outcome.value.days,
+        shadowDone: false,
+        raised: {},
+        undertakings: [],
+      },
+    };
+    t.dirtyCompany = true;
+    pushValue(t, { action: 'fellowshipStart', ...body }, outcome, {
+      action: 'fellowshipStart',
+      ...outcome.value,
+      haven,
+      fellowship: derived(t.company, t.heroes).fellowshipMax,
+    });
+  });
+}
+
+export function torFellowshipShadow(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorFellowshipShadowRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const phase = phaseOf(t);
+    if (phase.shadowDone) throw conflict('La recuperación espiritual ya se hizo en esta Fase.');
+    const outcome = engine.spiritualRecovery(
+      body.amount,
+      t.heroes.map((h) => ({
+        id: h.row.id,
+        name: h.build.name,
+        culture: h.build.culture,
+        shadow: h.state.shadow,
+      })),
+    );
+    for (const line of outcome.value.heroes) {
+      const hero = heroOf(t, line.heroId);
+      hero.state = { ...hero.state, shadow: line.shadow.to };
+      t.dirtyHeroes.add(hero);
+    }
+    phase.shadowDone = true;
+    t.dirtyCompany = true;
+    pushValue(t, { action: 'fellowshipShadow', ...body }, outcome, {
+      action: 'fellowshipShadow',
+      ...outcome.value,
+    });
+  });
+}
+
+export function torAdvance(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorAdvanceRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const phase = phaseOf(t);
+    const hero = heroOf(t, body.heroId);
+    const { mode } = derived(t.company, t.heroes);
+    const before = sheetOf(hero, mode);
+    const outcome = engine.advanceHero(
+      {
+        id: hero.row.id,
+        build: hero.build,
+        sheet: before,
+        state: hero.state,
+        advancement: hero.advancement,
+        raised: phase.raised[hero.row.id] ?? engine.NOTHING_RAISED,
+      },
+      body,
+    );
+    const result = outcome.value;
+    hero.advancement = TorAdvancement.parse(result.advancement);
+    const after = sheetOf(hero, mode);
+    // Lo que estaba lleno sigue lleno si una Virtud sube el máximo (Aguante, Esperanza).
+    const state = { ...result.state };
+    if (hero.state.endurance >= before.maxEndurance) state.endurance = after.maxEndurance;
+    if (hero.state.hope >= before.maxHope) state.hope = after.maxHope;
+    hero.state = engine.clampTorState(after, state);
+    t.dirtyHeroes.add(hero);
+    phase.raised = {
+      ...phase.raised,
+      [hero.row.id]: {
+        skills: [...result.raised.skills],
+        proficiencies: [...result.raised.proficiencies],
+        trait: result.raised.trait,
+      },
+    };
+    t.dirtyCompany = true;
+    const { wisdom } = result.value;
+    pushValue(t, { action: 'advance', ...body }, outcome, {
+      action: 'advance',
+      ...result.value,
+      wisdom: wisdom && {
+        ...wisdom,
+        virtue: { ...wisdom.virtue, mastery: wisdom.virtue.mastery && [...wisdom.virtue.mastery] },
+      },
+    });
+  });
+}
+
+export function torUndertaking(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorUndertakingRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const phase = phaseOf(t);
+    const hero = body.heroId ? heroOf(t, body.heroId) : null;
+    const { mode } = derived(t.company, t.heroes);
+    const pick = { undertaking: body.undertaking, heroId: hero?.row.id ?? null, free: body.free };
+    const outcome = engine.undertake(
+      {
+        yule: phase.yule,
+        picks: phase.undertakings,
+        callings: t.heroes.map((h) => h.build.calling),
+      },
+      pick,
+      hero
+        ? {
+            id: hero.row.id,
+            build: hero.build,
+            sheet: sheetOf(hero, mode),
+            state: hero.state,
+            advancement: hero.advancement,
+          }
+        : null,
+      body,
+    );
+    const result = outcome.value;
+    if (hero && (result.state || result.advancement)) {
+      if (result.advancement) hero.advancement = TorAdvancement.parse(result.advancement);
+      hero.state = engine.clampTorState(sheetOf(hero, mode), result.state ?? hero.state);
+      t.dirtyHeroes.add(hero);
+    }
+    // Lo que cambia en la Compañía.
+    const v = result.value;
+    if (v.patron) t.company.patron = v.patron;
+    if (v.song) {
+      if (t.company.songs.length >= 30) throw conflict('La Compañía ya tiene 30 canciones.');
+      t.company.songs = [...t.company.songs, { ...v.song, used: false }];
+    }
+    if (v.undertaking === 'strengthen-fellowship') {
+      t.company.strengthened = true;
+      t.company.fellowship = null;
+    }
+    if (v.undertaking === 'ponder-maps') t.company.ponderedMaps = true;
+    phase.undertakings = [...phase.undertakings, pick];
+    t.dirtyCompany = true;
+    pushValue(t, { action: 'undertaking', ...body }, outcome, { action: 'undertaking', ...v });
+    if (v.undertaking === 'gather-rumours') {
+      // Reunir rumores: la Tabla del Saber da una pista sobre lo que se avecina.
+      const lore = engine.loreTable(deps.rng(), [...engine.LORE_COLUMNS]);
+      pushValue(t, { action: 'lore', columns: [...engine.LORE_COLUMNS], automatic: true }, lore, {
+        action: 'lore',
+        entries: lore.value,
+      });
+    }
+  });
+}
+
+export function torFellowshipEnd(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorFellowshipEndRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    if (!t.company.fellowshipPhase && t.company.phase !== 'fellowship') {
+      throw conflict('No hay ninguna Fase de Comunidad en curso.');
+    }
+    const starting = derived({ ...t.company, eyeAwareness: null }, t.heroes).startingEye;
+    const outcome = engine.endFellowshipPhase(starting);
+    t.company = {
+      ...t.company,
+      phase: 'adventuring',
+      eyeAwareness: null,
+      fellowshipPhase: null,
+      songs: t.company.songs.map((song) => ({ ...song, used: false })),
+    };
+    t.dirtyCompany = true;
+    pushValue(t, { action: 'fellowshipEnd', ...body }, outcome, {
+      action: 'fellowshipEnd',
+      eyeAfter: outcome.value.eyeAfter,
+      songs: t.company.songs.length,
+    });
   });
 }

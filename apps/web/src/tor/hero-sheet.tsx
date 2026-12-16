@@ -2,7 +2,8 @@
  * Hoja completa de un héroe con los contadores que cambian en juego (Aguante, Esperanza, Sombra,
  * Fatiga, herida y notas). Las condiciones (Agotado, Desdichado…) se recalculan al momento.
  */
-import { torConditions } from '@gme/engine';
+import { rewardText } from '@gme/content';
+import { heroRewards, heroVirtues, TOR_HEIR_READY, torConditions } from '@gme/engine';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -94,6 +95,7 @@ export function HeroSheet({
               .join(' · ') || '—'}
           </p>
         </section>
+        <Progress hero={hero} />
         <Link
           to="/campaigns/$campaignId/heroes/$heroId/edit"
           params={{ campaignId: hero.campaignId, heroId: hero.id }}
@@ -198,5 +200,83 @@ export function HeroSheet({
         </Button>
       </section>
     </div>
+  );
+}
+
+/** Lo ganado con la experiencia: puntos por gastar, Virtudes, Recompensas y heredero. */
+function Progress({ hero }: { hero: TorHero }) {
+  const { t } = useTranslation();
+  const { name, description, locale } = useTorNames();
+  const { build, state, advancement } = hero;
+  const heir = advancement.heir;
+  return (
+    <section aria-labelledby={`progress-${hero.id}`} className="flex flex-col gap-2 text-sm">
+      <h3
+        id={`progress-${hero.id}`}
+        className="text-xs font-semibold tracking-wide text-muted uppercase"
+      >
+        {t('tor.sheet.progress')}
+      </h3>
+      <p className="text-xs text-muted">{t('tor.sheet.progressHint')}</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+        <dt className="text-muted">{t('tor.sheet.skillPoints')}</dt>
+        <dd className="font-mono">{state.skillPoints}</dd>
+        <dt className="text-muted">{t('tor.sheet.adventurePoints')}</dt>
+        <dd className="font-mono">{state.adventurePoints}</dd>
+        <dt className="text-muted">{t('tor.sheet.valour')}</dt>
+        <dd className="font-mono">{state.valour}</dd>
+        <dt className="text-muted">{t('tor.sheet.wisdom')}</dt>
+        <dd className="font-mono">{state.wisdom}</dd>
+      </dl>
+      <h4 className="mt-1 font-semibold">{t('tor.sheet.virtues')}</h4>
+      <ul className="flex flex-col gap-1">
+        {heroVirtues(build, advancement).map((v, i) => (
+          <li key={`${v.virtue}-${String(i)}`}>
+            <span className="font-medium">{name('virtues', v.virtue)}</span>
+            {v.prowess ? ` (${name('attributes', v.prowess)})` : ''}
+            {v.mastery && v.mastery.length > 0
+              ? ` (${v.mastery.map((s) => name('skills', s)).join(', ')})`
+              : ''}
+            <span className="block text-xs text-muted">{description('virtues', v.virtue)}</span>
+          </li>
+        ))}
+      </ul>
+      <h4 className="mt-1 font-semibold">{t('tor.sheet.rewards')}</h4>
+      <ul className="flex flex-col gap-1">
+        {heroRewards(build, advancement).map((r) => (
+          <li key={`${r.reward}-${r.target}`}>
+            <span className="font-medium">{rewardText(r, locale)}</span>
+            <span className="block text-xs text-muted">{description('rewards', r.reward)}</span>
+          </li>
+        ))}
+      </ul>
+      {build.heir ? (
+        <p className="text-xs text-muted">
+          {t('tor.sheet.heirOf', {
+            name: build.heir.parentName,
+            skill: name('skills', build.heir.heritage),
+          })}
+        </p>
+      ) : null}
+      {heir ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
+          <p>
+            {heir.reserve >= TOR_HEIR_READY
+              ? t('tor.heir.ready', { name: heir.name, reserve: heir.reserve })
+              : t('tor.heir.growing', { name: heir.name, reserve: heir.reserve })}
+          </p>
+          {heir.reserve >= TOR_HEIR_READY ? (
+            <Link
+              to="/campaigns/$campaignId/heroes/new"
+              params={{ campaignId: hero.campaignId }}
+              search={{ heirOf: hero.id }}
+              className="text-sm text-accent underline"
+            >
+              {t('tor.heir.create')}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }

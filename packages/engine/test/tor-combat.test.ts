@@ -3,6 +3,7 @@ import {
   adversaryStats,
   combatTask,
   computeTorSheet,
+  EMPTY_ADVANCEMENT,
   initialTorState,
   TOR_CALLING_DATA,
   TOR_CULTURE_DATA,
@@ -467,7 +468,7 @@ describe('TOR combate: ataque de un héroe', () => {
     ['fell', 10, 18, 4],
     ['grievous', 10, 16, 5],
   ] as const)('recompensa %s', (reward, feat, injury, damage) => {
-    const h = hero('a', { weaponRewards: { sword: reward } });
+    const h = hero('a', { weaponRewards: { sword: [reward] } });
     const v = must(
       heroAttack(rng(feat, 4, 4, 1, 1, 1, 1, 1), orc(), [h], { heroId: 'a' }).results[0],
     ).value;
@@ -1294,18 +1295,39 @@ describe('TOR combate: héroe a partir de su hoja', () => {
 
   it('las Recompensas de arma solo cuentan sobre un arma', () => {
     expect(make({ reward: 'keen', rewardTarget: 'short-sword' }).hero.weaponRewards).toEqual({
-      'short-sword': 'keen',
+      'short-sword': ['keen'],
     });
     expect(make({ reward: 'fell', rewardTarget: 'bow' }).hero.weaponRewards).toEqual({
-      bow: 'fell',
+      bow: ['fell'],
     });
     expect(make({ reward: 'grievous', rewardTarget: 'bow' }).hero.weaponRewards).toEqual({
-      bow: 'grievous',
+      bow: ['grievous'],
     });
     for (const rewardTarget of ['armour', 'helm', 'shield'] as const) {
       expect(make({ reward: 'keen', rewardTarget }).hero.weaponRewards).toEqual({});
     }
     expect(make({ reward: 'reinforced', rewardTarget: 'shield' }).hero.shieldEnhanced).toBe(true);
     expect(make({ reward: 'reinforced', rewardTarget: 'armour' }).hero.shieldEnhanced).toBe(false);
+  });
+
+  it('suma lo ganado en las Fases de Comunidad', () => {
+    const build = { ...base, reward: 'keen' as const, rewardTarget: 'short-sword' as const };
+    const advancement = {
+      ...EMPTY_ADVANCEMENT,
+      virtues: [{ virtue: 'dour-handed' as const }],
+      rewards: [
+        { reward: 'fell' as const, target: 'short-sword' as const },
+        { reward: 'close-fitting' as const, target: 'armour' as const },
+        { reward: 'close-fitting' as const, target: 'helm' as const },
+        { reward: 'cunning-make' as const, target: 'shield' as const },
+      ],
+    };
+    const sheet = computeTorSheet(build, 'company', advancement);
+    const hero = torCombatHero('h', build, sheet, initialTorState(sheet), advancement);
+    expect(hero.weaponRewards).toEqual({ 'short-sword': ['keen', 'fell'] });
+    expect(hero.protectionBonus).toBe(4);
+    expect(hero.dourHanded).toBe(2);
+    // Cualquier Recompensa en el escudo impide romperlo (p. 133).
+    expect(hero.shieldEnhanced).toBe(true);
   });
 });

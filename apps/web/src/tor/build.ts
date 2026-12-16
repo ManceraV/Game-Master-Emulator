@@ -160,16 +160,25 @@ export function weaponAllowed(culture: TorCulture, weapon: TorWeapon): boolean {
   return !data.allowedWeapons || data.allowedWeapons.includes(weapon);
 }
 
-export function armourAllowed(culture: TorCulture, armour: keyof typeof TOR_ARMOUR_DATA): boolean {
+/** `standard`: el nivel de vida del héroe (un heredero hereda el de quien sucede). */
+export function armourAllowed(
+  culture: TorCulture,
+  armour: keyof typeof TOR_ARMOUR_DATA,
+  standard: TorStandard = TOR_CULTURE_DATA[culture].standard,
+): boolean {
   const min = TOR_ARMOUR_DATA[armour].minimumStandard;
-  return !min || standardRank(min) <= standardRank(TOR_CULTURE_DATA[culture].standard);
+  return !min || standardRank(min) <= standardRank(standard);
 }
 
-export function shieldAllowed(culture: TorCulture, shield: keyof typeof TOR_SHIELD_DATA): boolean {
+export function shieldAllowed(
+  culture: TorCulture,
+  shield: keyof typeof TOR_SHIELD_DATA,
+  standard: TorStandard = TOR_CULTURE_DATA[culture].standard,
+): boolean {
   const data = TOR_CULTURE_DATA[culture];
   if (data.forbiddenGear.includes(shield)) return false;
   const min = TOR_SHIELD_DATA[shield].minimumStandard;
-  return !min || standardRank(min) <= standardRank(data.standard);
+  return !min || standardRank(min) <= standardRank(standard);
 }
 
 /** Armas que la cultura permite, en el orden del libro. */

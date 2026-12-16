@@ -170,7 +170,7 @@ export function combatStory(v: CombatValue, locale: Locale): CombatStory {
       return {
         headline: v.description || (es ? '¡Combate!' : 'Combat!'),
         hint: es
-          ? 'Elegid postura: Adelantada para golpear fuerte, Defensiva para aguantar, Retaguardia para disparar. Actúan los héroes por orden de postura y después los adversarios.'
+          ? 'Elijan postura: Adelantada para golpear fuerte, Defensiva para aguantar, Retaguardia para disparar. Actúan los héroes por orden de postura y después los adversarios.'
           : 'Pick your stances: Forward to hit hard, Defensive to hold, Rearward to shoot. Heroes act in stance order and then the adversaries.',
       };
     case 'combatStance':
@@ -232,7 +232,7 @@ export function combatStory(v: CombatValue, locale: Locale): CombatStory {
       return {
         headline: combatLine(v, locale),
         hint: es
-          ? 'Cambiad de postura si queréis; luego actúan los héroes y después los adversarios.'
+          ? 'Cambien de postura si quieren; luego actúan los héroes y después los adversarios.'
           : 'Change stances if you like; then the heroes act, and then the adversaries.',
       };
     case 'combatTask':

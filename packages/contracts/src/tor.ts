@@ -19,13 +19,18 @@ import {
   TOR_ENEMY_TYPES,
   TOR_FEATURES,
   TOR_FELL_ABILITIES,
+  TOR_FELLOWSHIP_MAX_DAYS,
+  TOR_FELLOWSHIP_MIN_DAYS,
   TOR_FOE_FAMILIES,
   TOR_FOE_SPECIALS,
   TOR_FOE_STATUSES,
   TOR_HEX_TERRAINS,
   TOR_GENERAL_VIRTUES,
   TOR_HERO_SPECIALS,
+  TOR_HEIR_MAX,
+  TOR_HEIR_STEP,
   TOR_MAX_FOES,
+  TOR_MILESTONES,
   TOR_PATRONS,
   TOR_PROFICIENCIES,
   TOR_REGIONS,
@@ -34,8 +39,11 @@ import {
   TOR_SEASONS,
   TOR_SHIELDS,
   TOR_SKILLS,
+  TOR_SONG_KINDS,
   TOR_STANCES,
   TOR_STANDARDS,
+  TOR_UNDERTAKINGS,
+  TOR_VIRTUES,
   TOR_WEAPONS,
   TOR_WOUNDS,
 } from '@gme/engine';
@@ -61,6 +69,11 @@ export const TorGeneralVirtue = z.enum(TOR_GENERAL_VIRTUES);
 export const TorReward = z.enum(TOR_REWARDS);
 export const TorRewardTarget = z.union([z.enum(['armour', 'helm', 'shield']), TorWeapon]);
 export const TorPatron = z.enum(TOR_PATRONS);
+/** Virtudes generales y culturales (las culturales se ganan al subir SABIDURÍA). */
+export const TorVirtue = z.enum(TOR_VIRTUES);
+export const TorMilestone = z.enum(TOR_MILESTONES);
+export const TorUndertaking = z.enum(TOR_UNDERTAKINGS);
+export const TorSongKind = z.enum(TOR_SONG_KINDS);
 export const TorRegion = z.enum(TOR_REGIONS);
 export const HuntModifier = z.enum(HUNT_MODIFIERS);
 export const TellingChance = z.enum(TELLING_CHANCES);
@@ -82,6 +95,17 @@ export const TorManualRolls = z.array(z.int().min(1).max(12)).min(1).max(30);
 // ── Héroe ──────────────────────────────────────────────────────────────────
 
 const Steps = z.int().min(0).max(4);
+
+/** Heredero de un héroe retirado (reglas básicas p. 57). */
+export const TorHeirOrigin = z.object({
+  parentName: Text(80),
+  /** Habilidad Favorecida del héroe retirado que recibe como Favorecida extra. */
+  heritage: TorSkill,
+  /** Nivel de vida del héroe retirado. */
+  standard: TorStandard,
+  /** Reserva de Experiencia previa (10-20). */
+  budget: z.int().min(0).max(TOR_HEIR_MAX),
+});
 
 /** Lo que elige el jugador en el creador de héroes (reglas básicas p. 28-51). */
 export const TorHeroBuild = z.object({
@@ -114,8 +138,38 @@ export const TorHeroBuild = z.object({
     .array(z.object({ name: Text(80), skill: TorSkill }))
     .max(4)
     .optional(),
+  heir: TorHeirOrigin.nullable().optional(),
 });
 export type TorHeroBuild = z.infer<typeof TorHeroBuild>;
+
+const Rank = z.int().min(0).max(6);
+
+export const TorVirtueChoice = z.object({
+  virtue: TorVirtue,
+  prowess: TorAttribute.nullable().optional(),
+  mastery: z.array(TorSkill).max(2).nullable().optional(),
+});
+export const TorRewardChoice = z.object({ reward: TorReward, target: TorRewardTarget });
+
+/**
+ * Lo que el héroe ganó después de crearlo (Fases de Comunidad): rangos, Virtudes, Recompensas,
+ * rasgos cambiados y su heredero. Se suma a la construcción al calcular la hoja.
+ */
+export const TorAdvancement = z.object({
+  skills: z.partialRecord(TorSkill, Rank).default({}),
+  proficiencies: z.partialRecord(TorProficiency, Rank).default({}),
+  virtues: z.array(TorVirtueChoice).max(6).default([]),
+  rewards: z.array(TorRewardChoice).max(8).default([]),
+  featureSwaps: z
+    .array(z.object({ from: TorFeature, to: TorFeature }))
+    .max(12)
+    .default([]),
+  heir: z
+    .object({ name: Text(80), reserve: z.int().min(0).max(TOR_HEIR_MAX) })
+    .nullable()
+    .default(null),
+});
+export type TorAdvancement = z.infer<typeof TorAdvancement>;
 
 export const TorBuildProblem = z.object({
   field: z.string(),
@@ -195,6 +249,8 @@ export const TorHero = z.object({
   build: TorHeroBuild,
   sheet: TorSheet,
   state: TorHeroState,
+  /** Lo ganado en las Fases de Comunidad (ya sumado en `sheet`). */
+  advancement: TorAdvancement,
   conditions: TorConditions,
   /** Avisos si la construcción ya no encaja (p. ej. la Compañía creció y bajó el presupuesto). */
   problems: z.array(TorBuildProblem),
@@ -340,6 +396,38 @@ export const TorJourneyUpdate = z.object({
   progress: Hex.optional(),
 });
 
+/** Canción de la Compañía (empresa «Escribir una canción»): se puede cantar una vez por aventura. */
+export const TorSong = z.object({
+  kind: TorSongKind,
+  title: Text(80),
+  used: z.boolean().default(false),
+});
+
+const TorTrait = z.enum(['valour', 'wisdom']);
+
+/** Lo ya subido por un héroe en la Fase en curso (+1 por habilidad y competencia; VALOR o SABIDURÍA). */
+export const TorPhaseRaised = z.object({
+  skills: z.array(TorSkill).max(18).default([]),
+  proficiencies: z.array(TorProficiency).max(6).default([]),
+  trait: TorTrait.nullable().default(null),
+});
+
+export const TorUndertakingPick = z.object({
+  undertaking: TorUndertaking,
+  heroId: Id.nullable(),
+  free: z.boolean(),
+});
+
+/** Fase de Comunidad en curso (reglas básicas p. 118-123). */
+export const TorFellowshipPhase = z.object({
+  yule: z.boolean(),
+  days: z.int().min(1).max(TOR_FELLOWSHIP_MAX_DAYS),
+  /** Ya se hizo la recuperación espiritual (quitar Sombra). */
+  shadowDone: z.boolean().default(false),
+  raised: z.record(Id, TorPhaseRaised).default({}),
+  undertakings: z.array(TorUndertakingPick).max(8).default([]),
+});
+
 /** Lo que se guarda en `campaigns.system_state` para una campaña `tor-strider`. */
 export const TorCompanyState = z.object({
   name: OptionalText(120).default(''),
@@ -358,6 +446,13 @@ export const TorCompanyState = z.object({
   notes: OptionalText(4000).default(''),
   /** Combate en curso; si lo guardado no encaja con el contrato, se pierde el combate y no la Compañía. */
   combat: TorCombat.nullable().default(null).catch(null),
+  /** Fase de Comunidad en curso (`null` en la aventura). */
+  fellowshipPhase: TorFellowshipPhase.nullable().default(null).catch(null),
+  /** «Reforzar la comunidad»: +1 a la Comunidad hasta la próxima Fase. */
+  strengthened: z.boolean().default(false),
+  /** «Estudiar mapas»: +1 al dado de Proeza de los sucesos de viaje hasta la próxima Fase. */
+  ponderedMaps: z.boolean().default(false),
+  songs: z.array(TorSong).max(30).default([]),
 });
 export type TorCompanyState = z.infer<typeof TorCompanyState>;
 
@@ -376,6 +471,10 @@ export const TorCompany = z.object({
   notes: z.string(),
   /** Combate en curso (`null` si no hay ninguno). */
   combat: TorCombat.nullable(),
+  fellowshipPhase: TorFellowshipPhase.nullable(),
+  strengthened: z.boolean(),
+  ponderedMaps: z.boolean(),
+  songs: z.array(TorSong),
   fellowship: z.object({ current: z.int(), max: z.int() }),
   eye: z.object({ current: z.int(), starting: z.int(), threshold: z.int() }),
   /** Puntos de Experiencia previa para crear un héroe nuevo con la Compañía actual. */
@@ -398,11 +497,20 @@ export const UpdateTorCompanyRequest = z.object({
   journey: TorJourneyUpdate.nullable().optional(),
   useFortuneTables: z.boolean().optional(),
   notes: OptionalText(4000).optional(),
+  /** Canciones de la Compañía (marcar cantada, renombrar o borrar). */
+  songs: z.array(TorSong).max(30).optional(),
 });
 
 export const CreateTorHeroRequest = z.object({
   playerName: OptionalText(60).default(''),
   build: TorHeroBuild,
+  /**
+   * Heredero de un héroe con la reserva lista (10+): ocupa su lugar en la Compañía y recibe sus
+   * reliquias (piezas con Recompensas: 1 desde 15 de reserva, 2 con 20).
+   */
+  heirOf: z
+    .object({ parentId: Id, heirlooms: z.array(TorRewardTarget).max(2).default([]) })
+    .optional(),
 });
 export const UpdateTorHeroRequest = z.object({
   playerName: OptionalText(60).optional(),
@@ -493,6 +601,51 @@ export const TorEyeRequest = z.object({
   reason: OptionalText(200).optional(),
 });
 export const TorRevelationRequest = z.object({ manualRolls: TorManualRolls.optional() });
+
+// ── Experiencia y Fase de Comunidad: peticiones ────────────────────────────
+
+export const TorMilestoneRequest = z.object({
+  milestone: TorMilestone,
+  /** Héroes que lo ganan (por defecto, todos). «Objetivo personal»: exactamente uno. */
+  heroIds: z.array(Id).min(1).max(4).optional(),
+  note: OptionalText(200).optional(),
+  /** Tarjeta que lo sugirió (para no ofrecerlo dos veces). */
+  sourceEventId: Id.optional(),
+});
+export const TorFellowshipStartRequest = z.object({
+  yule: z.boolean().default(false),
+  /** Días de descanso (de una semana a una estación); Yule dura el invierno. */
+  days: z.int().min(TOR_FELLOWSHIP_MIN_DAYS).max(TOR_FELLOWSHIP_MAX_DAYS).default(7),
+  /** Refugio donde la pasan. */
+  haven: OptionalText(120).optional(),
+});
+export const TorFellowshipShadowRequest = z.object({
+  /** Cuánto estorbó a la Sombra la aventura: 0 (nada), 1, 2 o 3. */
+  amount: z.int().min(0).max(3),
+});
+export const TorAdvanceRequest = z.object({
+  heroId: Id,
+  skills: z.array(TorSkill).max(18).default([]),
+  proficiencies: z.array(TorProficiency).max(6).default([]),
+  valour: TorRewardChoice.nullable().optional(),
+  wisdom: TorVirtueChoice.nullable().optional(),
+});
+export const TorUndertakingRequest = z.object({
+  undertaking: TorUndertaking,
+  /** Quién la hace (obligatorio en Yule y en las que cambian la hoja). */
+  heroId: Id.optional(),
+  /** La gratuita que da una vocación de la Compañía. */
+  free: z.boolean().default(false),
+  patron: TorPatron.optional(),
+  heirName: Text(80).optional(),
+  /** Criar un heredero: Tesoro y puntos de Aventura que se invierten (1-5). */
+  amount: z.int().min(1).max(TOR_HEIR_STEP).optional(),
+  featureFrom: TorFeature.optional(),
+  featureTo: TorFeature.optional(),
+  songKind: TorSongKind.optional(),
+  songTitle: Text(80).optional(),
+});
+export const TorFellowshipEndRequest = z.object({});
 
 // ── Combate: peticiones ────────────────────────────────────────────────────
 
@@ -672,12 +825,96 @@ export const TorJourneyEventValue = z.object({
   heroId: Id.nullable(),
   /** Hexágono del viaje donde ocurre (si hay un viaje contado). */
   hex: z.int().nullable().default(null),
+  /** +1 al dado de Proeza por «Estudiar mapas». */
+  featBonus: z.int().default(0),
 });
 export const TorEyeValue = z.object({
   action: z.literal('eye'),
   eye: EyeChange,
   reset: z.boolean(),
 });
+const PointsChange = z.object({ from: z.int(), to: z.int() });
+
+export const TorMilestoneValue = z.object({
+  action: z.literal('milestone'),
+  milestone: TorMilestone,
+  skillPoints: z.int(),
+  adventurePoints: z.int(),
+  heroes: z.array(
+    z.object({
+      heroId: Id,
+      heroName: z.string(),
+      skillPoints: PointsChange,
+      adventurePoints: PointsChange,
+    }),
+  ),
+  sourceEventId: Id.nullable(),
+});
+export const TorFellowshipStartValue = z.object({
+  action: z.literal('fellowshipStart'),
+  yule: z.boolean(),
+  days: z.int(),
+  haven: z.string(),
+  heroes: z.array(
+    z.object({
+      heroId: Id,
+      heroName: z.string(),
+      hope: PointsChange,
+      endurance: PointsChange,
+      fatigue: PointsChange,
+      wounded: z.boolean(),
+      injuryDays: z.int().nullable(),
+      skillPoints: PointsChange,
+      age: PointsChange.nullable(),
+    }),
+  ),
+  /** Comunidad al empezar (se recupera entera). */
+  fellowship: z.int(),
+});
+export const TorFellowshipShadowValue = z.object({
+  action: z.literal('fellowshipShadow'),
+  amount: z.int(),
+  heroes: z.array(
+    z.object({ heroId: Id, heroName: z.string(), removed: z.int(), shadow: PointsChange }),
+  ),
+});
+export const TorAdvanceValue = z.object({
+  action: z.literal('advance'),
+  heroId: Id,
+  heroName: z.string(),
+  skills: z.array(z.object({ skill: TorSkill, from: z.int(), to: z.int(), cost: z.int() })),
+  proficiencies: z.array(
+    z.object({ proficiency: TorProficiency, from: z.int(), to: z.int(), cost: z.int() }),
+  ),
+  valour: z
+    .object({ from: z.int(), to: z.int(), cost: z.int(), reward: TorRewardChoice })
+    .nullable(),
+  wisdom: z
+    .object({ from: z.int(), to: z.int(), cost: z.int(), virtue: TorVirtueChoice })
+    .nullable(),
+  skillPoints: PointsChange,
+  adventurePoints: PointsChange,
+});
+export const TorUndertakingValue = z.object({
+  action: z.literal('undertaking'),
+  undertaking: TorUndertaking,
+  free: z.boolean(),
+  heroId: Id.nullable(),
+  heroName: z.string().nullable(),
+  patron: TorPatron.nullable(),
+  heir: z.object({ name: z.string(), amount: z.int(), reserve: PointsChange }).nullable(),
+  feature: z.object({ from: TorFeature, to: TorFeature }).nullable(),
+  song: z.object({ kind: TorSongKind, title: z.string() }).nullable(),
+  shadowScars: PointsChange.nullable(),
+  adventurePoints: PointsChange.nullable(),
+  treasure: PointsChange.nullable(),
+});
+export const TorFellowshipEndValue = z.object({
+  action: z.literal('fellowshipEnd'),
+  eyeAfter: z.int(),
+  songs: z.int(),
+});
+
 export const TorRevelationValue = z.object({
   action: z.literal('revelation'),
   face: FeatFace,
@@ -848,6 +1085,12 @@ export const SystemRollInput = z.discriminatedUnion('action', [
   TorCombatFoesRequest.extend({ action: z.literal('combatRound') }),
   TorCombatTaskRequest.extend({ action: z.literal('combatTask') }),
   TorCombatEndRequest.extend({ action: z.literal('combatEnd') }),
+  TorMilestoneRequest.extend({ action: z.literal('milestone') }),
+  TorFellowshipStartRequest.extend({ action: z.literal('fellowshipStart') }),
+  TorFellowshipShadowRequest.extend({ action: z.literal('fellowshipShadow') }),
+  TorAdvanceRequest.extend({ action: z.literal('advance') }),
+  TorUndertakingRequest.extend({ action: z.literal('undertaking') }),
+  TorFellowshipEndRequest.extend({ action: z.literal('fellowshipEnd') }),
 ]);
 export const SystemRollValue = z.discriminatedUnion('action', [
   TorRollValue,
@@ -865,6 +1108,12 @@ export const SystemRollValue = z.discriminatedUnion('action', [
   TorCombatRoundValue,
   TorCombatTaskValue,
   TorCombatEndValue,
+  TorMilestoneValue,
+  TorFellowshipStartValue,
+  TorFellowshipShadowValue,
+  TorAdvanceValue,
+  TorUndertakingValue,
+  TorFellowshipEndValue,
 ]);
 export type SystemRollInput = z.infer<typeof SystemRollInput>;
 export type SystemRollValue = z.infer<typeof SystemRollValue>;

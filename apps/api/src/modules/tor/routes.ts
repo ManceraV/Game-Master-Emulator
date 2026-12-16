@@ -60,4 +60,22 @@ export function registerTorRoutes(
   on('torCombatEnd', ({ actor, params, body }) =>
     tor.torCombatEnd(deps, actor, params.adventureId, body),
   );
+  on('torMilestone', ({ actor, params, body }) =>
+    tor.torMilestone(deps, actor, params.adventureId, body),
+  );
+  on('torFellowshipStart', ({ actor, params, body }) =>
+    tor.torFellowshipStart(deps, actor, params.adventureId, body),
+  );
+  on('torFellowshipShadow', ({ actor, params, body }) =>
+    tor.torFellowshipShadow(deps, actor, params.adventureId, body),
+  );
+  on('torAdvance', ({ actor, params, body }) =>
+    tor.torAdvance(deps, actor, params.adventureId, body),
+  );
+  on('torUndertaking', ({ actor, params, body }) =>
+    tor.torUndertaking(deps, actor, params.adventureId, body),
+  );
+  on('torFellowshipEnd', ({ actor, params, body }) =>
+    tor.torFellowshipEnd(deps, actor, params.adventureId, body),
+  );
 }

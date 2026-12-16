@@ -105,6 +105,9 @@ const companyRoute = createRoute({
 const newHeroRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/campaigns/$campaignId/heroes/new',
+  /** `heirOf`: el héroe que se retira y deja su sitio a un heredero. */
+  validateSearch: (search: Record<string, unknown>): { heirOf?: string } =>
+    typeof search['heirOf'] === 'string' ? { heirOf: search['heirOf'] } : {},
   component: NewHeroPage,
 });
 const heroRoute = createRoute({

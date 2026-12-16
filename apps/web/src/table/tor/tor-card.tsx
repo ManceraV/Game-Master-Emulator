@@ -4,7 +4,8 @@
  * habilidad dice además qué hacer con el resultado: las ventajas que compran los iconos, el giro
  * de Fortuna que viene y, si falla, la opción de intentarlo de otra forma.
  */
-import { type PlainStory, TOR_SPECIAL_SUCCESSES } from '@gme/content';
+import { type PlainStory, pointsText, TOR_SPECIAL_SUCCESSES } from '@gme/content';
+import { TOR_MILESTONE_DATA, type TorMilestone } from '@gme/engine';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -183,14 +184,118 @@ export function torBorder(event: SystemRollEventT): string {
   }
 }
 
+/** Hitos en la Mesa: qué tarjetas ya dieron el suyo, qué escenas tienen uno y cómo darlo. */
+export interface TorMilestoneHandle {
+  /** Tarjetas (ids) que ya dieron su hito. */
+  awarded: ReadonlySet<string>;
+  /** Escenas que ya tienen un hito (es uno por escena o desafío: se avisa, no se impide). */
+  scenes: ReadonlySet<string>;
+  pending: boolean;
+  award: (event: SystemRollEventT, milestone: TorMilestone) => void;
+}
+
+/** El hito que encaja con lo que cuenta la tarjeta (o `null`). */
+export function suggestedMilestone(event: SystemRollEventT): TorMilestone | null {
+  const v = event.value;
+  switch (v.action) {
+    case 'roll':
+      return v.march?.finished ? 'complete-meaningful-journey' : null;
+    case 'journeyEvent':
+      return v.skill === null ? 'noteworthy-encounter' : null;
+    case 'combatEnd':
+      return 'survive-dangerous-combat';
+    case 'revelation':
+      return 'face-revelation-episode';
+    case 'undertaking':
+      return v.undertaking === 'meet-patron' ? 'accept-patron-mission' : null;
+    default:
+      return null;
+  }
+}
+
+function MilestoneSuggestion({
+  event,
+  handle,
+}: {
+  event: SystemRollEventT;
+  handle: TorMilestoneHandle | undefined;
+}) {
+  const { t } = useTranslation();
+  const { name, locale } = useTorNames();
+  const milestone = suggestedMilestone(event);
+  if (!milestone || !handle) return null;
+  const data = TOR_MILESTONE_DATA[milestone];
+  const awarded = handle.awarded.has(event.id);
+  const sceneUsed = event.sceneId !== null && handle.scenes.has(event.sceneId);
+  return (
+    <div className="flex flex-col gap-1.5 rounded-lg border border-accent/50 bg-accent/5 px-3 py-2">
+      <p className="text-sm">
+        <span aria-hidden="true" className="mr-1 text-accent">
+          ★
+        </span>
+        {t('tor.milestone.suggest', {
+          name: name('milestones', milestone),
+          points: pointsText(data.skillPoints, data.adventurePoints, locale),
+        })}
+      </p>
+      {awarded ? (
+        <p className="text-sm font-medium text-yes">{t('tor.milestone.awarded')}</p>
+      ) : (
+        <>
+          {sceneUsed ? (
+            <p className="text-xs text-muted">{t('tor.milestone.sceneWarning')}</p>
+          ) : null}
+          <Button
+            size="sm"
+            className="self-start"
+            disabled={handle.pending}
+            onClick={() => {
+              handle.award(event, milestone);
+            }}
+          >
+            {t('tor.milestone.award')}
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function TorEventBody({
+  milestones,
+  ...props
+}: {
+  event: SystemRollEventT;
+  story: PlainStory;
+  /** «Intentarlo de otra forma» tras fallar una tirada de habilidad. */
+  onRetry?: (event: SystemRollEventT) => void;
+  /** Hitos sugeridos por la tarjeta (llegar al final de un viaje, un combate, una Revelación…). */
+  milestones?: TorMilestoneHandle | undefined;
+}) {
+  return (
+    <>
+      <TorEventContent {...props} />
+      <MilestoneSuggestion event={props.event} handle={milestones} />
+    </>
+  );
+}
+
+const FELLOWSHIP_TAGS = {
+  milestone: 'tor.cards.milestone',
+  fellowshipStart: 'tor.cards.fellowshipStart',
+  fellowshipShadow: 'tor.cards.fellowshipShadow',
+  advance: 'tor.cards.advance',
+  undertaking: 'tor.cards.undertaking',
+  fellowshipEnd: 'tor.cards.fellowshipEnd',
+} as const;
+
+function TorEventContent({
   event,
   story,
   onRetry,
 }: {
   event: SystemRollEventT;
   story: PlainStory;
-  /** «Intentarlo de otra forma» tras fallar una tirada de habilidad. */
   onRetry?: (event: SystemRollEventT) => void;
 }) {
   const { t } = useTranslation();
@@ -372,6 +477,26 @@ export function TorEventBody({
           <p className="text-xs text-muted">
             {t('tor.cards.revelationAfter', { value: v.eyeAfter })}
           </p>
+        </>
+      );
+    case 'milestone':
+    case 'fellowshipStart':
+    case 'fellowshipShadow':
+    case 'advance':
+    case 'undertaking':
+    case 'fellowshipEnd':
+      return (
+        <>
+          <Tag>
+            {v.action === 'fellowshipStart' && v.yule
+              ? t('tor.cards.yule')
+              : t(FELLOWSHIP_TAGS[v.action])}
+          </Tag>
+          <p className="font-display text-xl">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
+          {v.action === 'milestone' && input.action === 'milestone' && input.note ? (
+            <p className="text-sm text-muted">{input.note}</p>
+          ) : null}
         </>
       );
     default:

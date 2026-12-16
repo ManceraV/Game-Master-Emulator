@@ -87,7 +87,7 @@ export const PLACES: readonly TolkienEntryData[] = [
     es: {
       name: 'Bolsón Cerrado',
       short: 'El agujero hobbit más cómodo de Hobbiton, hogar de Bilbo Bolsón.',
-      long: 'Una casa excavada en La Colina, con puerta redonda verde, muchas despensas y una buena biblioteca. Bilbo recibe allí a visitantes extraños: Enanos, un Mago y, a veces, aventureros. Si llamáis a su puerta, llevad algo para el té.',
+      long: 'Una casa excavada en La Colina, con puerta redonda verde, muchas despensas y una buena biblioteca. Bilbo recibe allí a visitantes extraños: Enanos, un Mago y, a veces, aventureros. Si llaman a su puerta, lleven algo para el té.',
     },
     en: {
       name: 'Bag End',

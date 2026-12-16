@@ -123,6 +123,49 @@ const MESSAGES: Readonly<Record<string, readonly [en: Message, es: Message]>> = 
     (p) => `Your Standard of Living allows ${p['max']} useful items.`,
     (p) => `Tu nivel de vida permite ${p['max']} objetos útiles.`,
   ],
+  heirParentRequired: [
+    () => 'An heir needs the name of the hero they succeed.',
+    () => 'Un heredero necesita el nombre del héroe al que sucede.',
+  ],
+  // Avance (packages/engine/src/tor/advancement.ts).
+  rewardRepeated: [
+    () => 'That item already has this Reward: each one applies once per item.',
+    () => 'Esa pieza ya tiene esta Recompensa: cada una se aplica una sola vez por pieza.',
+  ],
+  virtueOtherCulture: [
+    () => 'That cultural Virtue belongs to another culture.',
+    () => 'Esa Virtud cultural es de otra cultura.',
+  ],
+  virtueTooEarly: [
+    () => 'Cultural Virtues are chosen from WISDOM 2 on.',
+    () => 'Las Virtudes culturales se eligen a partir de SABIDURÍA 2.',
+  ],
+  virtueRepeated: [
+    () => 'Your hero already has that cultural Virtue.',
+    () => 'Tu héroe ya tiene esa Virtud cultural.',
+  ],
+  yuleOnly: [() => 'Only at Yule.', () => 'Solo en Yule.'],
+  freeNotAvailable: [
+    () => 'Free only if a hero of its calling is in the Company.',
+    () => 'Gratis solo si en la Compañía hay alguien de su vocación.',
+  ],
+  freeUsed: [
+    () => 'The free undertaking of this phase is already chosen.',
+    () => 'La empresa gratuita de esta Fase ya está elegida.',
+  ],
+  regularUsed: [
+    () => 'The Company already chose its undertaking for this phase.',
+    () => 'La Compañía ya eligió su empresa de esta Fase.',
+  ],
+  heroRequired: [() => 'Choose the hero who does it.', () => 'Elige qué héroe la hace.'],
+  heroUsed: [
+    () => 'At Yule each hero chooses a single undertaking.',
+    () => 'En Yule cada héroe elige una sola empresa.',
+  ],
+  alreadyChosen: [
+    () => 'Already chosen in this phase: undertakings must differ.',
+    () => 'Ya se eligió en esta Fase: las empresas tienen que ser distintas.',
+  ],
 };
 
 export function torProblemText(

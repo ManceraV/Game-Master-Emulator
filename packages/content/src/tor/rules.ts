@@ -32,7 +32,15 @@ type TorRuleId =
   | 'TOR.COMBAT.POOL'
   | 'TOR.COMBAT.ESCAPE'
   | 'TOR.COMBAT.TASK'
-  | 'TOR.COMBAT.END';
+  | 'TOR.COMBAT.END'
+  | 'TOR.MILESTONE'
+  | 'TOR.FELLOWSHIP'
+  | 'TOR.FELLOWSHIP.REST'
+  | 'TOR.FELLOWSHIP.YULE'
+  | 'TOR.FELLOWSHIP.SHADOW'
+  | 'TOR.ADVANCE'
+  | 'TOR.UNDERTAKING'
+  | 'TOR.FELLOWSHIP.END';
 
 export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
   'TOR.FEAT': {
@@ -78,6 +86,8 @@ export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
     page: null,
     glossaryId: null,
     formats: { region: 'torRegion', face: 'torFeat', event: 'torEvent' },
+    variants: ['bonus'],
+    variant: (p) => (typeof p['bonus'] === 'number' && p['bonus'] > 0 ? 'bonus' : null),
   },
   'TOR.JOURNEY.DETAIL': {
     page: null,
@@ -145,6 +155,41 @@ export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
     variant: (p) => (p['success'] ? null : 'failed'),
   },
   'TOR.COMBAT.END': { page: null, glossaryId: null, formats: { outcome: 'torCombatOutcome' } },
+  'TOR.MILESTONE': { page: null, glossaryId: null, formats: { milestone: 'torMilestone' } },
+  'TOR.FELLOWSHIP': {
+    page: null,
+    glossaryId: null,
+    variants: ['yule'],
+    variant: (p) => (p['yule'] ? 'yule' : null),
+  },
+  'TOR.FELLOWSHIP.REST': {
+    page: null,
+    glossaryId: null,
+    variants: ['wounded', 'ranger'],
+    variant: (p) => (p['wounded'] ? 'wounded' : p['ranger'] ? 'ranger' : null),
+  },
+  'TOR.FELLOWSHIP.YULE': { page: null, glossaryId: null },
+  'TOR.FELLOWSHIP.SHADOW': {
+    page: null,
+    glossaryId: null,
+    variants: ['elf'],
+    variant: (p) => (p['elf'] ? 'elf' : null),
+  },
+  'TOR.ADVANCE': {
+    page: null,
+    glossaryId: null,
+    formats: { what: 'torAdvance' },
+    variants: ['adventure'],
+    variant: (p) => (p['kind'] === 'skill' ? null : 'adventure'),
+  },
+  'TOR.UNDERTAKING': {
+    page: null,
+    glossaryId: null,
+    formats: { undertaking: 'torUndertaking' },
+    variants: ['free', 'company'],
+    variant: (p) => (p['free'] ? 'free' : p['hero'] === null ? 'company' : null),
+  },
+  'TOR.FELLOWSHIP.END': { page: null, glossaryId: null },
 };
 
 export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
@@ -227,6 +272,10 @@ export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
   'TOR.JOURNEY.EVENT': {
     title: 'Suceso de viaje',
     line: '{region}: el dado de Proeza saca {face}, así que toca «{event}».',
+    variants: {
+      bonus:
+        '{region}: con +1 por los mapas estudiados, el dado de Proeza queda en {face}, así que toca «{event}».',
+    },
     explanation:
       'En cada tramo del viaje se tira un dado de Proeza para ver qué pasa: en tierras fronterizas es Favorecido, en tierras oscuras, Desfavorecido. El resultado marca el tipo de suceso y la Fatiga que deja.',
   },
@@ -244,7 +293,7 @@ export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
     title: 'Conciencia del Ojo',
     line: 'La Conciencia del Ojo pasa de {from} a {to} ({delta}); el Umbral de Caza es {threshold}.',
     variants: {
-      hunt: 'La Conciencia del Ojo pasa de {from} a {to} ({delta}) y alcanza el Umbral de Caza ({threshold}): el Enemigo os ha encontrado.',
+      hunt: 'La Conciencia del Ojo pasa de {from} a {to} ({delta}) y alcanza el Umbral de Caza ({threshold}): el Enemigo los ha encontrado.',
     },
     explanation:
       'El Ojo de Mordor vigila a la Compañía. Cada Ojo que sale en una tirada fuera de combate y cada punto de Sombra ganado lo acercan. Si llega al Umbral de Caza de la región, ocurre un Episodio de Revelación.',
@@ -353,6 +402,69 @@ export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
     explanation:
       'Al terminar, las Heridas leves se curan y los adversarios que quedan huyen o se rinden según la historia. El resultado queda en el registro de la partida.',
   },
+  'TOR.MILESTONE': {
+    title: 'Hito de experiencia',
+    line: 'Hito «{milestone}»: cada héroe gana {skillPoints} puntos de Habilidad y {adventurePoints} de Aventura.',
+    explanation:
+      'En Strider Mode la experiencia llega con hitos: momentos importantes de la aventura. Cada escena o desafío da un solo hito, que gana cada héroe presente (un objetivo personal, solo quien lo logra). Los puntos se gastan en la Fase de Comunidad.',
+  },
+  'TOR.FELLOWSHIP': {
+    title: 'Fase de Comunidad',
+    line: 'Empieza una Fase de Comunidad de {days} días.',
+    variants: { yule: 'Llega Yule: la Fase de Comunidad dura todo el invierno ({days} días).' },
+    explanation:
+      'Entre aventuras la Compañía descansa en un refugio seguro: se recupera, gasta la experiencia y elige empresas. Más o menos una de cada tres Fases es Yule, el fin de año, más larga y con más recompensas.',
+  },
+  'TOR.FELLOWSHIP.REST': {
+    title: 'Descanso',
+    line: '{hero} recupera {hope} de Esperanza; queda con {endurance} de Aguante y {fatigue} de Fatiga.',
+    variants: {
+      ranger:
+        '{hero} recupera {hope} de Esperanza (un Montaraz, como mucho la mitad de su CORAZÓN); queda con {endurance} de Aguante y {fatigue} de Fatiga.',
+      wounded:
+        '{hero} recupera {hope} de Esperanza, pero su herida aún no sana: queda con {endurance} de Aguante y {fatigue} de Fatiga.',
+    },
+    explanation:
+      'Descansar entre aventuras devuelve tanta Esperanza como el CORAZÓN del héroe (toda en Yule). Cada día en un refugio seguro cuenta como un Descanso Prolongado: vuelve el Aguante, baja 1 la Fatiga y las heridas sanan si bastan los días.',
+  },
+  'TOR.FELLOWSHIP.YULE': {
+    title: 'Yule',
+    line: '{hero} cumple un año más y gana {wits} puntos de Habilidad (su INGENIO).',
+    explanation:
+      'En Yule los héroes reflexionan sobre lo vivido: cada uno gana tantos puntos de Habilidad como su INGENIO y suma un año a su edad. Es también el único momento para las empresas más largas, como criar a un heredero o curar cicatrices.',
+  },
+  'TOR.FELLOWSHIP.SHADOW': {
+    title: 'Recuperación espiritual',
+    line: '{hero} quita {removed} de Sombra.',
+    variants: {
+      elf: '{hero} quita {removed} de Sombra: a los Elfos les cuesta olvidar y quitan 1 como mucho.',
+    },
+    explanation:
+      'Si la aventura estorbó al Enemigo, cada héroe quita Sombra: 1 punto si apenas lo frenó, 2 si le hizo daño y 3 si llamó la atención del Señor Oscuro. Sin Maestro del Saber, la Compañía lo decide junta. Las cicatrices no se van así.',
+  },
+  'TOR.ADVANCE': {
+    title: 'Mejora',
+    line: '{hero} sube {what} de {from} a {to} ({cost} puntos de Habilidad).',
+    variants: { adventure: '{hero} sube {what} de {from} a {to} ({cost} puntos de Aventura).' },
+    explanation:
+      'En la Fase de Comunidad los puntos se gastan en mejorar: las habilidades con puntos de Habilidad; las competencias, VALOR y SABIDURÍA con puntos de Aventura. Subir a un nivel cuesta 4, 8, 12, 20, 26 o 30 puntos. En cada Fase, un rango como mucho por habilidad y por competencia, y VALOR o SABIDURÍA (no los dos). VALOR trae una Recompensa y SABIDURÍA una Virtud.',
+  },
+  'TOR.UNDERTAKING': {
+    title: 'Empresa',
+    line: '{hero} elige la empresa «{undertaking}».',
+    variants: {
+      free: 'Empresa gratuita: «{undertaking}».',
+      company: 'La Compañía elige la empresa «{undertaking}».',
+    },
+    explanation:
+      'Las empresas son proyectos que solo caben en un descanso largo. En una Fase normal la Compañía elige una; en Yule, una cada héroe. Si alguien tiene la vocación adecuada, la Compañía elige además una gratuita. Todas distintas, salvo las de Yule.',
+  },
+  'TOR.FELLOWSHIP.END': {
+    title: 'Vuelta a la aventura',
+    line: 'Termina la Fase de Comunidad y la Conciencia del Ojo vuelve a {eye}.',
+    explanation:
+      'Al volver a la aventura el Ojo pierde la pista de la Compañía y su Conciencia vuelve al valor inicial. Las canciones de la Compañía se pueden cantar otra vez, una vez cada una.',
+  },
 };
 
 export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
@@ -433,6 +545,10 @@ export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
   'TOR.JOURNEY.EVENT': {
     title: 'Journey event',
     line: '{region}: the Feat die shows {face}, so the event is “{event}”.',
+    variants: {
+      bonus:
+        '{region}: with +1 for the maps pondered, the Feat die stands at {face}, so the event is “{event}”.',
+    },
     explanation:
       'Each stage of a journey rolls a Feat die to see what happens: Favoured in border lands, Ill-favoured in dark lands. The result sets the kind of event and the Fatigue it leaves.',
   },
@@ -558,5 +674,68 @@ export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
     line: 'The fight ends after {rounds} rounds: {outcome}.',
     explanation:
       'When it ends, moderate injuries heal and the remaining adversaries flee or surrender as the story says. The outcome is kept in the game log.',
+  },
+  'TOR.MILESTONE': {
+    title: 'Experience milestone',
+    line: 'Milestone “{milestone}”: each hero gains {skillPoints} Skill points and {adventurePoints} Adventure points.',
+    explanation:
+      'In Strider Mode experience comes from milestones: important moments of the adventure. Each scene or challenge gives a single milestone, earned by every hero present (a personal goal, only by whoever achieves it). Points are spent in the Fellowship Phase.',
+  },
+  'TOR.FELLOWSHIP': {
+    title: 'Fellowship Phase',
+    line: 'A {days}-day Fellowship Phase begins.',
+    variants: { yule: 'Yule comes: the Fellowship Phase lasts the whole winter ({days} days).' },
+    explanation:
+      'Between adventures the Company rests in a safe haven: it recovers, spends experience and chooses undertakings. About one phase in three is Yule, the end of the year, longer and more rewarding.',
+  },
+  'TOR.FELLOWSHIP.REST': {
+    title: 'Rest',
+    line: '{hero} regains {hope} Hope; Endurance is now {endurance} and Fatigue {fatigue}.',
+    variants: {
+      ranger:
+        '{hero} regains {hope} Hope (a Ranger, at most half their HEART); Endurance is now {endurance} and Fatigue {fatigue}.',
+      wounded:
+        '{hero} regains {hope} Hope, but the wound has not healed yet: Endurance is now {endurance} and Fatigue {fatigue}.',
+    },
+    explanation:
+      'Resting between adventures gives back as much Hope as the hero’s HEART (all of it at Yule). Each day in a safe haven counts as a Prolonged Rest: Endurance returns, Fatigue drops by 1 and wounds heal if the days are enough.',
+  },
+  'TOR.FELLOWSHIP.YULE': {
+    title: 'Yule',
+    line: '{hero} grows a year older and gains {wits} Skill points (their WITS).',
+    explanation:
+      'At Yule heroes reflect on what they lived through: each gains as many Skill points as their WITS and adds a year to their age. It is also the only time for the longest undertakings, such as raising an heir or healing scars.',
+  },
+  'TOR.FELLOWSHIP.SHADOW': {
+    title: 'Spiritual recovery',
+    line: '{hero} removes {removed} Shadow.',
+    variants: {
+      elf: '{hero} removes {removed} Shadow: Elves find it hard to forget and remove 1 at most.',
+    },
+    explanation:
+      'If the adventure hindered the Enemy, each hero removes Shadow: 1 point if it barely slowed it, 2 if it did it harm and 3 if it caught the Dark Lord’s attention. Without a Loremaster, the Company decides together. Scars do not go this way.',
+  },
+  'TOR.ADVANCE': {
+    title: 'Advancement',
+    line: '{hero} raises {what} from {from} to {to} ({cost} Skill points).',
+    variants: { adventure: '{hero} raises {what} from {from} to {to} ({cost} Adventure points).' },
+    explanation:
+      'In the Fellowship Phase points buy improvements: skills with Skill points; combat proficiencies, VALOUR and WISDOM with Adventure points. Reaching a level costs 4, 8, 12, 20, 26 or 30 points. Each phase, at most one rank per skill and per proficiency, and VALOUR or WISDOM (not both). VALOUR brings a Reward and WISDOM a Virtue.',
+  },
+  'TOR.UNDERTAKING': {
+    title: 'Undertaking',
+    line: '{hero} takes up the undertaking “{undertaking}”.',
+    variants: {
+      free: 'Free undertaking: “{undertaking}”.',
+      company: 'The Company takes up the undertaking “{undertaking}”.',
+    },
+    explanation:
+      'Undertakings are projects that only fit in a long rest. In an ordinary phase the Company picks one; at Yule, one per hero. If someone has the right calling, the Company also picks a free one. All must differ, except Yule ones.',
+  },
+  'TOR.FELLOWSHIP.END': {
+    title: 'Back to adventure',
+    line: 'The Fellowship Phase ends and Eye Awareness returns to {eye}.',
+    explanation:
+      "Back on the road the Eye loses track of the Company, and its Awareness returns to the starting value. The Company's songs can be sung again, once each.",
   },
 };

@@ -810,7 +810,7 @@ export const TOR_GENERAL_VIRTUES = [
 export type TorGeneralVirtue = (typeof TOR_GENERAL_VIRTUES)[number];
 
 /** Virtudes culturales (desde SABIDURÍA 2). */
-export const TOR_CULTURAL_VIRTUES: Readonly<Record<TorCulture, readonly string[]>> = {
+export const TOR_CULTURAL_VIRTUES = {
   bardings: [
     'cram',
     'dragon-slayer',
@@ -864,7 +864,23 @@ export const TOR_CULTURAL_VIRTUES: Readonly<Record<TorCulture, readonly string[]
     'strength-of-will',
     'ways-of-the-wild',
   ],
-};
+} as const satisfies Readonly<Record<TorCulture, readonly string[]>>;
+export type TorCulturalVirtue = (typeof TOR_CULTURAL_VIRTUES)[TorCulture][number];
+
+/** Todas las Virtudes: las seis generales y las seis de cada cultura. */
+export const TOR_VIRTUES = [
+  ...TOR_GENERAL_VIRTUES,
+  ...TOR_CULTURAL_VIRTUES.bardings,
+  ...TOR_CULTURAL_VIRTUES['dwarves-of-durins-folk'],
+  ...TOR_CULTURAL_VIRTUES['elves-of-lindon'],
+  ...TOR_CULTURAL_VIRTUES['hobbits-of-the-shire'],
+  ...TOR_CULTURAL_VIRTUES['men-of-bree'],
+  ...TOR_CULTURAL_VIRTUES['rangers-of-the-north'],
+] as const;
+export type TorVirtue = (typeof TOR_VIRTUES)[number];
+
+export const isGeneralVirtue = (virtue: string): virtue is TorGeneralVirtue =>
+  (TOR_GENERAL_VIRTUES as readonly string[]).includes(virtue);
 
 export const TOR_REWARDS = [
   'close-fitting',

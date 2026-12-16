@@ -46,6 +46,7 @@ import {
 } from '@gme/engine';
 import { originalPack, type PackTable } from '../src/index.ts';
 import { combatOutcomes } from './tor-combat-fixtures.ts';
+import { fellowshipOutcomes } from './tor-fellowship-fixtures.ts';
 
 export function must<T>(value: T | undefined | null, what = 'valor'): T {
   if (value === undefined || value === null) throw new Error(`Falta ${what}.`);
@@ -234,10 +235,12 @@ export function realOutcomes(): Outcome<unknown>[] {
   push(fortuneTable(scriptedRng([4]), 'illFortune'));
   push(journeyEvent(scriptedRng([9, 11, 1]), 'dark', 'hard'));
   push(journeyEvent(scriptedRng([5, 8, 3]), 'border', 'road'));
+  push(journeyEvent(scriptedRng([3, 2, 1]), 'border', null, 1));
   push(changeEyeAwareness(3, 1, 16));
   push(changeEyeAwareness(15, 2, 16));
   push(revelationEpisode(scriptedRng([7])));
   for (const outcome of combatOutcomes()) push(outcome);
+  for (const outcome of fellowshipOutcomes()) push(outcome);
 
   return out;
 }

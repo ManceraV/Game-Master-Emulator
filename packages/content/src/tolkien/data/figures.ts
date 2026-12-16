@@ -20,7 +20,7 @@ export const FIGURES: readonly TolkienEntryData[] = [
       short:
         'Un viejo Mago errante de sombrero puntiagudo, amigo de Hobbits y enemigo de la Sombra.',
       long: 'Va de aquí para allá sin avisar, con su bastón, su capa gris y sus fuegos artificiales. Para los Hobbits es un buhonero de prodigios; para los Elfos y los sabios, uno de los grandes poderes del mundo. Sus consejos llegan siempre a tiempo… aunque rara vez se explican.',
-      play: 'Como Patrón, os encarga misiones que parecen pequeñas y nunca lo son. En el dado, su runa trae suerte.',
+      play: 'Como Patrón, les encarga misiones que parecen pequeñas y nunca lo son. En el dado, su runa trae suerte.',
     },
     en: {
       name: 'Gandalf the Grey',
@@ -60,7 +60,7 @@ export const FIGURES: readonly TolkienEntryData[] = [
       name: 'Balin, hijo de Fundin',
       short: 'Un viejo Enano de barba blanca, compañero de Bilbo en la Montaña y amigo de Gandalf.',
       long: 'Fue de los compañeros de Thorin y uno de los pocos Enanos que trata bien a los Hobbits. Recorre Eriador queriendo devolver a su pueblo la fuerza de antaño. Le interesan sobre todo las fortalezas enanas perdidas.',
-      play: 'Como Patrón, os pide explorar ruinas enanas y golpear a los Orcos donde duela.',
+      play: 'Como Patrón, les pide explorar ruinas enanas y golpear a los Orcos donde duela.',
     },
     en: {
       name: 'Balin, son of Fundin',
@@ -81,7 +81,7 @@ export const FIGURES: readonly TolkienEntryData[] = [
       short:
         'El señor élfico de los Puertos Grises, el más anciano de los Elfos de la Tierra Media.',
       long: 'Es tan viejo que tiene barba, algo rarísimo entre Elfos. Construye los barcos que llevan a su pueblo al Oeste y ve más lejos que casi nadie. Habla poco y nunca en vano.',
-      play: 'Como Patrón, os confía mensajes y búsquedas de saber antiguo.',
+      play: 'Como Patrón, les confía mensajes y búsquedas de saber antiguo.',
     },
     en: {
       name: 'Círdan the Shipwright',
@@ -101,7 +101,7 @@ export const FIGURES: readonly TolkienEntryData[] = [
       short:
         'Una noble dama de los Dúnedain, muy respetada por los Montaraces, que vive en Rivendel.',
       long: 'Es viuda de un jefe de los Montaraces y tiene algo de la previsión de su pueblo. Sale a menudo de Rivendel para reunirse con los capitanes de los Montaraces en las colinas del norte. Es seria, valiente y muy observadora.',
-      play: 'Como Patrona, os pide proteger a la gente sencilla de Eriador sin que lo sepa.',
+      play: 'Como Patrona, les pide proteger a la gente sencilla de Eriador sin que lo sepa.',
     },
     en: {
       name: 'Gilraen the Fair',
@@ -120,7 +120,7 @@ export const FIGURES: readonly TolkienEntryData[] = [
       name: 'Tom Bombadil',
       short: 'Un ser misterioso y alegre del Bosque Viejo, de botas amarillas, que habla cantando.',
       long: 'Nadie sabe qué es ni de dónde viene; los Elfos dicen que es el más antiguo. En sus tierras manda él, y ni los árboles ni los espíritus de los túmulos se le resisten. Es bondadoso, pero le interesan poco los asuntos del mundo.',
-      play: 'Como Patrón (con Baya de Oro), os manda a cuidar lo que crece y a enfrentaros a lo que no debería despertar.',
+      play: 'Como Patrón (con Baya de Oro), los manda a cuidar lo que crece y a enfrentarse a lo que no debería despertar.',
     },
     en: {
       name: 'Tom Bombadil',

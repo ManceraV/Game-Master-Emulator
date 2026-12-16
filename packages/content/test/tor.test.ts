@@ -15,10 +15,14 @@ import {
   TOR_CULTURES,
   TOR_FEATURES,
   TOR_GENERAL_VIRTUES,
+  TOR_MILESTONES,
   TOR_PATRONS,
   TOR_REWARDS,
   TOR_SHIELDS,
   TOR_SKILLS,
+  TOR_SONG_KINDS,
+  TOR_UNDERTAKINGS,
+  TOR_VIRTUES,
   TOR_WEAPONS,
 } from '@gme/engine';
 import { describe, expect, it } from 'vitest';
@@ -43,6 +47,7 @@ const GROUPS: readonly [TorNameGroup, readonly string[]][] = [
   ['armour', TOR_ARMOURS],
   ['shields', TOR_SHIELDS],
   ['virtues', TOR_GENERAL_VIRTUES],
+  ['virtues', TOR_VIRTUES],
   ['rewards', TOR_REWARDS],
   ['patrons', TOR_PATRONS],
   ['journeyEvents', JOURNEY_EVENTS],
@@ -56,6 +61,9 @@ const GROUPS: readonly [TorNameGroup, readonly string[]][] = [
   ['foePools', ['hate', 'resolve']],
   ['combatOutcomes', TOR_COMBAT_OUTCOMES],
   ['wounds', TOR_WOUNDS],
+  ['milestones', TOR_MILESTONES],
+  ['undertakings', TOR_UNDERTAKINGS],
+  ['songKinds', TOR_SONG_KINDS],
 ];
 
 describe('TOR: textos', () => {
@@ -92,8 +100,21 @@ describe('TOR: textos', () => {
   }
 
   it('cada código de problema del creador tiene mensaje', () => {
-    // Códigos que emite `validateTorBuild` (packages/engine/src/tor/hero.ts).
+    // Códigos que emiten `validateTorBuild` (packages/engine/src/tor/hero.ts) y las mejoras y
+    // empresas de la Fase de Comunidad (packages/engine/src/tor/advancement.ts).
     const codes = [
+      'alreadyChosen',
+      'freeNotAvailable',
+      'freeUsed',
+      'heirParentRequired',
+      'heroRequired',
+      'heroUsed',
+      'regularUsed',
+      'rewardRepeated',
+      'virtueOtherCulture',
+      'virtueRepeated',
+      'virtueTooEarly',
+      'yuleOnly',
       'attributeRowRange',
       'callingFavouredCount',
       'callingFavouredOption',

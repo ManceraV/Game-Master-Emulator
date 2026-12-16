@@ -37,7 +37,16 @@ import {
   rollTor,
   type TorRollResult,
 } from './dice.ts';
-import { skillRoll, type TorHeroBuild, type TorHeroState, type TorSheet } from './hero.ts';
+import {
+  EMPTY_ADVANCEMENT,
+  gearRewards,
+  heroVirtues,
+  skillRoll,
+  type TorAdvancement,
+  type TorHeroBuild,
+  type TorHeroState,
+  type TorSheet,
+} from './hero.ts';
 import { type TellingChance, tellingTable } from './strider.ts';
 
 // ── Posturas y tareas de combate (pp. 95-96, 102-103; Strider Mode p. 15) ──
@@ -239,8 +248,8 @@ export interface TorCombatHero {
   protectionBonus: number;
   proficiencies: Record<TorProficiency, number>;
   weapons: TorWeapon[];
-  /** Recompensas de arma: «Cruel» (+2 Herida), «Grave» (+1 Daño), «Afilada» (perforante con 9). */
-  weaponRewards: Partial<Record<TorWeapon, 'fell' | 'grievous' | 'keen'>>;
+  /** Recompensas de cada arma: «Cruel» (+2 Herida), «Grave» (+1 Daño), «Afilada» (perforante con 9). */
+  weaponRewards: Partial<Record<TorWeapon, readonly ('fell' | 'grievous' | 'keen')[]>>;
   /** Veces que tiene la virtud «Mano dura». */
   dourHanded: number;
   valour: number;
@@ -807,7 +816,7 @@ export function heroAttack(
   const twoHanded =
     data !== null &&
     (data.hands === 'two' || (data.hands === 'one-or-two' && (input.twoHanded ?? !shield)));
-  const reward = weapon === 'unarmed' ? undefined : hero.weaponRewards[weapon];
+  const rewards = weapon === 'unarmed' ? [] : (hero.weaponRewards[weapon] ?? []);
   const stanceDice = volley
     ? 0
     : st.losesPerEngagedFoe
@@ -865,7 +874,7 @@ export function heroAttack(
     }
     // Sin éxito mágico siempre hay dado de Proeza.
     const kept = (roll.feat as FeatRoll).kept;
-    const threshold = reward === 'keen' ? 9 : 10;
+    const threshold = rewards.includes('keen') ? 9 : 10;
     const pierceStep = PIERCE[prof] > 0 ? PIERCE[prof] + hero.dourHanded : 0;
     let featNumber = kept === 'eye' ? 0 : kept === 'rune' ? 10 : kept;
     const pierces = () => kept === 'rune' || (kept !== 'eye' && featNumber >= threshold);
@@ -901,8 +910,9 @@ export function heroAttack(
       data === null
         ? 0
         : (twoHanded && data.injuryTwoHanded !== null ? data.injuryTwoHanded : data.injury) +
-          (reward === 'fell' ? 2 : 0);
-    const damage = (data === null ? 1 : data.damage) + (reward === 'grievous' ? 1 : 0) + heavy;
+          (rewards.includes('fell') ? 2 : 0);
+    const damage =
+      (data === null ? 1 : data.damage) + (rewards.includes('grievous') ? 1 : 0) + heavy;
     const hit = hitFoe(r, w, foe, { damage, piercing, injury, attacker: hero });
     Object.assign(value, {
       damage,
@@ -1732,16 +1742,19 @@ export function torCombatHero(
   build: TorHeroBuild,
   sheet: TorSheet,
   state: TorHeroState,
+  advancement: TorAdvancement = EMPTY_ADVANCEMENT,
 ): TorCombatHero {
-  const { reward, rewardTarget: target } = build;
   const weaponRewards: TorCombatHero['weaponRewards'] = {};
-  const onWeapon = target !== 'armour' && target !== 'helm' && target !== 'shield';
-  if (onWeapon && (reward === 'fell' || reward === 'grievous' || reward === 'keen')) {
-    weaponRewards[target] = reward;
+  for (const weapon of build.weapons) {
+    const rewards = gearRewards(build, advancement, weapon).filter(
+      (r) => r === 'fell' || r === 'grievous' || r === 'keen',
+    );
+    if (rewards.length > 0) weaponRewards[weapon] = rewards;
   }
-  const closeFitting =
-    build.reward === 'close-fitting' &&
-    ((target === 'armour' && build.armour !== null) || (target === 'helm' && build.helm));
+  // «Ajustada» en la armadura y en el yelmo: +2 por pieza.
+  const closeFitting = (['armour', 'helm'] as const).filter((slot) =>
+    gearRewards(build, advancement, slot).includes('close-fitting'),
+  ).length;
   const skills = Object.fromEntries(
     TOR_SKILLS.map((skill) => {
       const line = skillRoll(sheet, skill);
@@ -1758,13 +1771,15 @@ export function torCombatHero(
     witsTn: sheet.tn.wits,
     parry: sheet.parry,
     shieldParry: sheet.shieldParry,
-    shieldEnhanced: build.reward === 'reinforced' && target === 'shield',
+    shieldEnhanced: gearRewards(build, advancement, 'shield').length > 0,
     protection: sheet.protection,
-    protectionBonus: closeFitting ? 2 : 0,
+    protectionBonus: 2 * closeFitting,
     proficiencies: { ...sheet.proficiencies },
     weapons: [...build.weapons],
     weaponRewards,
-    dourHanded: [build.virtue, ...state.extraVirtues].filter((v) => v === 'dour-handed').length,
+    dourHanded:
+      heroVirtues(build, advancement).filter((v) => v.virtue === 'dour-handed').length +
+      state.extraVirtues.filter((v) => v === 'dour-handed').length,
     valour: state.valour,
     valourFavoured: sheet.favouredRolls.includes('valour'),
     wisdom: state.wisdom,

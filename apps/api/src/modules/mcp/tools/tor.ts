@@ -9,6 +9,7 @@ import {
   loreWord,
   mapPlaceName,
   revelationText,
+  rewardText,
   torDescription,
   torName,
   torProblemText,
@@ -24,7 +25,13 @@ import {
   TorCombatStartRequest,
   TorCombatTaskRequest,
   TorCompany,
+  TorAdvanceRequest,
   TorEyeRequest,
+  TorFellowshipEndRequest,
+  TorFellowshipShadowRequest,
+  TorFellowshipStartRequest,
+  TorMilestoneRequest,
+  TorUndertakingRequest,
   TorFortuneRequest,
   TorHeroBuild,
   TorHeroState,
@@ -39,10 +46,15 @@ import {
 import {
   adversaryStats,
   heroOrder,
+  levelCost,
   terrainAt,
   TELLING_FOR_ODDS,
   TOR_ADVERSARIES,
   TOR_ADVERSARY_DATA,
+  TOR_MILESTONE_DATA,
+  TOR_MILESTONES,
+  TOR_UNDERTAKING_DATA,
+  TOR_UNDERTAKINGS,
 } from '@gme/engine';
 import { z } from 'zod';
 import { AppError } from '../../../http/errors.ts';
@@ -88,6 +100,16 @@ function heroSummary(hero: Company['heroes'][number]) {
     protection: sheet.protection,
     valour: state.valour,
     wisdom: state.wisdom,
+    skillPoints: state.skillPoints,
+    adventurePoints: state.adventurePoints,
+    virtues: [{ virtue: hero.build.virtue }, ...hero.advancement.virtues].map((v) =>
+      torName('virtues', v.virtue, 'en'),
+    ),
+    rewards: [
+      { reward: hero.build.reward, target: hero.build.rewardTarget },
+      ...hero.advancement.rewards,
+    ].map((r) => rewardText(r, 'en')),
+    heir: hero.advancement.heir,
     conditions: Object.entries(conditions)
       .filter(([, on]) => on)
       .map(([name]) => name),
@@ -111,6 +133,10 @@ function companySummary(company: Company) {
     safeHaven: company.safeHaven,
     region: company.region,
     phase: company.phase,
+    fellowshipPhase: company.fellowshipPhase,
+    songs: company.songs,
+    strengthened: company.strengthened,
+    ponderedMaps: company.ponderedMaps,
     fellowship: company.fellowship,
     eyeAwareness: company.eye,
     huntModifiers: company.huntModifiers,
@@ -318,7 +344,32 @@ function torHint(event: SystemRoll): string {
     case 'combatTask':
       return `${v.heroName} ${v.roll.success ? 'succeeds at' : 'fails'} ${torName('combatTasks', v.task, 'en')}. ${torDescription('combatTasks', v.task, 'en')}`;
     case 'combatEnd':
-      return `Combat over after ${String(v.rounds)} round(s): ${torName('combatOutcomes', v.outcome, 'en')}.${v.dying.length > 0 ? ' Some heroes are dying: make it the next scene.' : ''} Narrate the aftermath.`;
+      return `Combat over after ${String(v.rounds)} round(s): ${torName('combatOutcomes', v.outcome, 'en')}.${v.dying.length > 0 ? ' Some heroes are dying: make it the next scene.' : ''} Narrate the aftermath. If the fight was dangerous, award tor_milestone "survive-dangerous-combat".`;
+    case 'milestone':
+      return `Milestone "${torName('milestones', v.milestone, 'en')}": ${v.heroes.map((h) => h.heroName).join(', ')} gain ${String(v.skillPoints)} Skill and ${String(v.adventurePoints)} Adventure points, to spend in the next Fellowship Phase. Only one milestone per scene or challenge.`;
+    case 'fellowshipStart':
+      return `${v.yule ? 'Yule: a' : 'A'} Fellowship Phase of ${String(v.days)} days${v.haven ? ` in ${v.haven}` : ''}. Hope, Endurance and Fatigue are already updated. Next: tor_spiritual_recovery (ask how much the adventure thwarted the Shadow: 0-3), then let each player spend points (tor_advance), choose undertakings (tor_undertaking) and finally tor_fellowship_end.`;
+    case 'fellowshipShadow':
+      return `Spiritual recovery: ${v.heroes.map((h) => `${h.heroName} −${String(h.removed)} Shadow`).join(', ')}. Shadow scars stay.`;
+    case 'advance': {
+      const bought = [
+        ...v.skills.map((x) => `${torName('skills', x.skill, 'en')} ${String(x.to)}`),
+        ...v.proficiencies.map((x) => `${x.proficiency} ${String(x.to)}`),
+        ...(v.valour
+          ? [`VALOUR ${String(v.valour.to)} (${rewardText(v.valour.reward, 'en')})`]
+          : []),
+        ...(v.wisdom
+          ? [`WISDOM ${String(v.wisdom.to)} (${torName('virtues', v.wisdom.virtue.virtue, 'en')})`]
+          : []),
+      ];
+      return `${v.heroName} raises ${bought.join(', ')}. Points left: ${String(v.skillPoints.to)} Skill, ${String(v.adventurePoints.to)} Adventure.`;
+    }
+    case 'undertaking': {
+      const who = v.heroName ?? 'The Company';
+      return `${who} chose "${torName('undertakings', v.undertaking, 'en')}"${v.free ? ' (free)' : ''}. ${torDescription('undertakings', v.undertaking, 'en')} Play it as a short scene.`;
+    }
+    case 'fellowshipEnd':
+      return `Back to adventure. Eye Awareness resets to ${String(v.eyeAfter)}${v.songs > 0 ? `; the Company's ${String(v.songs)} song(s) can be sung again` : ''}. Frame the opening scene of the next adventure.`;
   }
 }
 
@@ -398,6 +449,11 @@ You are the Loremaster's voice for a Company of 1-4 heroes sharing one screen. T
 - Each round: players pick stances (tor_set_stance; Skirmish only in Strider Mode, Rearward needs cover). Heroes act in stance order: tor_attack (best weapon by default, spendHope only if the player says so, escape: true to flee) or tor_combat_task (Intimidate Foe, Rally Comrades, Protect Companion, Prepare Shot, Gain Ground...).
 - Then tor_adversary_attack: every foe acts (fell abilities, then as many attacks as its Might) and the next round starts. Give foeId to move a single foe.
 - Hero Endurance, Hope, Shadow and wounds update automatically. End with tor_combat_end when the foes are gone, the heroes flee or you decide (victory, escape, defeat, parley).
+
+## Experience and the Fellowship Phase
+- Award milestones with tor_milestone when the Company reaches one (one per scene or challenge): completing a meaningful journey, a noteworthy encounter, overcoming a tricky obstacle, a council, surviving a dangerous combat, facing a Revelation Episode, revealing a location or discovery, accepting or completing a patron's mission. "achieve-personal-goal" goes to a single hero (heroIds).
+- Between adventures, start a Fellowship Phase with tor_fellowship_start (days 7-120, or yule: true about one phase in three; Yule gives WITS Skill points and lasts the winter). Rest is applied automatically.
+- Then: tor_spiritual_recovery once (0-3 Shadow removed, depending on how much the adventure thwarted the Enemy), tor_advance per hero (skills with Skill points; combat proficiencies, VALOUR + a Reward or WISDOM + a Virtue with Adventure points; each skill and proficiency +1 per phase; VALOUR or WISDOM, not both), and tor_undertaking (ordinary phase: one for the Company plus a free one if someone has the matching calling; Yule: one per hero). Finish with tor_fellowship_end.
 
 ## Trackers
 - tor_update_hero changes Endurance, Hope, Shadow, Fatigue, Wounded, etc. after damage, rest or consequences. tor_update_company changes Fellowship points, phase (adventuring/fellowship), region, patron, safe haven and journey.
@@ -757,6 +813,128 @@ export const torTools: McpToolModule = (server, ctx) => {
           await tor.torCombatEnd(deps, actor, id, TorCombatEndRequest.parse(body)),
         );
       }),
+  );
+
+  server.registerTool(
+    'tor_milestone',
+    {
+      title: 'Award an experience milestone',
+      description: `Award a Strider Mode milestone: every hero present gains its Skill/Adventure points (default: all heroes). One milestone per scene or challenge. Milestones: ${TOR_MILESTONES.map((m) => `${m} (${String(TOR_MILESTONE_DATA[m].skillPoints)} SP, ${String(TOR_MILESTONE_DATA[m].adventurePoints)} AP)`).join(', ')}. "achieve-personal-goal" needs exactly one heroId.`,
+      inputSchema: TorMilestoneRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torMilestone(deps, actor, id, TorMilestoneRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_fellowship_start',
+    {
+      title: 'Start a Fellowship Phase',
+      description:
+        'End the adventure and rest in a safe haven: heroes recover Hope (HEART, or all at Yule; Rangers at most half HEART), Endurance and Fatigue (one per day); wounds heal if the days suffice. Yule (about one phase in three) lasts the winter and gives WITS Skill points and a year of age. Fellowship refills.',
+      inputSchema: TorFellowshipStartRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torFellowshipStart(deps, actor, id, TorFellowshipStartRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_spiritual_recovery',
+    {
+      title: 'Spiritual recovery (remove Shadow)',
+      description:
+        'Once per Fellowship Phase: every hero removes 0-3 Shadow points (1 if the adventure barely hindered the Shadow, 2 if it harmed it, 3 if it drew the Dark Lord’s attention). Elves remove at most 1. Scars stay.',
+      inputSchema: TorFellowshipShadowRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torFellowshipShadow(deps, actor, id, TorFellowshipShadowRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_advance',
+    {
+      title: 'Spend experience points',
+      description: `During a Fellowship Phase, raise a hero: skills cost Skill points, combat proficiencies, VALOUR (+ a Reward on one piece of gear) and WISDOM (+ a Virtue) cost Adventure points. Reaching levels 1-6 costs ${[1, 2, 3, 4, 5, 6].map((l) => String(levelCost(l))).join(', ')}. Per phase: each skill and proficiency +1 at most; VALOUR or WISDOM, not both. Ask the player what to buy.`,
+      inputSchema: TorAdvanceRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torAdvance(deps, actor, id, TorAdvanceRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_undertaking',
+    {
+      title: 'Choose a Fellowship undertaking',
+      description: `During a Fellowship Phase. Ordinary phase: one undertaking for the Company plus a free one if a hero has the matching calling (free: true); Yule: one per hero (heroId). All different except the Yule-only ones. Undertakings: ${TOR_UNDERTAKINGS.map(
+        (u) => {
+          const d = TOR_UNDERTAKING_DATA[u];
+          return `${u}${d.yule ? ' (Yule)' : ''}${d.free ? ` (free with ${d.free})` : ''}`;
+        },
+      ).join(
+        ', ',
+      )}. Parameters: meet-patron → patron; raise-heir → heirName (first time) and amount 1-5; recount-story → featureFrom and featureTo; write-a-song → songKind (lay, victory, walking) and songTitle.`,
+      inputSchema: TorUndertakingRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torUndertaking(deps, actor, id, TorUndertakingRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_fellowship_end',
+    {
+      title: 'End the Fellowship Phase',
+      description:
+        'Back to adventure: Eye Awareness resets to its starting value and the Company’s songs can be sung again.',
+      inputSchema: { adventureId },
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () =>
+        playResult(
+          ctx,
+          await tor.torFellowshipEnd(
+            deps,
+            actor,
+            args.adventureId,
+            TorFellowshipEndRequest.parse({}),
+          ),
+        ),
+      ),
   );
 
   server.registerTool(

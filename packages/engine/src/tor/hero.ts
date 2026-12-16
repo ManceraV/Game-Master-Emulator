@@ -28,6 +28,7 @@ import {
   type TorShield,
   type TorSkill,
   type TorStandard,
+  type TorVirtue,
   type TorWeapon,
 } from './data.ts';
 
@@ -115,7 +116,122 @@ export interface TorHeroBuild {
   rewardTarget: TorRewardTarget;
   /** Objetos útiles (tantos como permita el nivel de vida), cada uno ligado a una habilidad. */
   usefulItems?: readonly { name: string; skill: TorSkill }[] | undefined;
+  /** Solo si es el heredero de un héroe retirado (reglas básicas p. 57). */
+  heir?: TorHeirOrigin | null | undefined;
 }
+
+/** De dónde viene un heredero: cambia el presupuesto, el nivel de vida y una habilidad Favorecida. */
+export interface TorHeirOrigin {
+  /** Nombre del héroe al que sucede. */
+  parentName: string;
+  /** Habilidad Favorecida del héroe retirado que el heredero recibe como Favorecida extra. */
+  heritage: TorSkill;
+  /** Nivel de vida del héroe retirado (en lugar del de la cultura). */
+  standard: TorStandard;
+  /** Reserva de Experiencia previa que juntó el héroe retirado (en lugar de 10 o 15 puntos). */
+  budget: number;
+}
+
+// ── Avance (Fase de Comunidad, reglas básicas p. 118-123) ─────────────────
+
+/** Virtud elegida: la de creación o una ganada al subir SABIDURÍA. */
+export interface TorVirtueChoice {
+  virtue: TorVirtue;
+  /** Destreza: atributo cuyo NO baja 1. */
+  prowess?: TorAttribute | null | undefined;
+  /** Maestría: dos habilidades que pasan a ser Favorecidas. */
+  mastery?: readonly TorSkill[] | null | undefined;
+}
+
+/** Recompensa sobre una pieza de equipo: la de creación o una ganada al subir VALOR. */
+export interface TorRewardChoice {
+  reward: TorReward;
+  target: TorRewardTarget;
+}
+
+/** Heredero designado con la empresa «Criar un heredero» y su reserva de Experiencia previa. */
+export interface TorHeir {
+  name: string;
+  reserve: number;
+}
+
+/** Lo que el héroe ha ganado después de crearlo. Se suma a la construcción al calcular la hoja. */
+export interface TorAdvancement {
+  /** Rangos de habilidad comprados con puntos de Habilidad. */
+  skills: Partial<Record<TorSkill, number>>;
+  /** Rangos de competencia comprados con puntos de Aventura. */
+  proficiencies: Partial<Record<TorProficiency, number>>;
+  virtues: readonly TorVirtueChoice[];
+  rewards: readonly TorRewardChoice[];
+  /** Rasgos distintivos cambiados con «Contar una historia», en orden. */
+  featureSwaps: readonly { from: TorFeature; to: TorFeature }[];
+  heir: TorHeir | null;
+}
+
+export const EMPTY_ADVANCEMENT: TorAdvancement = {
+  skills: {},
+  proficiencies: {},
+  virtues: [],
+  rewards: [],
+  featureSwaps: [],
+  heir: null,
+};
+
+/** Todas las Virtudes del héroe: la de creación y las ganadas. */
+export function heroVirtues(
+  build: TorHeroBuild,
+  advancement: TorAdvancement = EMPTY_ADVANCEMENT,
+): TorVirtueChoice[] {
+  return [
+    { virtue: build.virtue, prowess: build.prowess ?? null, mastery: build.mastery ?? null },
+    ...advancement.virtues,
+  ];
+}
+
+/** Todas las Recompensas del héroe: la de creación y las ganadas. */
+export function heroRewards(
+  build: TorHeroBuild,
+  advancement: TorAdvancement = EMPTY_ADVANCEMENT,
+): TorRewardChoice[] {
+  return [{ reward: build.reward, target: build.rewardTarget }, ...advancement.rewards];
+}
+
+/** Tipo de pieza a la que se aplica una Recompensa. */
+export const rewardTargetKind = (
+  target: TorRewardTarget,
+): 'weapon' | 'armour' | 'helm' | 'shield' =>
+  target === 'armour' || target === 'helm' || target === 'shield' ? target : 'weapon';
+
+/** Si el héroe lleva la pieza de equipo. */
+export function ownsGear(build: TorHeroBuild, target: TorRewardTarget): boolean {
+  if (target === 'armour') return build.armour !== null;
+  if (target === 'helm') return build.helm;
+  if (target === 'shield') return build.shield !== null;
+  return build.weapons.includes(target);
+}
+
+/** Recompensas de una pieza que el héroe lleva (cada una, como mucho una vez por pieza). */
+export function gearRewards(
+  build: TorHeroBuild,
+  advancement: TorAdvancement,
+  target: TorRewardTarget,
+): TorReward[] {
+  if (!ownsGear(build, target)) return [];
+  return [
+    ...new Set(
+      heroRewards(build, advancement)
+        .filter((r) => r.target === target)
+        .map((r) => r.reward),
+    ),
+  ];
+}
+
+/** Virtudes culturales que suben la Esperanza máxima en 1 (Espíritu indomable, ¡Elbereth!, Poni de Bree). */
+const HOPE_VIRTUES: readonly TorVirtue[] = [
+  'untameable-spirit',
+  'elbereth-gilthoniel',
+  'bree-pony',
+];
 
 export interface TorBuildProblem {
   /** Campo de la construcción al que se refiere (para resaltarlo en la web). */
@@ -190,7 +306,7 @@ export function validateTorBuild(
   build: TorHeroBuild,
   mode: TorRulesMode = 'company',
 ): TorBuildProblem[] {
-  const budget = TOR_MODE_RULES[mode].experience;
+  const budget = build.heir?.budget ?? TOR_MODE_RULES[mode].experience;
   const problems: TorBuildProblem[] = [];
   const add = (field: string, code: string, params?: Record<string, string | number>) => {
     problems.push(params ? { field, code, params } : { field, code });
@@ -273,7 +389,8 @@ export function validateTorBuild(
   ][]) {
     proficiencies[prof] += Math.max(0, increment);
   }
-  const standardRank = STANDARD_RANK(culture.standard);
+  const standard = build.heir?.standard ?? culture.standard;
+  const standardRank = STANDARD_RANK(standard);
   const perProficiency = new Map<string, number>();
   for (const weapon of build.weapons) {
     const data = TOR_WEAPON_DATA[weapon];
@@ -313,32 +430,38 @@ export function validateTorBuild(
   if (build.virtue === 'mastery') {
     const mastery = new Set(build.mastery ?? []);
     if (mastery.size !== 2) add('mastery', 'masteryCount');
-    const already = new Set([build.cultureFavoured, ...build.callingFavoured]);
+    const already = new Set([
+      build.cultureFavoured,
+      ...build.callingFavoured,
+      ...(build.heir ? [build.heir.heritage] : []),
+    ]);
     for (const s of mastery) {
       if (already.has(s)) add('mastery', 'masteryAlreadyFavoured', { skill: s });
     }
   }
   const targets = TOR_REWARD_TARGETS[build.reward];
-  const target = build.rewardTarget;
-  const targetKind =
-    target === 'armour' || target === 'helm' || target === 'shield' ? target : 'weapon';
-  if (!targets.includes(targetKind)) add('rewardTarget', 'rewardTargetKind');
-  const owned =
-    (target === 'armour' && build.armour !== null) ||
-    (target === 'helm' && build.helm) ||
-    (target === 'shield' && build.shield !== null) ||
-    (targetKind === 'weapon' && build.weapons.includes(target as TorWeapon));
-  if (!owned) add('rewardTarget', 'rewardTargetNotOwned');
+  if (!targets.includes(rewardTargetKind(build.rewardTarget))) {
+    add('rewardTarget', 'rewardTargetKind');
+  }
+  if (!ownsGear(build, build.rewardTarget)) add('rewardTarget', 'rewardTargetNotOwned');
+  if (build.heir && !build.heir.parentName.trim()) add('heir', 'heirParentRequired');
 
-  const usefulSlots = TOR_STANDARD_DATA[culture.standard].usefulItems;
+  const usefulSlots = TOR_STANDARD_DATA[standard].usefulItems;
   if ((build.usefulItems?.length ?? 0) > usefulSlots) {
     add('usefulItems', 'tooManyUsefulItems', { max: usefulSlots });
   }
   return problems;
 }
 
-/** Hoja calculada. Supone una construcción válida (valídala antes). */
-export function computeTorSheet(build: TorHeroBuild, mode: TorRulesMode = 'company'): TorSheet {
+/**
+ * Hoja calculada: la construcción más lo ganado en las Fases de Comunidad. Supone una construcción
+ * válida (valídala antes).
+ */
+export function computeTorSheet(
+  build: TorHeroBuild,
+  mode: TorRulesMode = 'company',
+  advancement: TorAdvancement = EMPTY_ADVANCEMENT,
+): TorSheet {
   const rules = TOR_MODE_RULES[mode];
   const culture = TOR_CULTURE_DATA[build.culture];
   const row = culture.attributeSets[Math.min(5, Math.max(0, build.attributeRow - 1))] ?? {
@@ -354,15 +477,22 @@ export function computeTorSheet(build: TorHeroBuild, mode: TorRulesMode = 'compa
     heart: rules.tnBase - attributes.heart,
     wits: rules.tnBase - attributes.wits,
   };
-  if (build.virtue === 'prowess' && build.prowess) tn[build.prowess] -= 1;
+  const virtues = heroVirtues(build, advancement);
+  const count = (virtue: TorVirtue) => virtues.filter((v) => v.virtue === virtue).length;
+  for (const v of virtues) if (v.virtue === 'prowess' && v.prowess) tn[v.prowess] -= 1;
 
   const favoured = new Set<TorSkill>([build.cultureFavoured, ...build.callingFavoured]);
-  if (build.virtue === 'mastery') for (const s of build.mastery ?? []) favoured.add(s);
+  if (build.heir) favoured.add(build.heir.heritage);
+  for (const v of virtues)
+    if (v.virtue === 'mastery') for (const s of v.mastery ?? []) favoured.add(s);
   const skills = Object.fromEntries(
     TOR_SKILLS.map((s) => [
       s,
       {
-        rank: culture.skills[s] + Math.max(0, build.experienceSkills[s] ?? 0),
+        rank:
+          culture.skills[s] +
+          Math.max(0, build.experienceSkills[s] ?? 0) +
+          Math.max(0, advancement.skills[s] ?? 0),
         favoured: favoured.has(s),
       },
     ]),
@@ -380,11 +510,17 @@ export function computeTorSheet(build: TorHeroBuild, mode: TorRulesMode = 'compa
     spent += stepsCost(proficiencies[prof], Math.max(0, increment), PROFICIENCY_STEP_COST) ?? 0;
     proficiencies[prof] += Math.max(0, increment);
   }
+  for (const [prof, increment] of Object.entries(advancement.proficiencies) as [
+    TorProficiency,
+    number,
+  ][]) {
+    proficiencies[prof] += Math.max(0, increment);
+  }
 
   // Carga (p. 49): Redoubtable (Enanos) reduce a la mitad, redondeando arriba, armadura y yelmo.
   const halve = build.culture === 'dwarves-of-durins-folk';
   const cunning = (slot: TorRewardTarget) =>
-    build.reward === 'cunning-make' && build.rewardTarget === slot ? 2 : 0;
+    gearRewards(build, advancement, slot).includes('cunning-make') ? 2 : 0;
   const armourLoad = (base: number, slot: TorRewardTarget) =>
     Math.max(0, (halve ? Math.ceil(base / 2) : base) - cunning(slot));
   let load = build.weapons.reduce((n, w) => n + TOR_WEAPON_DATA[w].load, 0);
@@ -392,8 +528,13 @@ export function computeTorSheet(build: TorHeroBuild, mode: TorRulesMode = 'compa
   if (build.helm) load += armourLoad(TOR_HELM.load, 'helm');
   if (build.shield) load += Math.max(0, TOR_SHIELD_DATA[build.shield].load - cunning('shield'));
 
-  const standard = culture.standard;
+  const standard = build.heir?.standard ?? culture.standard;
   const features: TorFeature[] = [...build.features, TOR_CALLING_DATA[build.calling].feature];
+  for (const swap of advancement.featureSwaps) {
+    const at = features.indexOf(swap.from);
+    if (at >= 0 && !features.includes(swap.to)) features[at] = swap.to;
+  }
+  const standardVigour = TOR_STANDARD_DATA[standard].mountVigour;
   const favouredRolls: ('valour' | 'wisdom')[] = [];
   if (culture.blessing === 'stout-hearted') favouredRolls.push('valour');
   if (culture.blessing === 'hobbit-sense') favouredRolls.push('wisdom');
@@ -402,13 +543,16 @@ export function computeTorSheet(build: TorHeroBuild, mode: TorRulesMode = 'compa
     mode,
     attributes,
     tn,
-    maxEndurance:
-      culture.base.endurance + attributes.strength + (build.virtue === 'hardiness' ? 2 : 0),
-    maxHope: culture.base.hope + attributes.heart + (build.virtue === 'confidence' ? 2 : 0),
-    parry: culture.base.parry + attributes.wits + (build.virtue === 'nimbleness' ? 1 : 0),
+    maxEndurance: culture.base.endurance + attributes.strength + 2 * count('hardiness'),
+    maxHope:
+      culture.base.hope +
+      attributes.heart +
+      2 * count('confidence') +
+      HOPE_VIRTUES.filter((v) => count(v) > 0).length,
+    parry: culture.base.parry + attributes.wits + count('nimbleness'),
     shieldParry: build.shield
       ? TOR_SHIELD_DATA[build.shield].parry +
-        (build.reward === 'reinforced' && build.rewardTarget === 'shield' ? 1 : 0)
+        (gearRewards(build, advancement, 'shield').includes('reinforced') ? 1 : 0)
       : 0,
     protection:
       (build.armour ? TOR_ARMOUR_DATA[build.armour].protection : 0) + (build.helm ? 1 : 0),
@@ -419,7 +563,8 @@ export function computeTorSheet(build: TorHeroBuild, mode: TorRulesMode = 'compa
     standard,
     treasure: TOR_STANDARD_DATA[standard].startingTreasure,
     usefulItemSlots: TOR_STANDARD_DATA[standard].usefulItems,
-    mountVigour: TOR_STANDARD_DATA[standard].mountVigour,
+    // Poni de Bree: Vigor 4 sea cual sea el nivel de vida.
+    mountVigour: count('bree-pony') > 0 ? Math.max(4, standardVigour ?? 0) : standardVigour,
     valour: 1,
     wisdom: 1,
     favouredRolls,
@@ -427,7 +572,7 @@ export function computeTorSheet(build: TorHeroBuild, mode: TorRulesMode = 'compa
     blessing: culture.blessing,
     shadowPath: TOR_CALLING_DATA[build.calling].shadowPath,
     experienceSpent: spent,
-    experienceBudget: rules.experience,
+    experienceBudget: build.heir?.budget ?? rules.experience,
     eyeAwarenessBase: culture.eyeAwarenessBase,
   };
 }

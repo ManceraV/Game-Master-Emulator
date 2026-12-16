@@ -4,8 +4,11 @@
  * lenguaje llano, lo que aún no encaja con las reglas.
  */
 import {
+  gearRewards,
+  heirloomsFor,
   MAX_CREATION_PROFICIENCY,
   MAX_CREATION_SKILL,
+  ownsGear,
   TOR_ARMOUR_DATA,
   TOR_ARMOURS,
   TOR_ATTRIBUTES,
@@ -28,7 +31,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../components/toast.tsx';
-import { Button, cx, SelectField, TextField } from '../components/ui.tsx';
+import { Button, Checkbox, cx, SelectField, TextField } from '../components/ui.tsx';
 import { api, isApiClientError } from '../lib/api.ts';
 import type { TorBuildProblem, TorCompany, TorHero, TorHeroBuild } from '../lib/types.ts';
 import {
@@ -473,7 +476,8 @@ function ExperienceStep({ build, set, sheet }: StepProps) {
 function GearStep({ build, set, sheet }: StepProps) {
   const { t } = useTranslation();
   const { name } = useTorNames();
-  const standard = TOR_CULTURE_DATA[build.culture].standard;
+  // El de la hoja: un heredero tiene el nivel de vida de quien sucede.
+  const standard = sheet.standard;
   const toggleWeapon = (weapon: TorHeroBuild['weapons'][number]) => {
     set({
       weapons: build.weapons.includes(weapon)
@@ -528,7 +532,7 @@ function GearStep({ build, set, sheet }: StepProps) {
           />
           {TOR_ARMOURS.map((a) => {
             const data = TOR_ARMOUR_DATA[a];
-            const ok = armourAllowed(build.culture, a);
+            const ok = armourAllowed(build.culture, a, standard);
             return (
               <OptionCard
                 key={a}
@@ -579,7 +583,7 @@ function GearStep({ build, set, sheet }: StepProps) {
             />
             {TOR_SHIELDS.map((s) => {
               const data = TOR_SHIELD_DATA[s];
-              const ok = shieldAllowed(build.culture, s);
+              const ok = shieldAllowed(build.culture, s, standard);
               return (
                 <OptionCard
                   key={s}
@@ -779,26 +783,134 @@ function cleanBuild(build: TorHeroBuild): TorHeroBuild {
   return { ...build, name: build.name.trim() };
 }
 
+type GearTarget = TorHeroBuild['rewardTarget'];
+
+/** Habilidades Favorecidas del héroe que se retira: una será la herencia. */
+const favouredOf = (parent: TorHero) => TOR_SKILLS.filter((s) => parent.sheet.skills[s].favoured);
+
+/** Piezas del héroe que se retira con alguna Recompensa: las reliquias posibles. */
+const heirloomOptions = (parent: TorHero): GearTarget[] =>
+  (['armour', 'helm', 'shield', ...parent.build.weapons] as GearTarget[]).filter(
+    (target) => gearRewards(parent.build, parent.advancement, target).length > 0,
+  );
+
+/** Heredero: la cultura del héroe que se retira, su nivel de vida y su reserva como presupuesto. */
+function heirStart(parent: TorHero): TorHeroBuild {
+  return {
+    ...defaultBuild(parent.build.culture),
+    name: parent.advancement.heir?.name ?? '',
+    heir: {
+      parentName: parent.name,
+      heritage: favouredOf(parent)[0] ?? 'lore',
+      standard: parent.sheet.standard,
+      budget: parent.advancement.heir?.reserve ?? 0,
+    },
+  };
+}
+
+function HeirPanel({
+  parent,
+  build,
+  set,
+  heirlooms,
+  setHeirlooms,
+}: {
+  parent: TorHero;
+  build: TorHeroBuild;
+  set: (patch: Partial<TorHeroBuild>) => void;
+  heirlooms: readonly GearTarget[];
+  setHeirlooms: (next: GearTarget[]) => void;
+}) {
+  const { t } = useTranslation();
+  const { name } = useTorNames();
+  const reserve = parent.advancement.heir?.reserve ?? 0;
+  const allowed = heirloomsFor(reserve);
+  const options = heirloomOptions(parent);
+  const gearName = (target: GearTarget) =>
+    target === 'armour'
+      ? t('tor.fellowship.gear.armour')
+      : target === 'helm'
+        ? t('tor.fellowship.gear.helm')
+        : target === 'shield'
+          ? t('tor.fellowship.gear.shield')
+          : name('weapons', target);
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border border-accent/60 bg-accent/5 px-4 py-3">
+      <p className="text-sm">{t('tor.heir.explain', { name: parent.name, reserve })}</p>
+      <SelectField
+        label={t('tor.heir.heritage')}
+        value={build.heir?.heritage ?? ''}
+        onChange={(e) => {
+          const heritage = favouredOf(parent).find((s) => s === e.target.value);
+          if (heritage && build.heir) set({ heir: { ...build.heir, heritage } });
+        }}
+      >
+        {favouredOf(parent).map((s) => (
+          <option key={s} value={s}>
+            {name('skills', s)}
+          </option>
+        ))}
+      </SelectField>
+      {allowed === 0 || options.length === 0 ? (
+        <p className="text-xs text-muted">{t('tor.heir.heirloomsNone')}</p>
+      ) : (
+        <fieldset className="flex flex-col gap-1">
+          <legend className="mb-1 text-sm font-medium">
+            {t('tor.heir.heirlooms', { count: allowed })}
+          </legend>
+          {options.map((target) => {
+            const checked = heirlooms.includes(target);
+            return (
+              <Checkbox
+                key={target}
+                label={`${gearName(target)}: ${gearRewards(parent.build, parent.advancement, target)
+                  .map((r) => name('rewards', r))
+                  .join(', ')}`}
+                {...(checked && !ownsGear(build, target)
+                  ? { hint: t('tor.heir.heirloomHint') }
+                  : {})}
+                checked={checked}
+                disabled={!checked && heirlooms.length >= allowed}
+                onChange={() => {
+                  setHeirlooms(
+                    checked ? heirlooms.filter((x) => x !== target) : [...heirlooms, target],
+                  );
+                }}
+              />
+            );
+          })}
+        </fieldset>
+      )}
+    </section>
+  );
+}
+
 export function HeroCreator({
   campaignId,
   company,
   hero,
+  heirOf,
   onSaved,
 }: {
   campaignId: string;
   company: TorCompany;
   hero?: TorHero;
+  /** Crear el heredero de este héroe (ocupa su lugar en la Compañía). */
+  heirOf?: TorHero | undefined;
   onSaved: (company: TorCompany) => void;
 }) {
   const { t } = useTranslation();
   const toast = useToast();
   const { name } = useTorNames();
   const headingId = useId();
-  const heroCount = hero ? company.heroes.length : company.heroes.length + 1;
+  const heroCount = hero || heirOf ? company.heroes.length : company.heroes.length + 1;
   const mode = torModeFor(Math.max(1, Math.min(4, heroCount)));
   const [step, setStep] = useState(0);
-  const [rawBuild, setBuild] = useState<TorHeroBuild>(() => hero?.build ?? defaultBuild());
-  const [playerName, setPlayerName] = useState(hero?.playerName ?? '');
+  const [rawBuild, setBuild] = useState<TorHeroBuild>(
+    () => hero?.build ?? (heirOf ? heirStart(heirOf) : defaultBuild()),
+  );
+  const [playerName, setPlayerName] = useState(hero?.playerName ?? heirOf?.playerName ?? '');
+  const [heirlooms, setHeirlooms] = useState<GearTarget[]>([]);
   const [tried, setTried] = useState(false);
   /** Problemas que devolvió el servidor (422 RULE_VIOLATION), por si difiere de la vista previa. */
   const [serverProblems, setServerProblems] = useState<TorBuildProblem[]>([]);
@@ -812,9 +924,11 @@ export function HeroCreator({
   const save = useMutation({
     mutationFn: () => {
       const body = { playerName: playerName.trim(), build: cleanBuild(build) };
-      return hero
-        ? api('updateTorHero', { params: { campaignId, heroId: hero.id }, body })
-        : api('createTorHero', { params: { campaignId }, body });
+      if (hero) return api('updateTorHero', { params: { campaignId, heroId: hero.id }, body });
+      return api('createTorHero', {
+        params: { campaignId },
+        body: heirOf ? { ...body, heirOf: { parentId: heirOf.id, heirlooms } } : body,
+      });
     },
     onSuccess: (next) => {
       toast.notify(t('tor.creator.saved'));
@@ -913,6 +1027,15 @@ export function HeroCreator({
               {t(`tor.creator.explain.${current}`)}
             </p>
           </div>
+          {heirOf && step === 0 ? (
+            <HeirPanel
+              parent={heirOf}
+              build={build}
+              set={props.set}
+              heirlooms={heirlooms}
+              setHeirlooms={setHeirlooms}
+            />
+          ) : null}
           {body}
           {current === 'culture' ? (
             <CultureInGlossary culture={build.culture} name={name('cultures', build.culture)} />

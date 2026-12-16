@@ -2,6 +2,7 @@
  * Páginas de The One Ring: la Compañía (héroes, Comunidad, Ojo), el creador de héroes (nuevo y
  * editar) y la hoja de un héroe.
  */
+import { TOR_HEIR_READY } from '@gme/engine';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -139,14 +140,32 @@ export function CompanyPage() {
                 {t('tor.company.shadow')} {hero.state.shadow + hero.state.shadowScars}
               </p>
               <ConditionBadges conditions={hero.conditions} />
-              <Link
-                to="/campaigns/$campaignId/heroes/$heroId"
-                params={{ campaignId, heroId: hero.id }}
-                aria-label={`${t('tor.company.openSheet')}: ${hero.name}`}
-                className="self-start text-sm text-accent underline"
-              >
-                {t('tor.company.openSheet')}
-              </Link>
+              <p className="text-xs text-muted" title={t('tor.company.pointsHint')}>
+                {t('tor.company.points', {
+                  skill: hero.state.skillPoints,
+                  adventure: hero.state.adventurePoints,
+                })}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  to="/campaigns/$campaignId/heroes/$heroId"
+                  params={{ campaignId, heroId: hero.id }}
+                  aria-label={`${t('tor.company.openSheet')}: ${hero.name}`}
+                  className="text-sm text-accent underline"
+                >
+                  {t('tor.company.openSheet')}
+                </Link>
+                {(hero.advancement.heir?.reserve ?? 0) >= TOR_HEIR_READY ? (
+                  <Link
+                    to="/campaigns/$campaignId/heroes/new"
+                    params={{ campaignId }}
+                    search={{ heirOf: hero.id }}
+                    className="text-sm text-accent underline"
+                  >
+                    {t('tor.heir.create')}
+                  </Link>
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>
@@ -158,20 +177,31 @@ export function CompanyPage() {
 export function NewHeroPage() {
   const { t } = useTranslation();
   const { campaignId } = newHeroRoute.useParams();
+  const { heirOf } = newHeroRoute.useSearch();
   const navigate = useNavigate();
   const { company, store } = useCompany(campaignId);
   if (company.isPending) return <Spinner label={t('app.loading')} />;
   if (company.isError)
     return <QueryError error={company.error} onRetry={() => void company.refetch()} />;
+  const parent = heirOf ? company.data.heroes.find((h) => h.id === heirOf) : undefined;
+  if (heirOf && (!parent || (parent.advancement.heir?.reserve ?? 0) < TOR_HEIR_READY)) {
+    return (
+      <>
+        <BackToCompany campaignId={campaignId} />
+        <EmptyState title={t('tor.heir.notReady')} />
+      </>
+    );
+  }
   return (
     <>
       <BackToCompany campaignId={campaignId} />
       <PageTitle actions={<TolkienGlossaryButton size="md" />}>
-        {t('tor.creator.titleNew')}
+        {parent ? t('tor.heir.title', { name: parent.name }) : t('tor.creator.titleNew')}
       </PageTitle>
       <HeroCreator
         campaignId={campaignId}
         company={company.data}
+        heirOf={parent}
         onSaved={(next) => {
           store(next);
           void navigate({ to: '/campaigns/$campaignId/company', params: { campaignId } });
