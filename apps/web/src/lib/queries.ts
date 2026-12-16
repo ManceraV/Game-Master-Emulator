@@ -34,12 +34,15 @@ export const keys = {
 };
 
 /**
- * Claude puede jugar por MCP mientras la Mesa está abierta: la aventura y el feed se refrescan
- * cada pocos segundos, solo con la pestaña visible (TanStack pausa el intervalo en segundo plano).
+ * Claude puede jugar por MCP mientras la Mesa está abierta: sin el canal en vivo (D23), la aventura
+ * y el feed se refrescan cada pocos segundos, solo con la pestaña visible (TanStack pausa el
+ * intervalo en segundo plano).
  */
 export const LIVE_REFETCH_MS = 4000;
-/** Mesa compartida (D14): con más de una persona, todo se refresca cada 2,5 s. */
+/** Mesa compartida (D14) sin el canal en vivo: con más de una persona, todo cada 2,5 s. */
 export const SHARED_REFETCH_MS = 2500;
+/** Con el canal en vivo los cambios llegan solos; este sondeo lento es por si se pierde un aviso. */
+export const BACKUP_REFETCH_MS = 60_000;
 
 /** Intervalo de refresco: `false` = solo al volver a la pestaña o tras una jugada. */
 type Interval = number | false;
@@ -117,11 +120,11 @@ export const voiceQuery = queryOptions({
 });
 
 /** Compañía de The One Ring (héroes, Comunidad, Ojo). En la Mesa se refresca como el feed. */
-export const torCompanyQuery = (campaignId: string, live = false) =>
+export const torCompanyQuery = (campaignId: string, live: Interval = false) =>
   queryOptions({
     queryKey: keys.torCompany(campaignId),
     queryFn: () => api('getTorCompany', { params: { campaignId } }),
-    ...(live ? { refetchInterval: LIVE_REFETCH_MS } : {}),
+    refetchInterval: live,
   });
 
 export const sessionsQuery = queryOptions({

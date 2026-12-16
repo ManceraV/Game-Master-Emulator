@@ -13,7 +13,7 @@ import {
   TextArea,
 } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
-import { api } from '../lib/api.ts';
+import { api, isFinalError } from '../lib/api.ts';
 import { formatDate } from '../lib/format.ts';
 import { AuthorLine, useTableSharing } from '../campaign/sharing.tsx';
 import { adventureQuery, journalQuery, keys, sessionQuery } from '../lib/queries.ts';
@@ -177,8 +177,9 @@ export function JournalPage() {
   });
 
   if (adventure.isPending || journal.isPending) return <Spinner label={t('app.loading')} />;
-  if (adventure.isError) return <QueryError error={adventure.error} />;
-  if (journal.isError) return <QueryError error={journal.error} />;
+  if (!adventure.data || isFinalError(adventure.error))
+    return <QueryError error={adventure.error} />;
+  if (!journal.data || isFinalError(journal.error)) return <QueryError error={journal.error} />;
   const scenes = adventure.data.scenes;
   const groups = groupByScene(journal.data.entries, scenes);
 

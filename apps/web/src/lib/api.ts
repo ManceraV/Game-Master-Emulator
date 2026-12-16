@@ -12,6 +12,7 @@ import {
   type EndpointTypes,
   endpoints,
   IDEMPOTENCY_HEADER,
+  LIVE_CLIENT_HEADER,
 } from '@gme/contracts';
 
 export type ClientErrorCode = ApiErrorCode | 'NETWORK' | 'UNKNOWN';
@@ -37,6 +38,13 @@ export class ApiClientError extends Error {
 
 export const isApiClientError = (error: unknown): error is ApiClientError =>
   error instanceof ApiClientError;
+
+/**
+ * ¿Insistir no va a servir? Un corte o un servidor reiniciándose pasan solos, y un refresco en
+ * segundo plano que falla por eso no debe quitar lo que ya se ve; perder el acceso, sí.
+ */
+export const isFinalError = (error: unknown): boolean =>
+  isApiClientError(error) && error.status >= 400 && error.status < 500 && error.status !== 429;
 
 type Types<N extends EndpointName> = EndpointTypes<Endpoints[N]>;
 export type Response<N extends EndpointName> = Types<N>['response'];
@@ -65,6 +73,9 @@ export type ApiRest<N extends EndpointName> =
   NeedsArgs<N> extends true ? [args: CallArgs<N>] : [args?: CallArgs<N>];
 
 export const newIdempotencyKey = (): string => crypto.randomUUID();
+
+/** Esta pestaña, para el canal en vivo (D23): los avisos de sus propios cambios no la refrescan. */
+export const liveClientId: string = crypto.randomUUID();
 
 function queryString(query: unknown): string {
   if (query === undefined || query === null || typeof query !== 'object') return '';
@@ -117,6 +128,7 @@ export async function api<N extends EndpointName>(
   const url = buildPath(def.path, params) + queryString(query);
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (def.method !== 'GET') headers[LIVE_CLIENT_HEADER] = liveClientId;
   if ('play' in def) headers[IDEMPOTENCY_HEADER] = idempotencyKey ?? newIdempotencyKey();
 
   let response: globalThis.Response;

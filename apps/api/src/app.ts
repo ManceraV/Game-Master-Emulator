@@ -27,6 +27,8 @@ import { registerContentRoutes } from './modules/content/routes.ts';
 import type { OAuthProvider, ProviderId } from './modules/identity/oauth.ts';
 import { registerIdentityRoutes, sessionAuthenticator } from './modules/identity/routes.ts';
 import { registerJournalRoutes } from './modules/journal/routes.ts';
+import { LiveHub } from './modules/live/hub.ts';
+import { registerLiveRoutes } from './modules/live/routes.ts';
 import { registerMcpRoutes } from './modules/mcp/routes.ts';
 import { registerPlayRoutes } from './modules/play/routes.ts';
 import { registerTorRoutes } from './modules/tor/routes.ts';
@@ -91,7 +93,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   const authenticate = sessionAuthenticator({ config, db: deps.db, oauth: deps.oauth, now });
-  const endpointDeps: EndpointDeps = { db: deps.db, authenticate };
+  const live = new LiveHub();
+  const endpointDeps: EndpointDeps = { db: deps.db, authenticate, live };
   const playDeps = { db: deps.db, catalog: deps.catalog, signer: deps.signer, rng, now };
   const voice = createVoiceService({
     db: deps.db,
@@ -122,7 +125,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerVoiceRoutes(api, { play: playDeps, voice }, endpointDeps);
     registerJournalRoutes(api, deps.db, endpointDeps);
     registerContentRoutes(api, deps.catalog, endpointDeps);
-    registerMcpRoutes(api, { config, ...playDeps, voice }, endpointDeps);
+    registerMcpRoutes(api, { config, ...playDeps, voice, live }, endpointDeps);
+    registerLiveRoutes(api, { db: deps.db, hub: live }, endpointDeps);
     api.get(`${API_PREFIX}/openapi.json`, { schema: { hide: true } }, () => app.swagger());
     done();
   });

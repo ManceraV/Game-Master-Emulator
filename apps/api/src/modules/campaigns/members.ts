@@ -30,6 +30,7 @@ import type { z } from 'zod';
 import { AppError, badRequest, conflict, notFound } from '../../http/errors.ts';
 import { audit } from '../audit/audit.ts';
 import type { Actor } from '../identity/actor.ts';
+import { touchCampaign } from '../live/hub.ts';
 import { ANY_ROLE, campaignFor, OWNER_ONLY, type Role } from './access.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -314,6 +315,7 @@ export async function acceptInvite(
       campaignId: invite.campaignId,
       inviteId: invite.id,
     });
+    touchCampaign(invite.campaignId);
     return { campaignId: invite.campaignId, role: invite.role };
   });
 }
@@ -336,6 +338,7 @@ export async function removeMember(db: Database, actor: Actor, campaignId: strin
 
 export async function leaveCampaign(db: Database, actor: Actor, campaignId: string) {
   await campaignFor(db, actor, campaignId, ANY_ROLE);
+  touchCampaign(campaignId);
   const member = await membership(db, campaignId, actor.userId);
   if (member?.role === 'owner') {
     throw conflict('Quien creó la campaña no puede abandonarla; si ya no la quieres, bórrala.');

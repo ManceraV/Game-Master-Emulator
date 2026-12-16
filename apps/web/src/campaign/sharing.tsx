@@ -6,10 +6,11 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api.ts';
-import { keys, LIVE_REFETCH_MS, SHARED_REFETCH_MS } from '../lib/queries.ts';
+import { useLiveCampaign } from '../lib/live.ts';
+import { BACKUP_REFETCH_MS, keys, LIVE_REFETCH_MS, SHARED_REFETCH_MS } from '../lib/queries.ts';
 import type { OracleEvent } from '../lib/types.ts';
 
-/** Quién está en la campaña; se revisa cada 15 s para notar a quien se une. */
+/** Quién está en la campaña; sin canal en vivo se revisa cada 15 s para notar a quien se une. */
 export const membersQuery = (campaignId: string) =>
   queryOptions({
     queryKey: keys.members(campaignId),
@@ -22,23 +23,27 @@ export const inviteUrl = (token: string, origin = window.location.origin) =>
   `${origin}/join/${token}`;
 
 /**
- * ¿La Mesa es compartida? Con más de un miembro, la aventura, el feed, el diario y las listas se
- * refrescan cada 2,5 s; si no, como siempre.
+ * ¿La Mesa es compartida?, y cada cuánto se vuelve a pedir. Con el canal en vivo (D23) los cambios
+ * llegan solos y basta un sondeo lento de respaldo. Sin él, con más de un miembro todo se refresca
+ * cada 2,5 s; si no, solo la aventura y el feed, algo más despacio.
  */
 export function useTableSharing(campaignId: string | undefined) {
+  const connected = useLiveCampaign(campaignId);
   const query = useQuery({
     ...membersQuery(campaignId ?? ''),
     enabled: campaignId !== undefined,
+    ...(connected && { refetchInterval: BACKUP_REFETCH_MS }),
   });
   const members = query.data?.members ?? [];
   const shared = members.length > 1;
+  const polling = shared ? SHARED_REFETCH_MS : LIVE_REFETCH_MS;
   return {
     shared,
     members,
     /** Intervalo para aventura y feed. */
-    live: shared ? SHARED_REFETCH_MS : LIVE_REFETCH_MS,
+    live: connected ? BACKUP_REFETCH_MS : polling,
     /** Intervalo para diario y listas de la campaña (sin mesa compartida, no se sondean). */
-    liveExtra: shared ? SHARED_REFETCH_MS : (false as const),
+    liveExtra: connected ? BACKUP_REFETCH_MS : shared ? SHARED_REFETCH_MS : (false as const),
   };
 }
 

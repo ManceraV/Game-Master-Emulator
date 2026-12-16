@@ -19,7 +19,8 @@ import {
   TextField,
 } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
-import { api, type Body as ApiBody } from '../lib/api.ts';
+import { api, type Body as ApiBody, isFinalError } from '../lib/api.ts';
+import { useLiveCampaign } from '../lib/live.ts';
 import { adventuresQuery, campaignQuery, elementsQuery, keys } from '../lib/queries.ts';
 import type {
   Campaign,
@@ -75,7 +76,8 @@ function AdventuresTab({ campaign }: { campaign: Campaign }) {
   };
 
   if (adventures.isPending) return <Spinner label={t('app.loading')} />;
-  if (adventures.isError) return <QueryError error={adventures.error} />;
+  if (!adventures.data || isFinalError(adventures.error))
+    return <QueryError error={adventures.error} />;
   const list = adventures.data.adventures;
 
   return (
@@ -381,7 +383,7 @@ function ElementsTab({ campaign }: { campaign: Campaign }) {
   });
 
   if (elements.isPending) return <Spinner label={t('app.loading')} />;
-  if (elements.isError) return <QueryError error={elements.error} />;
+  if (!elements.data || isFinalError(elements.error)) return <QueryError error={elements.error} />;
 
   return (
     <div className="grid gap-4 md:grid-cols-3">
@@ -528,10 +530,11 @@ export function CampaignPage() {
   const locale = useLocale();
   const { campaignId } = route.useParams();
   const campaign = useQuery(campaignQuery(campaignId));
+  useLiveCampaign(campaignId);
   const [tab, setTab] = useState<Tab>('adventures');
 
   if (campaign.isPending) return <Spinner label={t('app.loading')} />;
-  if (campaign.isError)
+  if (!campaign.data || isFinalError(campaign.error))
     return <QueryError error={campaign.error} onRetry={() => void campaign.refetch()} />;
   const data = campaign.data;
 

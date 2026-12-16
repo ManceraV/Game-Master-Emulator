@@ -7,6 +7,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Badge, EmptyState, PageTitle, Spinner } from '../components/ui.tsx';
+import { isFinalError } from '../lib/api.ts';
+import { useLiveCampaign } from '../lib/live.ts';
 import { campaignQuery, keys, torCompanyQuery } from '../lib/queries.ts';
 import type { TorCompany } from '../lib/types.ts';
 import { HeroCreator } from '../tor/hero-creator.tsx';
@@ -53,9 +55,10 @@ export function CompanyPage() {
   const { campaignId } = companyRoute.useParams();
   const { company } = useCompany(campaignId);
   const campaign = useQuery(campaignQuery(campaignId));
+  useLiveCampaign(campaignId);
 
   if (company.isPending) return <Spinner label={t('app.loading')} />;
-  if (company.isError)
+  if (!company.data || isFinalError(company.error))
     return <QueryError error={company.error} onRetry={() => void company.refetch()} />;
   const data = company.data;
   const adventureId = campaign.data?.activeAdventureId ?? null;
@@ -181,7 +184,7 @@ export function NewHeroPage() {
   const navigate = useNavigate();
   const { company, store } = useCompany(campaignId);
   if (company.isPending) return <Spinner label={t('app.loading')} />;
-  if (company.isError)
+  if (!company.data || isFinalError(company.error))
     return <QueryError error={company.error} onRetry={() => void company.refetch()} />;
   const parent = heirOf ? company.data.heroes.find((h) => h.id === heirOf) : undefined;
   if (heirOf && (!parent || (parent.advancement.heir?.reserve ?? 0) < TOR_HEIR_READY)) {
@@ -217,7 +220,7 @@ export function EditHeroPage() {
   const navigate = useNavigate();
   const { company, store } = useCompany(campaignId);
   if (company.isPending) return <Spinner label={t('app.loading')} />;
-  if (company.isError)
+  if (!company.data || isFinalError(company.error))
     return <QueryError error={company.error} onRetry={() => void company.refetch()} />;
   const hero = company.data.heroes.find((h) => h.id === heroId);
   if (!hero) return <EmptyState title={t('tor.company.empty')} />;
@@ -248,8 +251,9 @@ export function HeroPage() {
   const { campaignId, heroId } = heroRoute.useParams();
   const navigate = useNavigate();
   const { company, store } = useCompany(campaignId);
+  useLiveCampaign(campaignId);
   if (company.isPending) return <Spinner label={t('app.loading')} />;
-  if (company.isError)
+  if (!company.data || isFinalError(company.error))
     return <QueryError error={company.error} onRetry={() => void company.refetch()} />;
   const hero = company.data.heroes.find((h) => h.id === heroId);
   if (!hero) return <EmptyState title={t('tor.company.empty')} />;

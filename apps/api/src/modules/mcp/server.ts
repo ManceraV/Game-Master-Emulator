@@ -63,17 +63,19 @@ export async function handleMcpRequest(
     }
     const url = new URL(request.url, deps.config.publicUrl.origin);
     const webRequest = new Request(url, { method: request.method, headers });
-    const response = await transport.handleRequest(webRequest, {
-      parsedBody: request.body,
-      authInfo: {
-        token: 'redacted',
-        clientId: principal.clientId,
-        scopes: ['gme:play'],
-        expiresAt: Math.floor(principal.expiresAt.getTime() / 1000),
-        extra: { userId: principal.userId },
-      },
+    const { response, body } = await deps.live.announcing(null, async () => {
+      const response = await transport.handleRequest(webRequest, {
+        parsedBody: request.body,
+        authInfo: {
+          token: 'redacted',
+          clientId: principal.clientId,
+          scopes: ['gme:play'],
+          expiresAt: Math.floor(principal.expiresAt.getTime() / 1000),
+          extra: { userId: principal.userId },
+        },
+      });
+      return { response, body: response.body ? await response.text() : '' };
     });
-    const body = response.body ? await response.text() : '';
     void reply.code(response.status);
     response.headers.forEach((value, name) => {
       void reply.header(name, value);

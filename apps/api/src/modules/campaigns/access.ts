@@ -8,6 +8,7 @@ import { and, eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { forbidden, notFound } from '../../http/errors.ts';
 import type { Actor } from '../identity/actor.ts';
+import { touchCampaign } from '../live/hub.ts';
 
 export type CampaignRow = typeof campaigns.$inferSelect;
 export type Role = 'owner' | 'player' | 'viewer';
@@ -18,7 +19,8 @@ export const OWNER_ONLY: readonly Role[] = ['owner'];
 
 /**
  * Carga la campaña si el actor es miembro. Quien no es miembro recibe "no existe" (404, no se revela
- * que la campaña exista); un miembro sin el papel necesario recibe 403.
+ * que la campaña exista); un miembro sin el papel necesario recibe 403. Pedir un papel es querer
+ * escribir: la campaña queda anotada y, si el cambio sale bien, las mesas abiertas se enteran (D23).
  */
 export async function campaignFor(
   db: Executor,
@@ -34,6 +36,7 @@ export async function campaignFor(
     .limit(1);
   if (!row) throw notFound('La campaña');
   if (!roles.includes(row.role)) throw forbidden(FORBIDDEN_BY_ROLE[row.role]);
+  if (roles !== ANY_ROLE) touchCampaign(campaignId);
   return row.campaign;
 }
 

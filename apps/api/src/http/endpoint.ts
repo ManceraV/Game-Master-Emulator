@@ -11,12 +11,14 @@ import {
   type Endpoints,
   endpoints,
   IDEMPOTENCY_HEADER,
+  LIVE_CLIENT_HEADER,
 } from '@gme/contracts';
 import { type Database, idempotencyKeys } from '@gme/db';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { Actor } from '../modules/identity/actor.ts';
+import type { LiveHub } from '../modules/live/hub.ts';
 import { AppError, badRequest, conflict, unauthenticated } from './errors.ts';
 
 type Def<N extends EndpointName> = Endpoints[N];
@@ -41,6 +43,14 @@ export interface EndpointDeps {
   db: Database;
   /** Resuelve la sesión de la cookie (o `null`). */
   authenticate(request: FastifyRequest): Promise<Actor | null>;
+  /** Avisa a las mesas abiertas de lo que cambia (D23). */
+  live: LiveHub;
+}
+
+/** La pestaña que hace el cambio, si se identifica. */
+function liveClient(request: FastifyRequest): string | null {
+  const header = request.headers[LIVE_CLIENT_HEADER];
+  return typeof header === 'string' && /^[\w-]{8,64}$/.test(header) ? header : null;
 }
 
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -69,7 +79,7 @@ export function registerEndpoint<N extends EndpointName>(
     handler: async (request, reply) => {
       const actor = await deps.authenticate(request);
       if (!def.public && !actor) throw unauthenticated();
-      const run = async () => {
+      const handle = async () => {
         const result = await handler({
           params: request.params,
           query: request.query,
@@ -80,6 +90,8 @@ export function registerEndpoint<N extends EndpointName>(
         } as HandlerContext<N>);
         return result as unknown;
       };
+      const run =
+        def.method === 'GET' ? handle : () => deps.live.announcing(liveClient(request), handle);
       reply.code(status);
       if (def.play && actor) return withIdempotency(deps.db, name, actor, request, reply, run);
       return run();

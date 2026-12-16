@@ -15,7 +15,7 @@ import { ThemeToggle } from '../components/theme-toggle.tsx';
 import { useToast } from '../components/toast.tsx';
 import { Button, Dialog, Spinner, TextField } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
-import { api, type CallArgs } from '../lib/api.ts';
+import { api, type CallArgs, isFinalError } from '../lib/api.ts';
 import { useIsDesktop } from '../lib/media.ts';
 import { useTheme } from '../lib/theme.ts';
 import { safeExplain } from '../lib/plain-safe.ts';
@@ -205,7 +205,7 @@ export function TablePage() {
   const { adventureId } = route.useParams();
   const navigate = route.useNavigate();
 
-  // Mesa compartida (D14): con más de una persona, todo se refresca cada 2,5 s.
+  // Lo que hacen los demás y Claude llega por el canal en vivo (D23); si no hay, por sondeo (D14).
   const sharing = useTableSharing(
     queryClient.getQueryData(adventureQuery(adventureId).queryKey)?.campaign.id,
   );
@@ -219,8 +219,7 @@ export function TablePage() {
   const campaign = useQuery({ ...campaignQuery(campaignId), enabled: campaignId !== '' });
   const isTor = campaign.data?.ruleset === 'tor-strider';
   const company = useQuery({
-    ...torCompanyQuery(campaignId),
-    refetchInterval: sharing.live,
+    ...torCompanyQuery(campaignId, sharing.live),
     enabled: isTor,
   });
   const [torTool, setTorTool] = useState<TorTool | null>(null);
@@ -384,7 +383,7 @@ export function TablePage() {
       </div>
     );
   }
-  if (adventure.isError || !state) {
+  if (!state || isFinalError(adventure.error)) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16">
         <QueryError error={adventure.error} onRetry={() => void adventure.refetch()} />
