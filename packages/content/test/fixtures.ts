@@ -47,6 +47,7 @@ import {
 import { originalPack, type PackTable } from '../src/index.ts';
 import { combatOutcomes } from './tor-combat-fixtures.ts';
 import { councilOutcomes } from './tor-council-fixtures.ts';
+import { questOutcomes } from './tor-quest-fixtures.ts';
 import { shadowOutcomes } from './tor-shadow-fixtures.ts';
 import { fellowshipOutcomes } from './tor-fellowship-fixtures.ts';
 
@@ -245,6 +246,7 @@ export function realOutcomes(): Outcome<unknown>[] {
   for (const outcome of fellowshipOutcomes()) push(outcome);
   for (const outcome of councilOutcomes()) push(outcome);
   for (const outcome of shadowOutcomes()) push(outcome);
+  for (const outcome of questOutcomes()) push(outcome);
 
   return out;
 }

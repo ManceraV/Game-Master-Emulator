@@ -18,7 +18,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D14 | Mesa compartida entre cuentas | Enlace de invitación; dueño y jugadores; la Mesa se refresca cada 2,5 s, sin websockets | Implementada, pendiente de revisión (2026-12-14) |
 | D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados (2026-12-14), ambiente de mesa, combate y mapa de viaje (2026-12-15) implementados, pendientes de revisión |
 | D17 | Subir de nivel en The One Ring | Hitos de Strider con sugerencias en las tarjetas; panel «Fase de Comunidad» con descanso, Sombra, mejoras y todas las empresas | Implementada, pendiente de revisión (2026-12-15) |
-| D18 | Integración de Claude con The One Ring y Mythic | Cuatro bloques de tools MCP: ciclo de la partida, consejos, locura y Sendero de la Sombra, misiones de Mecenas | Bloques 1 y 2 implementados; 3 pendiente de revisión; 4 en curso (2026-12-15) |
+| D18 | Integración de Claude con The One Ring y Mythic | Cuatro bloques de tools MCP: ciclo de la partida, consejos, locura y Sendero de la Sombra, misiones de Mecenas | Bloques 1, 2 y 3 implementados; 4 pendiente de revisión (2026-12-15) |
 
 ---
 
@@ -257,7 +257,11 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
    - **Defectos:** si el héroe tiene alguno, la tirada ofrece «Le afecta un Defecto», que la hace Desfavorecida. Claude lo hace con `flaw` en `tor_roll`.
    - **Caer ante la Sombra:** al empezar la Fase de Comunidad, y cuando un héroe con los cuatro Defectos llega al límite, la app avisa y ofrece retirarlo o crear a su heredero. Nunca borra nada sola.
    - Se añadió **endurecer la voluntad** (libro básico, p. 137), la otra forma de quitarse la Sombra: toda la Sombra por una cicatriz.
-4. **Misiones de Mecenas:** pendiente.
+4. **Misiones de Mecenas.**
+   - **Panel «Misión»** en la Mesa, con la tabla del Mecenas de la Compañía o para elegir uno. La tarjeta de «Visitar a un Mecenas» también lo abre.
+   - **Elegir:** las tres formas de Strider: elegir una, tirar un dado de Éxito o aceptar la siguiente que aún no cumplieron. La app recuerda las cumplidas.
+   - **Misión activa:** la Compañía guarda una misión en curso con sus notas. Se ve en un aviso de la Mesa y en el resumen de Claude. «Cumplida» queda apuntada y su tarjeta sugiere el hito; también se puede abandonar.
+   - Los textos de las 36 misiones son de redacción propia (D1).
 
 Extras para después: la voz del GM (D15, necesita su propia decisión) y el Foco de Comunidad con los papeles de viaje. «Crear campaña desde Claude» quedó dentro del bloque 1.
 
@@ -265,6 +269,7 @@ Extras para después: la voz del GM (D15, necesita su propia decisión) y el Foc
 - Cada tool usa los mismos casos de uso que REST: misma autorización, mismo registro firmado.
 - Retcon en The One Ring: las tiradas de los héroes, el combate y el Ojo cambian la Compañía, así que no se cancelan; esos marcadores se corrigen a mano.
 - El consejo en curso vive en `system_state.council`. Sus tiradas son tiradas de habilidad normales (`torRoll` con `council: true`): siguen contando para el Ojo y la Fortuna.
-- Detalle: [doc 6](06-mcp.md#62-tools), [doc 7 §11](07-the-one-ring.md#11-consejos) y [doc 7 §12](07-the-one-ring.md#12-sombra-locura-y-sendero-de-la-sombra).
+- La misión de Mecenas en curso vive en `system_state.quest`, y las cumplidas en `system_state.questsDone`. Pedir y terminar una misión son eventos del registro.
+- Detalle: [doc 6](06-mcp.md#62-tools), [doc 7 §11](07-the-one-ring.md#11-consejos) y [doc 7 §12](07-the-one-ring.md#12-sombra-locura-y-sendero-de-la-sombra) y [doc 7 §13](07-the-one-ring.md#13-misiones-de-mecenas).
 
-**Estado:** bloques 1 y 2 implementados y desplegados; bloque 3 implementado, pendiente de revisión (2026-12-15); 4 en curso.
+**Estado:** bloques 1, 2 y 3 implementados y desplegados; bloque 4 implementado, pendiente de revisión (2026-12-15).

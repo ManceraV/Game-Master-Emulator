@@ -46,7 +46,9 @@ type TorRuleId =
   | 'TOR.COUNCIL.INTERACTION'
   | 'TOR.COUNCIL.END'
   | 'TOR.MADNESS'
-  | 'TOR.HARDEN_WILL';
+  | 'TOR.HARDEN_WILL'
+  | 'TOR.QUEST.START'
+  | 'TOR.QUEST.END';
 
 export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
   'TOR.FEAT': {
@@ -232,6 +234,20 @@ export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
     variant: (p) => (p['lastStep'] ? 'last' : null),
   },
   'TOR.HARDEN_WILL': { page: null, glossaryId: null },
+  'TOR.QUEST.START': {
+    page: null,
+    glossaryId: null,
+    formats: { patron: 'torPatron' },
+    variants: ['roll', 'next'],
+    variant: (p) => (p['how'] === 'roll' ? 'roll' : p['how'] === 'next' ? 'next' : null),
+  },
+  'TOR.QUEST.END': {
+    page: null,
+    glossaryId: null,
+    formats: { patron: 'torPatron' },
+    variants: ['abandoned'],
+    variant: (p) => (p['outcome'] === 'abandoned' ? 'abandoned' : null),
+  },
 };
 
 export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
@@ -564,6 +580,25 @@ export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
     explanation:
       'Antes de que la Sombra llegue a su Esperanza máxima, un héroe puede sacar fuerzas de lo más hondo y quitarse toda la Sombra a cambio de una sola cicatriz. Las cicatrices cuentan como Sombra y solo se curan en una Fase de Comunidad de Yule.',
   },
+  'TOR.QUEST.START': {
+    title: 'Misión de Mecenas',
+    line: '{patron} encarga la misión {number}, elegida por la mesa.',
+    variants: {
+      roll: 'Sale un {die} en el dado de Éxito: {patron} encarga la misión {number}.',
+      next: '{patron} encarga la siguiente misión que les quedaba: la {number}.',
+    },
+    explanation:
+      'Cada Mecenas tiene seis misiones que encajan con lo que persigue. La mesa elige una, tira un dado de Éxito o acepta la siguiente que aún no cumplió. Después imagina cómo se la encarga el Mecenas y responde a sus preguntas abiertas, con ayuda de la Tabla de Respuestas o la del Saber si quiere.',
+  },
+  'TOR.QUEST.END': {
+    title: 'Fin de la misión',
+    line: 'La Compañía cumple la misión {number} de {patron}.',
+    variants: {
+      abandoned: 'La Compañía abandona la misión {number} de {patron}.',
+    },
+    explanation:
+      'Cumplir la misión de un Mecenas da el hito «Cumplir la misión de un Mecenas», y en la próxima Fase de Comunidad pueden contárselo. Abandonarla no da hito; pueden pedirle otra cuando quieran.',
+  },
 };
 
 export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
@@ -893,5 +928,24 @@ export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
     line: '{hero} hardens their will: {removed} Shadow becomes a single scar.',
     explanation:
       'Before their Shadow reaches their maximum Hope, a hero may dig deep and remove all of it in exchange for a single Shadow scar. Scars count as Shadow and only heal in a Yule Fellowship Phase.',
+  },
+  'TOR.QUEST.START': {
+    title: 'Patron quest',
+    line: '{patron} gives quest {number}, chosen by the table.',
+    variants: {
+      roll: 'The Success die shows {die}: {patron} gives quest {number}.',
+      next: '{patron} gives the next quest still left to them: number {number}.',
+    },
+    explanation:
+      'Each patron has six quests that fit their aims. The table picks one, rolls a Success die or accepts the next one not yet completed. Then it pictures how the patron hands it over and answers its open questions, with help from the Telling Table or the Lore Table if it likes.',
+  },
+  'TOR.QUEST.END': {
+    title: 'End of the quest',
+    line: 'The Company completes quest {number} from {patron}.',
+    variants: {
+      abandoned: 'The Company abandons quest {number} from {patron}.',
+    },
+    explanation:
+      'Completing a patron’s quest earns the “Complete a patron’s mission” milestone, and the Company can report it in the next Fellowship Phase. Abandoning it earns no milestone; they can ask for another whenever they like.',
   },
 };

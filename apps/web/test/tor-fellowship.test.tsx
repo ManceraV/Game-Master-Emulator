@@ -71,6 +71,8 @@ function company(
     combat: null,
     fellowshipPhase: phase,
     council: null,
+    quest: null,
+    questsDone: [],
     strengthened: false,
     ponderedMaps: false,
     songs: [],

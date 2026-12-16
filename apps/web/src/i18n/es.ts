@@ -1031,6 +1031,8 @@ export const es = {
       councilHint: 'Pedir algo a alguien poderoso o desconfiado.',
       shadow: 'Sombra',
       shadowHint: 'Sombra, Defectos y locura de cada héroe.',
+      quest: 'Misión',
+      questHint: 'Las misiones del Mecenas de la Compañía.',
     },
     milestone: {
       title: 'Hito de experiencia',
@@ -1211,6 +1213,40 @@ export const es = {
       milestoneHint:
         'Al terminar, la tarjeta del final sugiere el hito «Participar en un consejo» si fue un momento importante.',
     },
+    quest: {
+      title: 'Misión',
+      startTitle: 'Pedir una misión',
+      explain:
+        'Cada Mecenas tiene seis misiones que encajan con lo que persigue. Elijan una, tiren el dado de Éxito o acepten la siguiente que aún no cumplieron. Después imaginen cómo se la encarga y respondan a sus preguntas.',
+      patron: 'Mecenas',
+      ours: 'el de la Compañía',
+      adopt: 'La Compañía aún no tiene Mecenas: quien les dé esta misión pasará a serlo.',
+      quests: 'Misiones de {{patron}}',
+      done: 'cumplida',
+      inCombat: 'Terminen el combate antes de pedir una misión.',
+      next: 'La siguiente (la {{n}})',
+      noNext: 'Ya cumplieron las seis',
+      nextHint: 'La primera de la lista que aún no cumplieron.',
+      roll: 'Tirar el dado',
+      rollHint: 'Un dado de Éxito (d6) elige la misión.',
+      pick: 'Aceptar la elegida',
+      banner: 'Misión de {{patron}}:',
+      open: 'Ver la misión',
+      from: '{{patron}} · misión {{n}} de 6',
+      inspire: 'Tabla del Saber',
+      inspireHint: 'Tres palabras de la Tabla del Saber para inspirar la respuesta.',
+      answerHint:
+        'Dejen sitio para lo que ni los héroes ni el Mecenas saben. Para preguntas de sí o no, usen la Tabla de Respuestas de la Mesa.',
+      notes: 'Notas de la misión',
+      notesPlaceholder: 'Destino, respuestas del Mecenas, pistas…',
+      saveNotes: 'Guardar notas',
+      notesSaved: 'Notas guardadas',
+      complete: 'Misión cumplida',
+      completeHint: 'Queda apuntada; la tarjeta sugiere el hito «Cumplir la misión de un Mecenas».',
+      abandon: 'Abandonarla',
+      abandonConfirm: '¿Abandonan la misión? No da hito; pueden pedir otra cuando quieran.',
+      fromCard: 'Pedir una misión',
+    },
     shadow: {
       title: 'Sombra',
       explain:
@@ -1233,9 +1269,9 @@ export const es = {
       clear: 'Sin Sombra por ahora.',
       harden: 'Endurecer la voluntad',
       hardenExplain_one:
-        '{{name}} puede cambiar su punto de Sombra por una cicatriz. La Sombra se va, pero la cicatriz se queda (solo se cura en la Fase de Comunidad) y acerca el límite.',
+        '{{name}} puede cambiar su punto de Sombra por una cicatriz. La Sombra se va, pero la cicatriz se queda (solo se cura en una Fase de Comunidad de Yule) y acerca el límite.',
       hardenExplain_other:
-        '{{name}} puede cambiar sus {{count}} puntos de Sombra por una sola cicatriz. La Sombra se va, pero la cicatriz se queda (solo se cura en la Fase de Comunidad) y acerca el límite.',
+        '{{name}} puede cambiar sus {{count}} puntos de Sombra por una sola cicatriz. La Sombra se va, pero la cicatriz se queda (solo se cura en una Fase de Comunidad de Yule) y acerca el límite.',
       hardenConfirm: 'Quitar {{count}} de Sombra por 1 cicatriz',
       bout: 'Ataque de locura',
       boutExplain:
@@ -1523,6 +1559,9 @@ export const es = {
         '{{successes}} de {{resistance}} éxitos · {{attempts}} de {{timeLimit}} tiradas',
       madness: 'Ataque de locura',
       hardenWill: 'Endurecer la voluntad',
+      questStart: 'Misión de {{patron}}',
+      questEnd: 'Fin de la misión',
+      questNote: 'Cómo terminó: {{note}}',
       madnessWhat: 'Qué hizo: {{what}}',
       flaw: 'Le afectó su Defecto «{{flaw}}»: Desfavorecida.',
     },

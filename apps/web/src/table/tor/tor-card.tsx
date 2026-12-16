@@ -210,8 +210,10 @@ export function suggestedMilestone(event: SystemRollEventT): TorMilestone | null
       return 'participate-in-council';
     case 'revelation':
       return 'face-revelation-episode';
-    case 'undertaking':
-      return v.undertaking === 'meet-patron' ? 'accept-patron-mission' : null;
+    case 'questStart':
+      return 'accept-patron-mission';
+    case 'questEnd':
+      return v.outcome === 'completed' ? 'complete-patron-mission' : null;
     default:
       return null;
   }
@@ -273,6 +275,8 @@ export function TorEventBody({
   story: PlainStory;
   /** «Intentarlo de otra forma» tras fallar una tirada de habilidad. */
   onRetry?: (event: SystemRollEventT) => void;
+  /** «Pedir una misión» tras visitar a un Mecenas: abre el panel «Misión». */
+  onQuest?: () => void;
   /** Hitos sugeridos por la tarjeta (llegar al final de un viaje, un combate, una Revelación…). */
   milestones?: TorMilestoneHandle | undefined;
 }) {
@@ -297,10 +301,12 @@ function TorEventContent({
   event,
   story,
   onRetry,
+  onQuest,
 }: {
   event: SystemRollEventT;
   story: PlainStory;
   onRetry?: (event: SystemRollEventT) => void;
+  onQuest?: () => void;
 }) {
   const { t } = useTranslation();
   const { name } = useTorNames();
@@ -517,6 +523,11 @@ function TorEventContent({
           {v.action === 'milestone' && input.action === 'milestone' && input.note ? (
             <p className="text-sm text-muted">{input.note}</p>
           ) : null}
+          {v.action === 'undertaking' && v.undertaking === 'meet-patron' && onQuest ? (
+            <Button size="sm" className="self-start" onClick={onQuest}>
+              {t('tor.quest.fromCard')}
+            </Button>
+          ) : null}
         </>
       );
     case 'councilStart':
@@ -529,6 +540,22 @@ function TorEventContent({
           </Tag>
           <p className="font-display text-xl">{story.headline}</p>
           <Hint>{story.hint}</Hint>
+        </>
+      );
+    case 'questStart':
+    case 'questEnd':
+      return (
+        <>
+          <Tag>
+            {v.action === 'questStart'
+              ? t('tor.cards.questStart', { patron: name('patrons', v.patron) })
+              : t('tor.cards.questEnd')}
+          </Tag>
+          <p className="font-display text-xl">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
+          {input.action === 'questEnd' && input.note ? (
+            <p className="text-sm">{t('tor.cards.questNote', { note: input.note })}</p>
+          ) : null}
         </>
       );
     case 'madness':

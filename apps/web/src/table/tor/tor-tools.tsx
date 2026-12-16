@@ -51,7 +51,9 @@ export type TorPlayName =
   | 'torCouncilStart'
   | 'torCouncilEnd'
   | 'torMadness'
-  | 'torHardenWill';
+  | 'torHardenWill'
+  | 'torQuestStart'
+  | 'torQuestEnd';
 
 export type TorRun = <N extends TorPlayName>(
   name: N,
@@ -156,6 +158,7 @@ export type TorTool =
   | 'lore'
   | 'journey'
   | 'council'
+  | 'quest'
   | 'shadow'
   | 'eye'
   | 'fortune'
@@ -166,16 +169,18 @@ const TOOLS: readonly { id: TorTool; icon: string }[] = [
   { id: 'lore', icon: '✦' },
   { id: 'journey', icon: '⛰' },
   { id: 'council', icon: '⚜' },
+  { id: 'quest', icon: '⚑' },
   { id: 'shadow', icon: '☾' },
   { id: 'eye', icon: '👁' },
   { id: 'fortune', icon: '☘' },
   { id: 'milestone', icon: '★' },
   { id: 'fellowship', icon: '❦' },
 ];
-/** Herramientas con panel propio (viaje, consejo, Sombra, hitos, Comunidad): no pasan por `TorDialogs`. */
+/** Herramientas con panel propio (viaje, consejo, misión, Sombra, hitos, Comunidad): no pasan por `TorDialogs`. */
 export const OWN_PANEL: ReadonlySet<TorTool> = new Set([
   'journey',
   'council',
+  'quest',
   'shadow',
   'milestone',
   'fellowship',
@@ -768,6 +773,7 @@ const TITLES: Record<
   | 'tor.lore.title'
   | 'tor.journey.title'
   | 'tor.council.title'
+  | 'tor.quest.title'
   | 'tor.shadow.title'
   | 'tor.eye.title'
   | 'tor.fortune.title'
@@ -778,6 +784,7 @@ const TITLES: Record<
   lore: 'tor.lore.title',
   journey: 'tor.journey.title',
   council: 'tor.council.title',
+  quest: 'tor.quest.title',
   shadow: 'tor.shadow.title',
   eye: 'tor.eye.title',
   fortune: 'tor.fortune.title',

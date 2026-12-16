@@ -90,4 +90,10 @@ export function registerTorRoutes(
   on('torHardenWill', ({ actor, params, body }) =>
     tor.torHardenWill(deps, actor, params.adventureId, body),
   );
+  on('torQuestStart', ({ actor, params, body }) =>
+    tor.torQuestStart(deps, actor, params.adventureId, body),
+  );
+  on('torQuestEnd', ({ actor, params, body }) =>
+    tor.torQuestEnd(deps, actor, params.adventureId, body),
+  );
 }

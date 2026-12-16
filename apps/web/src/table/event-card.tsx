@@ -184,6 +184,7 @@ function EventBody({
   eventSeq,
   tableName,
   onTorRetry,
+  onTorQuest,
   torMilestones,
 }: {
   event: OracleEvent;
@@ -192,6 +193,7 @@ function EventBody({
   eventSeq: (id: string) => number | undefined;
   tableName: (id: string) => string;
   onTorRetry?: ((event: SystemRollEventT) => void) | undefined;
+  onTorQuest?: (() => void) | undefined;
   torMilestones?: TorMilestoneHandle | undefined;
 }) {
   const { t } = useTranslation();
@@ -449,6 +451,7 @@ function EventBody({
           story={story}
           milestones={torMilestones}
           {...(onTorRetry ? { onRetry: onTorRetry } : {})}
+          {...(onTorQuest ? { onQuest: onTorQuest } : {})}
         />
       );
   }
@@ -467,6 +470,8 @@ export interface EventCardProps {
   onCreateElement?: (event: OracleEvent, list: 'threads' | 'characters') => void;
   /** The One Ring: tras fallar una tirada de habilidad, abrir otra con otra habilidad. */
   onTorRetry?: (event: SystemRollEventT) => void;
+  /** The One Ring: tras visitar a un Mecenas, abrir el panel «Misión». */
+  onTorQuest?: () => void;
   /** The One Ring: el hito que sugiere la tarjeta y si ya se dio. */
   torMilestones?: TorMilestoneHandle | undefined;
 }
@@ -503,6 +508,7 @@ export function EventCard({
   onAddToJournal,
   onCreateElement,
   onTorRetry,
+  onTorQuest,
   torMilestones,
 }: EventCardProps) {
   const { t } = useTranslation();
@@ -567,6 +573,7 @@ export function EventCard({
           eventSeq={eventSeq}
           tableName={tableName}
           onTorRetry={retconned ? undefined : onTorRetry}
+          onTorQuest={retconned ? undefined : onTorQuest}
           torMilestones={retconned ? undefined : torMilestones}
         />
         <TechDetails

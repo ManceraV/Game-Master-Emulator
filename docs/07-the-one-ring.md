@@ -88,6 +88,8 @@ Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortun
 | `torCouncilEnd` | `POST …/tor/council/end` | Termina el consejo: fracaso o éxito con pesar cuando se acabó el tiempo; antes, retirarse. |
 | `torMadness` | `POST …/tor/madness` | Ataque de locura de un héroe al límite: quita su Sombra y le da el siguiente Defecto de su Sendero (§12). |
 | `torHardenWill` | `POST …/tor/harden-will` | Endurecer la voluntad: toda la Sombra de un héroe por una cicatriz. |
+| `torQuestStart` | `POST …/tor/quest/start` | El Mecenas da una misión: la elegida, la del dado o la siguiente que no cumplieron (§13). |
+| `torQuestEnd` | `POST …/tor/quest/end` | Termina la misión en curso: cumplida o abandonada. |
 
 Las jugadas responden `PlayResponse` más la `company` actualizada. Todas admiten `manualRolls` para dados físicos: d12 de Proeza (11 = Ojo, 12 = runa) y d6 de Éxito, en orden de tirada.
 
@@ -175,6 +177,8 @@ Aparte de las tools de Mythic, que siguen disponibles:
 | `tor_council_end` | Elegir el final cuando se acaba el tiempo, o retirarse. |
 | `tor_bout_of_madness` | Jugar el ataque de locura de un héroe al límite, después de narrarlo. |
 | `tor_harden_will` | Endurecer la voluntad de un héroe antes de llegar al límite. |
+| `tor_patron_quest` | Pedir una misión al Mecenas: tirar, elegir o la siguiente. |
+| `tor_quest_end` | Terminar la misión en curso: cumplida o abandonada. |
 
 Las tools generales del ciclo de la partida también sirven para The One Ring: `create_campaign` con `ruleset: "tor-strider"`, `start_adventure` tras la Fase de Comunidad, `read_events` y `retcon` de la Tabla de Respuestas y la del Saber ([doc 6](06-mcp.md#62-tools)).
 
@@ -227,7 +231,8 @@ Así sube de nivel un héroe: gana puntos con hitos durante la aventura y los ga
   - suceso de viaje que pide escena → «Afrontar un Encuentro Notable»;
   - fin de un combate → «Sobrevivir a un combate peligroso»;
   - Episodio de Revelación → «Afrontar un Episodio de Revelación»;
-  - empresa «Visitar a un Mecenas» → «Aceptar la misión de un Mecenas».
+  - fin de un consejo → «Participar en un Consejo»;
+  - misión de Mecenas pedida → «Aceptar la misión de un Mecenas», y cumplida → «Cumplir la misión de un Mecenas» (§13). La tarjeta de «Visitar a un Mecenas» ofrece pedirle una misión.
 - La herramienta «Hito» los da a mano. Si la escena ya tuvo uno, avisa, pero no lo impide.
 
 **Fase de Comunidad.** Se abre con la herramienta «Comunidad» o, entre escenas, con el aviso que sale sobre la pregunta. Es un panel lateral, como el de «Viaje», con estos pasos:
@@ -333,3 +338,29 @@ La Sombra llega por Pavor, Codicia, Hechicería y Fechorías (libro básico, pp.
 | MCP | `tor_bout_of_madness` y `tor_harden_will`; el resumen de cada héroe trae su Sendero, sus Defectos y, si está al límite, qué toca |
 | Web | `apps/web/src/table/tor/shadow-panel.tsx`: herramienta «Sombra», aviso en la Mesa y panel lateral; la casilla del Defecto está en la tirada |
 | Prueba e2e | `e2e/tests/locura.spec.ts` |
+
+## 13. Misiones de Mecenas
+
+Strider Mode (pp. 5-7) da a cada Mecenas seis misiones que encajan con lo que persigue. Sirven para empezar una campaña, al visitar al Mecenas en la Fase de Comunidad o como siguiente objetivo. Los textos son de redacción propia (§1): el encargo y sus preguntas abiertas. Las decisiones de diseño están en [D18](04-decisiones-abiertas.md#d18).
+
+1. **Pedirla.** En el panel «Misión», la mesa elige Mecenas y, de sus seis misiones:
+   - elige una;
+   - tira un dado de Éxito (d6);
+   - o acepta la siguiente que aún no cumplió.
+
+   Si la Compañía no tiene Mecenas, el que da la misión pasa a serlo, con su bono de Comunidad. La tarjeta de la empresa «Visitar a un Mecenas» también abre el panel.
+2. **Las preguntas.** La mesa imagina cómo se la encarga el Mecenas y responde a sus preguntas. Cada pregunta tiene un botón para inspirarla con la Tabla del Saber; las de sí o no van a la Tabla de Respuestas. Si hay que viajar, deciden el destino. Lo que vayan sabiendo se apunta en las notas de la misión.
+3. **Una a la vez.** La misión en curso se ve en un aviso de la Mesa y en el resumen de Claude. Para pedir otra hay que terminarla antes.
+4. **Terminarla.** Cumplida, queda apuntada (y «la siguiente» la salta); abandonada, no cuenta. Las tarjetas sugieren los hitos «Aceptar la misión de un Mecenas» al pedirla y «Cumplir la misión de un Mecenas» al cumplirla.
+
+**Dónde está.**
+
+| Capa | Ubicación |
+|---|---|
+| Motor | `packages/engine/src/tor/patron.ts` (`patronQuest`, `endQuest`) |
+| Estado | `system_state.quest` (Mecenas, misión y notas) y `system_state.questsDone` |
+| Textos y explicaciones | `packages/content/src/tor/quests.ts`, `quest-explain.ts` y las reglas `TOR.QUEST.*` |
+| Casos de uso | `torQuestStart` y `torQuestEnd` en `apps/api/src/modules/tor/service.ts`; las notas, con `questNotes` en `updateTorCompany` |
+| MCP | `tor_patron_quest` y `tor_quest_end`; las notas, con `questNotes` en `tor_update_company`; el resumen de la Compañía trae la misión, sus preguntas y qué toca |
+| Web | `apps/web/src/table/tor/quest-panel.tsx`: herramienta «Misión», aviso en la Mesa y panel lateral |
+| Prueba e2e | `e2e/tests/mision.spec.ts` |

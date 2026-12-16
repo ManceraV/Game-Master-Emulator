@@ -7,5 +7,6 @@ export * from './dice.ts';
 export * from './hero.ts';
 export * from './journey.ts';
 export * from './madness.ts';
+export * from './patron.ts';
 export * from './rules.ts';
 export * from './strider.ts';

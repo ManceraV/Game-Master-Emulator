@@ -67,6 +67,8 @@ function company(council: Partial<Council> | null): TorCompany {
       spokespersonId: null,
       ...council,
     },
+    quest: null,
+    questsDone: [],
     strengthened: false,
     ponderedMaps: false,
     songs: [],

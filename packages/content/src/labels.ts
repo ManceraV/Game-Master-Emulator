@@ -361,6 +361,7 @@ export const ROLL_PURPOSES = [
   'tor.journey',
   'tor.journey.detail',
   'tor.revelation',
+  'tor.quest',
 ] as const;
 export type RollPurpose = (typeof ROLL_PURPOSES)[number];
 
@@ -406,6 +407,7 @@ export const INTERNAL_LABELS: Readonly<Record<Locale, InternalTable>> = {
       'tor.illFortune': 'la Tabla de Mala Fortuna',
       'tor.journey': 'el suceso de viaje',
       'tor.journey.detail': 'el detalle del suceso',
+      'tor.quest': 'la misión del Mecenas',
       'tor.revelation': 'el Episodio de Revelación',
     },
     progressKind: {
@@ -446,6 +448,7 @@ export const INTERNAL_LABELS: Readonly<Record<Locale, InternalTable>> = {
       'tor.illFortune': 'the Ill-Fortune Table',
       'tor.journey': 'the journey event',
       'tor.journey.detail': 'the event detail',
+      'tor.quest': 'the patron’s quest',
       'tor.revelation': 'the Revelation Episode',
     },
     progressKind: {

@@ -15,6 +15,8 @@ import {
   type TorCouncilStartRequest,
   type TorFellowshipEndRequest,
   type TorHardenWillRequest,
+  type TorQuestEndRequest,
+  type TorQuestStartRequest,
   type TorMadnessRequest,
   type TorFellowshipShadowRequest,
   type TorFellowshipStartRequest,
@@ -178,6 +180,8 @@ function companyDto(
     combat: state.combat,
     fellowshipPhase: state.fellowshipPhase,
     council: state.council,
+    quest: state.quest,
+    questsDone: state.questsDone,
     strengthened: state.strengthened,
     ponderedMaps: state.ponderedMaps,
     songs: state.songs,
@@ -237,8 +241,12 @@ export function updateTorCompany(
     const campaign = await lockCampaign(tx, campaignId);
     requireTor(campaign);
     const state = companyState(campaign);
-    const { journey, ...rest } = body;
+    const { journey, questNotes, ...rest } = body;
     const next: CompanyState = { ...state, ...stripUndefined(rest) };
+    if (questNotes !== undefined) {
+      if (!state.quest) throw conflict('No hay ninguna misión en curso.');
+      next.quest = { ...state.quest, notes: questNotes };
+    }
     if (journey !== undefined) {
       next.journey = journey === null ? null : updateJourney(state.journey, journey);
     }
@@ -1634,6 +1642,69 @@ export function torHardenWill(
       action: 'hardenWill',
       heroId: hero.row.id,
       heroName: hero.build.name,
+      ...outcome.value,
+    });
+  });
+}
+
+// ── Misiones de Mecenas (docs/07-the-one-ring.md §Misiones) ───────────────
+
+/** El Mecenas da una misión: la elegida, la del dado o la siguiente que no cumplieron. */
+export function torQuestStart(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorQuestStartRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    if (t.company.combat) throw conflict('Terminen el combate antes de pedir una misión.');
+    if (t.company.quest) {
+      throw conflict('Ya hay una misión en curso: cúmplanla o abandónenla antes de pedir otra.');
+    }
+    const patron = body.patron ?? t.company.patron;
+    if (!patron) throw ruleViolation('La Compañía aún no tiene Mecenas: elijan uno.');
+    const done = t.company.questsDone.filter((q) => q.patron === patron).map((q) => q.number);
+    const dice = diceFor(deps, body.manualRolls);
+    const outcome = engine.patronQuest(dice.rng, patron, body.how, { number: body.number, done });
+    dice.finish();
+    // Sin Mecenas, el que da la misión pasa a serlo (y suma su bono de Comunidad).
+    const adopted = t.company.patron === null;
+    if (adopted) t.company.patron = patron;
+    t.company.quest = { patron, number: outcome.value.number, notes: '' };
+    t.dirtyCompany = true;
+    pushValue(
+      t,
+      { action: 'questStart', ...body },
+      outcome,
+      { action: 'questStart', ...outcome.value, adopted },
+      dice.source,
+    );
+  });
+}
+
+/** Termina la misión en curso: cumplida (queda apuntada) o abandonada. */
+export function torQuestEnd(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorQuestEndRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const quest = t.company.quest;
+    if (!quest) throw conflict('No hay ninguna misión en curso.');
+    const outcome = engine.endQuest(quest, body.outcome);
+    t.company.quest = null;
+    if (body.outcome === 'completed') {
+      t.company.questsDone = [
+        ...t.company.questsDone.filter(
+          (q) => q.patron !== quest.patron || q.number !== quest.number,
+        ),
+        { patron: quest.patron, number: quest.number },
+      ].slice(-60);
+    }
+    t.dirtyCompany = true;
+    pushValue(t, { action: 'questEnd', ...body }, outcome, {
+      action: 'questEnd',
       ...outcome.value,
     });
   });

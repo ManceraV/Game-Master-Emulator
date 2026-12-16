@@ -22,6 +22,7 @@ import {
   TOR_GENERAL_VIRTUES,
   TOR_MILESTONES,
   TOR_PATRONS,
+  TOR_QUEST_COUNT,
   TOR_RESISTANCES,
   TOR_REWARDS,
   TOR_SHIELDS,
@@ -43,6 +44,7 @@ import {
   type TorNameGroup,
   torName,
   torProblemText,
+  torQuest,
 } from '../src/index.ts';
 
 const GROUPS: readonly [TorNameGroup, readonly string[]][] = [
@@ -93,6 +95,20 @@ describe('TOR: textos', () => {
         }
       }
       for (const bout of TOR_BOUTS) expect(torDescription('bouts', bout, locale)).not.toBe('');
+    });
+
+    it(`cada Mecenas tiene seis misiones con su encargo y sus preguntas (${locale})`, () => {
+      for (const patron of TOR_PATRONS) {
+        const tasks = new Set<string>();
+        for (let n = 1; n <= TOR_QUEST_COUNT; n += 1) {
+          const quest = torQuest(patron, n, locale);
+          expect(quest.task, `${patron}.${n}`).toMatch(/\.$/);
+          expect(quest.questions.length, `${patron}.${n}`).toBeGreaterThan(0);
+          for (const q of quest.questions) expect(q, `${patron}.${n}`).toMatch(/\?$/);
+          tasks.add(quest.task);
+        }
+        expect(tasks.size).toBe(TOR_QUEST_COUNT);
+      }
     });
 
     it(`la Tabla del Saber tiene 12 × 6 palabras por columna (${locale})`, () => {

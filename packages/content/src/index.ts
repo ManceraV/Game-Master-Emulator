@@ -43,6 +43,7 @@ export { foeName } from './tor/combat-explain.ts';
 export { pointsText, rewardText } from './tor/fellowship-explain.ts';
 export { rollRisk, TOR_SPECIAL_SUCCESSES } from './tor/explain.ts';
 export { TOR_PROBLEM_CODES, torProblemText } from './tor/problems.ts';
+export { torQuest, type TorQuestText } from './tor/quests.ts';
 
 // ── Glosario de la Tierra Media (docs/07 §Glosario) ────────────────────────
 export {

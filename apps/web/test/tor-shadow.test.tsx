@@ -57,6 +57,8 @@ function company(h: TorHero, fellowship = false): TorCompany {
       ? { yule: false, days: 7, shadowDone: false, raised: {}, undertakings: [] }
       : null,
     council: null,
+    quest: null,
+    questsDone: [],
     strengthened: false,
     ponderedMaps: false,
     songs: [],

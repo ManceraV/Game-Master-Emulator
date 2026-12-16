@@ -1022,6 +1022,8 @@ export const en: MessagesShape<typeof es> = {
       councilHint: 'Ask something of someone powerful or wary.',
       shadow: 'Shadow',
       shadowHint: 'Each hero’s Shadow, Flaws and madness.',
+      quest: 'Quest',
+      questHint: 'Quests from the Company’s patron.',
     },
     milestone: {
       title: 'Experience milestone',
@@ -1202,6 +1204,41 @@ export const en: MessagesShape<typeof es> = {
       milestoneHint:
         'When it ends, the final card suggests the “Take part in a council” milestone if it was an important moment.',
     },
+    quest: {
+      title: 'Quest',
+      startTitle: 'Ask for a quest',
+      explain:
+        'Each patron has six quests that fit their aims. Pick one, roll the Success die or accept the next one not yet completed. Then picture how the patron hands it over and answer its questions.',
+      patron: 'Patron',
+      ours: 'the Company’s',
+      adopt: 'The Company has no patron yet: whoever gives this quest becomes it.',
+      quests: '{{patron}}’s quests',
+      done: 'completed',
+      inCombat: 'End the fight before asking for a quest.',
+      next: 'The next one (number {{n}})',
+      noNext: 'All six completed',
+      nextHint: 'The first one on the list not yet completed.',
+      roll: 'Roll the die',
+      rollHint: 'A Success die (d6) chooses the quest.',
+      pick: 'Accept the chosen one',
+      banner: '{{patron}}’s quest:',
+      open: 'See the quest',
+      from: '{{patron}} · quest {{n}} of 6',
+      inspire: 'Lore Table',
+      inspireHint: 'Three Lore Table words to inspire the answer.',
+      answerHint:
+        'Leave room for what neither the heroes nor the patron know. For yes/no questions, use the Telling Table on the Table.',
+      notes: 'Quest notes',
+      notesPlaceholder: 'Destination, the patron’s answers, clues…',
+      saveNotes: 'Save notes',
+      notesSaved: 'Notes saved',
+      complete: 'Quest completed',
+      completeHint:
+        'It is remembered; the card suggests the “Complete a patron’s mission” milestone.',
+      abandon: 'Abandon it',
+      abandonConfirm: 'Abandon the quest? No milestone; you can ask for another whenever you like.',
+      fromCard: 'Ask for a quest',
+    },
     shadow: {
       title: 'Shadow',
       explain:
@@ -1226,9 +1263,9 @@ export const en: MessagesShape<typeof es> = {
       clear: 'No Shadow for now.',
       harden: 'Harden will',
       hardenExplain_one:
-        '{{name}} can trade their Shadow point for a scar. The Shadow goes, but the scar stays (it only heals in the Fellowship Phase) and brings the limit closer.',
+        '{{name}} can trade their Shadow point for a scar. The Shadow goes, but the scar stays (it only heals in a Yule Fellowship Phase) and brings the limit closer.',
       hardenExplain_other:
-        '{{name}} can trade their {{count}} Shadow points for a single scar. The Shadow goes, but the scar stays (it only heals in the Fellowship Phase) and brings the limit closer.',
+        '{{name}} can trade their {{count}} Shadow points for a single scar. The Shadow goes, but the scar stays (it only heals in a Yule Fellowship Phase) and brings the limit closer.',
       hardenConfirm: 'Remove {{count}} Shadow for 1 scar',
       bout: 'Bout of madness',
       boutExplain:
@@ -1516,6 +1553,9 @@ export const en: MessagesShape<typeof es> = {
         '{{successes}} of {{resistance}} successes · {{attempts}} of {{timeLimit}} rolls',
       madness: 'Bout of madness',
       hardenWill: 'Harden will',
+      questStart: '{{patron}}’s quest',
+      questEnd: 'End of the quest',
+      questNote: 'How it ended: {{note}}',
       madnessWhat: 'What they did: {{what}}',
       flaw: 'Their “{{flaw}}” Flaw got in the way: Ill-favoured.',
     },

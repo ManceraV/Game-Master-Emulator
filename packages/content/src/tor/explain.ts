@@ -23,6 +23,7 @@ import {
   fellowshipWhy,
 } from './fellowship-explain.ts';
 import { shadowLine, shadowNext, shadowStory, shadowWhy } from './madness-explain.ts';
+import { questLine, questNext, questStory, questWhy } from './quest-explain.ts';
 import { torName } from './names.ts';
 import { fortuneText, journeyDetailText, loreWord, revelationText } from './tables.ts';
 
@@ -157,6 +158,9 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
     case 'madness':
     case 'hardenWill':
       return shadowLine(v, locale);
+    case 'questStart':
+    case 'questEnd':
+      return questLine(v, locale);
     case 'revelation':
       return `${es ? 'Revelación' : 'Revelation'}: ${revelationText(v.entry, locale)}`;
   }
@@ -252,6 +256,9 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
     case 'madness':
     case 'hardenWill':
       return shadowStory(v, locale);
+    case 'questStart':
+    case 'questEnd':
+      return questStory(v, locale);
     case 'revelation':
       return {
         headline: revelationText(v.entry, locale),
@@ -423,6 +430,9 @@ export function torNext(event: SystemRollEvent, locale: Locale): string | null {
     case 'madness':
     case 'hardenWill':
       return shadowNext(v, locale);
+    case 'questStart':
+    case 'questEnd':
+      return questNext(v, locale);
     default:
       return null;
   }
@@ -566,6 +576,9 @@ export function torWhy(event: SystemRollEvent, locale: Locale): string[] {
     case 'madness':
     case 'hardenWill':
       return shadowWhy(v, locale);
+    case 'questStart':
+    case 'questEnd':
+      return questWhy(v, locale);
     case 'revelation':
       return [
         es

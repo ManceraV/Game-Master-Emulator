@@ -19,6 +19,9 @@ import {
   TOR_COUNCIL_OUTCOMES,
   TOR_BOUTS,
   TOR_MADNESS_SOURCES,
+  TOR_QUEST_COUNT,
+  TOR_QUEST_HOWS,
+  TOR_QUEST_OUTCOMES,
   TOR_CULTURES,
   TOR_ENEMY_TYPES,
   TOR_FEATURES,
@@ -452,6 +455,21 @@ export const TorCouncil = z.object({
   spokespersonId: Id.nullable(),
 });
 
+// ── Misiones de Mecenas (Strider Mode pp. 5-7) ─────────────────────────────
+
+export const TorQuestNumber = z.int().min(1).max(TOR_QUEST_COUNT);
+export const TorQuestHow = z.enum(TOR_QUEST_HOWS);
+export const TorQuestOutcome = z.enum(TOR_QUEST_OUTCOMES);
+
+/** Misión en curso: de qué Mecenas, cuál de sus seis y lo que la mesa fue apuntando. */
+export const TorQuest = z.object({
+  patron: TorPatron,
+  number: TorQuestNumber,
+  /** Destino, respuestas del Mecenas, pistas… */
+  notes: OptionalText(2000).default(''),
+});
+export const TorQuestDone = z.object({ patron: TorPatron, number: TorQuestNumber });
+
 /** Lo que se guarda en `campaigns.system_state` para una campaña `tor-strider`. */
 export const TorCompanyState = z.object({
   name: OptionalText(120).default(''),
@@ -474,6 +492,9 @@ export const TorCompanyState = z.object({
   fellowshipPhase: TorFellowshipPhase.nullable().default(null).catch(null),
   /** Consejo en curso (`null` si no hay ninguno). */
   council: TorCouncil.nullable().default(null).catch(null),
+  /** Misión de Mecenas en curso y las que ya cumplieron. */
+  quest: TorQuest.nullable().default(null).catch(null),
+  questsDone: z.array(TorQuestDone).max(60).default([]).catch([]),
   /** «Reforzar la comunidad»: +1 a la Comunidad hasta la próxima Fase. */
   strengthened: z.boolean().default(false),
   /** «Estudiar mapas»: +1 al dado de Proeza de los sucesos de viaje hasta la próxima Fase. */
@@ -499,6 +520,8 @@ export const TorCompany = z.object({
   combat: TorCombat.nullable(),
   fellowshipPhase: TorFellowshipPhase.nullable(),
   council: TorCouncil.nullable(),
+  quest: TorQuest.nullable(),
+  questsDone: z.array(TorQuestDone),
   strengthened: z.boolean(),
   ponderedMaps: z.boolean(),
   songs: z.array(TorSong),
@@ -526,6 +549,8 @@ export const UpdateTorCompanyRequest = z.object({
   notes: OptionalText(4000).optional(),
   /** Canciones de la Compañía (marcar cantada, renombrar o borrar). */
   songs: z.array(TorSong).max(30).optional(),
+  /** Notas de la misión en curso (solo si hay una). */
+  questNotes: OptionalText(2000).optional(),
 });
 
 export const CreateTorHeroRequest = z.object({
@@ -691,6 +716,20 @@ export const TorMadnessRequest = z.object({
   description: OptionalText(500).optional(),
 });
 export const TorHardenWillRequest = z.object({ heroId: Id });
+
+export const TorQuestStartRequest = z.object({
+  /** Por defecto, el Mecenas de la Compañía; si no tiene, este pasa a serlo. */
+  patron: TorPatron.optional(),
+  how: TorQuestHow.default('roll'),
+  /** Con `how: 'pick'`: la misión elegida (1-6). */
+  number: TorQuestNumber.optional(),
+  manualRolls: TorManualRolls.optional(),
+});
+export const TorQuestEndRequest = z.object({
+  outcome: TorQuestOutcome,
+  /** Cómo terminó (para el registro). */
+  note: OptionalText(500).optional(),
+});
 
 /** Una opción fija o, si la mesa duda, dos opciones y la Tabla de Respuestas (Strider Mode p. 15). */
 const tellingChoice = <T extends z.ZodType>(option: T) =>
@@ -1035,6 +1074,22 @@ export const TorHardenWillValue = z.object({
   removed: z.int(),
   scars: z.int(),
 });
+export const TorQuestStartValue = z.object({
+  action: z.literal('questStart'),
+  patron: TorPatron,
+  number: TorQuestNumber,
+  how: TorQuestHow,
+  /** El dado de Éxito, si se tiró. */
+  die: z.int().nullable(),
+  /** La Compañía no tenía Mecenas y este pasó a serlo. */
+  adopted: z.boolean(),
+});
+export const TorQuestEndValue = z.object({
+  action: z.literal('questEnd'),
+  patron: TorPatron,
+  number: TorQuestNumber,
+  outcome: TorQuestOutcome,
+});
 
 export const TorRevelationValue = z.object({
   action: z.literal('revelation'),
@@ -1215,6 +1270,8 @@ export const SystemRollInput = z.discriminatedUnion('action', [
   TorCouncilStartRequest.extend({ action: z.literal('councilStart') }),
   TorMadnessRequest.extend({ action: z.literal('madness') }),
   TorHardenWillRequest.extend({ action: z.literal('hardenWill') }),
+  TorQuestStartRequest.extend({ action: z.literal('questStart') }),
+  TorQuestEndRequest.extend({ action: z.literal('questEnd') }),
   TorCouncilEndRequest.extend({
     action: z.literal('councilEnd'),
     /** Terminó solo, tras la tirada que lo ganó o lo hundió. */
@@ -1247,6 +1304,8 @@ export const SystemRollValue = z.discriminatedUnion('action', [
   TorCouncilEndValue,
   TorMadnessValue,
   TorHardenWillValue,
+  TorQuestStartValue,
+  TorQuestEndValue,
 ]);
 export type SystemRollInput = z.infer<typeof SystemRollInput>;
 export type SystemRollValue = z.infer<typeof SystemRollValue>;

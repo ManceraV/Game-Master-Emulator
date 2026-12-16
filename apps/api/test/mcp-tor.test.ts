@@ -76,6 +76,8 @@ describe('Claude dirige The One Ring por MCP', () => {
         'tor_council_end',
         'tor_bout_of_madness',
         'tor_harden_will',
+        'tor_patron_quest',
+        'tor_quest_end',
       ]),
     );
   });
@@ -265,6 +267,30 @@ describe('Claude dirige The One Ring por MCP', () => {
     const harden = await call('tor_harden_will', { adventureId, heroId });
     expect(harden.isError, harden.text).toBe(false);
     expect(harden.text).toContain('hardens their will: 2 Shadow removed for a single scar');
+  });
+
+  it('lleva una misión de Mecenas: pedirla, verla en la Compañía y cumplirla', async () => {
+    const quest = await call('tor_patron_quest', {
+      adventureId,
+      patron: 'gilraen',
+      how: 'pick',
+      number: 1,
+    });
+    expect(quest.isError, quest.text).toBe(false);
+    expect(quest.text).toContain("The table chose it: Gilraen the Fair's quest 1");
+    expect(quest.text).toContain('A Ranger has gone missing');
+    expect(quest.text).toContain('accept-patron-mission');
+
+    const company = await call('tor_get_company', { campaignId });
+    expect(company.text).toContain('"task":"A Ranger has gone missing: find them."');
+
+    const again = await call('tor_patron_quest', { adventureId, how: 'roll' });
+    expect(again.isError).toBe(true);
+
+    const end = await call('tor_quest_end', { adventureId, outcome: 'completed' });
+    expect(end.isError, end.text).toBe(false);
+    expect(end.text).toContain('Quest completed');
+    expect(end.text).toContain('complete-patron-mission');
   });
 });
 

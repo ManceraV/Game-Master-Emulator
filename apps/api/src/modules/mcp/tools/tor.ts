@@ -13,6 +13,7 @@ import {
   torDescription,
   torName,
   torProblemText,
+  torQuest,
 } from '@gme/content';
 import {
   CreateTorHeroRequest,
@@ -32,6 +33,8 @@ import {
   TorFellowshipEndRequest,
   TorHardenWillRequest,
   TorMadnessRequest,
+  TorQuestEndRequest,
+  TorQuestStartRequest,
   TorFellowshipShadowRequest,
   TorFellowshipStartRequest,
   TorMilestoneRequest,
@@ -174,6 +177,24 @@ function companySummary(company: Company) {
     heroes: company.heroes.map((h) => heroSummary(h, company.phase === 'fellowship')),
     combat: combatSummary(company),
     council: councilSummary(company),
+    quest: questSummary(company),
+    questsDone: company.questsDone,
+  };
+}
+
+/** La misión de Mecenas en curso: el encargo, sus preguntas, lo apuntado y qué toca. */
+function questSummary(company: Company) {
+  const q = company.quest;
+  if (!q) return null;
+  const text = torQuest(q.patron, q.number, 'en');
+  return {
+    patron: torName('patrons', q.patron, 'en'),
+    patronId: q.patron,
+    number: q.number,
+    task: text.task,
+    questions: text.questions,
+    notes: q.notes,
+    next: 'Play it out. Note answers and the destination with tor_update_company questNotes; when the errand is done, tor_quest_end outcome "completed" (then award "complete-patron-mission"), or "abandoned".',
   };
 }
 
@@ -462,6 +483,24 @@ function torHint(event: SystemRoll): string {
       return `${v.heroName} suffers a bout of madness (${torName('bouts', v.bout, 'en')}: ${torDescription('bouts', v.bout, 'en')}) and becomes ${torName('flaws', v.flaw, 'en')} — ${torDescription('flaws', v.flaw, 'en')} ${String(v.removed)} Shadow removed (scars stay). Narrate the outburst and the regret after it. From now on, pass flaw "${v.flaw}" to tor_roll when this Flaw makes a roll worse.${v.lastStep ? ' The Shadow Path is complete: next time the hero reaches the limit, they fall to the Shadow.' : ''}`;
     case 'hardenWill':
       return `${v.heroName} hardens their will: ${String(v.removed)} Shadow removed for a single scar (${String(v.scars)} now). Narrate the moment of clarity.`;
+    case 'questStart': {
+      const quest = torQuest(v.patron, v.number, 'en');
+      const patron = torName('patrons', v.patron, 'en');
+      const how =
+        v.how === 'roll'
+          ? `The Success die showed ${String(v.die ?? v.number)}`
+          : v.how === 'next'
+            ? 'The next quest not yet completed'
+            : 'The table chose it';
+      return `${how}: ${patron}'s quest ${String(v.number)} — ${quest.task} Open questions: ${quest.questions.join(' ')} Picture how ${patron} hands it over and answer the questions with the players (tor_lore or tor_ask can inspire the answers); if it involves travel, set the destination. Award tor_milestone "accept-patron-mission" once the Company accepts it.${v.adopted ? ` The Company had no patron: ${patron} is now its patron.` : ''}`;
+    }
+    case 'questEnd': {
+      const quest = torQuest(v.patron, v.number, 'en');
+      const patron = torName('patrons', v.patron, 'en');
+      return v.outcome === 'completed'
+        ? `Quest completed: ${quest.task} Award tor_milestone "complete-patron-mission"; the Company can report to ${patron} in the next Fellowship Phase.`
+        : `Quest abandoned: ${quest.task} No milestone. Think about how ${patron} takes the news; a new quest can be asked for whenever it fits.`;
+    }
     case 'fellowshipEnd':
       return `Back to adventure. Eye Awareness resets to ${String(v.eyeAfter)}${v.songs > 0 ? `; the Company's ${String(v.songs)} song(s) can be sung again` : ''}. Frame the opening scene of the next adventure.`;
   }
@@ -558,6 +597,11 @@ You are the Loremaster's voice for a Company of 1-4 heroes sharing one screen. T
 - With all four Flaws, the next time the Shadow reaches the limit the hero falls to the Shadow: agree on their fate with the player, then tor_retire_hero (or an heir). A hero who ends the Adventuring Phase at the edge also leaves the Company: warn before tor_fellowship_start.
 - tor_harden_will: before the limit, the player may trade all Shadow points for one scar.
 
+## Patron quests
+- The Company's patron gives quests: tor_patron_quest with how "roll" (a Success die), "pick" (the players choose one of the six) or "next" (the first one not yet completed). Offer the three; it suits the start of a campaign, a meet-patron undertaking or the next goal after a quest ends.
+- Picture how the patron hands it over and answer its open questions with the players; tor_lore or tor_ask can inspire answers, and leave room for what neither the heroes nor the patron know. If it involves travel, set the destination (tor_update_company journey).
+- Keep notes with tor_update_company questNotes. One quest at a time: tor_quest_end "completed" or "abandoned" before asking for another. Award "accept-patron-mission" on accepting and "complete-patron-mission" on completing it.
+
 ## Experience and the Fellowship Phase
 - Award milestones with tor_milestone when the Company reaches one (one per scene or challenge): completing a meaningful journey, a noteworthy encounter, overcoming a tricky obstacle, a council, surviving a dangerous combat, facing a Revelation Episode, revealing a location or discovery, accepting or completing a patron's mission. "achieve-personal-goal" goes to a single hero (heroIds).
 - Between adventures, start a Fellowship Phase with tor_fellowship_start (days 7-120, or yule: true about one phase in three; Yule gives WITS Skill points and lasts the winter). Rest is applied automatically.
@@ -582,7 +626,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'How to run The One Ring (Strider Mode)',
       description:
-        'Read once before running a The One Ring campaign (ruleset "tor-strider"): which tor_* tool to use for skill rolls, yes/no questions, inspiration, journeys, councils, combat, the Eye of Mordor and the Fellowship Phase.',
+        'Read once before running a The One Ring campaign (ruleset "tor-strider"): which tor_* tool to use for skill rolls, yes/no questions, inspiration, journeys, councils, Shadow and madness, patron quests, combat, the Eye of Mordor and the Fellowship Phase.',
       annotations: READ_ONLY,
     },
     () => Promise.resolve({ content: [{ type: 'text', text: TOR_GUIDE }] }),
@@ -1122,6 +1166,44 @@ export const torTools: McpToolModule = (server, ctx) => {
   );
 
   server.registerTool(
+    'tor_patron_quest',
+    {
+      title: 'Get a quest from a patron (The One Ring)',
+      description:
+        'Strider Mode patron quests: each patron (balin, bilbo, cirdan, gandalf, gilraen, tom-and-goldberry) has six quests. how: "roll" (a Success die), "pick" (with number 1-6) or "next" (the first one not yet completed). patron defaults to the Company’s; if the Company has none, the given patron becomes it. Only one quest at a time. The result has the task and its open questions to answer with the players.',
+      inputSchema: TorQuestStartRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torQuestStart(deps, actor, id, TorQuestStartRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'tor_quest_end',
+    {
+      title: 'End the current patron quest (The One Ring)',
+      description:
+        'End the Company’s current patron quest: outcome "completed" (it is remembered; award the "complete-patron-mission" milestone) or "abandoned". note: how it ended, for the log.',
+      inputSchema: TorQuestEndRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torQuestEnd(deps, actor, id, TorQuestEndRequest.parse(body)),
+        );
+      }),
+  );
+
+  server.registerTool(
     'tor_council_start',
     {
       title: 'Start a council (The One Ring)',
@@ -1218,7 +1300,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Update the Company',
       description:
-        'Change Company trackers: Fellowship points, region (border/wild/dark), hunt modifiers, phase (adventuring/fellowship: entering fellowship refills Fellowship, returning to adventuring resets the Eye), patron, safe haven, journey or notes. journey: from and to (two Eriador places get a map route and hex count; otherwise also hexes and hardHexes), season (summer or winter), days so far, progress (hex reached); changing from or to starts a new journey; null ends it.',
+        'Change Company trackers: Fellowship points, region (border/wild/dark), hunt modifiers, phase (adventuring/fellowship: entering fellowship refills Fellowship, returning to adventuring resets the Eye), patron, safe haven, journey, notes or questNotes (notes on the current patron quest). journey: from and to (two Eriador places get a map route and hex count; otherwise also hexes and hardHexes), season (summer or winter), days so far, progress (hex reached); changing from or to starts a new journey; null ends it.',
       inputSchema: UpdateTorCompanyRequest.extend({ campaignId }).shape,
       annotations: PLAY,
     },

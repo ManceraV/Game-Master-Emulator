@@ -53,6 +53,7 @@ import { CombatBanner, CombatDialog } from '../table/tor/combat-panel.tsx';
 import { JourneyBanner, JourneyDialog } from '../table/tor/journey-panel.tsx';
 import { CompanyPanel } from '../table/tor/company-panel.tsx';
 import { CouncilBanner, CouncilDialog } from '../table/tor/council-panel.tsx';
+import { QuestBanner, QuestDialog } from '../table/tor/quest-panel.tsx';
 import { MadnessBanner, ShadowDialog } from '../table/tor/shadow-panel.tsx';
 import {
   FellowshipBanner,
@@ -540,6 +541,9 @@ export function TablePage() {
           });
           setTorTool('skill');
         },
+        onTorQuest: () => {
+          openTorTool('quest');
+        },
         ...(isTor
           ? {
               torMilestones: {
@@ -684,6 +688,14 @@ export function TablePage() {
                   onOpen={(heroId) => {
                     setShadowHero(heroId);
                     openTorTool('shadow');
+                  }}
+                />
+              ) : null}
+              {isTor && company.data && !readOnly ? (
+                <QuestBanner
+                  company={company.data}
+                  onOpen={() => {
+                    openTorTool('quest');
                   }}
                 />
               ) : null}
@@ -995,6 +1007,18 @@ export function TablePage() {
       {isTor && company.data ? (
         <CouncilDialog
           open={torTool === 'council' && !readOnly}
+          onClose={() => {
+            setTorTool(null);
+          }}
+          company={company.data}
+          adventureId={adventureId}
+          run={runTor}
+          pending={play.isPending}
+        />
+      ) : null}
+      {isTor && company.data ? (
+        <QuestDialog
+          open={torTool === 'quest' && !readOnly}
           onClose={() => {
             setTorTool(null);
           }}

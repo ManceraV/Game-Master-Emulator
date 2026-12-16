@@ -10,6 +10,8 @@ import {
   boutOfMadness,
   councilRoll,
   endCouncil,
+  endQuest,
+  patronQuest,
   hardenWill,
   featIndex,
   fortuneTable,
@@ -173,6 +175,24 @@ function shadowSamples(): OracleEvent[] {
       'systemRoll',
       { action: 'hardenWill', heroId: HERO },
       { ...harden, value: { action: 'hardenWill', ...hero, ...harden.value } },
+    ),
+  ];
+}
+
+/** Misiones de Mecenas: una tirada que da misión (y adopta Mecenas) y su final cumplido. */
+function questSamples(): OracleEvent[] {
+  const start = patronQuest(scriptedRng([2]), 'gandalf', 'roll', { done: [] });
+  const end = endQuest({ patron: 'gandalf', number: 2 }, 'completed');
+  return [
+    event(
+      'systemRoll',
+      { action: 'questStart', patron: 'gandalf', how: 'roll' },
+      { ...start, value: { action: 'questStart', ...start.value, adopted: true } },
+    ),
+    event(
+      'systemRoll',
+      { action: 'questEnd', outcome: 'completed', note: 'El aliado llegó a tiempo' },
+      { ...end, value: { action: 'questEnd', ...end.value } },
     ),
   ];
 }
@@ -532,6 +552,7 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
     ...combatSamples([HERO, uuid(701)]).map((c) => event('systemRoll', c.input, c.outcome)),
     ...councilSamples(),
     ...shadowSamples(),
+    ...questSamples(),
     event(
       'systemRoll',
       { action: 'revelation' },
