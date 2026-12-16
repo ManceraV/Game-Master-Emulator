@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D17, el 2026-12-15. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -17,6 +17,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D11 | Base de datos en desarrollo y tests | PGlite (Postgres en WASM) sin Docker; Postgres 17 en producción | Implementada, pendiente de revisión (2026-12-14) |
 | D14 | Mesa compartida entre cuentas | Enlace de invitación; dueño y jugadores; la Mesa se refresca cada 2,5 s, sin websockets | Implementada, pendiente de revisión (2026-12-14) |
 | D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados (2026-12-14), ambiente de mesa, combate y mapa de viaje (2026-12-15) implementados, pendientes de revisión |
+| D17 | Subir de nivel en The One Ring | Hitos de Strider con sugerencias en las tarjetas; panel «Fase de Comunidad» con descanso, Sombra, mejoras y todas las empresas | Implementada, pendiente de revisión (2026-12-15) |
 
 ---
 
@@ -200,3 +201,31 @@ Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo 
 - Detalle y pendientes: [doc 9](09-graficos-3d.md).
 
 **Estado:** dados (2026-12-14), ambiente de mesa, combate y mapa de viaje en 3D (2026-12-15) implementados, pendientes de revisión.
+
+<a id="d17"></a>
+## D17. Subir de nivel en The One Ring
+
+**Contexto:** hasta ahora los héroes de The One Ring no mejoraban: no había hitos de experiencia ni Fase de Comunidad, y los puntos de Habilidad y de Aventura no se podían gastar.
+
+**Resolución** (respuestas del usuario, 2026-12-15):
+- **Experiencia:** los 10 hitos de Strider Mode.
+  - La app sugiere el hito en la tarjeta del feed cuando toca: fin de un viaje, Encuentro Notable, fin de un combate, Revelación o visita a un Mecenas. La mesa lo confirma con un toque.
+  - Si no, se elige de una lista.
+  - Un hito por escena: si la escena ya tuvo uno, se avisa pero no se impide.
+- **Fase de Comunidad:** un panel lateral, como el de «Viaje», con estos pasos:
+  - empezar una Fase normal o de Yule, con el descanso aplicado;
+  - recuperación espiritual de 0 a 3;
+  - gastar los puntos con los límites del libro;
+  - empresas;
+  - «Volver a la aventura».
+- **Recompensas y Virtudes:** se eligen de la lista del libro. Los efectos con número se aplican a la hoja, las tiradas y el combate; los demás se muestran como texto.
+- **Empresas:** todas, también «Criar un heredero» (con la creación del heredero) y «Contar una historia».
+
+**Consecuencias:**
+- Lo ganado después de crear al héroe va en `sheet.advancement`, aparte de la construcción. La hoja se calcula con las dos cosas, así que una ficha vieja sin `advancement` sigue valiendo.
+- Cada paso es una jugada `systemRoll` firmada, con su tarjeta y su explicación: no hay dados, salvo la Tabla del Saber de «Reunir rumores».
+- «Reunir rumores» tira la Tabla del Saber: en el libro el rumor lo da el Maestro del Saber, y Strider Mode no dice nada.
+- El heredero reemplaza al padre (borra su fila) para no superar el máximo de héroes.
+- Detalle: [doc 7 §10](07-the-one-ring.md#10-experiencia-y-fase-de-comunidad).
+
+**Estado:** implementada, pendiente de revisión (2026-12-15).

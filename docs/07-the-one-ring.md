@@ -39,7 +39,7 @@ Notas:
 
 | Capa | Ficheros | Qué hace |
 |---|---|---|
-| Motor | `packages/engine/src/tor/` | Funciones puras sin efectos. `data.ts`: datos del juego. `dice.ts`: dado de Proeza y dados de Éxito, Favorecida/Desfavorecida, Fatigado, Abatido, Esperanza, éxito mágico. `strider.ts`: tablas de Strider, viaje, Ojo y Caza. `hero.ts`: validación del creador, hoja calculada y condiciones. |
+| Motor | `packages/engine/src/tor/` | Funciones puras sin efectos. `data.ts`: datos del juego. `dice.ts`: dado de Proeza y dados de Éxito, Favorecida/Desfavorecida, Fatigado, Abatido, Esperanza, éxito mágico. `strider.ts`: tablas de Strider, viaje, Ojo y Caza. `hero.ts`: validación del creador, hoja calculada y condiciones. `advancement.ts`: hitos, Fase de Comunidad, mejoras y empresas (§10). |
 | Reglas citables | `TOR_RULE_IDS` en `tor/rules.ts` | Los ids se suman a `RULE_IDS`; cada paso de la traza tiene título y explicación en es/en. |
 | Contratos | `packages/contracts/src/tor.ts` y `api.ts` | Construcción del héroe, hoja, estado y Compañía. Evento `systemRoll`, cuya entrada y valor se distinguen por `action`. Endpoints. |
 | Contenido | `packages/content/src/tor/` | Nombres y descripciones (`torName`, `torDescription`), textos de tablas, mensajes del creador (`torProblemText`) y explicaciones de los eventos. |
@@ -50,7 +50,7 @@ Notas:
 
 - La Compañía se guarda en `campaigns.system_state`.
 - Cada héroe es una fila de `player_characters`:
-  - `sheet = { build, state }`;
+  - `sheet = { build, state, advancement }`: `advancement` guarda lo ganado después de crearlo (rangos, Virtudes, Recompensas, rasgos cambiados y heredero);
   - `player_name`: quién lo lleva en la mesa;
   - `sort_order`: el orden en la mesa.
 
@@ -69,7 +69,7 @@ Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortun
 | `getTorCompany` | `GET /campaigns/:campaignId/tor` | Compañía, héroes con su hoja calculada, Comunidad, Ojo y Umbral de Caza. |
 | `updateTorCompany` | `PATCH /campaigns/:campaignId/tor` | Pasar a Fase de Comunidad la rellena; volver a Aventuras reinicia el Ojo. |
 | `previewTorHero` | `POST /tor/heroes/preview` | Hoja y problemas, sin guardar nada. |
-| `createTorHero` | `POST /campaigns/:campaignId/tor/heroes` | Responde 201. Con errores, 422 `RULE_VIOLATION` con `details.problems`. Máximo 4 héroes. |
+| `createTorHero` | `POST /campaigns/:campaignId/tor/heroes` | Responde 201. Con errores, 422 `RULE_VIOLATION` con `details.problems`. Máximo 4 héroes. Con `heirOf: { parentId, heirlooms }`, crea el heredero, que ocupa el lugar del padre (§10). |
 | `updateTorHero` / `deleteTorHero` | `PATCH` / `DELETE …/tor/heroes/:heroId` | `state` parcial, recortado a la hoja. |
 | `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. Con `march: true`, Tirada de Marcha: VIAJAR que hace avanzar el viaje. |
 | `torTelling` | `POST …/tor/telling` | Tabla de Respuestas. |
@@ -78,6 +78,12 @@ Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortun
 | `torJourneyEvent` | `POST …/tor/journey-event` | Suceso de viaje. Con un viaje en marcha, ocurre en el hexágono de la Compañía y queda como parada. |
 | `torEye` | `POST …/tor/eye` | Cambio o reinicio del Ojo. |
 | `torRevelation` | `POST …/tor/revelation` | Episodio de Revelación. |
+| `torMilestone` | `POST …/tor/milestone` | Hito de experiencia (§10). |
+| `torFellowshipStart` | `POST …/tor/fellowship/start` | Empieza una Fase de Comunidad, normal o de Yule, y aplica el descanso. |
+| `torFellowshipShadow` | `POST …/tor/fellowship/shadow` | Recuperación espiritual: cada héroe quita de 0 a 3 de Sombra. |
+| `torAdvance` | `POST …/tor/fellowship/advance` | Gasta puntos de Habilidad y de Aventura en un héroe. |
+| `torUndertaking` | `POST …/tor/fellowship/undertaking` | Elige una empresa. |
+| `torFellowshipEnd` | `POST …/tor/fellowship/end` | Vuelve a la aventura. |
 
 Las jugadas responden `PlayResponse` más la `company` actualizada. Todas admiten `manualRolls` para dados físicos: d12 de Proeza (11 = Ojo, 12 = runa) y d6 de Éxito, en orden de tirada.
 
@@ -153,6 +159,12 @@ Aparte de las tools de Mythic, que siguen disponibles:
 | `tor_update_company` | Comunidad, región, fase y viaje (planear, corregir o terminar). |
 | `tor_preview_hero` | Comprobar una construcción sin guardarla. |
 | `tor_create_hero` | Crear un héroe. |
+| `tor_milestone` | Dar un hito de experiencia. |
+| `tor_fellowship_start` | Empezar una Fase de Comunidad (normal o Yule). |
+| `tor_spiritual_recovery` | Quitar Sombra al empezar la Fase. |
+| `tor_advance` | Gastar puntos de Habilidad y de Aventura. |
+| `tor_undertaking` | Elegir una empresa. |
+| `tor_fellowship_end` | Volver a la aventura. |
 
 Cada resultado trae:
 
@@ -163,9 +175,9 @@ Cada resultado trae:
 ## 7. Pendiente
 
 - Combate en la web: el panel ya está en la Mesa (§9), con el campo de batalla en 2D o en 3D ([doc 9 §5](09-graficos-3d.md#5-combate-en-3d)). En el panel aún no se eligen adversarios con estadísticas propias, nombres, «Odio» a un pueblo, armas a dos manos ni el orden de los iconos.
-- Consejos y empresas.
-- Hitos de experiencia y Fase de Comunidad con mejoras.
+- Consejos.
 - Foco de Comunidad con efectos.
+- Virtudes cuyo efecto aún es solo texto (§10).
 - Tablas de riesgo.
 
 ## 8. Glosario de la Tierra Media
@@ -191,3 +203,66 @@ El combate sigue el libro básico y el modo Strider: posturas, adversarios del l
 - **Endpoints** (`/api/v1/adventures/:adventureId/tor/combat/…`): `start`, `stance`, `attack`, `foes` (actúan los adversarios), `task` (tareas de combate), `round` y `end`. Mismo `play()` que el resto: idempotencia, CSRF y roles de la mesa compartida.
 - **Tools MCP**: `tor_adversaries`, `tor_combat_start`, `tor_set_stance`, `tor_attack`, `tor_combat_task`, `tor_adversary_attack`, `tor_combat_round`, `tor_combat_status` y `tor_combat_end`. La guía de `tor_how_to_play` explica a Claude el orden de una ronda: posturas → héroes por orden de postura → adversarios → ronda siguiente.
 - **Web**: el botón «Combate» de la Mesa abre un panel (`apps/web/src/table/tor/combat-panel.tsx`) para empezar un combate con adversarios del libro y jugarlo entero (posturas, ataques, tareas, huida, turno de los enemigos, rondas y final), con una frase en cada control que explica qué hace. El campo de batalla 2D es un componente aparte (`CombatStage`) que solo recibe la foto del combate. Con los efectos 3D encendidos, `CombatStageView` lo cambia por un tablero con miniaturas ([doc 9 §5](09-graficos-3d.md#5-combate-en-3d)) sin tocar los controles, y el 2D queda para los lectores de pantalla.
+
+## 10. Experiencia y Fase de Comunidad
+
+Así sube de nivel un héroe: gana puntos con hitos durante la aventura y los gasta entre aventuras, en la Fase de Comunidad. Las reglas vienen de Strider Mode (hitos, p. 7) y del libro básico (Fase de Comunidad, pp. 118-123). Las decisiones de diseño están en [D17](04-decisiones-abiertas.md#d17).
+
+**Hitos.** En el modo Strider la experiencia no se da por sesión: cada escena o desafío importante da un hito, que ganan todos los héroes presentes.
+
+- Hay 10 hitos, cada uno con sus puntos de Habilidad y de Aventura; «Lograr un objetivo personal» es de un solo héroe.
+- La tarjeta del feed propone uno cuando toca y la mesa lo confirma con «Dar el hito»:
+  - fin de un viaje → «Completar un viaje importante»;
+  - suceso de viaje que pide escena → «Afrontar un Encuentro Notable»;
+  - fin de un combate → «Sobrevivir a un combate peligroso»;
+  - Episodio de Revelación → «Afrontar un Episodio de Revelación»;
+  - empresa «Visitar a un Mecenas» → «Aceptar la misión de un Mecenas».
+- La herramienta «Hito» los da a mano. Si la escena ya tuvo uno, avisa, pero no lo impide.
+
+**Fase de Comunidad.** Se abre con la herramienta «Comunidad» o, entre escenas, con el aviso que sale sobre la pregunta. Es un panel lateral, como el de «Viaje», con estos pasos:
+
+1. **Empezar.** Fase normal (de 7 a 120 días) o de Yule (el invierno). El descanso se aplica solo:
+   - Esperanza: +CORAZÓN, o toda en Yule; los Montaraces, como mucho la mitad de CORAZÓN.
+   - Aguante, Fatiga y heridas, con un Descanso Prolongado por día en un refugio seguro.
+   - En Yule, además, +INGENIO puntos de Habilidad y un año más de edad.
+2. **Recuperación espiritual.** La mesa dice cuánto estorbó la aventura a la Sombra (0 a 3) y cada héroe quita esa Sombra; los Elfos, como mucho 1. Las cicatrices no se van así.
+3. **Mejoras.** Las habilidades cuestan puntos de Habilidad. Las competencias, VALOR y SABIDURÍA cuestan puntos de Aventura. Los precios por nivel son 4, 8, 12, 20, 26 y 30, hasta el 6. En cada Fase, como mucho:
+   - un rango por habilidad y por competencia;
+   - VALOR o SABIDURÍA, no los dos. VALOR trae una Recompensa para una pieza del equipo; SABIDURÍA, una Virtud de la lista.
+4. **Empresas.** En una Fase normal, una para la Compañía. En Yule, una por héroe. En los dos casos se suma una gratuita si alguien tiene la vocación que la permite. Están todas:
+   - Reunir rumores: tira la Tabla del Saber.
+   - Curar cicatrices: 5 puntos de Aventura por cicatriz.
+   - Visitar a un Mecenas: puede quedar como Mecenas de la Compañía.
+   - Estudiar mapas: +1 al dado de Proeza de los sucesos de viaje.
+   - Criar un heredero: aporta a su reserva.
+   - Contar una historia: cambia un rasgo.
+   - Fortalecer la Comunidad: +1 a la Comunidad.
+   - Estudiar objetos mágicos.
+   - Escribir una canción: entra en la lista de canciones.
+5. **Volver a la aventura.** El Ojo vuelve a su valor inicial y las canciones se pueden cantar otra vez.
+
+**Efectos.** Los efectos con número se aplican en la hoja, en las tiradas y en el combate:
+
+- Virtudes: Esperanza y Aguante máximos, Parada, Destreza (baja un NO) y Maestría (dos habilidades Favorecidas). Algunas culturales afectan al descanso o a la Comunidad.
+- Recompensas: todas tienen número. En armaduras y escudos cambian el NO de Protección, la Carga o la Parada; en armas, el daño, la herida y el umbral del golpe perforante.
+
+Las demás Virtudes se muestran como texto en la hoja: la mesa las aplica al narrar.
+
+**Canciones.** Cada canción se canta una vez por aventura con una tirada de CANTAR. La lista está en el panel de la Compañía, con un botón para marcarla como cantada.
+
+**Heredero.** La empresa «Criar un heredero» llena una reserva de hasta 20 puntos. Con 10 o más, la hoja del héroe ofrece «Crear heredero»:
+
+- El heredero se crea con el asistente y ocupa el lugar del padre: mismo jugador, mismo puesto en la mesa.
+- Gasta la reserva en lugar de los 10 puntos de experiencia previa.
+- Hereda el nivel de vida y recibe como Favorecida una habilidad Favorecida del padre.
+- Hereda una pieza con Recompensas con 15 puntos de reserva, o dos con 20.
+
+**Dónde está.**
+
+| Capa | Ubicación |
+|---|---|
+| Motor | `packages/engine/src/tor/advancement.ts` |
+| Explicaciones | `packages/content/src/tor/fellowship-explain.ts` |
+| Casos de uso | `torMilestone`, `torFellowshipStart`, `torFellowshipShadow`, `torAdvance`, `torUndertaking` y `torFellowshipEnd` en `apps/api/src/modules/tor/service.ts` |
+| Web | `apps/web/src/table/tor/fellowship-panel.tsx` |
+| Prueba e2e | `e2e/tests/fase-comunidad.spec.ts` |

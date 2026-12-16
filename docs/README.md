@@ -17,7 +17,7 @@ Un Game Master de bolsillo, agnóstico de sistema, basado en las mecánicas de *
 | 4 | [Registro de decisiones](04-decisiones-abiertas.md) | Qué se decidió, por qué y con qué consecuencias |
 | 5 | [API REST](05-api.md) | Convenciones, errores, idempotencia, inicio de sesión y cómo verificar el registro del oráculo |
 | 6 | [MCP](06-mcp.md) | Cómo conectar Claude como Game Master, las tools, el flujo OAuth y su seguridad |
-| 7 | [The One Ring](07-the-one-ring.md) | Modo Strider sin GM para 1–4 héroes, creador de héroes, Compañía, tools `tor_*` y glosario de la Tierra Media |
+| 7 | [The One Ring](07-the-one-ring.md) | Modo Strider sin GM para 1–4 héroes, creador de héroes, Compañía, experiencia y Fase de Comunidad, tools `tor_*` y glosario de la Tierra Media |
 | 8 | [Voz del GM](08-voz-del-gm.md) | Evaluación de opciones para narrar con voz de DM en español de México (propuesta D15) |
 | 9 | [Gráficos 3D](09-graficos-3d.md) | Dados 3D que caen en el resultado del servidor, el ambiente de mesa, el combate con miniaturas y la maqueta de Eriador para los viajes (D16) |
 
