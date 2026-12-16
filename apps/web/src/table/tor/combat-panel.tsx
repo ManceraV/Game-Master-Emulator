@@ -16,6 +16,7 @@ import {
   TOR_WEAPON_DATA,
   type TorCombatOutcome,
   type TorCombatTask,
+  type TorHeroSpecial,
   type TorSkill,
   type TorStance,
 } from '@gme/engine';
@@ -32,6 +33,7 @@ import { StanceGuide, StancePicker } from './combat-stance.tsx';
 import { CombatStartForm } from './combat-start.tsx';
 import {
   type AttackWeapon,
+  attackSpecials,
   attackTn,
   attackWeapons,
   type CombatFoe,
@@ -42,16 +44,19 @@ import {
   combatStep,
   defaultTarget,
   hasRangedWeapon,
+  hasShield,
   heroFightState,
   isRangedStance,
   isRecovering,
   isStanding,
   isStrider,
+  isVersatile,
   roundProgress,
   stanceChangeProblem,
   stanceTasks,
   suggestedOutcome,
   type TorCombat,
+  weaponInjury,
 } from './combat-state.ts';
 import { Bar } from './company-panel.tsx';
 import type { TorRun } from './tor-tools.tsx';
@@ -392,6 +397,66 @@ type HeroMode = 'stance' | 'attack' | 'escape' | TorCombatTask;
 const isTask = (mode: HeroMode | null): mode is TorCombatTask =>
   TOR_COMBAT_TASKS.some((task) => task === mode);
 
+/** Iconos que se pueden ordenar; a partir del cuarto decide la app. */
+const MAX_ICON_PICKS = 3;
+
+/**
+ * En qué gastar los iconos del ataque, por orden. Se elige antes de tirar, así la tirada se resuelve
+ * de una vez; con «automático», la app busca el Golpe Perforante o, si no, el que más daño hace.
+ */
+function IconPicker({
+  options,
+  picks,
+  onChange,
+}: {
+  options: readonly TorHeroSpecial[];
+  picks: readonly TorHeroSpecial[];
+  onChange: (picks: TorHeroSpecial[]) => void;
+}) {
+  const { t } = useTranslation();
+  const { name, description } = useTorNames();
+  const slots = Math.min(MAX_ICON_PICKS, picks.length + 1);
+  return (
+    <details className="rounded-lg border border-line px-3 py-2">
+      <summary className="cursor-pointer text-sm font-medium">
+        {t('tor.combat.attack.icons')}
+        <span className="font-normal text-muted">
+          {' · '}
+          {picks.length === 0
+            ? t('tor.combat.attack.iconsAuto')
+            : picks.map((p) => name('combatSpecials', p)).join(', ')}
+        </span>
+      </summary>
+      <p className="mt-2 text-xs text-muted">{t('tor.combat.attack.iconsHint')}</p>
+      <div className="mt-2 flex flex-col gap-2">
+        {Array.from({ length: slots }, (_, i) => {
+          const pick = picks[i];
+          return (
+            <SelectField
+              key={i}
+              label={t('tor.combat.attack.icon', { n: i + 1 })}
+              {...(pick ? { hint: description('combatSpecials', pick) } : {})}
+              value={pick ?? ''}
+              onChange={(e) => {
+                const next = options.find((o) => o === e.target.value);
+                // Quitar uno quita también los que iban después.
+                onChange([...picks.slice(0, i), ...(next ? [next, ...picks.slice(i + 1)] : [])]);
+              }}
+            >
+              <option value="">{t('tor.combat.attack.iconsAuto')}</option>
+              {options.map((o) => (
+                <option key={o} value={o}>
+                  {name('combatSpecials', o)}
+                </option>
+              ))}
+            </SelectField>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
 function AttackForm({
   ctx,
   hero,
@@ -411,12 +476,22 @@ function AttackForm({
   const [weapon, setWeapon] = useState<AttackWeapon | ''>('');
   const [volley, setVolley] = useState(false);
   const [hope, setHope] = useState(false);
+  const [oneHanded, setOneHanded] = useState(false);
+  const [icons, setIcons] = useState<readonly TorHeroSpecial[]>([]);
   const seized = status.seizedBy !== null;
   const canVolley =
     combat.round === 1 && !isRangedStance(status.stance) && !seized && hasRangedWeapon(hero);
   const weapons = attackWeapons(hero, status.stance, { volley: volley && canVolley, seized });
   const foe = active.find((f) => f.id === foeId) ?? defaultTarget(combat, hero.id);
   const heroName = (id: string) => company.heroes.find((h) => h.id === id)?.name ?? '';
+  // A dos manos, si el arma lo admite y no lleva escudo (p. 47).
+  const inUse = weapon === '' ? weapons : [weapon];
+  const versatile = inUse.some(isVersatile);
+  const shield = hasShield(hero, status);
+  const twoHanded = !shield && !oneHanded;
+  const ranged = isRangedStance(status.stance) || (volley && canVolley);
+  const options = foe ? attackSpecials(hero, status, foe, inUse, { ranged, twoHanded }) : [];
+  const picks = icons.filter((p) => options.includes(p));
 
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -427,6 +502,8 @@ function AttackForm({
         heroId: hero.id,
         foeId: foe.id,
         ...(weapon === '' ? {} : { weapon }),
+        ...(versatile ? { twoHanded } : {}),
+        ...(picks.length > 0 ? { specials: picks } : {}),
         spendHope: hope && canSpendHope(hero, status),
         volley: volley && canVolley,
       },
@@ -484,7 +561,7 @@ function AttackForm({
                 : t('tor.combat.attack.weaponLine', {
                     name: name('weapons', w),
                     damage: TOR_WEAPON_DATA[w].damage,
-                    injury: TOR_WEAPON_DATA[w].injury,
+                    injury: weaponInjury(w, twoHanded),
                   })}
             </option>
           ))}
@@ -494,6 +571,19 @@ function AttackForm({
           {t('tor.combat.attack.noWeapons')}
         </p>
       )}
+      {versatile ? (
+        <Checkbox
+          label={t('tor.combat.attack.twoHanded')}
+          hint={
+            shield ? t('tor.combat.attack.twoHandedShield') : t('tor.combat.attack.twoHandedHint')
+          }
+          disabled={shield}
+          checked={twoHanded}
+          onChange={(e) => {
+            setOneHanded(!e.target.checked);
+          }}
+        />
+      ) : null}
       <HopeCheckbox
         label={t('tor.combat.attack.spendHope')}
         hero={hero}
@@ -501,6 +591,9 @@ function AttackForm({
         checked={hope}
         onChange={setHope}
       />
+      {weapons.length > 0 ? (
+        <IconPicker options={options} picks={picks} onChange={setIcons} />
+      ) : null}
       {foe ? (
         <p className="text-sm font-semibold">
           {t('tor.combat.attack.tn', {

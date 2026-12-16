@@ -135,3 +135,63 @@ test.describe('con dados 3D', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test('contra un adversario inventado y otro con nombre propio', async ({ page }) => {
+  const errors = watchErrors(page);
+  await devLogin(page, 'Bard');
+  await page.getByRole('link', { name: 'Nueva campaña' }).first().click();
+  await next(page);
+  await page.getByRole('textbox', { name: /Sistema de rol/ }).fill('anillo');
+  await page.getByRole('button', { name: 'The One Ring — modo Strider (sin GM)' }).click();
+  await page.getByRole('textbox', { name: 'Título' }).fill('El nido de la ladera');
+  await page.getByRole('button', { name: 'Empezar ya con valores por defecto' }).click();
+  await createHero(page, { culture: /^Bardianos/, row: 2, name: 'Bain', player: 'Ana' });
+  await page.getByRole('link', { name: 'Ir a la Mesa' }).click();
+  await dismissPlayGuide(page);
+  await page
+    .getByRole('button', { name: 'Combate', exact: true })
+    .filter({ visible: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: /^Combate/ });
+
+  await test.step('el orco lleva nombre y odia a un pueblo', async () => {
+    await dialog.getByRole('button', { name: 'Agregar: Soldado orco' }).click();
+    await dialog.getByText('Nombre propio y odio').click();
+    await dialog.getByRole('textbox', { name: 'Cómo se llama (opcional)' }).fill('Ghâsh');
+    await dialog.getByRole('combobox', { name: 'Odia a' }).selectOption('Bardianos');
+  });
+
+  await test.step('la araña sale de copiar un lobo', async () => {
+    await dialog.getByRole('button', { name: 'Inventar un adversario' }).click();
+    const form = dialog.getByRole('group', { name: 'Adversario propio' });
+    await form.getByRole('textbox', { name: 'Cómo se llama' }).fill('Araña de la ladera');
+    await form
+      .getByRole('combobox', { name: 'Copiar los números de' })
+      .selectOption('Lobo salvaje');
+    await expect(form.getByRole('textbox', { name: 'Con qué ataca' })).toHaveValue('Colmillos');
+    await form.getByRole('spinbutton', { name: 'Aguante' }).fill('25');
+    await expect(dialog.getByRole('button', { name: 'Empezar el combate' })).toBeDisabled();
+    await expectFitsScreen(page, 'adversario propio');
+    await form.getByRole('button', { name: 'Agregar al combate' }).click();
+    await expect(dialog.getByText('2 enemigos: Ghâsh, Araña de la ladera')).toBeVisible();
+  });
+
+  await test.step('los dos están en el campo de batalla', async () => {
+    await dialog.getByRole('button', { name: 'Empezar el combate' }).click();
+    const field = dialog.getByRole('figure', { name: 'Campo de batalla' });
+    await expect(field).toContainText('Ghâsh');
+    await expect(field).toContainText('Araña de la ladera');
+    const card = dialog.getByRole('region', { name: 'Bain' });
+    await card.getByRole('button', { name: 'Atacar' }).click();
+    await card.getByRole('combobox', { name: 'A quién ataca' }).selectOption({ index: 1 });
+    await card.getByText('Si salen iconos').click();
+    await card.getByRole('combobox', { name: 'Icono 1' }).selectOption('Golpe fuerte');
+    await expectFitsScreen(page, 'elegir iconos');
+    await card.getByRole('button', { name: 'Tirar el ataque' }).click();
+    await expect(dialog.getByRole('region', { name: 'Lo último que pasó' })).toContainText(
+      'Bain ataca a Araña de la ladera',
+    );
+  });
+
+  expect(errors).toEqual([]);
+});

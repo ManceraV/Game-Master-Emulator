@@ -972,7 +972,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Start a combat',
       description:
-        'Start a fight against one or more groups of foes: { adversary, count } from tor_adversaries, or your own stats. Optional description, darkness/sunlight/fire, and initial stances per hero id (default Open). Only one combat at a time.',
+        'Start a fight against one or more groups of foes: { adversary, count } from tor_adversaries, or your own stats (attributeLevel, endurance, might, pool, poolMax, parry, armour, attacks, abilities…; start from a similar book adversary and change what the story needs). name gives a group its own name; hatred (a hero culture) makes its attacks on that people Favoured: typical of Orcs. Optional description, darkness/sunlight/fire, and initial stances per hero id (default Open). Only one combat at a time.',
       inputSchema: TorCombatStartRequest.extend({ adventureId }).shape,
       annotations: PLAY,
     },
@@ -1010,7 +1010,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Hero attacks',
       description:
-        'A hero attacks a foe (default: the one engaged with them). The app picks the best weapon for the stance unless you name one, spends icons on special damage (heavy-blow, fend-off, pierce, shield-thrust) and resolves Piercing Blows and foe Protection. escape: true to flee (Defensive/Skirmish roll; Rearward leaves freely). volley: true for the opening ranged volley. spendHope only when the player says so.',
+        'A hero attacks a foe (default: the one engaged with them). The app picks the best weapon for the stance unless you name one, spends icons on special damage (heavy-blow, fend-off, pierce, shield-thrust; pass specials in order if the player wants something else) and resolves Piercing Blows and foe Protection. escape: true to flee (Defensive/Skirmish roll; Rearward leaves freely). volley: true for the opening ranged volley. twoHanded: a versatile weapon (long sword, spear, long-hafted axe) is held in both hands by default when there is no shield; false if the other hand is busy, for example with a torch. spendHope only when the player says so.',
       inputSchema: TorCombatAttackRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
       annotations: PLAY,
     },

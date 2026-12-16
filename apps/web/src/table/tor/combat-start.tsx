@@ -1,10 +1,12 @@
 /**
- * Empezar un combate de The One Ring: los adversarios del libro (con cuántos de cada uno), qué pasa,
- * las condiciones del lugar y la postura inicial de cada héroe. Es la petición `torCombatStart`.
+ * Empezar un combate de The One Ring: los adversarios del libro (cuántos, con nombre propio o con
+ * «Odio» a un pueblo), los propios de la mesa, qué pasa, las condiciones del lugar y la postura
+ * inicial de cada héroe. Es la petición `torCombatStart`.
  */
 import {
   TOR_ADVERSARIES,
   TOR_ADVERSARY_DATA,
+  TOR_CULTURES,
   TOR_FOE_FAMILIES,
   TOR_MAX_FOES,
   TOR_STANCES,
@@ -17,7 +19,10 @@ import { Button, Checkbox, SelectField, TextField } from '../../components/ui.ts
 import type { TorCompany } from '../../lib/types.ts';
 import { useTorNames } from '../../tor/ui.tsx';
 import {
+  canHate,
   type FoeCounts,
+  type FoeDetails,
+  type FoeDetailsMap,
   foeSpecs,
   isStrider,
   MAX_FOE_GROUPS,
@@ -25,20 +30,28 @@ import {
   totalFoes,
 } from './combat-state.ts';
 import { StanceGuide, stancesFor } from './combat-stance.tsx';
+import { newOwnFoe, type OwnFoeDraft } from './own-foe.ts';
+import { OwnFoeForm } from './own-foe-form.tsx';
 import type { TorRun } from './tor-tools.tsx';
+
+const NO_DETAILS: FoeDetails = { name: '', hatred: '' };
 
 function AdversaryRow({
   adversary,
   count,
   canAdd,
   disabled,
+  details,
   onChange,
+  onDetails,
 }: {
   adversary: TorAdversary;
   count: number;
   canAdd: boolean;
   disabled: boolean;
+  details: FoeDetails;
   onChange: (count: number) => void;
+  onDetails: (details: FoeDetails) => void;
 }) {
   const { t } = useTranslation();
   const { name, description } = useTorNames();
@@ -48,11 +61,11 @@ function AdversaryRow({
     <li
       className={
         count > 0
-          ? 'flex items-start justify-between gap-3 rounded-lg border border-accent bg-raised px-3 py-2'
-          : 'flex items-start justify-between gap-3 rounded-lg border border-line px-3 py-2'
+          ? 'flex flex-wrap items-start justify-between gap-3 rounded-lg border border-accent bg-raised px-3 py-2'
+          : 'flex flex-wrap items-start justify-between gap-3 rounded-lg border border-line px-3 py-2'
       }
     >
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="font-semibold">{label}</p>
         <p className="text-xs text-muted">{description('adversaries', adversary)}</p>
         <p className="mt-0.5 text-xs">
@@ -95,7 +108,160 @@ function AdversaryRow({
           +
         </Button>
       </span>
+      {count > 0 ? (
+        <details className="w-full">
+          <summary className="cursor-pointer text-xs font-medium">
+            {canHate(adversary)
+              ? t('tor.combat.start.detailsHatred')
+              : t('tor.combat.start.details')}
+          </summary>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <TextField
+              label={t('tor.combat.start.ownName')}
+              placeholder={label}
+              value={details.name}
+              maxLength={60}
+              autoComplete="off"
+              onChange={(e) => {
+                onDetails({ ...details, name: e.target.value });
+              }}
+            />
+            {canHate(adversary) ? (
+              <SelectField
+                label={t('tor.combat.own.hatred')}
+                hint={t('tor.combat.own.hatredHint')}
+                value={details.hatred}
+                onChange={(e) => {
+                  onDetails({
+                    ...details,
+                    hatred: TOR_CULTURES.find((c) => c === e.target.value) ?? '',
+                  });
+                }}
+              >
+                <option value="">
+                  {data.hatred ? name('cultures', data.hatred) : t('tor.combat.own.hatredNone')}
+                </option>
+                {TOR_CULTURES.filter((c) => c !== data.hatred).map((culture) => (
+                  <option key={culture} value={culture}>
+                    {name('cultures', culture)}
+                  </option>
+                ))}
+              </SelectField>
+            ) : null}
+          </div>
+        </details>
+      ) : null}
     </li>
+  );
+}
+
+/** Los adversarios propios de este combate, con su formulario. */
+function OwnFoes({
+  own,
+  canAdd,
+  room,
+  disabled,
+  onChange,
+  editing,
+  onEditing,
+}: {
+  own: readonly OwnFoeDraft[];
+  canAdd: boolean;
+  /** Cuántos enemigos caben aún. */
+  room: number;
+  disabled: boolean;
+  onChange: (own: readonly OwnFoeDraft[]) => void;
+  /** Posición del que se edita; `own.length`, uno nuevo; `null`, ninguno. */
+  editing: number | null;
+  onEditing: (index: number | null) => void;
+}) {
+  const { t } = useTranslation();
+  const { name } = useTorNames();
+  const current = editing === null ? null : (own[editing] ?? newOwnFoe());
+  return (
+    <div role="group" aria-label={t('tor.combat.own.group')}>
+      <p className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">
+        {t('tor.combat.own.group')}
+      </p>
+      {own.length > 0 ? (
+        <ul className="mb-2 flex flex-col gap-1.5">
+          {own.map((draft, index) => (
+            <li
+              key={`${String(index)}-${draft.name}`}
+              className="flex items-start justify-between gap-3 rounded-lg border border-accent bg-raised px-3 py-2"
+            >
+              <div className="min-w-0">
+                <p className="font-semibold">
+                  {draft.name.trim()}
+                  {draft.count > 1 ? ` ×${String(draft.count)}` : ''}
+                </p>
+                <p className="text-xs">
+                  {t('tor.combat.start.stats', {
+                    endurance: draft.endurance,
+                    pool: name('foePools', draft.pool),
+                    poolMax: draft.poolMax,
+                    parry: draft.parry,
+                    armour: draft.armour,
+                  })}
+                </p>
+              </div>
+              <span className="flex shrink-0 gap-1">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={disabled || editing !== null}
+                  aria-label={t('tor.combat.own.edit', { name: draft.name })}
+                  onClick={() => {
+                    onEditing(index);
+                  }}
+                >
+                  ✎
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={disabled || editing !== null}
+                  aria-label={t('tor.combat.start.remove', { name: draft.name })}
+                  onClick={() => {
+                    onChange(own.filter((_, i) => i !== index));
+                  }}
+                >
+                  ✕
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {current !== null && editing !== null ? (
+        <OwnFoeForm
+          initial={current}
+          editing={editing < own.length}
+          maxCount={room + (own[editing]?.count ?? 0)}
+          onSave={(draft) => {
+            onChange(
+              editing < own.length
+                ? own.map((d, i) => (i === editing ? draft : d))
+                : [...own, draft],
+            );
+            onEditing(null);
+          }}
+          onCancel={() => {
+            onEditing(null);
+          }}
+        />
+      ) : (
+        <Button
+          size="sm"
+          disabled={disabled || !canAdd}
+          onClick={() => {
+            onEditing(own.length);
+          }}
+        >
+          {t('tor.combat.own.open')}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -111,17 +277,20 @@ export function CombatStartForm({
   pending: boolean;
 }) {
   const { t } = useTranslation();
-  const { name } = useTorNames();
+  const { name, locale } = useTorNames();
   const foesTitleId = useId();
   const [counts, setCounts] = useState<FoeCounts>({});
+  const [details, setDetails] = useState<FoeDetailsMap>({});
+  const [own, setOwn] = useState<readonly OwnFoeDraft[]>([]);
+  const [editing, setEditing] = useState<number | null>(null);
   const [text, setText] = useState('');
   const [darkness, setDarkness] = useState(false);
   const [sunlight, setSunlight] = useState(false);
   const [fire, setFire] = useState(false);
   const [stances, setStances] = useState<Readonly<Record<string, TorStance>>>({});
   const strider = isStrider(company);
-  const groups = foeSpecs(counts);
-  const total = totalFoes(counts);
+  const groups = foeSpecs(counts, details, own, locale);
+  const total = totalFoes(counts, own);
   const stanceOf = (heroId: string): TorStance => stances[heroId] ?? 'open';
   const problem = stanceProblem({
     strider,
@@ -135,7 +304,7 @@ export function CombatStartForm({
 
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
-    if (groups.length === 0 || problem !== null) return;
+    if (groups.length === 0 || problem !== null || editing !== null) return;
     void run('torCombatStart', {
       params: { adventureId },
       body: {
@@ -160,7 +329,7 @@ export function CombatStartForm({
           list: groups
             .map(
               (g) =>
-                `${name('adversaries', g.adversary)}${g.count > 1 ? ` ×${String(g.count)}` : ''}`,
+                `${g.name ?? ('adversary' in g ? name('adversaries', g.adversary) : '')}${g.count > 1 ? ` ×${String(g.count)}` : ''}`,
             )
             .join(', '),
         });
@@ -188,8 +357,12 @@ export function CombatStartForm({
                     count={count}
                     disabled={pending}
                     canAdd={total < TOR_MAX_FOES && (count > 0 || groups.length < MAX_FOE_GROUPS)}
+                    details={details[a] ?? NO_DETAILS}
                     onChange={(next) => {
                       setCounts((current) => ({ ...current, [a]: Math.max(0, next) }));
+                    }}
+                    onDetails={(next) => {
+                      setDetails((current) => ({ ...current, [a]: next }));
                     }}
                   />
                 );
@@ -197,6 +370,15 @@ export function CombatStartForm({
             </ul>
           </div>
         ))}
+        <OwnFoes
+          own={own}
+          canAdd={total < TOR_MAX_FOES && groups.length < MAX_FOE_GROUPS}
+          room={TOR_MAX_FOES - total}
+          disabled={pending}
+          onChange={setOwn}
+          editing={editing}
+          onEditing={setEditing}
+        />
         <p className="text-xs text-muted">
           {t('tor.combat.start.max', { max: TOR_MAX_FOES, groups: MAX_FOE_GROUPS })}
         </p>
@@ -277,13 +459,13 @@ export function CombatStartForm({
 
       <div className="flex flex-col gap-2 border-t border-line pt-4">
         <p className="text-sm font-semibold" aria-live="polite">
-          {summary}
+          {editing === null ? summary : t('tor.combat.own.unfinished')}
         </p>
         <Button
           type="submit"
           variant="primary"
           className="self-end"
-          disabled={pending || groups.length === 0 || problem !== null}
+          disabled={pending || groups.length === 0 || problem !== null || editing !== null}
         >
           {t('tor.combat.start.submit')}
         </Button>

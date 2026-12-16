@@ -706,6 +706,29 @@ const isRanged = (weapon: TorAttackWeapon) =>
 const attackDice = (hero: TorCombatHero, prof: TorProficiency | 'brawling') =>
   prof === 'brawling' ? Math.max(...Object.values(hero.proficiencies)) : hero.proficiencies[prof];
 
+/**
+ * Daño especial que se puede comprar con los iconos de un ataque (p. 99): Desviar solo cuerpo a
+ * cuerpo, Perforar según el arma y Empujón con escudo si se lleva escudo, con una mano libre para él
+ * y más FUERZA que el Nivel de Atributo del adversario.
+ */
+export function heroSpecialsFor(input: {
+  weapon: TorAttackWeapon;
+  ranged: boolean;
+  /** Lleva escudo, sin romper. */
+  shield: boolean;
+  twoHanded: boolean;
+  strength: number;
+  attributeLevel: number;
+}): TorHeroSpecial[] {
+  const valid: Record<TorHeroSpecial, boolean> = {
+    'heavy-blow': true,
+    'fend-off': !input.ranged,
+    pierce: PIERCE[weaponProficiency(input.weapon)] > 0,
+    'shield-thrust': input.shield && !input.twoHanded && input.strength > input.attributeLevel,
+  };
+  return TOR_HERO_SPECIALS.filter((s) => valid[s]);
+}
+
 /** El arma que mejor le va: más dados y, a igualdad, más Daño. */
 function pickWeapon(
   hero: TorCombatHero,
@@ -881,6 +904,14 @@ export function heroAttack(
     let heavy = 0;
     let thrust = false;
     const preferred = input.specials ?? [];
+    const allowed = heroSpecialsFor({
+      weapon,
+      ranged,
+      shield,
+      twoHanded,
+      strength: hero.strength,
+      attributeLevel: foe.stats.attributeLevel,
+    });
     for (let i = 0; i < icons; i += 1) {
       // Por defecto: Perforar si basta para un Golpe Perforante; si no, Golpe Fuerte.
       const auto: TorHeroSpecial =
@@ -888,14 +919,8 @@ export function heroAttack(
           ? 'pierce'
           : 'heavy-blow';
       let pick = preferred[i] ?? auto;
-      const valid: Record<TorHeroSpecial, boolean> = {
-        'heavy-blow': true,
-        'fend-off': !ranged,
-        pierce: pierceStep > 0,
-        'shield-thrust':
-          !thrust && shield && !twoHanded && hero.strength > foe.stats.attributeLevel,
-      };
-      if (!valid[pick]) pick = 'heavy-blow';
+      // El Empujón con escudo solo cuenta una vez.
+      if (!allowed.includes(pick) || (pick === 'shield-thrust' && thrust)) pick = 'heavy-blow';
       if (pick === 'heavy-blow') heavy += hero.strength + (twoHanded ? 1 : 0) + hero.dourHanded;
       if (pick === 'fend-off') s.fendOff += FEND_OFF[prof];
       if (pick === 'pierce') featNumber += pierceStep;

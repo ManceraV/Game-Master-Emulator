@@ -9,7 +9,9 @@
 import type { Locale } from '@gme/content';
 import {
   heroOrder,
+  heroSpecialsFor,
   TOR_ADVERSARIES,
+  TOR_ADVERSARY_DATA,
   TOR_COMBAT_TASKS,
   TOR_STANCE_DATA,
   TOR_TASK_STANCE,
@@ -17,14 +19,19 @@ import {
   type TorAdversary,
   type TorCombatOutcome,
   type TorCombatTask,
+  type TorCulture,
   type TorFoeFamily,
   type TorFoePool,
+  type TorFoeStats,
   type TorFoeStatus,
+  TOR_HERO_SPECIALS,
+  type TorHeroSpecial,
   type TorStance,
   type TorWeapon,
 } from '@gme/engine';
 import type { OracleEvent, TorCompany, TorHero } from '../../lib/types.ts';
 import { foeName } from '../../tor/names.ts';
+import { type OwnFoeDraft, ownFoeStats } from './own-foe.ts';
 
 export type TorCombat = NonNullable<TorCompany['combat']>;
 export type CombatFoe = TorCombat['foes'][number];
@@ -313,6 +320,46 @@ export function attackWeapons(
   return ranged ? own : [...own, 'unarmed'];
 }
 
+/** Lleva escudo y no se lo han roto: esa mano está ocupada. */
+export const hasShield = (hero: TorHero, status: CombatHeroStatus): boolean =>
+  hero.sheet.shieldParry > 0 && !status.shieldBroken;
+
+/** Armas de una o dos manos: a dos manos hieren más (p. 47). */
+export const isVersatile = (weapon: AttackWeapon): boolean =>
+  weapon !== 'unarmed' && TOR_WEAPON_DATA[weapon].hands === 'one-or-two';
+
+/** Herida de un arma según cómo se empuñe. */
+export function weaponInjury(weapon: TorWeapon, twoHanded: boolean): number {
+  const data = TOR_WEAPON_DATA[weapon];
+  return twoHanded && data.injuryTwoHanded !== null ? data.injuryTwoHanded : data.injury;
+}
+
+/** Iconos que se pueden elegir para un ataque; con «la mejor arma», lo que sirva con alguna. */
+export function attackSpecials(
+  hero: TorHero,
+  status: CombatHeroStatus,
+  foe: CombatFoe,
+  weapons: readonly AttackWeapon[],
+  opts: { ranged: boolean; twoHanded: boolean },
+): TorHeroSpecial[] {
+  const shield = hasShield(hero, status);
+  const some = new Set(
+    weapons.flatMap((weapon) =>
+      heroSpecialsFor({
+        weapon,
+        ranged: opts.ranged,
+        shield,
+        twoHanded:
+          weapon !== 'unarmed' &&
+          (TOR_WEAPON_DATA[weapon].hands === 'two' || (isVersatile(weapon) && opts.twoHanded)),
+        strength: hero.sheet.attributes.strength,
+        attributeLevel: foe.stats.attributeLevel,
+      }),
+    ),
+  );
+  return TOR_HERO_SPECIALS.filter((s) => some.has(s));
+}
+
 /** Número Objetivo de un ataque: NO de FUERZA del héroe + Parada del adversario. */
 export const attackTn = (hero: TorHero, foe: CombatFoe): number =>
   hero.sheet.tn.strength + foe.stats.parry;
@@ -340,13 +387,51 @@ export const MAX_FOE_GROUPS = 10;
 
 export type FoeCounts = Readonly<Partial<Record<TorAdversary, number>>>;
 
-/** Grupos para `torCombatStart`, en el orden del libro. */
-export function foeSpecs(counts: FoeCounts): { adversary: TorAdversary; count: number }[] {
-  return TOR_ADVERSARIES.flatMap((adversary) => {
-    const count = counts[adversary] ?? 0;
-    return count > 0 ? [{ adversary, count }] : [];
-  });
+/** Nombre propio y pueblo odiado de un grupo de adversarios del libro. */
+export interface FoeDetails {
+  name: string;
+  hatred: TorCulture | '';
+}
+export type FoeDetailsMap = Readonly<Partial<Record<TorAdversary, FoeDetails>>>;
+
+/** Un grupo, como lo pide `torCombatStart`. */
+export type FoeSpec = {
+  count: number;
+  name?: string;
+  hatred?: TorCulture;
+} & ({ adversary: TorAdversary } | { stats: TorFoeStats });
+
+/** Grupos para `torCombatStart`: los del libro, en su orden, y los propios. */
+export function foeSpecs(
+  counts: FoeCounts,
+  details: FoeDetailsMap = {},
+  own: readonly OwnFoeDraft[] = [],
+  locale: Locale = 'es',
+): FoeSpec[] {
+  return [
+    ...TOR_ADVERSARIES.flatMap((adversary): FoeSpec[] => {
+      const count = counts[adversary] ?? 0;
+      const name = details[adversary]?.name.trim() ?? '';
+      const hatred = details[adversary]?.hatred ?? '';
+      if (count <= 0) return [];
+      return [{ adversary, count, ...(name ? { name } : {}), ...(hatred ? { hatred } : {}) }];
+    }),
+    ...own.map((draft): FoeSpec => {
+      const stats = ownFoeStats(draft, locale);
+      return {
+        stats,
+        name: draft.name.trim(),
+        count: draft.count,
+        // El motor añade «Odio a un pueblo» si no lleva ya el que vale para todas las tiradas.
+        ...(stats.hatred === null ? {} : { hatred: stats.hatred }),
+      };
+    }),
+  ];
 }
 
-export const totalFoes = (counts: FoeCounts): number =>
-  Object.values(counts).reduce((sum, n) => sum + n, 0);
+export const totalFoes = (counts: FoeCounts, own: readonly OwnFoeDraft[] = []): number =>
+  Object.values(counts).reduce((sum, n) => sum + n, 0) + own.reduce((sum, d) => sum + d.count, 0);
+
+/** A quién puede odiar un adversario del libro: los orcos, y quien ya odia a alguien (p. 148). */
+export const canHate = (adversary: TorAdversary): boolean =>
+  TOR_ADVERSARY_DATA[adversary].family === 'orcs' || TOR_ADVERSARY_DATA[adversary].hatred !== null;
