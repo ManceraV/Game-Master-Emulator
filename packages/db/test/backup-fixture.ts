@@ -6,6 +6,9 @@
  */
 import { pathToFileURL } from 'node:url';
 import {
+  adventureBookImages,
+  adventureBooks,
+  adventureReveals,
   adventures,
   campaigns,
   type Database,
@@ -119,6 +122,36 @@ export async function seedGame(db: Database): Promise<{ adventureId: string; eve
     illustrationId: picture.id,
     mime: 'image/webp',
     image: Uint8Array.from({ length: 4096 }, (_, i) => (i * 31) % 256),
+  });
+  const book = one(
+    await db
+      .insert(adventureBooks)
+      .values({
+        ownerId: user.id,
+        key: 'la-cripta',
+        title: 'La «cripta»',
+        info: { synopsis: 'Una cripta\ncon eco' } as never,
+        content: { scenes: [{ read: ['¿Quién anda ahí?'] }] } as never,
+        bytes: 512,
+      })
+      .returning(),
+  );
+  await db.insert(adventureBookImages).values({
+    bookId: book.id,
+    key: 'mapa',
+    mime: 'image/png',
+    width: 16,
+    height: 16,
+    image: Uint8Array.from({ length: 512 }, (_, i) => (i * 7) % 256),
+  });
+  await db.insert(adventureReveals).values({
+    adventureId: adventure.id,
+    kind: 'clue',
+    key: 'cripta/huellas',
+    title: 'Mirar las huellas',
+    text: 'Son de «perro» \\ o casi.',
+    result: 'great',
+    source: 'user',
   });
   // Lo que la copia no lleva.
   await db.insert(narrationAudio).values({
