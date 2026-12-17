@@ -19,8 +19,8 @@ interface Illustration {
   status: string;
   error: string | null;
   caption: string;
-  style: string;
-  service: string;
+  style: string | null;
+  service: string | null;
   sceneId: string | null;
   eventId: string | null;
   width: number | null;
@@ -269,6 +269,83 @@ describe('con dos servicios', () => {
     const extra = await ask(client, adventureId, { description: 'La quinta.' });
     expect(extra.statusCode).toBe(409);
     expect(extra.body).toContain('este mes');
+  });
+});
+
+describe('la que Claude hizo con otro conector (D32)', () => {
+  let t: TestApp;
+  let client: Client;
+  let adventureId: string;
+  let call: (args: object) => Promise<string>;
+  const asked: string[] = [];
+  let file: Uint8Array = PNG;
+
+  beforeAll(async () => {
+    // Sin ningún servicio en el servidor: no hace falta.
+    t = await createTestApp(
+      {},
+      {
+        imageProviders: [],
+        fetchImage: (url) => {
+          asked.push(url);
+          return Promise.resolve(file);
+        },
+      },
+    );
+    ({ client, adventureId } = await setUp(t, 'Con plan'));
+    const { accessToken } = await connectMcp(t.app, client);
+    call = async (args) =>
+      toolText(
+        await mcp(t.app, accessToken, 'tools/call', {
+          name: 'gm_illustrate',
+          arguments: {
+            adventureId,
+            description: 'A torch on the stairs.',
+            caption: 'Bajamos',
+            ...args,
+          },
+        }),
+      );
+  });
+  afterAll(() => t.close());
+
+  it('se copia al momento, con lo que se pidió, y no gasta del mes', async () => {
+    const saved = await call({ imageUrl: 'https://cdn.example/a.png?firma=1' });
+    expect(saved).toContain('already at the Table');
+    expect(saved).toContain('"madeElsewhere":true');
+    expect(asked).toEqual(['https://cdn.example/a.png?firma=1']);
+    const [mine] = await list(client, adventureId);
+    expect(mine).toMatchObject({
+      status: 'ready',
+      caption: 'Bajamos',
+      description: 'A torch on the stairs.',
+      source: 'mcpClient',
+      service: null,
+      style: null,
+    });
+    const image = await client.get(api(`/illustrations/${mine?.id ?? ''}/image`));
+    expect(image.headers['content-type']).toBe('image/png');
+    expect((await client.get(api('/images'))).json()).toMatchObject({ used: 0 });
+  });
+
+  it('si no es una imagen, o no es un enlace https, lo dice y no guarda nada', async () => {
+    file = new TextEncoder().encode('<html>Inicia sesión</html>');
+    expect(await call({ imageUrl: 'https://cdn.example/pagina' })).toContain('no es una imagen');
+    const before = asked.length;
+    expect(await call({ imageUrl: 'http://cdn.example/a.png' })).toContain('imageUrl');
+    expect(asked).toHaveLength(before);
+    expect(await list(client, adventureId)).toHaveLength(1);
+  });
+
+  it('en la partida de otros, ni siquiera se baja', async () => {
+    const other = await setUp(t, 'Ajena');
+    const before = asked.length;
+    const refused = await call({
+      adventureId: other.adventureId,
+      imageUrl: 'https://cdn.example/a.png',
+    });
+    expect(refused).toContain('no existe');
+    expect(asked).toHaveLength(before);
   });
 });
 

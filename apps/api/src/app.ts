@@ -26,6 +26,7 @@ import type { MeaningCatalog } from './modules/content/catalog.ts';
 import { registerContentRoutes } from './modules/content/routes.ts';
 import type { OAuthProvider, ProviderId } from './modules/identity/oauth.ts';
 import type { ImageProvider } from './modules/images/provider.ts';
+import { fetchRemoteImage } from './modules/images/remote.ts';
 import { imageProviders } from './modules/images/services.ts';
 import { registerImageRoutes } from './modules/images/routes.ts';
 import { createPortraitsService } from './modules/images/portraits.ts';
@@ -57,6 +58,8 @@ export interface AppDeps {
   voiceProvider?: TtsProvider | null;
   /** Servicios de imágenes (D26). Por defecto, los de `config.images`; los tests inyectan falsos. */
   imageProviders?: readonly ImageProvider[];
+  /** Baja las imágenes que trae Claude (D32). Los tests no salen a internet. */
+  fetchImage?: (url: string) => Promise<Uint8Array>;
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -151,7 +154,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerJournalRoutes(api, deps.db, endpointDeps);
     registerImageRoutes(api, images, portraits, endpointDeps);
     registerContentRoutes(api, deps.catalog, endpointDeps);
-    registerMcpRoutes(api, { config, ...playDeps, voice, images, portraits, live }, endpointDeps);
+    const fetchImage = deps.fetchImage ?? ((url: string) => fetchRemoteImage(url));
+    registerMcpRoutes(
+      api,
+      { config, ...playDeps, voice, images, portraits, fetchImage, live },
+      endpointDeps,
+    );
     registerLiveRoutes(api, { db: deps.db, hub: live }, endpointDeps);
     api.get(`${API_PREFIX}/openapi.json`, { schema: { hide: true } }, () => app.swagger());
     done();

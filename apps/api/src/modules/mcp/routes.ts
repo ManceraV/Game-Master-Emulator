@@ -48,6 +48,8 @@ export interface McpDeps extends PlayDeps {
   /** Ilustraciones (D26): `gm_illustrate` las pide y `read_journal` las cuenta. */
   images: ImagesService;
   portraits: PortraitsService;
+  /** Baja la imagen que Claude hizo con otro conector (D32). */
+  fetchImage: (url: string) => Promise<Uint8Array>;
   /** Tiempo real (D23): lo que hace Claude llega a las mesas abiertas. */
   live: LiveHub;
 }

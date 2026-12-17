@@ -89,6 +89,7 @@ export async function createTestApp(
     catalog?: MeaningCatalog;
     voiceProvider?: TtsProvider | null;
     imageProviders?: readonly ImageProvider[];
+    fetchImage?: (url: string) => Promise<Uint8Array>;
   } = {},
 ): Promise<TestApp> {
   const config = loadConfig(
@@ -110,6 +111,7 @@ export async function createTestApp(
     logger: false,
     ...(options.voiceProvider !== undefined && { voiceProvider: options.voiceProvider }),
     ...(options.imageProviders && { imageProviders: options.imageProviders }),
+    ...(options.fetchImage && { fetchImage: options.fetchImage }),
   });
   return {
     app,

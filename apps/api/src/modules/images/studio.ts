@@ -185,9 +185,14 @@ export function createStudio(deps: StudioDeps): Studio {
 /** Lado máximo de una imagen subida. El navegador la reduce antes a bastante menos. */
 const MAX_SIDE = 4096;
 
-/** Una imagen que sube la mesa: se mira qué es de verdad, sin fiarse de quien la manda. */
-export function uploadedImage(base64: string): { image: Uint8Array; info: ImageInfo } {
-  const image = new Uint8Array(Buffer.from(base64, 'base64'));
+/** Una imagen ya hecha: en base64 si la sube la mesa, en bytes si la trae Claude (D32). */
+export type ReadyImage<Body extends { image: string }> = Omit<Body, 'image'> & {
+  image: string | Uint8Array;
+};
+
+/** Se mira qué es de verdad, sin fiarse de quien la manda. */
+export function uploadedImage(source: string | Uint8Array): { image: Uint8Array; info: ImageInfo } {
+  const image = typeof source === 'string' ? new Uint8Array(Buffer.from(source, 'base64')) : source;
   const info = imageInfo(image);
   if (!info) throw badRequest('Ese archivo no es una imagen PNG, JPEG o WebP.');
   if (Math.max(info.width, info.height) > MAX_SIDE) {

@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28–D30, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28–D32, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -27,12 +27,13 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D23 | Tiempo real | Un canal SSE por campaña que solo avisa de que algo cambió; el sondeo queda de respaldo | Implementada, pendiente de revisión (2026-12-16) |
 | D24 | Corregir al GM y volver atrás | Notas de corrección que Claude atiende, y vuelta a un punto anterior con puntos de retorno guardados; nada se borra y se puede deshacer | Implementada, pendiente de revisión (2026-12-16) |
 | D25 | Efectos especiales | Un efecto breve sobre la Mesa para cada resultado, la runa, el Ojo y las palabras de inspiración; en 2D, decorativo y apagable | Implementada, pendiente de revisión (2026-12-16) |
-| D26 | Ilustrar momentos clave | La mesa o Claude describen un momento y un servicio de imágenes lo pinta; ocho servicios, claves en el servidor y tope mensual; se guarda en el diario y en el álbum | Implementada, sin probar con claves reales; pendiente de revisión (2026-12-16) |
+| D26 | Ilustrar momentos clave | La mesa o Claude describen un momento y un servicio de imágenes lo pinta; nueve servicios, claves en el servidor y tope mensual; se guarda en el diario y en el álbum | Implementada, sin probar con claves reales; pendiente de revisión (2026-12-16) |
 | D27 | Varias voces | El narrador cuenta y cada personaje habla con un tipo de voz; lo reparte Claude o la app, y la mesa lo cambia; cada tipo admite una voz de ElevenLabs | Implementada, sin probar con ElevenLabs; pendiente de revisión (2026-12-16) |
-| D28 | Copias de seguridad | Copia diaria en un repositorio privado de GitHub; cada una se restaura y se compara antes de guardarla | Implementada, falta conectarla (2026-12-17) |
+| D28 | Copias de seguridad | Copia diaria en un repositorio privado de GitHub; cada una se restaura y se compara antes de guardarla | En marcha desde el 2026-12-17 |
 | D29 | Retratos e imágenes propias | Un retrato por personaje, pintado o subido, que va como referencia en las ilustraciones donde sale; también se pueden subir imágenes al diario | Implementada, sin probar con claves reales; pendiente de revisión (2026-12-17) |
 | D30 | Completar The One Ring | Virtudes que cambian la partida, descansos, daño fuera de combate, marcha forzada, adversarios guardados, el riesgo a los dados y las Zonas Peligrosas pintadas en el mapa | Implementada, pendiente de revisión (2026-12-17) |
 | D31 | Sonido | Los dados y los efectos suenan; el navegador los sintetiza, sin archivos, con su propio interruptor | Implementada, medida pero sin escuchar; pendiente de revisión (2026-12-17) |
+| D32 | Higgsfield | Dos caminos: su API, con saldo propio, como un servicio más; y su conector de Claude, que gasta los créditos del plan y trae la imagen por un enlace | Implementada, sin probar con una cuenta real; pendiente de revisión (2026-12-17) |
 
 ---
 
@@ -532,7 +533,7 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - **Sin sesiones ni permisos de Claude.** Restaurar obliga a entrar otra vez; a cambio, una copia robada no abre ninguna cuenta.
 - **7 diarias, 4 semanales y 6 mensuales,** contando solo los periodos con copia: si se paran, no se borra ninguna por vieja.
 
-**Estado:** implementada (2026-12-17). Falta poner el secreto `DATABASE_URL` en el repositorio privado y lanzar la primera.
+**Estado:** en marcha. El usuario puso el secreto y la primera copia salió bien (2026-12-17).
 
 <a id="d29"></a>
 
@@ -607,3 +608,24 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - Si varias pantallas están en la misma habitación, suenan todas. Conviene apagarlos en las demás.
 
 **Estado:** implementada, pendiente de revisión (2026-12-17).
+
+<a id="d32"></a>
+
+## D32. Higgsfield
+
+**Contexto:** el usuario ya paga un plan de Higgsfield y pidió usarlo para las ilustraciones. Higgsfield vende dos cosas separadas: el plan de higgsfield.ai, con créditos, y una API con saldo en dólares. El plan no incluye la API, pero sí su conector para Claude.
+
+**Resolución** (petición del usuario, 2026-12-17): los dos caminos. Cómo se configuran: [doc 10 §3](10-ilustraciones.md#3-configurar-un-servicio-en-render).
+
+- **La API, como noveno servicio.** Pinta desde la web y desde Claude, con retratos. Se paga aparte del plan.
+- **El conector, desde Claude.** Claude pinta en Higgsfield con los créditos del plan y pasa el enlace a `gm_illustrate` o `gm_portrait` en `imageUrl`. La app copia la imagen y no cobra ni cuenta nada.
+- **`imageUrl` no es solo para Higgsfield.** Sirve con cualquier conector que dé un enlace directo.
+- **La app no entra en la cuenta de Higgsfield.** Conectarla a su MCP desde el servidor habría permitido gastar el plan también desde la web, pero obliga a guardar un permiso de esa cuenta. Se descartó por ahora.
+- **El enlace no es de fiar.** Lo escribe Claude y lo baja el servidor, así que solo se admite `https` hacia internet, con plazo y tope de 6 MB.
+
+**A revisar:**
+- Claude pregunta una vez a la mesa con qué prefiere pintar, si el chat tiene otro conector de imágenes.
+- Las imágenes que llegan por enlace no tienen tope mensual: el gasto es del plan de cada quien.
+- El modelo por defecto de la API es `marketing-studio/image/flare`, porque admite retratos. Higgsfield no publica cuánto cuesta en calidad media.
+
+**Estado:** implementada, pendiente de revisión (2026-12-17). Falta probarla con una cuenta real: la API, con una clave; el conector, para ver si da un enlace directo.

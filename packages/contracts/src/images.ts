@@ -20,6 +20,7 @@ export const IMAGE_SERVICES = [
   'ideogram',
   'fal',
   'replicate',
+  'higgsfield',
   'elevenlabs',
 ] as const;
 export const ImageService = z.enum(IMAGE_SERVICES);
@@ -80,9 +81,9 @@ export const Illustration = z.object({
   eventId: Id.nullable(),
   /** Pie de la imagen. */
   caption: z.string(),
-  /** Lo que se pidió pintar. Vacío si la subió alguien. */
+  /** Lo que se pidió pintar. Vacío si la subió alguien de la mesa. */
   description: z.string(),
-  /** Sin estilo, servicio ni modelo: la subió alguien de la mesa. */
+  /** Sin estilo, servicio ni modelo: la subió la mesa o la trajo Claude de otro conector (D32). */
   style: IllustrationStyle.nullable(),
   shape: IllustrationShape,
   status: ImageStatus,
@@ -140,7 +141,7 @@ export const Portrait = z.object({
   characterName: z.string(),
   /** Cómo es: se añade a las ilustraciones en las que sale. */
   description: z.string(),
-  /** Sin estilo, servicio ni modelo: lo subió alguien de la mesa. */
+  /** Sin estilo, servicio ni modelo: lo subió la mesa o lo trajo Claude de otro conector (D32). */
   style: IllustrationStyle.nullable(),
   /** Del último intento. Mientras se repinta, o si falla, se sigue viendo el anterior. */
   status: ImageStatus,

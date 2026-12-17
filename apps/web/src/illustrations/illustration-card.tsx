@@ -182,7 +182,7 @@ function Details({ campaignId, illustration }: { campaignId: string; illustratio
     ...portraitsQuery(campaignId),
     enabled: portraitIds.length > 0,
   }).data?.portraits;
-  if (!style || !service) return null;
+  if (!illustration.description) return null;
   const names = new Intl.ListFormat(locale).format(
     portraits?.filter((p) => portraitIds.includes(p.id)).map((p) => p.characterName) ?? [],
   );
@@ -198,7 +198,9 @@ function Details({ campaignId, illustration }: { campaignId: string; illustratio
         </p>
       ) : null}
       <p className="mt-1 text-xs">
-        {styleName(style, locale)} · {t(`illustrations.services.${service}`)} · {model}
+        {style && service
+          ? `${styleName(style, locale)} · ${t(`illustrations.services.${service}`)} · ${model ?? ''}`
+          : t('illustrations.madeElsewhere')}
       </p>
     </details>
   );

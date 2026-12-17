@@ -93,6 +93,14 @@ describe('Configuración', () => {
     expect(ids({ IMAGE_SERVICE: 'elevenlabs' })).toEqual(['elevenlabs', 'openai', 'gemini', 'fal']);
     expect(ids({ ELEVENLABS_IMAGE_MODEL: 'gpt-image-2.6' })).toContain('elevenlabs');
     expect(ids({ IMAGE_SERVICE: 'midjourney' })).toEqual(['openai', 'gemini', 'fal']);
+    // La clave de Higgsfield tiene dos partes, y sus modelos, hasta cuatro.
+    const higgsfield = {
+      HIGGSFIELD_API_KEY: 'id:secreto',
+      HIGGSFIELD_IMAGE_MODEL: 'higgsfield-ai/soul/v2/standard',
+    };
+    expect(loadConfig(higgsfield, '/').images.services).toEqual([
+      { id: 'higgsfield', apiKey: 'id:secreto', model: 'higgsfield-ai/soul/v2/standard' },
+    ]);
   });
 
   it('imágenes: el tope del mes y un servidor que hable como OpenAI', () => {

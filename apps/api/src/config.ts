@@ -109,6 +109,7 @@ const IMAGE_ENV: Readonly<Record<ImageService, { key: string; model: string }>> 
   ideogram: { key: 'IDEOGRAM_API_KEY', model: 'IDEOGRAM_IMAGE_MODEL' },
   fal: { key: 'FAL_KEY', model: 'FAL_IMAGE_MODEL' },
   replicate: { key: 'REPLICATE_API_TOKEN', model: 'REPLICATE_IMAGE_MODEL' },
+  higgsfield: { key: 'HIGGSFIELD_API_KEY', model: 'HIGGSFIELD_IMAGE_MODEL' },
 };
 /** Un id de modelo (`dueño/nombre` en algunos); va en la URL, así que nada de `..` ni `?`. */
 const IMAGE_MODEL = /^[A-Za-z0-9][\w-]*(\.\w[\w-]*)*(\/[A-Za-z0-9][\w-]*(\.\w[\w-]*)*){0,3}$/;

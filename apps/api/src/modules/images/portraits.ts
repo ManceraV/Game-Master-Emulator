@@ -30,7 +30,7 @@ import { displayNames } from '../campaigns/members.ts';
 import type { Actor } from '../identity/actor.ts';
 import type { ImageInfo } from './info.ts';
 import type { ImageReference } from './provider.ts';
-import { MAX_PENDING, type Studio, uploadedImage } from './studio.ts';
+import { MAX_PENDING, type ReadyImage, type Studio, uploadedImage } from './studio.ts';
 
 type Row = typeof portraits.$inferSelect;
 type Dto = z.input<typeof Portrait>;
@@ -52,7 +52,7 @@ export interface PortraitsService {
   upload(
     actor: Actor,
     campaignId: string,
-    body: z.output<typeof UploadPortraitRequest>,
+    body: ReadyImage<z.output<typeof UploadPortraitRequest>>,
   ): Promise<Dto>;
   update(actor: Actor, id: string, body: z.output<typeof UpdatePortraitRequest>): Promise<Dto>;
   remove(actor: Actor, id: string): Promise<{ ok: true }>;

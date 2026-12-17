@@ -281,6 +281,14 @@ describe('los retratos con los que se pintó', () => {
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
+  it('la que Claude hizo con otro conector cuenta de dónde salió', async () => {
+    const made = picture({ style: null, service: null, model: null, source: 'mcpClient' });
+    const user = show(card(made));
+    await user.click(screen.getByRole('button', { name: /^Ver en grande/ }));
+    expect(screen.getByText(made.description)).toBeInTheDocument();
+    expect(screen.getByText(/otro conector/)).toBeInTheDocument();
+  });
+
   it('una imagen subida no tiene nada que contar', async () => {
     const user = show(card(picture({ style: null, service: null, model: null, description: '' })));
     await user.click(screen.getByRole('button', { name: /^Ver en grande/ }));

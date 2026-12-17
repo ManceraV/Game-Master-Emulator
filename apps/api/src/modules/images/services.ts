@@ -9,7 +9,7 @@
  */
 import type { IllustrationShape, ImageService } from '@gme/contracts';
 import type { ImageServiceConfig, ImagesConfig } from '../../config.ts';
-import { dig, ImageCall, text, type Transport } from './http.ts';
+import { dig, ImageCall, type StatusKinds, text, type Transport } from './http.ts';
 import type { ImageProvider, ImageReference, ImageRequest } from './provider.ts';
 
 const RATIO: Readonly<Record<IllustrationShape, string>> = {
@@ -31,6 +31,8 @@ interface Service {
   references: (model: string) => boolean;
   /** Cómo las llama en el encargo. */
   referenceName?: (index: number) => string;
+  /** Códigos que en este servicio no significan lo de siempre. */
+  statuses?: StatusKinds;
   generate(call: ImageCall, config: Ready, request: Order): Promise<Uint8Array>;
 }
 type Ready = ImageServiceConfig & { model: string };
@@ -289,6 +291,70 @@ const replicate: Service = {
   },
 };
 
+const HIGGSFIELD = 'https://api.higgsfield.ai';
+
+/** Higgsfield solo toma imágenes por su dirección: se suben antes a su almacén temporal. */
+async function higgsfieldUpload(
+  call: ImageCall,
+  headers: Record<string, string>,
+  { image, mime }: ImageReference,
+): Promise<string> {
+  const place = await call.json(`${HIGGSFIELD}/files/generate-upload-url`, headers, {
+    content_type: mime,
+  });
+  const uploadUrl = text(dig(place.body, 'upload_url'));
+  const publicUrl = text(dig(place.body, 'public_url'));
+  if (!uploadUrl || !publicUrl) throw call.fault(place);
+  // El permiso de subida va firmado con estas cabeceras: ni una más, ni una repetida.
+  const required = new Headers({ 'content-type': mime });
+  for (const [name, value] of Object.entries(dig(place.body, 'upload_headers') ?? {})) {
+    if (typeof value === 'string') required.set(name, value);
+  }
+  await call.put(uploadUrl, required, image);
+  return publicUrl;
+}
+
+/** Su API, con saldo propio: el plan de higgsfield.ai se usa desde Claude (docs/10 §3). */
+const higgsfield: Service = {
+  name: 'Higgsfield',
+  model: 'marketing-studio/image/flare',
+  // Los Soul piden entrenar antes a cada personaje.
+  references: (model) => /^(marketing-studio\/image|xai)\//.test(model),
+  // Aquí un 403 es falta de saldo; una clave mala responde 401.
+  statuses: { 403: 'credits' },
+  async generate(call, { apiKey, model }, { prompt, shape, references }) {
+    const headers = { authorization: `Key ${apiKey}` };
+    const portraits: string[] = [];
+    for (const reference of references) {
+      portraits.push(await higgsfieldUpload(call, headers, reference));
+    }
+    const submitted = await call.json(
+      `${HIGGSFIELD}/${model}`,
+      // Que borre la petición y la imagen en una hora, lo mínimo que admite; por defecto, 7 días.
+      { ...headers, 'hf-expires-after': '3600' },
+      {
+        prompt,
+        aspect_ratio: RATIO[shape],
+        ...(model.startsWith('higgsfield-ai/')
+          ? { resolution: '1080p' }
+          : { resolution: '1k', quality: 'medium' }),
+        ...(portraits.length > 0 && { image_urls: portraits }),
+      },
+    );
+    const poll = text(dig(submitted.body, 'status_url'));
+    // La dirección la da el servicio: la clave solo viaja a su dominio.
+    if (!poll?.startsWith(`${HIGGSFIELD}/`)) throw call.fault(submitted);
+    for (;;) {
+      await call.pause(2000);
+      const reply = await call.json(poll, headers);
+      const status = dig(reply.body, 'status');
+      if (status === 'completed') return call.download(dig(reply.body, 'images', 0, 'url'));
+      if (status === 'nsfw') throw call.fail('refused', 'no quiso pintarla', 200);
+      if (status !== 'queued' && status !== 'in_progress') throw call.fault(reply);
+    }
+  },
+};
+
 const SERVICES: Readonly<Record<ImageService, Service>> = {
   openai,
   gemini,
@@ -298,6 +364,7 @@ const SERVICES: Readonly<Record<ImageService, Service>> = {
   ideogram,
   fal,
   replicate,
+  higgsfield,
 };
 
 const REAL: Transport = {
@@ -319,7 +386,7 @@ export function imageProvider(
       ? (service.referenceName ?? ((index) => `Image ${String(index + 1)}`))
       : null,
     async generate(request) {
-      const call = new ImageCall(service.name, transport);
+      const call = new ImageCall(service.name, transport, service.statuses);
       const order = { ...request, references: imitates ? (request.references ?? []) : [] };
       return { image: await service.generate(call, { ...config, model }, order) };
     },

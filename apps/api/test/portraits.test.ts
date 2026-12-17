@@ -87,7 +87,10 @@ async function illustrate(body: object): Promise<Illustration> {
 }
 
 beforeAll(async () => {
-  t = await createTestApp({}, { imageProviders: [openai, ideogram] });
+  t = await createTestApp(
+    {},
+    { imageProviders: [openai, ideogram], fetchImage: () => Promise.resolve(PNG) },
+  );
   client = new Client(t.app);
   await client.devLogin('Retratista');
   const created = await client.json<{ adventureId: string; campaign: { id: string } }>(
@@ -314,6 +317,24 @@ describe('Claude', () => {
       source: 'mcpClient',
       description: 'A tall man in a grey cloak.',
     });
+    // La que hizo con otro conector sigue la misma regla, y no pasa por ningún servicio (D32).
+    const orders = openai.orders.length;
+    const made = {
+      character: 'Osric el Gris',
+      appearance: 'A tall man, one eye covered.',
+      imageUrl: 'https://cdn.example/osric.png',
+    };
+    expect(await call('gm_portrait', made)).toContain('ya tiene retrato');
+    expect(await call('gm_portrait', { ...made, replace: true })).toContain(
+      'Saved as the portrait',
+    );
+    expect(await settled(osric)).toMatchObject({
+      status: 'ready',
+      source: 'mcpClient',
+      service: null,
+      description: 'A tall man, one eye covered.',
+    });
+    expect(openai.orders).toHaveLength(orders);
     const unknown = await call('gm_portrait', { character: 'Nadie', appearance: 'x' });
     expect(unknown).toContain('No hay ningún personaje');
     expect(unknown).toContain('Osric el Gris');

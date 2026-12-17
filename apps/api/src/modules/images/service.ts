@@ -35,7 +35,7 @@ import { adventureFor, currentScene, sceneCounts } from '../play/adventures.ts';
 import type { ImageInfo } from './info.ts';
 import { checkPortraits, type Likeness, likenesses } from './portraits.ts';
 import type { ImageProvider } from './provider.ts';
-import { MAX_PENDING, type Studio, uploadedImage } from './studio.ts';
+import { MAX_PENDING, type ReadyImage, type Studio, uploadedImage } from './studio.ts';
 
 type Row = typeof illustrations.$inferSelect;
 type Dto = z.input<typeof Illustration>;
@@ -55,11 +55,11 @@ export interface ImagesService {
     adventureId: string,
     body: z.output<typeof CreateIllustrationRequest>,
   ): Promise<Dto>;
-  /** Una imagen de la mesa: no la pinta ningún servicio y no gasta del mes. */
+  /** Una imagen ya hecha, de la mesa o de Claude: no la pinta ningún servicio y no gasta del mes. */
   upload(
     actor: Actor,
     adventureId: string,
-    body: z.output<typeof UploadIllustrationRequest>,
+    body: ReadyImage<z.output<typeof UploadIllustrationRequest>> & { description?: string },
   ): Promise<Dto>;
   update(actor: Actor, id: string, body: z.output<typeof UpdateIllustrationRequest>): Promise<Dto>;
   retry(actor: Actor, id: string): Promise<Dto>;
@@ -321,7 +321,7 @@ export function createImagesService(deps: ImagesDeps): ImagesService {
             authorId: actor.userId,
             source: actor.type,
             caption: body.caption,
-            description: '',
+            description: body.description ?? '',
             shape: shapeOf(info),
             status: 'ready',
             width: info.width,

@@ -62,21 +62,26 @@ function reasons(body: unknown): string[] {
   return REASONS.map((path) => text(dig(body, ...path))).filter((r) => r !== null);
 }
 
-function kindOf(status: number, why: string): IllustrationError {
+/** Qué significa un código en un servicio concreto, si se aparta de lo habitual. */
+export type StatusKinds = Readonly<Partial<Record<number, IllustrationError>>>;
+
+function kindOf(status: number, why: string, special: StatusKinds): IllustrationError {
   if (REFUSED.test(why)) return 'refused';
   if (NO_CREDIT.test(why) || status === 402 || status === 429) return 'credits';
-  if (BAD_KEY.test(why) || status === 401 || status === 403) return 'key';
-  return 'failed';
+  if (BAD_KEY.test(why)) return 'key';
+  return special[status] ?? (status === 401 || status === 403 ? 'key' : 'failed');
 }
 
 export class ImageCall {
   readonly name: string;
   private readonly transport: Transport;
+  private readonly statuses: StatusKinds;
   private readonly signal = AbortSignal.timeout(DEADLINE_MS);
 
-  constructor(name: string, transport: Transport) {
+  constructor(name: string, transport: Transport, statuses: StatusKinds = {}) {
     this.name = name;
     this.transport = transport;
+    this.statuses = statuses;
   }
 
   fail(code: IllustrationError, what: string, status: number | null = null): ImageError {
@@ -88,7 +93,7 @@ export class ImageCall {
     const why = reasons(body);
     const code = why.find((r) => /^[\w.-]{3,60}$/.test(r)) ?? 'sin código';
     return this.fail(
-      kind ?? kindOf(status, why.join(' ')),
+      kind ?? kindOf(status, why.join(' '), this.statuses),
       `respondió ${String(status)}: ${code}`,
       status,
     );
@@ -138,6 +143,16 @@ export class ImageCall {
     const reply = { status: response.status, body: parsed };
     if (!response.ok) throw this.fault(reply);
     return reply;
+  }
+
+  /** Deja un archivo donde diga el servicio. La dirección ya lleva el permiso: la clave no va. */
+  async put(url: string, headers: Headers, file: Uint8Array): Promise<void> {
+    if (!url.startsWith('https://')) throw this.fail('failed', 'no dio dónde subir el retrato');
+    const response = await this.fetch(url, { method: 'PUT', headers, body: Buffer.from(file) });
+    await response.body?.cancel();
+    if (!response.ok) {
+      throw this.fail('failed', `no aceptó el retrato (${String(response.status)})`);
+    }
   }
 
   /** Espera entre consulta y consulta, hasta que se acabe el plazo. */

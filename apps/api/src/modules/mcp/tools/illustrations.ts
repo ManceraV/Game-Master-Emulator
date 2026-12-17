@@ -1,6 +1,7 @@
 /**
  * Ilustrar momentos clave (D26) y retratar personajes (D29), docs/10: Claude describe la imagen y un
- * servicio externo la pinta. Vale para cualquier reglamento.
+ * servicio externo la pinta, o trae la que acaba de hacer con otro conector (D32). Vale para
+ * cualquier reglamento.
  */
 import {
   CreateIllustrationRequest,
@@ -18,6 +19,7 @@ import { elements, playerCharacters } from '@gme/db';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { badRequest, conflict } from '../../../http/errors.ts';
+import { PLAY_ROLES } from '../../campaigns/access.ts';
 import { adventureFor } from '../../play/adventures.ts';
 import { type McpToolContext, type McpToolModule, ok, PLAY, run } from './kit.ts';
 
@@ -29,7 +31,9 @@ export const illustrationView = (i: IllustrationDto) => ({
   caption: i.caption,
   status: i.status,
   ...(i.error && { error: i.error }),
-  ...(i.style ? { style: i.style } : { uploadedByPlayers: true }),
+  ...(i.style && { style: i.style }),
+  ...(!i.service &&
+    (i.source === 'mcpClient' ? { madeElsewhere: true } : { uploadedByPlayers: true })),
   ...(i.eventId && { eventId: i.eventId }),
   createdAt: i.createdAt,
 });
@@ -42,6 +46,15 @@ export const portraitView = (p: z.input<typeof Portrait>) => ({
   status: p.status,
   ...(p.error && { error: p.error }),
 });
+
+/** La imagen que Claude hizo con otro conector (Higgsfield, por ejemplo), en vez de encargarla. */
+const imageUrl = z
+  .url({ protocol: /^https$/ })
+  .max(2000)
+  .optional()
+  .describe(
+    'Only for a picture you have just made with another connector of this chat (for example Higgsfield, which spends the player’s own plan): the direct https link to the image file (PNG, JPEG or WebP, up to 6 MB, so ask for 1K). It is copied here and nothing is painted or charged. Never the link of a web page or of someone else’s picture.',
+  );
 
 const fold = (name: string) =>
   name.normalize('NFD').replace(/\p{M}/gu, '').trim().toLocaleLowerCase('es');
@@ -79,7 +92,7 @@ export const illustrationTools: McpToolModule = (server, ctx) => {
     {
       title: 'Illustrate a key moment',
       description:
-        'Have an image service paint a key moment of the story. The picture appears at the Table (the web app the players have open) and is kept in the adventure’s journal and the campaign’s album. Use it when the players ask for it, and on your own only for a moment worth remembering: a first sight of an important place, the reveal of the villain, a turning point, the last image of an adventure. Each picture costs real money and counts against a monthly limit: at most about one per scene, and never two of the same moment. The image service knows nothing about the game, so describe everything that is seen, in one or two sentences per element: the place, the light, the action, and what every character in it looks like (species, build, hair, clothes, gear), using the same words each time so they stay recognisable. Characters with a portrait (get_adventure_state → portraits) are the exception: call them by the name in the list and their portrait goes along by itself, so say only what they are doing and what has changed about them. Only what the characters can already see: no spoilers. Describe original designs, never "as in the film" or a real person. It is painted in the background (usually under a minute): do not wait for it, keep playing. read_journal shows how it went.',
+        'Have an image service paint a key moment of the story. The picture appears at the Table (the web app the players have open) and is kept in the adventure’s journal and the campaign’s album. Use it when the players ask for it, and on your own only for a moment worth remembering: a first sight of an important place, the reveal of the villain, a turning point, the last image of an adventure. Each picture costs real money and counts against a monthly limit: at most about one per scene, and never two of the same moment. The image service knows nothing about the game, so describe everything that is seen, in one or two sentences per element: the place, the light, the action, and what every character in it looks like (species, build, hair, clothes, gear), using the same words each time so they stay recognisable. Characters with a portrait (get_adventure_state → portraits) are the exception: call them by the name in the list and their portrait goes along by itself, so say only what they are doing and what has changed about them. Only what the characters can already see: no spoilers. Describe original designs, never "as in the film" or a real person. It is painted in the background (usually under a minute): do not wait for it, keep playing. read_journal shows how it went. If you made the picture yourself with another connector, pass its link in imageUrl.',
       inputSchema: {
         adventureId: z
           .uuid()
@@ -107,6 +120,7 @@ export const illustrationTools: McpToolModule = (server, ctx) => {
           .uuid()
           .optional()
           .describe('The event it illustrates (for example, the id of your narration).'),
+        imageUrl,
         portraits: z
           .array(z.uuid())
           .max(ILLUSTRATION_PORTRAITS_MAX)
@@ -117,8 +131,24 @@ export const illustrationTools: McpToolModule = (server, ctx) => {
       },
       annotations: { ...PLAY, openWorldHint: true },
     },
-    ({ adventureId, ...args }) =>
+    ({ adventureId, imageUrl: madeElsewhere, ...args }) =>
       run(async () => {
+        if (madeElsewhere) {
+          await adventureFor(deps.db, actor, adventureId, { roles: PLAY_ROLES });
+          const image = await deps.fetchImage(madeElsewhere);
+          const { description, caption, eventId } = args;
+          return ok(
+            'Saved: it is already at the Table and in the journal.',
+            illustrationView(
+              await deps.images.upload(actor, adventureId, {
+                image,
+                description,
+                caption,
+                eventId,
+              }),
+            ),
+          );
+        }
         const illustration = await deps.images.create(
           actor,
           adventureId,
@@ -140,7 +170,7 @@ export const illustrationTools: McpToolModule = (server, ctx) => {
     {
       title: 'Paint a character’s portrait',
       description:
-        'Have an image service paint the portrait of a player character or of a character in the Characters list, so they look the same in every picture from then on (gm_illustrate follows it by itself when you name them). The players see it next to the name at the Table, on the campaign page and in the album. You may do it on your own for someone who matters and will come back: the villain, a patron, a companion; at most one per scene, and never for passers-by. Always do it when the players ask. Each one costs real money and counts against the same monthly limit as the illustrations. For a player character, use the look their player has described, or ask them first. It is painted in the background: do not wait for it, keep playing.',
+        'Have an image service paint the portrait of a player character or of a character in the Characters list, so they look the same in every picture from then on (gm_illustrate follows it by itself when you name them). The players see it next to the name at the Table, on the campaign page and in the album. You may do it on your own for someone who matters and will come back: the villain, a patron, a companion; at most one per scene, and never for passers-by. Always do it when the players ask. Each one costs real money and counts against the same monthly limit as the illustrations. For a player character, use the look their player has described, or ask them first. It is painted in the background: do not wait for it, keep playing. If you made it yourself with another connector, pass its link in imageUrl.',
       inputSchema: {
         adventureId: z
           .uuid()
@@ -169,12 +199,15 @@ export const illustrationTools: McpToolModule = (server, ctx) => {
           .describe(
             'Paint again someone who already has a portrait: because the players asked, or because their looks changed for good.',
           ),
+        imageUrl,
       },
       annotations: { ...PLAY, openWorldHint: true },
     },
-    ({ adventureId, character, appearance, style, service, replace }) =>
+    ({ adventureId, character, appearance, style, service, replace, imageUrl: madeElsewhere }) =>
       run(async () => {
-        const { campaign } = await adventureFor(deps.db, actor, adventureId);
+        const { campaign } = await adventureFor(deps.db, actor, adventureId, {
+          roles: PLAY_ROLES,
+        });
         const { id, name } = await characterNamed(ctx, campaign.id, character);
         const { portraits } = await deps.portraits.list(actor, campaign.id);
         const current = portraits.find((p) => p.characterId === id);
@@ -182,6 +215,19 @@ export const illustrationTools: McpToolModule = (server, ctx) => {
           throw conflict(
             `${name} ya tiene retrato. Para cambiarlo, repite la petición con replace: true.`,
             portraitView(current),
+          );
+        }
+        if (madeElsewhere) {
+          const image = await deps.fetchImage(madeElsewhere);
+          return ok(
+            `Saved as the portrait of ${name}: the players can already see it.`,
+            portraitView(
+              await deps.portraits.upload(actor, campaign.id, {
+                characterId: id,
+                description: appearance,
+                image,
+              }),
+            ),
           );
         }
         const portrait = await deps.portraits.paint(actor, campaign.id, {
