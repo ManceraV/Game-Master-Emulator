@@ -199,7 +199,7 @@ Esto es lo que aporta valor además de TLS, sobre todo con IAs:
 
 ### 1.8.6 Datos en reposo
 
-- Volumen de base de datos y backups cifrados.
+- Volumen de base de datos cifrado por el proveedor (Neon) y copias de seguridad en un repositorio privado, sin cifrado propio ([doc 11](11-copias-de-seguridad.md)).
 - Cifrado a nivel de columna (AES-256-GCM con *envelope encryption*; clave maestra en KMS o secreto del entorno) para secretos: tokens de terceros y, si se adopta, API keys de LLM del usuario ([D2](04-decisiones-abiertas.md#d2)).
 - El cifrado de extremo a extremo de notas y diario se trata en [D4](04-decisiones-abiertas.md#d4).
 
@@ -281,7 +281,7 @@ v1 incluye un tirador de dados genérico (`2d6+1`, `4d6kh3`, pools) porque cualq
 
 - **Desarrollo:** `pnpm dev` (Turborepo arranca `web` en el puerto 5173 y `api` en el 3000; Vite reenvía `/api` a la API). Por defecto la base de datos es PGlite en `apps/api/.data/` ([D11](04-decisiones-abiertas.md#d11)); con Docker se puede usar Postgres con `infra/docker-compose.dev.yml`.
 - **CI (GitHub Actions):** lint, formato, tipos, tests, cobertura del motor y, después, las pruebas de punta a punta con Playwright (`e2e/`: la web compilada servida por la API, en ordenador y en móvil). Pendiente: CodeQL, `pnpm audit` y los tests de la API contra un Postgres efímero ([D11](04-decisiones-abiertas.md#d11)).
-- **Producción:** imagen única de `api` (que sirve la SPA compilada) detrás de Caddy; migraciones en el arranque con bloqueo; backups diarios cifrados con prueba de restauración mensual.
+- **Producción:** imagen única de `api` (que sirve la SPA compilada) detrás de Caddy; migraciones en el arranque con bloqueo; copia diaria con prueba de restauración en cada una ([doc 11](11-copias-de-seguridad.md)).
 
 ## 1.12 Roadmap
 

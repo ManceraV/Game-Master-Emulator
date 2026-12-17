@@ -4,7 +4,7 @@ Un Game Master emulado para cualquier juego de rol, basado en las mecánicas de 
 
 ## Estado
 
-**Fase 1 (MVP en solitario), primera versión completa.** Se juega una aventura entera en el ordenador y en el móvil: onboarding, la Mesa con sus explicaciones, cierre de escena, campañas de varias aventuras, diario y registro firmado y verificable. Lo comprueban las pruebas de punta a punta (`e2e/`). Falta probar el despliegue con Docker y el login real con Google y Discord. El servidor MCP llega en la fase 2 ([roadmap](docs/01-arquitectura.md#112-roadmap)).
+**Fases 1 a 3 hechas, en producción** ([roadmap](docs/01-arquitectura.md#112-roadmap)). Se juega una aventura entera en el ordenador y en el móvil: onboarding, la Mesa con sus explicaciones, cierre de escena, campañas de varias aventuras, diario y registro firmado y verificable. Lo comprueban las pruebas de punta a punta (`e2e/`). Claude puede dirigir la partida por MCP ([doc 6](docs/06-mcp.md)), y hay un modo propio para The One Ring ([doc 7](docs/07-the-one-ring.md)). Falta probar el despliegue en un servidor propio con Docker Compose.
 
 | Paquete                                    | Qué es                                                                                                                                                                                        |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -77,6 +77,8 @@ Es el despliegue en uso (decisión D12). Cada push a `main` pasa por CI (GitHub 
    - **Código de acceso:** en el panel del servicio, _Environment_ → `ACCESS_CODE`. Compártelo en persona, nunca por un canal público. Quien lo tenga entra escribiendo un nombre; el mismo nombre vuelve a la misma cuenta.
    - **Google:** en Google Cloud añade la URI de redirección `https://<nombre>.onrender.com/api/v1/auth/google/callback` y, mientras la app esté en modo _Testing_, a cada persona como _test user_.
 4. El plan gratuito de Render se duerme tras unos 15 minutos sin tráfico: la primera visita tarda alrededor de un minuto. Abre la web un poco antes de jugar.
+
+5. **Copias de seguridad:** Neon gratis no las programa. Ponlas en marcha con el [doc 11](docs/11-copias-de-seguridad.md).
 
 Para gestionar el servicio desde Claude Code: `claude mcp add --transport http render https://mcp.render.com/mcp` (autoriza en el navegador). El MCP de Render consulta logs, despliegues y variables, pero no crea servicios gratuitos: eso se hace con el Blueprint.
 

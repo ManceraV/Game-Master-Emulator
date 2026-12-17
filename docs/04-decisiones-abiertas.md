@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -29,6 +29,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D25 | Efectos especiales | Un efecto breve sobre la Mesa para cada resultado, la runa, el Ojo y las palabras de inspiración; en 2D, decorativo y apagable | Implementada, pendiente de revisión (2026-12-16) |
 | D26 | Ilustrar momentos clave | La mesa o Claude describen un momento y un servicio de imágenes lo pinta; ocho servicios, claves en el servidor y tope mensual; se guarda en el diario y en el álbum | Implementada, sin probar con claves reales; pendiente de revisión (2026-12-16) |
 | D27 | Varias voces | El narrador cuenta y cada personaje habla con un tipo de voz; lo reparte Claude o la app, y la mesa lo cambia; cada tipo admite una voz de ElevenLabs | Implementada, sin probar con ElevenLabs; pendiente de revisión (2026-12-16) |
+| D28 | Copias de seguridad | Copia diaria en un repositorio privado de GitHub; cada una se restaura y se compara antes de guardarla | Implementada, falta conectarla (2026-12-17) |
 
 ---
 
@@ -74,7 +75,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 <a id="d6"></a>
 ## D6. Hosting
 
-**Resolución:** Docker. `infra/docker-compose.yml` con Caddy (TLS automático), `api` (que sirve la SPA) y PostgreSQL, en un VPS propio. Las claves (firma Ed25519, clave maestra de cifrado) se inyectan como Docker secrets. Los backups son `pg_dump` cifrado a almacenamiento externo.
+**Resolución:** Docker. `infra/docker-compose.yml` con Caddy (TLS automático), `api` (que sirve la SPA) y PostgreSQL, en un VPS propio. Las claves (firma Ed25519, clave maestra de cifrado) se inyectan como Docker secrets. Los backups son `pg_dump` a almacenamiento externo (hechos en [D28](#d28), sin cifrar).
 
 <a id="d7"></a>
 ## D7. Idiomas
@@ -513,3 +514,19 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - El reparto admite 100 personajes por campaña; al llenarse, sale el más antiguo.
 
 **Estado:** implementada, pendiente de revisión (2026-12-16). Falta probarla con ElevenLabs: no se ha gastado ningún crédito, y su documentación no aclara si `eleven_v4_turbo` admite diálogos.
+
+<a id="d28"></a>
+
+## D28. Copias de seguridad
+
+**Contexto:** los documentos prometían copias diarias cifradas, pero no existían. El plan gratuito de Neon solo permite volver atrás 6 horas. Además, Render gratuito se duerme, así que la app no puede copiarse a sí misma a una hora fija.
+
+**Resolución** (respuesta del usuario, 2026-12-17): GitHub Actions en un **repositorio privado** aparte. Cómo funciona, cómo se pone en marcha y cómo se restaura: [doc 11](11-copias-de-seguridad.md).
+
+- **Cada copia se prueba.** Se restaura y se comparan todas las filas con una foto del mismo instante. Una copia que no se ha restaurado nunca no es una copia.
+- **Sin cifrado propio** (decisión del usuario). No hay una frase que perder. A cambio, quien tenga acceso al repositorio privado puede leer los correos y el diario; el flujo se niega a guardar en uno público.
+- **En otro repositorio,** porque este es público: cualquiera podría descargar las copias, y GitHub para las tareas programadas de los repositorios públicos tras 60 días sin actividad.
+- **Sin sesiones ni permisos de Claude.** Restaurar obliga a entrar otra vez; a cambio, una copia robada no abre ninguna cuenta.
+- **7 diarias, 4 semanales y 6 mensuales,** contando solo los periodos con copia: si se paran, no se borra ninguna por vieja.
+
+**Estado:** implementada (2026-12-17). Falta poner el secreto `DATABASE_URL` en el repositorio privado y lanzar la primera.

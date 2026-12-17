@@ -1,6 +1,6 @@
 # Game Master Emulator — documentación de diseño
 
-Estado: **v0.2, fase 1 en curso** · Actualizado: 2026-12-16
+Estado: **fases 1 a 3 hechas** ([roadmap](01-arquitectura.md#112-roadmap)) · Actualizado: 2026-12-17
 
 Un Game Master de bolsillo, agnóstico de sistema, basado en las mecánicas de *Mythic Game Master Emulator, 2nd Edition* (Tana Pigeon / Word Mill Games). Tiene dos puertas de entrada sobre el mismo núcleo:
 
@@ -21,6 +21,7 @@ Un Game Master de bolsillo, agnóstico de sistema, basado en las mecánicas de *
 | 8 | [Voz del GM](08-voz-del-gm.md) | `gm_narrate`, la voz del navegador y ElevenLabs en el servidor: cómo se configura, el marcado de pausas y estilos, las voces de los personajes y la evaluación de opciones (D15, D27) |
 | 9 | [Gráficos 3D](09-graficos-3d.md) | Dados 3D que caen en el resultado del servidor, el ambiente de mesa, el combate con miniaturas y la maqueta de Eriador para los viajes (D16) |
 | 10 | [Ilustraciones](10-ilustraciones.md) | Pintar momentos clave con un servicio de imágenes, qué servicios valen, cómo se configuran y cuánto cuestan (D26) |
+| 11 | [Copias de seguridad](11-copias-de-seguridad.md) | La copia diaria comprobada, cómo se pone en marcha y cómo se restaura (D28) |
 
 ## Nota sobre propiedad intelectual
 

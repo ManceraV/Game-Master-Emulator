@@ -63,7 +63,7 @@ Un valor inválido se ignora y no tumba el servicio.
 
 - **ChatGPT y Gemini:** la suscripción de ChatGPT o de Gemini no incluye la API; se paga aparte, por uso. OpenAI puede pedir que se verifique la organización. Con `OPENAI_IMAGE_MODEL=gpt-image-2.5-flare`, cada imagen baja a ~0,01 USD.
 - **ElevenLabs:** la API de imágenes exige el plan **Pro o superior** y una clave con permiso de *Image & Video* o *Flows*. Gasta los mismos créditos que la voz, así que no se activa sola: hay que poner `IMAGE_SERVICE=elevenlabs` o `ELEVENLABS_IMAGE_MODEL`. El tope `TTS_MONTHLY_CREDITS` no cuenta lo que gasten las imágenes.
-- **Espacio:** las imágenes se guardan en Postgres. Se piden en WebP o JPEG, que suelen ocupar unos cientos de KB, cuando el servicio deja elegir. El plan gratuito de Neon da 0,5 GB: si se queda corto, se pueden borrar desde el álbum.
+- **Espacio:** las imágenes se guardan en Postgres. Se piden en WebP o JPEG, que suelen ocupar unos cientos de KB, cuando el servicio deja elegir. El plan gratuito de Neon da 1 GB por proyecto, y las copias de seguridad también cuentan ([doc 11 §4](11-copias-de-seguridad.md#4-coste-y-límites)): si se queda corto, se pueden borrar desde el álbum.
 
 ### Servicios que no están
 

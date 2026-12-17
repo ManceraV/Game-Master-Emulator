@@ -1,0 +1,42 @@
+# Va en .github/workflows/ del repositorio PRIVADO de copias (docs/11 del Game Master Emulator).
+# Restaura una copia en una base VACÍA. Necesita el secreto RESTORE_DATABASE_URL: la conexión directa
+# de la base nueva. Bórralo al terminar.
+name: Restaurar una copia
+
+on:
+  workflow_dispatch:
+    inputs:
+      copia:
+        description: 'Nombre de la copia (copia-2026-12-31-0823). Vacío: la última.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  restaurar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: ManceraV/Game-Master-Emulator
+          persist-credentials: false
+      - name: Postgres de la misma versión que la base
+        env:
+          DATABASE_URL: ${{ secrets.RESTORE_DATABASE_URL }}
+        run: bash infra/backup/install-postgres.sh
+      - name: Descargar la copia
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COPIA: ${{ inputs.copia }}
+        run: |
+          name=${COPIA:-$(gh release list --limit 200 --json tagName --jq '[.[].tagName | select(startswith("copia-"))] | max')}
+          echo "Copia: $name"
+          gh release download "$name" --pattern '*.dump' --output "$RUNNER_TEMP/copia.dump"
+      - name: Restaurar
+        env:
+          RESTORE_DATABASE_URL: ${{ secrets.RESTORE_DATABASE_URL }}
+        run: bash infra/backup/restore.sh "$RUNNER_TEMP/copia.dump"

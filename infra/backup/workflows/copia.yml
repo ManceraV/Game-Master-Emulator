@@ -1,0 +1,42 @@
+# Va en .github/workflows/ del repositorio PRIVADO de copias (docs/11 del Game Master Emulator).
+# Secreto del repositorio: DATABASE_URL, la conexión directa de Neon.
+name: Copia diaria
+
+on:
+  schedule:
+    # 08:23 UTC. A una hora en punto GitHub va más cargado y puede saltársela.
+    - cron: '23 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: copias
+
+jobs:
+  copia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: ManceraV/Game-Master-Emulator
+          persist-credentials: false
+      - name: Postgres de la misma versión que la base
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: bash infra/backup/install-postgres.sh
+      - name: Copiar y comprobar que se puede restaurar
+        id: copia
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          file=$(bash infra/backup/backup.sh "$RUNNER_TEMP/copias")
+          echo "file=$file" >>"$GITHUB_OUTPUT"
+      - name: Guardar y retirar las que sobran
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FILE: ${{ steps.copia.outputs.file }}
+        run: bash infra/backup/publish.sh "$FILE"

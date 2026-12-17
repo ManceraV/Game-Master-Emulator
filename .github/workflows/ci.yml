@@ -31,6 +31,25 @@ jobs:
       - name: Cobertura del motor
         run: pnpm --filter @gme/engine exec vitest run --coverage
 
+  copias:
+    # Copias de seguridad (docs/11) con un Postgres 17 de verdad: copiar, restaurar, comparar.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: shellcheck -x -S warning infra/backup/*.sh
+        # Las rutas de «source» son relativas a cada script.
+        env:
+          SHELLCHECK_OPTS: --source-path=SCRIPTDIR
+      - run: bash infra/backup/install-postgres.sh 17
+      - run: bash infra/backup/test.sh
+
   e2e:
     # Criterio de la fase 1: una aventura completa en el ordenador y en el móvil (e2e/).
     needs: check
