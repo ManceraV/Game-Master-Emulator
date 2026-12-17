@@ -25,7 +25,7 @@ export const noticeText = {
     played: (who: string) => `${who} jugó en la Mesa.`,
     someone: 'Alguien',
     illustration: (caption: string) => `Ilustración lista: ${excerpt(caption, 120)}`,
-    test: 'Así llegarán los avisos a este aparato.',
+    test: 'Así llegarán los avisos a este dispositivo.',
   },
   en: {
     narration: (text: string) => `The GM: ${excerpt(text)}`,

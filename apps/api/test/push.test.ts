@@ -512,7 +512,7 @@ describe('Los aparatos', () => {
     expect(service.inbox(betos)).toEqual([
       {
         title: 'Game Master Emulator',
-        body: 'Así llegarán los avisos a este aparato.',
+        body: 'Así llegarán los avisos a este dispositivo.',
         tag: 'test',
         url: '/settings',
         lang: 'es',
