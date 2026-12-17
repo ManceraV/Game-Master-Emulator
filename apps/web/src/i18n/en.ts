@@ -1454,6 +1454,10 @@ export const en: MessagesShape<typeof es> = {
       unknown: 'There is a problem with the build ({{code}}).',
     },
     tools: {
+      rest: 'Rest',
+      restHint: 'Regain strength: a short halt or a night.',
+      harm: 'Harm',
+      harmHint: 'Cold, falls, fire, suffocation or poison.',
       label: 'The One Ring tools',
       intro: 'Game rolls and tables:',
       more: 'The One Ring',
@@ -1796,6 +1800,19 @@ export const en: MessagesShape<typeof es> = {
       notReady: 'This hero does not have an heir with 10 reserve points yet.',
     },
     roll: {
+      shadowSource: 'Where the Shadow comes from',
+      shadowPoints: 'Shadow at stake',
+      shadowPointsHint:
+        'On a failure, they gain it all. On a success, 1 less, and 1 less per icon.',
+      spirit: 'A spirit or a ghost causes it',
+      spiritHint: '“{{virtue}}” gives them one more die.',
+      dark: 'It is night or you are underground',
+      darkHint: 'With “{{virtue}}”, Hope gives 2 dice.',
+      askRisk: 'Let the dice decide',
+      askRiskHint:
+        'Asks the Telling Table: yes, standard risk; no, hazardous; on the Eye, foolish.',
+      riskQuestion: 'Is this an ordinary risk?',
+      riskSays: 'The dice say: {{risk}}.',
       title: 'Roll',
       hero: 'Hero',
       kind: 'What to roll',
@@ -1832,6 +1849,62 @@ export const en: MessagesShape<typeof es> = {
       supportIsFocus: ' · 2 dice, their Focus',
       supportNoHope: '{{name}} (no Hope)',
     },
+    virtue: {
+      use: 'Use a Virtue',
+      none: 'None',
+      hint: 'Only the ones you choose when rolling are listed: the rest apply on their own.',
+      hopeIncluded: 'The Virtue already spends 1 Hope.',
+      inspiredBy: 'With “{{name}}”, Hope gives 2 dice.',
+      companyInspired: 'With “Royalty Revealed”, Hope gives 2 dice this round.',
+      usesLeft_one: '{{count}} use left in this Adventuring Phase.',
+      usesLeft_other: '{{count}} uses left in this Adventuring Phase.',
+      marks:
+        '{{skill}} becomes marked: from now on it is their skill of that attribute for this Virtue.',
+      marked: 'Marked skills: {{list}}.',
+      unmarked: 'No skill marked yet: it is marked the first time they use it.',
+      destinyDone: 'Already fulfilled: +2 maximum Hope.',
+      rumourDone: 'Already used in this Fellowship Phase.',
+      effects: {
+        'desperate-courage': 'Spends 1 Hope and gains 1 Shadow: roll 2 more dice.',
+        'elbereth-gilthoniel': 'Spends 1 Hope: roll 2 more dice.',
+        'the-language-of-birds':
+          'Spends 1 Hope: roll 2 more dice. Only once in each journey, council or combat.',
+        'broken-spells': 'Spends 1 Hope: it surely succeeds, and the dice only show the icons.',
+        'ways-of-the-wild': 'Spends 1 Hope: it surely succeeds, and the dice only show the icons.',
+        'baruk-khazad':
+          'This attack is Favoured. Once per combat; in the same round they can also intimidate.',
+        'dwarf-friend':
+          'If the audience are Dwarves, they welcome them as a friend: this roll counts as Friendly.',
+        'strange-as-news-from-bree':
+          'On a success, they hear a rumour: the Lore Table gives the words to make it up.',
+      },
+    },
+    rest: {
+      title: 'Rest',
+      explain: 'A halt or a night’s sleep restores strength. The app notes it on each sheet.',
+      kind: 'How long you rest',
+      refuge: 'It is a safe, sheltered place',
+      refugeHint:
+        'An inn, a friendly house, a hidden cave… Each hero also sheds 1 Fatigue. The roadside does not count.',
+      fellowship: 'Spend Fellowship on Hope',
+      fellowshipHint_one: 'Each point gives 1 Hope back to a hero. {{count}} point left.',
+      fellowshipHint_other: 'Each point gives 1 Hope back to a hero. {{count}} points left.',
+      preview: 'What you regain',
+      submit: 'Rest',
+      inCombat: 'Finish the combat first.',
+      inFellowship: 'In the Fellowship Phase the heroes already rest: no other rest is needed.',
+    },
+    harm: {
+      title: 'Harm outside combat',
+      explain:
+        'For harm that does not come from a fight. A Feat die says how much Endurance they lose: the rune leaves them unharmed and the Eye takes it all.',
+      source: 'What harms them',
+      level: 'How bad it is',
+      note: 'What happened (optional)',
+      notePlaceholder: 'The ice on the lake broke',
+      now: '{{name}}: Endurance {{value}} of {{max}}.',
+      submit: 'Roll the harm',
+    },
     telling: {
       label: 'Ask fate',
       placeholder: 'Is anyone still awake at the inn?',
@@ -1851,6 +1924,17 @@ export const en: MessagesShape<typeof es> = {
         'Draws one word per column: what is done, what it is like and what it is about. Read them together.',
     },
     journey: {
+      pace: {
+        label: 'How you travel',
+        foot: 'On foot',
+        mounted: 'On horseback',
+        forced: 'Forced march',
+        footHint: 'At the normal pace: one day per hex, and one more on hard terrain.',
+        mountedHint:
+          'The whole Company rides: half the days, except in Perilous Areas, where you cannot ride.',
+        forcedHint:
+          'On foot and almost without a halt: half a day per hex, but each day of march adds 1 Fatigue to each hero.',
+      },
       title: 'Journey',
       titleRoute: '{{from}} → {{to}}',
       explain:
@@ -1884,13 +1968,13 @@ export const en: MessagesShape<typeof es> = {
         summer: 'Spring or summer',
         winter: 'Autumn or winter',
         seasonHint: 'In bad weather, a failed Marching Test moves you 1 hex instead of 2.',
-        mounted: 'The whole Company is on horseback',
-        mountedHint:
-          'The journey takes half the days, except inside Perilous Areas: nobody can ride there.',
+        forcedCost_one: 'Each hero will gain {{count}} Fatigue from the forced march.',
+        forcedCost_other: 'Each hero will gain about {{count}} Fatigue from the forced march.',
         start: 'Set out',
         loose: 'Just one event, without counting the road',
       },
       status: {
+        forced: 'Forced march',
         where: 'Hex {{progress}} of {{hexes}}',
         days_one: '1 day on the road',
         days_other: '{{count}} days on the road',
@@ -2004,6 +2088,15 @@ export const en: MessagesShape<typeof es> = {
       submit: 'Roll',
     },
     cards: {
+      virtues_one: 'Virtue: {{list}}.',
+      virtues_other: 'Virtues: {{list}}.',
+      virtueShadow: 'Using the Virtue cost them {{count}} Shadow.',
+      applyFatigueEach: 'Apply each hero’s Fatigue',
+      fatigueAppliedEach: 'Fatigue applied to each hero',
+      rest: 'Rest',
+      restFellowship_one: 'You spent {{count}} Fellowship point. Points left: {{left}}.',
+      restFellowship_other: 'You spent {{count}} Fellowship points. Points left: {{left}}.',
+      harm: 'Harm',
       roll: '{{hero}} · {{what}}',
       system: 'System roll',
       success: 'Success',
@@ -2100,6 +2193,9 @@ export const en: MessagesShape<typeof es> = {
       cancel: 'Cancel',
       heroesTitle: 'Heroes',
       start: {
+        cramped: 'It is a cramped place',
+        crampedHint:
+          'Underground or inside a building. Some Virtues only work there; others, only in the open.',
         intro:
           'Pick who you are fighting and how many there are. The app keeps track of rounds, Endurance and each enemy’s Hate, and rolls the dice for them.',
         foes: 'Enemies',
@@ -2128,7 +2224,15 @@ export const en: MessagesShape<typeof es> = {
         stancesHint: 'You can change it at the start of every round.',
         submit: 'Start the combat',
       },
+      saved: {
+        group: 'Saved from other combats',
+        forget: 'Forget: {{name}}',
+        confirm: 'Forget {{name}}? It will no longer be in the saved list.',
+      },
       own: {
+        keep: 'Save it for other combats',
+        keepHint:
+          'It is saved in the Company when the combat starts. If one with that name exists, this one replaces it.',
         group: 'Your own adversaries',
         open: 'Invent an adversary',
         title: 'Your own adversary',
@@ -2192,6 +2296,7 @@ export const en: MessagesShape<typeof es> = {
         fallen: 'No hero is left standing: end the combat.',
       },
       stage: {
+        cramped: 'Cramped place',
         label: 'Battlefield',
         hint: 'At the top, enemies nobody is engaged with; below, each stance from the most forward to the furthest back. Next to each hero, the enemies fighting them hand to hand.',
         enemies: 'Unengaged enemies',
@@ -2227,6 +2332,7 @@ export const en: MessagesShape<typeof es> = {
       force: 'Use Rearward anyway: the terrain allows it',
       forceHint: 'For example, they shoot from the top of a wall or from across a river.',
       hero: {
+        inspired: 'The Company is Inspired this round: Hope gives 2 dice',
         order: 'Acts {{n}}',
         acted: 'Has acted',
         next: 'Their turn',
@@ -2294,6 +2400,11 @@ export const en: MessagesShape<typeof es> = {
         'dull-witted': 'Confuse a troll with words: it loses Hate.',
       },
       task: {
+        secondary: 'Do it as well as attacking',
+        secondaryHint: '“{{virtue}}” allows it.',
+        secondaryOnce: '“{{virtue}}” allows it, once per combat.',
+        secondaryRoyalty:
+          '“{{virtue}}” allows it, once per combat. Next round, Hope will give 2 dice to the whole Company.',
         roll_one: 'Rolls {{skill}}: TN {{tn}} · {{count}} Success die',
         roll_other: 'Rolls {{skill}}: TN {{tn}} · {{count}} Success dice',
         skill: 'Skill',

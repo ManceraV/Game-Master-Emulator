@@ -27,7 +27,7 @@ import {
 } from '@gme/engine';
 import { type SubmitEvent, useCallback, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, cx, Dialog, SelectField, TextField } from '../../components/ui.tsx';
+import { Button, cx, Dialog, SelectField, TextField } from '../../components/ui.tsx';
 import { useLocale } from '../../i18n/index.ts';
 import { safeExplain } from '../../lib/plain-safe.ts';
 import type { OracleEvent, TorCompany } from '../../lib/types.ts';
@@ -45,6 +45,7 @@ import { PerilsSection } from './journey-perils.tsx';
 import { ResolveSection } from './journey-resolve.tsx';
 import { type PlayProps, Section, useUpdateJourney } from './journey-ui.tsx';
 import { guideOf, JourneyRolesSection, validRoles } from './roles-panel.tsx';
+import { RollHelp, useRollHelp } from './roll-help.tsx';
 import { HeroPicker, type TorRun } from './tor-tools.tsx';
 
 const ignore = () => undefined;
@@ -209,20 +210,30 @@ function PlaceField({
   );
 }
 
-function RouteSummary({ route, mounted }: { route: MapRoute; mounted: boolean }) {
+/** Cómo viajan: a pie, a caballo o a marcha forzada (a pie y sin descanso). */
+const PACES = ['foot', 'mounted', 'forced'] as const;
+type Pace = (typeof PACES)[number];
+
+const paceOf = (journey: Pick<Journey, 'mounted' | 'forced'> | null): Pace =>
+  journey?.forced ? 'forced' : journey?.mounted ? 'mounted' : 'foot';
+const paceFlags = (pace: Pace) => ({ mounted: pace === 'mounted', forced: pace === 'forced' });
+
+function RouteSummary({ route, pace }: { route: MapRoute; pace: Pace }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const via = namedWaypoints(route, locale)
     .slice(1, -1)
     .map((w) => w.name);
+  const days = Math.ceil(journeyDays(route.terrain, 0, route.hexes, paceFlags(pace)));
   return (
     <div className="rounded-lg border border-accent/50 bg-accent/5 px-3 py-2 text-sm">
       <p className="font-semibold">
         {t('tor.journey.setup.route', {
           hexes: route.hexes,
-          days: Math.ceil(journeyDays(route.terrain, 0, route.hexes, { mounted })),
+          days,
         })}
       </p>
+      {pace === 'forced' ? <p>{t('tor.journey.setup.forcedCost', { count: days })}</p> : null}
       <p className="text-xs text-muted">
         {t('tor.journey.setup.legs', { count: route.legs.length })}
         {via.length > 0 ? ` ${t('tor.journey.setup.via', { places: via.join(', ') })}` : ''}
@@ -263,23 +274,29 @@ function SeasonPicker({
   );
 }
 
-function MountedField({
-  checked,
-  onChange,
-}: {
-  checked: boolean;
-  onChange: (mounted: boolean) => void;
-}) {
+function PacePicker({ value, onChange }: { value: Pace; onChange: (pace: Pace) => void }) {
   const { t } = useTranslation();
   return (
-    <Checkbox
-      label={t('tor.journey.setup.mounted')}
-      hint={t('tor.journey.setup.mountedHint')}
-      checked={checked}
-      onChange={(e) => {
-        onChange(e.target.checked);
-      }}
-    />
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 text-sm font-medium">{t('tor.journey.pace.label')}</legend>
+      <div
+        role="radiogroup"
+        aria-label={t('tor.journey.pace.label')}
+        className="grid grid-cols-3 gap-2"
+      >
+        {PACES.map((pace) => (
+          <OptionCard
+            key={pace}
+            selected={value === pace}
+            onSelect={() => {
+              onChange(pace);
+            }}
+            title={t(`tor.journey.pace.${pace}`)}
+          />
+        ))}
+      </div>
+      <p className="text-xs text-muted">{t(`tor.journey.pace.${value}Hint`)}</p>
+    </fieldset>
   );
 }
 
@@ -307,7 +324,7 @@ function JourneySetup({
   const [season, setSeason] = useState<Journey['season']>(initial?.season ?? 'summer');
   const [hexes, setHexes] = useState(initial?.hexes ? String(initial.hexes) : '');
   const [hardHexes, setHardHexes] = useState('0');
-  const [mounted, setMounted] = useState(initial?.mounted ?? false);
+  const [pace, setPace] = useState<Pace>(paceOf(initial));
   const options = useMemo(() => placeOptions(locale), [locale]);
 
   const a = from.trim() ? resolveMapPlace(from) : null;
@@ -326,7 +343,7 @@ function JourneySetup({
       from: from.trim(),
       to: to.trim(),
       season,
-      mounted,
+      ...paceFlags(pace),
       ...(manual ? { hexes: count, hardHexes: hard } : {}),
     });
   };
@@ -361,7 +378,7 @@ function JourneySetup({
             listId={listId}
           />
         </div>
-        {route ? <RouteSummary route={route} mounted={mounted} /> : null}
+        {route ? <RouteSummary route={route} pace={pace} /> : null}
         {a && b && !route && a !== b ? (
           <p className="text-sm text-no">{t('tor.journey.setup.noRoute')}</p>
         ) : null}
@@ -393,7 +410,7 @@ function JourneySetup({
           </div>
         ) : null}
         <SeasonPicker value={season} onChange={setSeason} />
-        <MountedField checked={mounted} onChange={setMounted} />
+        <PacePicker value={pace} onChange={setPace} />
         <Button
           type="submit"
           variant="primary"
@@ -600,6 +617,7 @@ function JourneyPanel({
         hexes={journey.hexes}
         progress={journey.progress}
         stops={journey.stops}
+        perils={journey.perils}
       />
       <RouteStrip journey={journey} />
       <div className="flex flex-col gap-1 rounded-lg border border-line bg-raised px-3 py-2 text-sm">
@@ -610,6 +628,7 @@ function JourneyPanel({
           <span>{t('tor.journey.status.days', { count: journey.days })}</span>
           {legs > 1 ? <span>{t('tor.journey.status.leg', { leg, legs })}</span> : null}
           {journey.mounted ? <span>{t('tor.journey.status.mounted')}</span> : null}
+          {journey.forced ? <span>{t('tor.journey.status.forced')}</span> : null}
         </p>
         <p>{guidance}</p>
       </div>
@@ -675,13 +694,17 @@ function MarchSection({
 }: PlayProps & { current: boolean }) {
   const { t } = useTranslation();
   const [heroId, setHeroId] = useState(company.heroes[0]?.id ?? '');
-  const [spendHope, setSpendHope] = useState(false);
   // Con papeles de viaje, la Marcha la tira el Guía (p. 110).
   const withRoles = company.mode === 'company';
   const guide = withRoles ? guideOf(company) : null;
   const hero = withRoles
     ? guide
     : (company.heroes.find((h) => h.id === heroId) ?? company.heroes[0]);
+  const help = useRollHelp({
+    hero,
+    moment: { attack: false, skill: 'travel', scene: 'journey', phase: company.phase },
+    inspired: hero?.sheet.strider ? t('tor.journey.march.inspired') : null,
+  });
   if (withRoles && !hero) {
     return (
       <Section
@@ -699,8 +722,8 @@ function MarchSection({
     event.preventDefault();
     void run('torRoll', {
       params: { adventureId },
-      body: { heroId: hero.id, kind: 'skill', skill: 'travel', march: true, spendHope },
-    }).then(ignore, ignore);
+      body: { heroId: hero.id, kind: 'skill', skill: 'travel', march: true, ...help.body },
+    }).then(help.reset, ignore);
   };
   return (
     <Section
@@ -720,21 +743,7 @@ function MarchSection({
         <p className="text-sm">
           {t('tor.journey.march.summary', { tn: roll.tn, count: roll.dice })}
         </p>
-        <Checkbox
-          label={t('tor.roll.spendHope')}
-          hint={
-            hero.state.hope > 0
-              ? hero.sheet.strider
-                ? t('tor.journey.march.inspired')
-                : `${t('tor.company.hope')} ${String(hero.state.hope)}/${String(hero.sheet.maxHope)}`
-              : t('tor.roll.noHope')
-          }
-          disabled={hero.state.hope <= 0}
-          checked={spendHope && hero.state.hope > 0}
-          onChange={(e) => {
-            setSpendHope(e.target.checked);
-          }}
-        />
+        <RollHelp fields={help.fields} />
         <Button
           type="submit"
           variant={current ? 'primary' : 'secondary'}
@@ -902,7 +911,7 @@ function FixSection({ company, journey }: { company: TorCompany; journey: Journe
   const [days, setDays] = useState(String(journey.days));
   const [progress, setProgress] = useState(String(journey.progress));
   const [season, setSeason] = useState(journey.season);
-  const [mounted, setMounted] = useState(journey.mounted);
+  const [pace, setPace] = useState<Pace>(paceOf(journey));
   const [confirming, setConfirming] = useState(false);
   // Si el viaje avanza mientras el formulario está cerrado, se rellena con lo nuevo.
   const [seen, setSeen] = useState({ days: journey.days, progress: journey.progress });
@@ -919,7 +928,7 @@ function FixSection({ company, journey }: { company: TorCompany; journey: Journe
       ...(total === journey.days ? {} : { days: total }),
       progress: Math.min(journey.hexes, Math.max(0, Math.round(Number(progress) || 0))),
       season,
-      mounted,
+      ...paceFlags(pace),
     });
   };
   return (
@@ -951,7 +960,7 @@ function FixSection({ company, journey }: { company: TorCompany; journey: Journe
           />
         </div>
         <SeasonPicker value={season} onChange={setSeason} />
-        <MountedField checked={mounted} onChange={setMounted} />
+        <PacePicker value={pace} onChange={setPace} />
         <Button type="submit" className="self-end" disabled={update.isPending}>
           {t('tor.journey.fix.save')}
         </Button>

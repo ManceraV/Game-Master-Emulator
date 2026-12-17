@@ -73,7 +73,7 @@ Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortun
 | `previewTorHero` | `POST /tor/heroes/preview` | Hoja y problemas, sin guardar nada. |
 | `createTorHero` | `POST /campaigns/:campaignId/tor/heroes` | Responde 201. Con errores, 422 `RULE_VIOLATION` con `details.problems`. Máximo 4 héroes. Con `heirOf: { parentId, heirlooms }`, crea el heredero, que ocupa el lugar del padre (§10). |
 | `updateTorHero` / `deleteTorHero` | `PATCH` / `DELETE …/tor/heroes/:heroId` | `state` parcial, recortado a la hoja. |
-| `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. Con `march: true`, Tirada de Marcha: VIAJAR que hace avanzar el viaje. Con `resolveEvent: true`, la tirada que pide el suceso de viaje pendiente (§5). Con `council: true`, tirada del consejo en curso (§11). Con `flaw`, un Defecto del héroe empeora la tirada y la hace Desfavorecida (§12). Con `supportBy`, otro héroe le apoya (§14). Con 3-4 héroes, la Tirada de Marcha la hace el Guía. |
+| `torRoll` | `POST /adventures/:adventureId/tor/roll` | Habilidad, combate, Valor, Sabiduría, Protección o prueba de Sombra. Con `march: true`, Tirada de Marcha: VIAJAR que hace avanzar el viaje. Con `resolveEvent: true`, la tirada que pide el suceso de viaje pendiente (§5). Con `council: true`, tirada del consejo en curso (§11). Con `flaw`, un Defecto del héroe empeora la tirada y la hace Desfavorecida (§12). Con `supportBy`, otro héroe le apoya (§14). Con `virtue`, usa una de sus Virtudes; `dark` y `spirit` avisan de la oscuridad y de los espíritus (§15). Con 3-4 héroes, la Tirada de Marcha la hace el Guía. |
 | `torTelling` | `POST …/tor/telling` | Tabla de Respuestas. |
 | `torLore` | `POST …/tor/lore` | Tabla del Saber. |
 | `torFortune` | `POST …/tor/fortune` | Fortuna o Mala Fortuna. |
@@ -92,6 +92,8 @@ Una sola acción puede dejar varios eventos, por ejemplo: tirada → Mala Fortun
 | `torHardenWill` | `POST …/tor/harden-will` | Endurecer la voluntad: toda la Sombra de un héroe por una cicatriz. |
 | `torQuestStart` | `POST …/tor/quest/start` | El Mecenas da una misión: la elegida, la del dado o la siguiente que no cumplieron (§13). |
 | `torQuestEnd` | `POST …/tor/quest/end` | Termina la misión en curso: cumplida o abandonada. |
+| `torRest` | `POST …/tor/rest` | Descanso Corto o Prolongado de toda la Compañía, con o sin refugio y con Comunidad gastada en Esperanza (§16). 422 en combate y en la Fase de Comunidad. |
+| `torHarm` | `POST …/tor/harm` | Daño fuera de combate: frío, caída, fuego, asfixia o veneno (§16). |
 | `torFocusHarm` | `POST …/tor/focus-harm` | Otro daño serio a un héroe: quienes lo tienen como Foco ganan 1 de Sombra (§14). 409 en solitario o si nadie lo tiene como Foco. |
 
 Las jugadas responden `PlayResponse` más la `company` actualizada. Todas admiten `manualRolls` para dados físicos: d12 de Proeza (11 = Ojo, 12 = runa) y d6 de Éxito, en orden de tirada.
@@ -131,6 +133,8 @@ Son las respuestas a las preguntas abiertas de `content-private/tor/spec/open-qu
     - normal: fallo sin más, o éxito con un contratiempo (a elección de quien juega);
     - arriesgada: fallo y además un problema nuevo;
     - temeraria: desastre.
+
+    Si la mesa no sabe qué riesgo poner, «Que lo decidan los dados» pregunta a la Tabla de Respuestas si es un riesgo normal (probable): sí, normal; no, arriesgada; si sale el Ojo, temeraria. El libro no trae una tabla para esto: es un añadido propio.
   - Tras un fallo, «Intentarlo de otra forma» abre otra tirada con el mismo héroe y el mismo objetivo. Pide otra habilidad: es otro enfoque, y lo que salió mal sigue ahí.
   - Si viene detrás una Fortuna o una Mala Fortuna automática, la tarjeta de la tirada lo avisa, y la de Fortuna dice de qué tirada viene.
 - **Protección:** el NO es la Herida del arma enemiga. Una armadura o un yelmo «Ajustado» restan 2 a ese NO, que equivale al +2 a la tirada.
@@ -153,12 +157,13 @@ Son las respuestas a las preguntas abiertas de `content-private/tor/spec/open-qu
 
   Otra Tirada de Marcha u otro suceso dejan atrás el pendiente.
 - **A caballo.** `journey.mounted: true` si cabalga toda la Compañía: el total de días se divide entre dos y se redondea hacia arriba (p. 111). El medio día se guarda en `halfDay`, así que no se redondea en cada marcha. En las Zonas Peligrosas no se puede cabalgar.
+- **Marcha forzada** (p. 111). `journey.forced: true`: medio día por hexágono, como a caballo, y 1 de Fatiga por día de marcha para cada héroe. La tarjeta de la Tirada de Marcha dice cuánta y trae un botón para aplicarla. No se combina con los caballos: elegir una cosa quita la otra.
 - **Zonas Peligrosas** (p. 111). La mesa las marca en `journey.perils` con nombre, hexágonos y Peligro (de 1 a 6):
   - la Compañía se detiene en el primer hexágono de la zona, aunque la tirada dé para más;
   - no puede hacer otra Tirada de Marcha hasta vivir tantos sucesos como el Peligro (422);
   - después, la marcha se cuenta desde el primer hexágono de fuera;
   - su terreno es difícil (dos días por hexágono y un dado menos), salvo donde pase un camino.
-- **A mano.** Los días, el hexágono, la estación y si van a caballo se corrigen con `updateTorCompany`.
+- **A mano.** Los días, el hexágono, la estación y el paso (a pie, a caballo o en marcha forzada) se corrigen con `updateTorCompany`.
 - El mapa, la ruta y su maqueta 3D: [doc 9 §6](09-graficos-3d.md#6-mapa-de-viaje-en-3d).
 
 ## 6. Tools MCP
@@ -194,9 +199,11 @@ Aparte de las tools de Mythic, que siguen disponibles:
 | `tor_harden_will` | Endurecer la voluntad de un héroe antes de llegar al límite. |
 | `tor_patron_quest` | Pedir una misión al Mecenas: tirar, elegir o la siguiente. |
 | `tor_quest_end` | Terminar la misión en curso: cumplida o abandonada. |
+| `tor_rest` | Descanso Corto o Prolongado de la Compañía. |
+| `tor_harm` | Daño por frío, caída, fuego, asfixia o veneno. |
 | `tor_focus_harm` | Otro daño serio al Foco de alguien: quienes lo tienen como Foco ganan 1 de Sombra. |
 
-El Foco se elige con `fellowshipFocus` en `tor_update_hero`; los papeles de viaje, con `journeyRoles` en `tor_update_company`; el apoyo, con `supportBy` en `tor_roll`. El resumen de la Compañía trae el Foco de cada héroe y los papeles.
+El Foco se elige con `fellowshipFocus` en `tor_update_hero`; los papeles de viaje, con `journeyRoles` en `tor_update_company`; el apoyo, con `supportBy` en `tor_roll`. Una Virtud que se elige va en `virtue`, en las tiradas, los ataques, las tareas y los consejos. El resumen de la Compañía trae el Foco de cada héroe, los papeles, las Virtudes que puede elegir (`virtuesToChoose`), los usos gastados y los adversarios guardados (`savedFoes`).
 
 Las tools generales del ciclo de la partida también sirven para The One Ring: `create_campaign` con `ruleset: "tor-strider"`, `start_adventure` tras la Fase de Comunidad, `read_events` y `retcon` de la Tabla de Respuestas y la del Saber ([doc 6](06-mcp.md#62-tools)). Para que la narración se oiga en la Mesa, Claude la publica con `gm_narrate` ([doc 8](08-voz-del-gm.md#0-lo-implementado)).
 
@@ -208,9 +215,8 @@ Cada resultado trae:
 
 ## 7. Pendiente
 
-- Combate en la web: el panel ya está en la Mesa (§9), con el campo de batalla en 2D o en 3D ([doc 9 §5](09-graficos-3d.md#5-combate-en-3d)). Los adversarios propios se escriben en cada combate: aún no se guardan para otro.
-- Virtudes cuyo efecto aún es solo texto (§10).
-- Tablas de riesgo.
+- Cinco Virtudes siguen siendo solo texto, entera o parcialmente (§15).
+- Los descansos no cuentan los días que faltan para curar una Herida: se bajan a mano en la hoja.
 
 ## 8. Glosario de la Tierra Media
 
@@ -234,7 +240,8 @@ El combate sigue el libro básico y el modo Strider: posturas, adversarios del l
 - **Registro**: ocho acciones `systemRoll` nuevas (`combatStart`, `combatStance`, `combatAttack`, `combatFoeAttack`, `combatFell`, `combatRound`, `combatTask`, `combatEnd`), firmadas como el resto. El contenido las explica en lenguaje llano (es/en) y la Mesa las muestra con la tarjeta genérica de TOR.
 - **Endpoints** (`/api/v1/adventures/:adventureId/tor/combat/…`): `start`, `stance`, `attack`, `foes` (actúan los adversarios), `task` (tareas de combate), `round` y `end`. Mismo `play()` que el resto: idempotencia, CSRF y roles de la mesa compartida.
 - **Tools MCP**: `tor_adversaries`, `tor_combat_start`, `tor_set_stance`, `tor_attack`, `tor_combat_task`, `tor_adversary_attack`, `tor_combat_round`, `tor_combat_status` y `tor_combat_end`. La guía de `tor_how_to_play` explica a Claude el orden de una ronda: posturas → héroes por orden de postura → adversarios → ronda siguiente.
-- **Adversarios propios, nombres y «Odio».** Al empezar, en el panel se inventan adversarios (`own-foe.ts`, `own-foe-form.tsx`): se copian los números de uno del libro y se cambian. Los del libro admiten nombre propio y, los orcos, un pueblo odiado, contra el que sus ataques son Favorecidos (p. 148).
+- **Adversarios propios, nombres y «Odio».** Al empezar, en el panel se inventan adversarios (`own-foe.ts`, `own-foe-form.tsx`): se copian los números de uno del libro y se cambian. Los del libro admiten nombre propio y, los orcos, un pueblo odiado, contra el que sus ataques son Favorecidos (p. 148). Con «Guardarlo para otros combates», el inventado queda en la Compañía (`ownFoes`, hasta 30) y sale en la lista al empezar el siguiente; desde ahí se agrega o se olvida. Si se guarda otro con el mismo nombre, lo reemplaza.
+- **Sitio estrecho.** Al empezar se marca si el combate es bajo tierra o dentro de un edificio (`cramped`): hay Virtudes que solo sirven ahí y otras que solo sirven al aire libre.
 - **A dos manos** (p. 47). La espada larga, la lanza y el hacha de asta larga van a dos manos si el héroe no lleva escudo: hieren más y el Golpe fuerte suma 1. Se puede desmarcar, por ejemplo si lleva una antorcha.
 - **Iconos.** Cada icono de un ataque que acierta compra un daño especial. El orden se elige **antes** de tirar, para que la tirada se resuelva y se firme de una vez; si no se elige, la app busca el Golpe Perforante o el mayor daño. Solo se ofrecen los que sirven con esa arma (`heroSpecialsFor`).
 - **Web**: el botón «Combate» de la Mesa abre un panel (`apps/web/src/table/tor/combat-panel.tsx`) para empezar un combate con adversarios del libro y jugarlo entero (posturas, ataques, tareas, huida, turno de los enemigos, rondas y final), con una frase en cada control que explica qué hace. El campo de batalla 2D es un componente aparte (`CombatStage`) que solo recibe la foto del combate. Con los efectos 3D encendidos, `CombatStageView` lo cambia por un tablero con miniaturas ([doc 9 §5](09-graficos-3d.md#5-combate-en-3d)) sin tocar los controles, y el 2D queda para los lectores de pantalla.
@@ -282,7 +289,7 @@ Así sube de nivel un héroe: gana puntos con hitos durante la aventura y los ga
 - Virtudes: Esperanza y Aguante máximos, Parada, Destreza (baja un NO) y Maestría (dos habilidades Favorecidas). Algunas culturales afectan al descanso o a la Comunidad.
 - Recompensas: todas tienen número. En armaduras y escudos cambian el NO de Protección, la Carga o la Parada; en armas, el daño, la herida y el umbral del golpe perforante.
 
-Las demás Virtudes se muestran como texto en la hoja: la mesa las aplica al narrar.
+Las Virtudes que cambian una tirada, un combate, un viaje o un descanso: §15.
 
 **Canciones.** Cada canción se canta una vez por aventura con una tirada de CANTAR. La lista está en el panel de la Compañía, con un botón para marcarla como cantada.
 
@@ -416,3 +423,69 @@ Reglas básicas (pp. 20-21, 55, 108-111) y Strider Mode (p. 5). En solitario no 
 | MCP | `tor_focus_harm`; `supportBy`, `fellowshipFocus` y `journeyRoles` en sus tools |
 | Web | `apps/web/src/table/tor/roles-panel.tsx` (papeles, en el panel «Viaje»); el apoyo en la tirada; el Foco en la hoja; el botón en el panel «Sombra» |
 | Prueba e2e | `e2e/tests/foco.spec.ts` |
+
+## 15. Virtudes en juego
+
+Reglas básicas (pp. 81-89). Las Virtudes que solo suben un número ya están en la hoja (§10). El resto funciona de tres maneras. Las decisiones de diseño están en [D30](04-decisiones-abiertas.md#d30).
+
+**Se aplican solas.** La tarjeta de la tirada dice cuál contó.
+
+| Cuándo | Virtudes |
+|---|---|
+| Pruebas de Sombra | Espíritu indomable, Fuerza de voluntad, Contra lo invisible (un dado más si la causa un espíritu: casilla `spirit`) |
+| Gastar Esperanza | Valiente en un apuro y Oscuridad para asuntos oscuros (casilla `dark`): da 2 dados en lugar de 1 |
+| Combate | Matadragones, Puntería certera, Destello de ira, Disparo feroz, Duro como la piedra, Gente pequeña, El camino de Durin (solo en sitio estrecho), Duro como raíces viejas (gravedad de la Herida), Desafío (Aguante al terminar) y Alto destino (una sola vez) |
+| Viaje | Aguante del Montaraz (sin Fatiga) y Memoria de los Días Antiguos (sucesos como en Tierra Fronteriza) |
+| Consejo | Amistoso y familiar |
+| Descanso | Cram, Sueños élficos, El arte de fumar y Duro como raíces viejas |
+
+**Las elige el jugador al tirar**, una por tirada, en «Usar una Virtud». Solo salen las que sirven en ese momento.
+
+| Virtud | Efecto | Límite |
+|---|---|---|
+| Valor desesperado | 1 de Esperanza y 1 de Sombra: 2 dados | Ninguno |
+| ¡Elbereth Gilthoniel! | 1 de Esperanza: 2 dados | Tantas como la SABIDURÍA, por Fase de Aventuras |
+| El lenguaje de las aves | 1 de Esperanza: 2 dados | Una por combate, consejo y viaje; nunca en sitio estrecho |
+| Hechizos rotos | 1 de Esperanza: éxito mágico | Una habilidad por atributo; queda marcada la primera vez que se usa |
+| Caminos de lo salvaje | 1 de Esperanza: éxito mágico | EXPLORAR, CAZA y VIAJAR |
+| ¡Baruk Khazâd! | Ataque Favorecido | Una por combate, en postura Adelantada |
+| Amigo de los Enanos | El público cuenta como Amistoso en esa tirada | Interacción de un consejo, si el público son Enanos |
+| Extraño como noticias de Bree | Con éxito, tira la Tabla del Saber para inventar un rumor | Una por Fase de Comunidad, con PERSPICACIA o ACERTIJOS |
+
+En un éxito mágico los dados solo dicen los iconos. Las cinco que gastan Esperanza ya la incluyen: no se suma otra.
+
+**Dan una acción secundaria.** Con ¡Baruk Khazâd!, Realeza revelada, Arquería letal o Amigo de los Enanos, la tarea de combate se puede hacer además de atacar («Hacerlo además de atacar»). Tras Realeza revelada, en la ronda siguiente la Esperanza da 2 dados a toda la Compañía.
+
+**Siguen siendo texto:** Heredero de Arnor, El arte de desaparecer, Presciencia de su linaje (para repetir los dados, la mesa puede volver atrás con «Corregir» y tirar otra vez), el segundo Foco de Tres son compañía y el papel de viaje de más de Caminos de lo salvaje.
+
+**Dónde está.**
+
+| Capa | Ubicación |
+|---|---|
+| Motor | `packages/engine/src/tor/virtues.ts`; las del combate, en `combat.ts`; las del descanso, en `rest.ts` |
+| Estado | `virtueUses` y `brokenSpells` en `state` del héroe; `highDestiny` en `advancement`; `cramped` e `inspiredRound` en el combate |
+| Explicaciones | `packages/content/src/tor/virtue-explain.ts` y la regla `TOR.VIRTUE` |
+| Web | `apps/web/src/table/tor/virtue-state.ts` (qué sale y cuándo) y `roll-help.tsx` (el selector y la casilla de Esperanza); los usos, en la hoja |
+| Pruebas | `tor-virtues` en el motor, la API y la web; `e2e/tests/tor-completo.spec.ts` |
+
+## 16. Descansos y daño fuera de combate
+
+**Descansar** (reglas básicas, p. 71). El botón «Descansar» de la Mesa enseña lo que recupera cada héroe antes de confirmar.
+
+| | Héroe sano | Héroe Herido |
+|---|---|---|
+| Descanso Corto (una hora) | Aguante igual a su FUERZA | Nada |
+| Descanso Prolongado (una noche) | Todo el Aguante | Aguante igual a su FUERZA |
+
+- En un Descanso Prolongado, quien está a 0 de Esperanza recupera 1.
+- En un lugar seguro, el Prolongado quita además 1 de Fatiga (p. 111).
+- Cada punto de Comunidad que se gaste devuelve 1 de Esperanza a un héroe.
+- No se puede descansar en combate ni en la Fase de Comunidad, que ya trae su descanso.
+
+**Daño** (p. 134). El botón «Daño» tira por lo que no viene de una pelea. El dado de Proeza dice cuánto Aguante se pierde: con la runa el héroe sale ileso y con el Ojo lo pierde todo.
+
+- **Gravedad.** Moderado: dos dados y cuenta el que menos duele. Severo: un dado. Atroz: dos dados y cuenta el que más duele.
+- **A 0 de Aguante**, una caída o el fuego dejan al héroe Herido; el frío, la asfixia y el veneno, moribundo.
+- **Mientras dure el peligro** se tira otra vez: el frío cada media hora, el fuego y la asfixia cada ronda, el veneno al acabar el día. La tarjeta lo recuerda.
+
+**Dónde está.** `packages/engine/src/tor/rest.ts`, `packages/content/src/tor/rest-explain.ts`, `torRest` y `torHarm` en `apps/api/src/modules/tor/service.ts` y `apps/web/src/table/tor/rest-panel.tsx`.

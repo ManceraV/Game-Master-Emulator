@@ -4,7 +4,13 @@
  * habilidad dice además qué hacer con el resultado: las ventajas que compran los iconos, el giro
  * de Fortuna que viene y, si falla, la opción de intentarlo de otra forma.
  */
-import { type PlainStory, pointsText, TOR_SPECIAL_SUCCESSES } from '@gme/content';
+import {
+  type PlainStory,
+  pointsText,
+  recoveredText,
+  TOR_SPECIAL_SUCCESSES,
+  virtueNames,
+} from '@gme/content';
 import { TOR_MILESTONE_DATA, type TorJourneyRole, type TorMilestone } from '@gme/engine';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -90,17 +96,19 @@ function JourneyRoleLine({
 }
 
 /**
- * El evento de viaje dice cuánta Fatiga gana el héroe, pero no la aplica: este botón la suma a su
- * hoja. En grupo (tabla básica), a todos los de la Compañía. Los héroes se buscan en la Compañía ya
- * cargada en la Mesa.
+ * El suceso de viaje y la marcha forzada dicen cuánta Fatiga gana el héroe, pero no la aplican: este
+ * botón la suma a su hoja. En grupo, a todos los de la Compañía, menos lo que les quite una Virtud
+ * (`reliefs`). Los héroes se buscan en la Compañía ya cargada en la Mesa.
  */
 function ApplyFatigue({
   heroId,
   fatigue,
+  reliefs = [],
   everyone = false,
 }: {
   heroId: string;
   fatigue: number;
+  reliefs?: readonly { heroId: string; fatigue: number }[];
   everyone?: boolean;
 }) {
   const { t } = useTranslation();
@@ -112,14 +120,24 @@ function ApplyFatigue({
     .map(([, c]) => c)
     .find((c) => c?.heroes.some((h) => h.id === heroId));
   const found = company?.heroes.find((hero) => hero.id === heroId);
-  const targets = everyone ? (company?.heroes ?? []) : found ? [found] : [];
+  const gained = (id: string) => reliefs.find((r) => r.heroId === id)?.fatigue ?? fatigue;
+  const targets = (everyone ? (company?.heroes ?? []) : found ? [found] : []).filter(
+    (h) => gained(h.id) > 0,
+  );
+  // Si una Virtud se la quita a alguien, la cifra ya no es la misma para todos.
+  const uneven = everyone && reliefs.length > 0;
+  const doneText = uneven
+    ? t('tor.cards.fatigueAppliedEach')
+    : everyone
+      ? t('tor.cards.fatigueAppliedAll', { count: fatigue })
+      : t('tor.cards.fatigueApplied', { hero: found?.name ?? '', count: gained(heroId) });
   const apply = useMutation({
     mutationFn: async () => {
       let last: TorCompany | null = null;
       for (const hero of targets) {
         last = await api('updateTorHero', {
           params: { campaignId: hero.campaignId, heroId: hero.id },
-          body: { state: { fatigue: hero.state.fatigue + fatigue } },
+          body: { state: { fatigue: hero.state.fatigue + gained(hero.id) } },
         });
       }
       if (!last) throw new Error('hero not loaded');
@@ -128,22 +146,18 @@ function ApplyFatigue({
     onSuccess: (next) => {
       queryClient.setQueryData(keys.torCompany(next.campaignId), next);
       setDone(true);
-      toast.notify(
-        everyone
-          ? t('tor.cards.fatigueAppliedAll', { count: fatigue })
-          : t('tor.cards.fatigueApplied', { hero: found?.name ?? '', count: fatigue }),
-      );
+      toast.notify(doneText);
     },
     onError: toast.fail,
   });
-  if (!found) return null;
-  const label = everyone
-    ? done
-      ? t('tor.cards.fatigueAppliedAll', { count: fatigue })
-      : t('tor.cards.applyFatigueAll', { count: fatigue })
-    : done
-      ? t('tor.cards.fatigueApplied', { hero: found.name, count: fatigue })
-      : t('tor.cards.applyFatigue', { hero: found.name, count: fatigue });
+  if (!found || targets.length === 0) return null;
+  const label = done
+    ? doneText
+    : uneven
+      ? t('tor.cards.applyFatigueEach')
+      : everyone
+        ? t('tor.cards.applyFatigueAll', { count: fatigue })
+        : t('tor.cards.applyFatigue', { hero: found.name, count: gained(found.id) });
   return (
     <Button
       size="sm"
@@ -241,6 +255,8 @@ export function torBorder(event: SystemRollEventT): string {
     case 'madness':
     case 'focusShadow':
       return 'border-l-4 border-l-no';
+    case 'harm':
+      return v.unharmed ? 'border-l-4 border-l-yes' : 'border-l-4 border-l-no';
     default:
       return 'border-l-4 border-l-accent';
   }
@@ -369,7 +385,7 @@ function TorEventContent({
   onQuest?: () => void;
 }) {
   const { t } = useTranslation();
-  const { name } = useTorNames();
+  const { name, locale } = useTorNames();
   const v = event.value;
   const input = event.input;
 
@@ -395,6 +411,13 @@ function TorEventContent({
               ? t('tor.cards.automaticMagical')
               : null,
         v.hopeSpent > 0 ? t('tor.cards.hopeSpent', { count: v.hopeSpent }) : null,
+        v.virtues.length > 0
+          ? t('tor.cards.virtues', {
+              count: v.virtues.length,
+              list: virtueNames(v.virtues, locale),
+            })
+          : null,
+        v.virtueShadow > 0 ? t('tor.cards.virtueShadow', { count: v.virtueShadow }) : null,
         v.support
           ? v.support.focus
             ? t('tor.cards.supportFocus', { hero: v.support.heroName, count: v.support.dice })
@@ -457,6 +480,14 @@ function TorEventContent({
                 <li key={note}>{note}</li>
               ))}
             </ul>
+          ) : null}
+          {v.march?.forced && v.march.fatigue > 0 ? (
+            <ApplyFatigue
+              heroId={v.heroId}
+              fatigue={v.march.fatigue}
+              reliefs={v.march.reliefs}
+              everyone
+            />
           ) : null}
           <FortuneNext event={event} heroId={v.heroId} />
           <p className="text-xs text-muted">{t('tor.cards.total', { total: v.total, tn: v.tn })}</p>
@@ -542,7 +573,12 @@ function TorEventContent({
             </p>
           ) : null}
           {v.fatigue > 0 && v.heroId ? (
-            <ApplyFatigue heroId={v.heroId} fatigue={v.fatigue} everyone={v.group} />
+            <ApplyFatigue
+              heroId={v.heroId}
+              fatigue={v.fatigue}
+              reliefs={v.reliefs}
+              everyone={v.group}
+            />
           ) : null}
         </>
       );
@@ -596,6 +632,41 @@ function TorEventContent({
               {t('tor.quest.fromCard')}
             </Button>
           ) : null}
+        </>
+      );
+    case 'rest':
+      return (
+        <>
+          <Tag>{t('tor.cards.rest')}</Tag>
+          <p className="font-display text-xl">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
+          <ul className="flex flex-col gap-0.5 text-sm">
+            {v.heroes.map((h) => (
+              <li key={h.heroId}>
+                {h.heroName}: {recoveredText(h, locale)}
+              </li>
+            ))}
+          </ul>
+          {v.fellowship > 0 ? (
+            <p className="text-xs text-muted">
+              {t('tor.cards.restFellowship', { count: v.fellowship, left: v.fellowshipLeft })}
+            </p>
+          ) : null}
+        </>
+      );
+    case 'harm':
+      return (
+        <>
+          <Tag>
+            {t('tor.cards.harm')} · {name('harmSources', v.source)} ({name('harmLevels', v.level)})
+          </Tag>
+          {input.action === 'harm' && input.note ? (
+            <p className="font-display text-lg">
+              <GlossaryText text={input.note} />
+            </p>
+          ) : null}
+          <p className="font-display text-xl">{story.headline}</p>
+          <Hint>{story.hint}</Hint>
         </>
       );
     case 'councilStart':
@@ -695,6 +766,16 @@ export function TorDiceDetails({ event }: { event: SystemRollEventT }) {
         {v.successDice.length > 0
           ? t('tor.cards.successDice', { dice: v.successDice.join(', ') })
           : t('tor.cards.noSuccessDice')}
+      </p>
+    );
+  }
+  if (v.action === 'harm') {
+    return (
+      <p className="font-mono text-xs">
+        {t('tor.cards.feat', {
+          rolled: v.feat.rolled.map(face).join(', '),
+          kept: face(v.feat.kept),
+        })}
       </p>
     );
   }

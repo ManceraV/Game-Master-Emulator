@@ -5,6 +5,7 @@
 import type { OracleEvent } from '@gme/contracts';
 import type { Locale } from '../locale.ts';
 import { torName } from './names.ts';
+import { reliefText } from './virtue-explain.ts';
 
 type SystemRollEvent = Extract<OracleEvent, { kind: 'systemRoll' }>;
 type RollValue = Extract<SystemRollEvent['value'], { action: 'roll' }>;
@@ -23,6 +24,16 @@ function perilText(m: March, locale: Locale): string {
     : ` You enter a Perilous Area${name} (Peril ${m.peril.rating}).`;
 }
 
+/** « Marcha forzada: cada héroe gana 3 de Fatiga.» y quién gana menos. */
+function forcedText(m: March, locale: Locale): string {
+  if (!m.forced || m.fatigue === 0) return '';
+  return (
+    (locale === 'es'
+      ? ` Marcha forzada: cada héroe gana ${m.fatigue} de Fatiga.`
+      : ` Forced march: each hero gains ${m.fatigue} Fatigue.`) + reliefText(m.reliefs, locale)
+  );
+}
+
 /** Cola de la línea de una Tirada de Marcha (nivel 1). */
 export function marchLine(m: March, locale: Locale): string {
   const moved = m.to - m.from;
@@ -30,6 +41,7 @@ export function marchLine(m: March, locale: Locale): string {
     (locale === 'es'
       ? ` Avanza ${moved === 1 ? '1 hexágono' : `${moved} hexágonos`} (${m.to} de ${m.hexes}).`
       : ` Advances ${moved === 1 ? '1 hex' : `${moved} hexes`} (${m.to} of ${m.hexes}).`) +
+    forcedText(m, locale) +
     perilText(m, locale)
   );
 }
@@ -38,9 +50,11 @@ export function marchLine(m: March, locale: Locale): string {
 export function marchMeaning(m: March, locale: Locale): string {
   const es = locale === 'es';
   const moved = m.to - m.from;
-  const where = es
-    ? `La Compañía avanza ${moved === 1 ? '1 hexágono' : `${moved} hexágonos`} (va por el ${m.to} de ${m.hexes}, ${days(m.totalDays, locale)} de camino).`
-    : `The Company advances ${moved === 1 ? '1 hex' : `${moved} hexes`} (hex ${m.to} of ${m.hexes}, ${days(m.totalDays, locale)} on the road).`;
+  const where =
+    (es
+      ? `La Compañía avanza ${moved === 1 ? '1 hexágono' : `${moved} hexágonos`} (va por el ${m.to} de ${m.hexes}, ${days(m.totalDays, locale)} de camino).`
+      : `The Company advances ${moved === 1 ? '1 hex' : `${moved} hexes`} (hex ${m.to} of ${m.hexes}, ${days(m.totalDays, locale)} on the road).`) +
+    forcedText(m, locale);
   const arrival = es
     ? 'Cada héroe tira VIAJAR: un éxito le quita 1 de Fatiga y 1 más por icono.'
     : 'Each hero rolls TRAVEL: a success removes 1 Fatigue and 1 more per icon.';
@@ -63,14 +77,26 @@ export function marchMeaning(m: March, locale: Locale): string {
 /** Qué hacer tras una Tirada de Marcha. */
 export function marchNext(m: March, locale: Locale): string {
   const es = locale === 'es';
+  const forced =
+    m.forced && m.fatigue > 0
+      ? es
+        ? 'Apunten la Fatiga de la marcha forzada con los botones de la tarjeta. '
+        : 'Note the forced march Fatigue with the buttons on the card. '
+      : '';
   if (m.arrived) {
-    return es
-      ? 'Tira VIAJAR con cada héroe para la Fatiga de la llegada y apúntala en su ficha.'
-      : 'Roll TRAVEL for each hero for the arrival Fatigue and note it on their sheet.';
+    return (
+      forced +
+      (es
+        ? 'Tira VIAJAR con cada héroe para la Fatiga de la llegada y apúntala en su ficha.'
+        : 'Roll TRAVEL for each hero for the arrival Fatigue and note it on their sheet.')
+    );
   }
-  return es
-    ? 'Describe el camino hasta aquí y tira el suceso de viaje en el panel Viaje.'
-    : 'Describe the road so far and roll the journey event in the Journey panel.';
+  return (
+    forced +
+    (es
+      ? 'Describe el camino hasta aquí y tira el suceso de viaje en el panel Viaje.'
+      : 'Describe the road so far and roll the journey event in the Journey panel.')
+  );
 }
 
 /** Qué le pasa a quien tiró (o a todos) cuando se cumple la consecuencia del suceso. */

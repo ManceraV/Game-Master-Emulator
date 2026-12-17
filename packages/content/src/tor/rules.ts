@@ -51,7 +51,11 @@ type TorRuleId =
   | 'TOR.MADNESS'
   | 'TOR.HARDEN_WILL'
   | 'TOR.QUEST.START'
-  | 'TOR.QUEST.END';
+  | 'TOR.QUEST.END'
+  | 'TOR.VIRTUE'
+  | 'TOR.REST'
+  | 'TOR.HARM'
+  | 'TOR.HARM.ZERO';
 
 export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
   'TOR.FEAT': {
@@ -269,6 +273,45 @@ export const TOR_RULE_SHAPES: Readonly<Record<TorRuleId, RuleShape>> = {
     variants: ['abandoned'],
     variant: (p) => (p['outcome'] === 'abandoned' ? 'abandoned' : null),
   },
+  'TOR.VIRTUE': {
+    page: null,
+    glossaryId: null,
+    formats: { virtue: 'torVirtue' },
+    variants: [
+      'inspired',
+      'shadowInspired',
+      'magical',
+      'favoured',
+      'friendly',
+      'rumour',
+      'pool',
+      'foeProtection',
+      'parry',
+      'wound',
+      'destiny',
+      'secondary',
+      'recover',
+      'border',
+      'council',
+      'rest',
+    ],
+    variant: (p) => (p['effect'] === 'roll' ? null : String(p['effect'])),
+  },
+  'TOR.REST': {
+    page: null,
+    glossaryId: null,
+    formats: { kind: 'torRest' },
+    variants: ['wounded'],
+    variant: (p) => (p['wounded'] ? 'wounded' : null),
+  },
+  'TOR.HARM': {
+    page: null,
+    glossaryId: null,
+    formats: { source: 'torHarm', level: 'torHarmLevel', face: 'torFeat' },
+    variants: ['rune', 'eye'],
+    variant: (p) => (p['face'] === 'rune' || p['face'] === 'eye' ? p['face'] : null),
+  },
+  'TOR.HARM.ZERO': { page: null, glossaryId: null, formats: { source: 'torHarm' } },
 };
 
 export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
@@ -647,6 +690,57 @@ export const TOR_RULES_ES: Readonly<Record<TorRuleId, RuleCopy>> = {
     explanation:
       'Cumplir la misión de un Mecenas da el hito «Cumplir la misión de un Mecenas», y en la próxima Fase de Comunidad pueden contárselo. Abandonarla no da hito; pueden pedirle otra cuando quieran.',
   },
+  'TOR.VIRTUE': {
+    title: 'Virtud',
+    line: '«{virtue}» mejora la tirada.',
+    variants: {
+      inspired: '«{virtue}» lo deja Inspirado: la Esperanza suma dos dados en vez de uno.',
+      shadowInspired: '«{virtue}»: gana 1 de Sombra y queda Inspirado en esta tirada.',
+      magical: '«{virtue}»: gasta 1 de Esperanza y la tirada es un éxito mágico.',
+      favoured: '«{virtue}» hace Favorecida la tirada.',
+      friendly: '«{virtue}»: la audiencia es Amistosa con él en esta tirada.',
+      rumour: '«{virtue}»: si la tirada sale bien, oirá un rumor.',
+      pool: '«{virtue}»: el golpe le quita además Odio o Determinación.',
+      foeProtection: '«{virtue}» hace Desfavorecida la Protección del enemigo.',
+      parry: '«{virtue}» suma 2 a su Parada.',
+      wound: '«{virtue}»: dos dados para la gravedad de la Herida, y cuenta el mejor.',
+      destiny: '«{virtue}»: la Herida debía matarlo, pero sigue vivo y sube 2 su Esperanza máxima.',
+      secondary: '«{virtue}» le deja hacerlo como acción secundaria: aún puede atacar.',
+      recover: '«{virtue}»: recobra Aguante al acabar la pelea.',
+      border:
+        '«{virtue}»: el suceso se tira como en Tierras Fronterizas, con dos dados y el mejor.',
+      council: '«{virtue}» da más tiempo para la Interacción del consejo.',
+      rest: '«{virtue}» mejora el descanso.',
+    },
+    explanation:
+      'Las Virtudes son los dones de cada héroe. Unas cuentan solas en cuanto se cumple su condición; otras las elige el jugador antes de tirar, y algunas se agotan hasta el siguiente combate, consejo, viaje o Fase de Comunidad.',
+  },
+  'TOR.REST': {
+    title: 'Descanso',
+    line: '{kind} de {hero}: recupera {endurance} de Aguante y {hope} de Esperanza, y pierde {fatigue} de Fatiga.',
+    variants: {
+      wounded:
+        '{kind} de {hero}, que está Herido: recupera {endurance} de Aguante y {hope} de Esperanza, y pierde {fatigue} de Fatiga.',
+    },
+    explanation:
+      'En un Descanso Corto, de una hora, se recupera tanto Aguante como la FUERZA. En uno Prolongado, una noche de sueño, se recupera todo. A quien está Herido, el Corto no le devuelve nada y el Prolongado solo su FUERZA. Dormir en un lugar seguro quita además 1 de Fatiga.',
+  },
+  'TOR.HARM': {
+    title: 'Daño fuera de combate',
+    line: '{source}, daño {level}: el dado de Proeza saca {face} y pierde {loss} de Aguante ({from} → {to}).',
+    variants: {
+      rune: '{source}, daño {level}: el dado de Proeza saca {face} y sale ileso.',
+      eye: '{source}, daño {level}: el dado de Proeza saca {face} y pierde todo el Aguante ({from} → {to}).',
+    },
+    explanation:
+      'El frío, las caídas, el fuego, la asfixia y el veneno quitan tanto Aguante como saque un dado de Proeza. Con la runa no pasa nada y con el Ojo se pierde todo. Si el daño es moderado se tiran dos dados y cuenta el que menos duele; si es atroz, el que más.',
+  },
+  'TOR.HARM.ZERO': {
+    title: 'Sin Aguante',
+    line: '{source}: llega a 0 de Aguante y queda moribundo.',
+    explanation:
+      'Quien llega a 0 de Aguante por el frío, la asfixia o el veneno queda moribundo: si nadie lo atiende en una hora, muere. Una caída o el fuego dejan, en cambio, una Herida.',
+  },
 };
 
 export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
@@ -1021,5 +1115,57 @@ export const TOR_RULES_EN: Readonly<Record<TorRuleId, RuleCopy>> = {
     },
     explanation:
       'Completing a patron’s quest earns the “Complete a patron’s mission” milestone, and the Company can report it in the next Fellowship Phase. Abandoning it earns no milestone; they can ask for another whenever they like.',
+  },
+  'TOR.VIRTUE': {
+    title: 'Virtue',
+    line: '“{virtue}” improves the roll.',
+    variants: {
+      inspired: '“{virtue}” leaves them Inspired: Hope adds two dice instead of one.',
+      shadowInspired: '“{virtue}”: they gain 1 Shadow and are Inspired on this roll.',
+      magical: '“{virtue}”: they spend 1 Hope and the roll is a Magical success.',
+      favoured: '“{virtue}” makes the roll Favoured.',
+      friendly: '“{virtue}”: the audience is Friendly to them on this roll.',
+      rumour: '“{virtue}”: if the roll succeeds, they hear a rumour.',
+      pool: '“{virtue}”: the blow also costs Hate or Resolve.',
+      foeProtection: '“{virtue}” makes the enemy’s Protection Ill-favoured.',
+      parry: '“{virtue}” adds 2 to their Parry.',
+      wound: '“{virtue}”: two dice for the severity of the Wound, and the best one counts.',
+      destiny:
+        '“{virtue}”: the Wound should have killed them, but they live and their maximum Hope rises by 2.',
+      secondary: '“{virtue}” lets them do it as a secondary action: they can still attack.',
+      recover: '“{virtue}”: they regain Endurance when the fight ends.',
+      border:
+        '“{virtue}”: the event is rolled as in a Border Land, with two dice and the best one.',
+      council: '“{virtue}” gives more time for the council’s Interaction.',
+      rest: '“{virtue}” improves the rest.',
+    },
+    explanation:
+      'Virtues are each hero’s gifts. Some count by themselves as soon as their condition is met; others are chosen by the player before rolling, and a few run out until the next combat, council, journey or Fellowship Phase.',
+  },
+  'TOR.REST': {
+    title: 'Rest',
+    line: '{kind} for {hero}: regains {endurance} Endurance and {hope} Hope, and sheds {fatigue} Fatigue.',
+    variants: {
+      wounded:
+        '{kind} for {hero}, who is Wounded: regains {endurance} Endurance and {hope} Hope, and sheds {fatigue} Fatigue.',
+    },
+    explanation:
+      'On a Short Rest, one hour, heroes regain Endurance equal to their STRENGTH. On a Prolonged Rest, a night’s sleep, they regain it all. For the Wounded, a Short Rest gives nothing back and a Prolonged one only their STRENGTH. Sleeping in a safe place also removes 1 Fatigue.',
+  },
+  'TOR.HARM': {
+    title: 'Harm outside combat',
+    line: '{source}, {level} harm: the Feat die shows {face} and they lose {loss} Endurance ({from} → {to}).',
+    variants: {
+      rune: '{source}, {level} harm: the Feat die shows {face} and they come out unharmed.',
+      eye: '{source}, {level} harm: the Feat die shows {face} and they lose all their Endurance ({from} → {to}).',
+    },
+    explanation:
+      'Cold, falls, fire, suffocation and poison take as much Endurance as a Feat die shows. The rune means no harm and the Eye takes it all. On moderate harm two dice are rolled and the one that hurts less counts; on grievous harm, the one that hurts more.',
+  },
+  'TOR.HARM.ZERO': {
+    title: 'No Endurance left',
+    line: '{source}: they drop to 0 Endurance and are dying.',
+    explanation:
+      'Whoever drops to 0 Endurance from cold, suffocation or poison is dying: unless someone tends to them within the hour, they die. A fall or fire leaves a Wound instead.',
   },
 };

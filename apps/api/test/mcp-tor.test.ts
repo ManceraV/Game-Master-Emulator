@@ -79,6 +79,8 @@ describe('Claude dirige The One Ring por MCP', () => {
         'tor_patron_quest',
         'tor_quest_end',
         'tor_focus_harm',
+        'tor_rest',
+        'tor_harm',
       ]),
     );
   });
@@ -313,6 +315,46 @@ describe('Claude dirige The One Ring por MCP', () => {
     expect(harm.isError, harm.text).toBe(false);
     expect(harm.text).toContain('Tom came to serious harm');
     expect(harm.text).toContain('Shadow 0 → 1');
+  });
+
+  it('descansos, daño y Virtudes que elige el jugador', async () => {
+    const heroes = (
+      await client.json<{ heroes: { id: string }[] }>(
+        client.get(api(`/campaigns/${campaignId}/tor`)),
+      )
+    ).heroes.map((h) => h.id);
+    const updated = await call('tor_update_hero', {
+      campaignId,
+      heroId: heroes[0],
+      state: { extraVirtues: ['ways-of-the-wild'], hope: 5, endurance: 99 },
+    });
+    expect(updated.text).toContain('"virtuesToChoose":[{"virtue":"ways-of-the-wild"');
+
+    const magic = await call('tor_roll', {
+      adventureId,
+      heroId: heroes[0],
+      kind: 'skill',
+      skill: 'explore',
+      virtue: 'ways-of-the-wild',
+    });
+    expect(magic.isError, magic.text).toBe(false);
+    expect(magic.text).toContain('Virtue: Ways of the Wild.');
+
+    const harm = await call('tor_harm', {
+      adventureId,
+      heroId: heroes[0],
+      source: 'cold',
+      level: 'moderate',
+      note: 'Cruzan el vado helado',
+    });
+    expect(harm.isError, harm.text).toBe(false);
+    expect(harm.text).toContain('moderate harm from extreme cold');
+    expect(harm.text).toContain('every half hour');
+
+    const rest = await call('tor_rest', { adventureId, kind: 'prolonged', refuge: true });
+    expect(rest.isError, rest.text).toBe(false);
+    expect(rest.text).toContain('Prolonged Rest');
+    expect(rest.text).toContain('Already applied.');
   });
 });
 

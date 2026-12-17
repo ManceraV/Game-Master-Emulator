@@ -8,7 +8,14 @@ import {
   namedWaypoints,
   shownJourney,
 } from '../src/table/tor/journey-state.ts';
-import { edgeArrow, frameBox, pointAtHex, routePath } from '../src/three/map/route.ts';
+import {
+  edgeArrow,
+  frameBox,
+  perilPath,
+  perilStain,
+  pointAtHex,
+  routePath,
+} from '../src/three/map/route.ts';
 import {
   coastDistance,
   riverAt,
@@ -46,6 +53,7 @@ const journey = (over: Partial<Journey> = {}): Journey => ({
   season: 'summer',
   stops: [],
   mounted: false,
+  forced: false,
   halfDay: false,
   perils: [],
   pending: null,
@@ -201,6 +209,28 @@ describe('maqueta: ruta', () => {
     expect(box.maxX - box.minX).toBeGreaterThanOrEqual(14);
     expect(box.minY).toBeGreaterThanOrEqual(ERIADOR_BOUNDS.minY);
     expect(frameBox([])).toEqual({ ...ERIADOR_BOUNDS });
+  });
+
+  it('una Zona Peligrosa ocupa sus hexágonos, sin salirse del camino', () => {
+    const zone = perilPath(path, 4, 6);
+    const start = pointAtHex(path, 3.5);
+    const end = pointAtHex(path, 6.5);
+    expect(zone[0]).toMatchObject({ x: start.x, y: start.y });
+    expect(zone.at(-1)).toMatchObject({ x: end.x, y: end.y });
+    const tail = perilPath(path, route.hexes, route.hexes);
+    expect(tail.at(-1)?.x).toBeCloseTo(27);
+    expect(perilPath([], 1, 2)).toEqual([]);
+    expect(perilPath(path, 90, 92)).toEqual([]);
+  });
+
+  it('la mancha es plena en el camino y se acaba a los lados', () => {
+    const zone = perilPath(path, 4, 6);
+    const inside = pointAtHex(path, 5);
+    const outside = pointAtHex(path, 12);
+    expect(perilStain(zone, inside.x, inside.y, 0)).toBe(1);
+    expect(perilStain(zone, inside.x, inside.y - 4, 1)).toBe(0);
+    expect(perilStain(zone, outside.x, outside.y, 1)).toBe(0);
+    expect(perilStain([], 0, 0, 1)).toBe(0);
   });
 
   it('las flechas hacia lo lejano quedan en el borde', () => {

@@ -344,6 +344,15 @@ export function OwnFoeForm({
         </div>
       </details>
 
+      <Checkbox
+        label={t('tor.combat.own.keep')}
+        hint={t('tor.combat.own.keepHint')}
+        checked={draft.keep}
+        onChange={(e) => {
+          set({ keep: e.target.checked });
+        }}
+      />
+
       {tried && problem !== null ? (
         <p role="alert" className="text-sm text-no">
           {t(`tor.combat.own.problems.${problem}`)}

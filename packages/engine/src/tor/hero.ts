@@ -166,6 +166,8 @@ export interface TorAdvancement {
   /** Rasgos distintivos cambiados con «Contar una historia», en orden. */
   featureSwaps: readonly { from: TorFeature; to: TorFeature }[];
   heir: TorHeir | null;
+  /** «Alto destino» cumplido: sobrevivió a la Herida que lo mataba (+2 a la Esperanza máxima). */
+  highDestiny?: boolean | undefined;
 }
 
 export const EMPTY_ADVANCEMENT: TorAdvancement = {
@@ -548,7 +550,8 @@ export function computeTorSheet(
       culture.base.hope +
       attributes.heart +
       2 * count('confidence') +
-      HOPE_VIRTUES.filter((v) => count(v) > 0).length,
+      HOPE_VIRTUES.filter((v) => count(v) > 0).length +
+      (advancement.highDestiny ? 2 : 0),
     parry: culture.base.parry + attributes.wits + count('nimbleness'),
     shieldParry: build.shield
       ? TOR_SHIELD_DATA[build.shield].parry +
@@ -610,6 +613,10 @@ export interface TorHeroState {
   famousItems: number;
   /** Foco de Comunidad (id de otro héroe), solo con reglas de Compañía. */
   fellowshipFocus: string | null;
+  /** Usos gastados de las Virtudes que se agotan (claves de `virtueUseKey`). */
+  virtueUses: Record<string, number>;
+  /** «Hechizos rotos»: habilidades marcadas, una por atributo. */
+  brokenSpells: TorSkill[];
   notes: string;
 }
 
@@ -632,6 +639,8 @@ export function initialTorState(sheet: TorSheet): TorHeroState {
     extraRewards: [],
     famousItems: 0,
     fellowshipFocus: null,
+    virtueUses: {},
+    brokenSpells: [],
     notes: '',
   };
 }

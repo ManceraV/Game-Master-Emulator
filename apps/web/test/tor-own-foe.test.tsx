@@ -43,9 +43,18 @@ function hero(weapons: TorWeapon[], shield: TorHero['build']['shield'] = null): 
     build,
     sheet,
     state,
+    advancement: {
+      skills: {},
+      proficiencies: {},
+      virtues: [],
+      rewards: [],
+      featureSwaps: [],
+      heir: null,
+      highDestiny: false,
+    },
     conditions: torConditions(sheet, state),
     problems: [],
-  } as unknown as TorHero;
+  };
 }
 
 function company(h: TorHero, fighting: boolean): TorCompany {
@@ -59,6 +68,7 @@ function company(h: TorHero, fighting: boolean): TorCompany {
     mode: 'solo',
     region: 'border',
     combat,
+    ownFoes: [],
     heroes: [h],
   } as unknown as TorCompany;
 }

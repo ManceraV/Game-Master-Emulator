@@ -25,6 +25,7 @@ export type JourneyUpdate = {
   days?: number;
   progress?: number;
   mounted?: boolean;
+  forced?: boolean;
   perils?: { name: string; from: number; to: number; rating: number }[];
 } | null;
 

@@ -4,7 +4,14 @@
  * recalculan al momento.
  */
 import { rewardText } from '@gme/content';
-import { heroRewards, heroVirtues, TOR_HEIR_READY, torConditions } from '@gme/engine';
+import {
+  heroRewards,
+  heroVirtues,
+  TOR_HEIR_READY,
+  TOR_VIRTUES,
+  torConditions,
+  type TorVirtue,
+} from '@gme/engine';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -293,6 +300,30 @@ function FocusField({
   );
 }
 
+/** Cuánto queda de una Virtud que se gasta, o qué habilidades tiene marcadas. */
+function VirtueUses({ hero, virtue }: { hero: TorHero; virtue: TorVirtue }) {
+  const { t } = useTranslation();
+  const { name } = useTorNames();
+  const { state, advancement } = hero;
+  const text =
+    virtue === 'elbereth-gilthoniel'
+      ? t('tor.virtue.usesLeft', {
+          count: Math.max(0, state.wisdom - (state.virtueUses[virtue] ?? 0)),
+        })
+      : virtue === 'broken-spells'
+        ? state.brokenSpells.length > 0
+          ? t('tor.virtue.marked', {
+              list: state.brokenSpells.map((s) => name('skills', s)).join(', '),
+            })
+          : t('tor.virtue.unmarked')
+        : virtue === 'high-destiny' && advancement.highDestiny
+          ? t('tor.virtue.destinyDone')
+          : virtue === 'strange-as-news-from-bree' && (state.virtueUses[virtue] ?? 0) > 0
+            ? t('tor.virtue.rumourDone')
+            : null;
+  return text ? <span className="block text-xs font-medium">{text}</span> : null;
+}
+
 /** Lo ganado con la experiencia: puntos por gastar, Virtudes, Recompensas y heredero. */
 function Progress({ hero }: { hero: TorHero }) {
   const { t } = useTranslation();
@@ -328,6 +359,14 @@ function Progress({ hero }: { hero: TorHero }) {
               ? ` (${v.mastery.map((s) => name('skills', s)).join(', ')})`
               : ''}
             <span className="block text-xs text-muted">{description('virtues', v.virtue)}</span>
+            <VirtueUses hero={hero} virtue={v.virtue} />
+          </li>
+        ))}
+        {TOR_VIRTUES.filter((v) => state.extraVirtues.includes(v)).map((v) => (
+          <li key={v}>
+            <span className="font-medium">{name('virtues', v)}</span>
+            <span className="block text-xs text-muted">{description('virtues', v)}</span>
+            <VirtueUses hero={hero} virtue={v} />
           </li>
         ))}
       </ul>

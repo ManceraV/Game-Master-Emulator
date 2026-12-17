@@ -52,6 +52,7 @@ function hero(id: string, name: string, weapons: TorWeapon[] = ['sword', 'bow'])
       rewards: [],
       featureSwaps: [],
       heir: null,
+      highDestiny: false,
     },
     conditions: torConditions(sheet, state),
     problems: [],
@@ -87,6 +88,7 @@ function company(heroes: TorHero[], start: Partial<TorCombatStartInput> | null =
     strengthened: false,
     ponderedMaps: false,
     songs: [],
+    ownFoes: [],
     fellowship: { current: 3, max: 3 },
     eye: { current: 0, starting: 0, threshold: 18 },
     experienceBudget: 15,
@@ -292,6 +294,7 @@ describe('combate de The One Ring: panel', () => {
         darkness: false,
         sunlight: true,
         fire: false,
+        cramped: false,
         stances: { [BAIN]: 'open' },
       },
     });

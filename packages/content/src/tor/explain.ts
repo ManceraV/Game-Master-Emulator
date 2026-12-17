@@ -32,9 +32,11 @@ import {
   marchMeaning,
   marchNext,
 } from './journey-explain.ts';
+import { restLine, restNext, restStory, restWhy } from './rest-explain.ts';
 import { questLine, questNext, questStory, questWhy } from './quest-explain.ts';
 import { torDescription, torName } from './names.ts';
 import { fortuneText, journeyDetailText, loreWord, revelationText } from './tables.ts';
+import { reliefText, virtuesWhy } from './virtue-explain.ts';
 
 type SystemRollEvent = Extract<OracleEvent, { kind: 'systemRoll' }>;
 type RollValue = Extract<SystemRollEvent['value'], { action: 'roll' }>;
@@ -155,7 +157,7 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
           ? `, le toca al ${torName('journeyRoles', v.role, locale)}`
           : `, it falls to the ${torName('journeyRoles', v.role, locale)}`
         : '';
-      return `${name}${at}: ${detail} (${how}${role}, ${es ? 'Fatiga' : 'Fatigue'} ${v.fatigue}${v.group ? (es ? ' para todos' : ' for everyone') : ''}).`;
+      return `${name}${at}: ${detail} (${how}${role}, ${es ? 'Fatiga' : 'Fatigue'} ${v.fatigue}${v.group ? (es ? ' para todos' : ' for everyone') : ''}).${reliefText(v.reliefs, locale)}`;
     }
     case 'eye':
       return es
@@ -186,6 +188,9 @@ export function torEventLine(event: SystemRollEvent, locale: Locale): string {
     case 'questStart':
     case 'questEnd':
       return questLine(v, locale);
+    case 'rest':
+    case 'harm':
+      return restLine(v, locale);
     case 'focusShadow':
       return focusLine(v, locale);
     case 'revelation':
@@ -288,6 +293,9 @@ export function torStory(event: SystemRollEvent, locale: Locale): TorStory {
     case 'questStart':
     case 'questEnd':
       return questStory(v, locale);
+    case 'rest':
+    case 'harm':
+      return restStory(v, locale);
     case 'focusShadow':
       return focusStory(v, locale);
     case 'revelation':
@@ -450,6 +458,9 @@ export function torNext(event: SystemRollEvent, locale: Locale): string | null {
     case 'questStart':
     case 'questEnd':
       return questNext(v, locale);
+    case 'rest':
+    case 'harm':
+      return restNext(v, locale);
     case 'focusShadow':
       return focusNext(locale);
     default:
@@ -507,7 +518,21 @@ export function torWhy(event: SystemRollEvent, locale: Locale): string[] {
       }
       if (v.hopeSpent > 0) {
         out.push(
-          es ? 'Gastaste 1 de Esperanza para sumar dados.' : 'You spent 1 Hope to add dice.',
+          v.automatic === 'magical'
+            ? es
+              ? 'Gastaste 1 de Esperanza en un éxito mágico: no hace falta tirar el dado de Proeza.'
+              : 'You spent 1 Hope on a Magical success: no Feat die needed.'
+            : es
+              ? 'Gastaste 1 de Esperanza para sumar dados.'
+              : 'You spent 1 Hope to add dice.',
+        );
+      }
+      out.push(...virtuesWhy(v.virtues, locale));
+      if (v.virtueShadow > 0) {
+        out.push(
+          es
+            ? `Esa Virtud le costó ${v.virtueShadow} de Sombra.`
+            : `That Virtue cost them ${v.virtueShadow} Shadow.`,
         );
       }
       if (v.support) {
@@ -569,6 +594,13 @@ export function torWhy(event: SystemRollEvent, locale: Locale): string[] {
       ];
     case 'journeyEvent':
       return [
+        ...(v.remembered
+          ? [
+              es
+                ? '«Memoria de los Días Antiguos»: quien afronta el suceso ya conoció estas tierras, así que se tira como en Tierras Fronterizas.'
+                : '“Memory of Ancient Days”: whoever faces the event knew these lands long ago, so it is rolled as in a Border Land.',
+            ]
+          : []),
         es
           ? `En ${torName('regions', v.region, locale).toLowerCase()} el dado de Proeza sacó ${face(v.face, locale)}: «${torName('journeyEvents', v.event, locale)}» (Fatiga ${v.fatigue}).`
           : `In a ${torName('regions', v.region, locale).toLowerCase()} the Feat die showed ${face(v.face, locale)}: “${torName('journeyEvents', v.event, locale)}” (Fatigue ${v.fatigue}).`,
@@ -623,6 +655,9 @@ export function torWhy(event: SystemRollEvent, locale: Locale): string[] {
     case 'questStart':
     case 'questEnd':
       return questWhy(v, locale);
+    case 'rest':
+    case 'harm':
+      return restWhy(v, locale);
     case 'focusShadow':
       return focusWhy(v, locale);
     case 'revelation':

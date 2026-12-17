@@ -263,6 +263,8 @@ export interface JourneyEventResult {
   skillDiceModifier: number;
   /** +1 al dado de Proeza por la empresa «Estudiar mapas» (el Ojo y la runa no cambian). */
   featBonus: number;
+  /** «Memoria de los días antiguos»: se tiró como en Tierras Fronterizas. */
+  remembered: boolean;
 }
 
 /**
@@ -270,6 +272,9 @@ export interface JourneyEventResult {
  * habilidad se tira; en pareja, la tabla básica con la fila de detalle (p. 19-20); con 3-4 héroes,
  * primero el dado de Éxito elige el papel objetivo (p. 112) y su habilidad es la que se tira: el
  * detalle solo da color.
+ *
+ * `remembers`: si el suceso le toca a un Elfo con «Memoria de los días antiguos» (con 3-4 héroes, los
+ * papeles que ocupa), el dado se tira como en Tierras Fronterizas.
  */
 export function journeyEvent(
   rng: Rng,
@@ -277,6 +282,7 @@ export function journeyEvent(
   terrain: 'hard' | 'road' | null = null,
   featBonus = 0,
   mode: TorRulesMode = 'solo',
+  remembers: boolean | readonly TorJourneyRole[] = false,
 ): Outcome<JourneyEventResult> {
   const r = new Resolver(rng);
   let role: Exclude<TorJourneyRole, 'guide'> | null = null;
@@ -286,7 +292,15 @@ export function journeyEvent(
     role = eventTargetRole(targetDie);
     r.step('TOR.JOURNEY.TARGET', { die: targetDie, role, skill: JOURNEY_ROLE_SKILL[role] });
   }
-  const { kept: rolled } = rollFeat(r, REGION_FEAT_MODE[region], 'tor.journey');
+  const remembered =
+    region !== 'border' &&
+    (typeof remembers === 'boolean' ? remembers : role !== null && remembers.includes(role));
+  if (remembered) r.step('TOR.VIRTUE', { virtue: 'memory-of-ancient-days', effect: 'border' });
+  const { kept: rolled } = rollFeat(
+    r,
+    REGION_FEAT_MODE[remembered ? 'border' : region],
+    'tor.journey',
+  );
   const face: FeatFace =
     typeof rolled === 'number' ? (Math.min(10, rolled + featBonus) as FeatFace) : rolled;
   const event = journeyEventFor(face);
@@ -318,6 +332,7 @@ export function journeyEvent(
     fatigue: data.fatigue,
     skillDiceModifier,
     featBonus,
+    remembered,
   });
 }
 

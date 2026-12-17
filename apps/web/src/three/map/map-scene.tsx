@@ -56,6 +56,8 @@ import {
   type Box,
   edgeArrow,
   frameBox,
+  perilPath,
+  perilStain,
   pointAtHex,
   type RoutePoint,
   routePath,
@@ -76,6 +78,16 @@ export interface MapJourney {
   hexes: number;
   progress: number;
   stops: readonly { hex: number; event: JourneyEvent; eventId: string }[];
+  /** Zonas Peligrosas del camino: se pintan en el suelo, y sus árboles se secan. */
+  perils?: readonly MapPeril[];
+}
+
+export interface MapPeril {
+  name: string;
+  from: number;
+  to: number;
+  /** Sucesos que le quedan: sin ninguno, la zona ya se ha pasado y se pinta apagada. */
+  left: number;
 }
 
 export type MapPhase = 'idle' | 'animating';
@@ -453,6 +465,7 @@ const PRIORITY: Readonly<Record<string, number>> = {
 };
 
 export const beyondId = (id: string) => `beyond:${id}`;
+const perilId = (index: number) => `peril:${String(index)}`;
 
 interface LabelSlot {
   el: HTMLElement;
@@ -489,6 +502,12 @@ class MapWorld {
   private path: RoutePoint[] = [];
   private routeKey = '';
   private stopsKey = '';
+  private perilsKey = '';
+  private perils: { zone: { x: number; y: number }[]; done: boolean }[] = [];
+  private readonly soil: BufferGeometry;
+  private readonly soilColors: Float32Array;
+  private readonly forest: InstancedMesh;
+  private readonly trees: readonly TreeSpot[];
   private hexes = 0;
   private shown = 0;
   private tween: Tween | null = null;
@@ -528,8 +547,11 @@ class MapWorld {
       this.root.add(m);
       return m;
     };
+    this.soil = terrainGeometry(mesh);
+    this.soilColors = mesh.colors;
+    this.trees = trees;
     add(
-      terrainGeometry(mesh),
+      this.soil,
       new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92 }),
     );
     const { minX, maxX, minY, maxY } = ERIADOR_BOUNDS;
@@ -566,17 +588,16 @@ class MapWorld {
       new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 }),
     );
     const forest = new InstancedMesh(tree, treeMaterial, Math.max(1, trees.length));
+    this.forest = forest;
     const m = new Matrix4();
-    const c = new Color();
     trees.forEach((spot, i) => {
       const s = spot.scale;
       m.makeScale(s, s, s);
       m.setPosition(spot.x, ground(spot.x, spot.y) - 0.02, -spot.y);
       forest.setMatrixAt(i, m);
-      c.setScalar(0.82 + spot.tint * 0.3);
-      forest.setColorAt(i, c);
     });
     forest.count = trees.length;
+    this.paintTrees();
     forest.castShadow = !software;
     forest.receiveShadow = true;
     this.root.add(forest);
@@ -647,6 +668,7 @@ class MapWorld {
     this.baseMaterial.color.copy(this.accent);
     this.pinMaterials.good.color.copy(this.good);
     this.pinMaterials.bad.color.copy(this.bad);
+    if (this.perils.length > 0) this.paintPerils();
   }
 
   // ── Etiquetas ──────────────────────────────────────────────────────────────
@@ -662,6 +684,7 @@ class MapWorld {
 
   private priority(id: string): number {
     if (this.ends.has(id)) return 100;
+    if (id.startsWith('peril:')) return 60;
     if (this.onRoute.has(id)) return 50;
     if (id.startsWith('beyond:')) return 20;
     return PRIORITY[id] ?? 1;
@@ -677,6 +700,15 @@ class MapWorld {
       if (!far) return false;
       const e = edgeArrow(far);
       this.v.set(e.x, ground(e.x, e.y) + 0.5, -e.y);
+      return true;
+    }
+    if (id.startsWith('peril:')) {
+      const zone = this.perils[Number(id.slice('peril:'.length))]?.zone ?? [];
+      const middle = zone[Math.floor(zone.length / 2)];
+      if (!middle) return false;
+      // Bajo la mancha, al sur: al norte van los alfileres de los sucesos.
+      const y = middle.y - 1.7;
+      this.v.set(middle.x, ground(middle.x, y) + 0.1, -y);
       return true;
     }
     const place = mapPlace(id);
@@ -708,11 +740,13 @@ class MapWorld {
       }
       const x = ((this.v.x + 1) / 2) * width;
       const y = ((1 - this.v.y) / 2) * height;
+      // Los nombres van encima de su lugar; el de una Zona Peligrosa, debajo de la mancha.
+      const top = id.startsWith('peril:') ? y : y - slot.height;
       const rect: [number, number, number, number] = [
         x - slot.width / 2 - 2,
-        y - slot.height - 2,
+        top - 2,
         x + slot.width / 2 + 2,
-        y + 2,
+        top + slot.height + 2,
       ];
       const inside = rect[0] >= 0 && rect[2] <= width && rect[1] >= 0 && rect[3] <= height;
       const clash = placed.some(
@@ -723,7 +757,7 @@ class MapWorld {
         continue;
       }
       placed.push(rect);
-      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${top.toFixed(1)}px) translateX(-50%)`;
       el.style.visibility = 'visible';
     }
   }
@@ -827,8 +861,65 @@ class MapWorld {
       this.buildPins(journey.stops);
       changed = true;
     }
+    const perils = journey.perils ?? [];
+    const perilsKey = `${routeKey}|${perils
+      .map((p) => `${String(p.from)}-${String(p.to)}${p.left === 0 ? '!' : ''}`)
+      .join(',')}`;
+    if (perilsKey !== this.perilsKey) {
+      this.perilsKey = perilsKey;
+      const painted = this.perils.length > 0;
+      this.perils = perils.map((p) => ({
+        zone: perilPath(this.path, p.from, p.to),
+        done: p.left === 0,
+      }));
+      if (painted || this.perils.length > 0) this.paintPerils();
+      changed = true;
+    }
     if (changed) this.pose(this.shown, 0);
     return changed;
+  }
+
+  /** Cuánta mancha hay en un punto y si la zona ya se ha pasado. */
+  private stainAt(x: number, y: number): { k: number; done: boolean } {
+    let best = { k: 0, done: false };
+    for (const { zone, done } of this.perils) {
+      const k = perilStain(zone, x, y, hash(x * 3.1, y * 2.7));
+      if (k > best.k) best = { k, done };
+    }
+    return best;
+  }
+
+  /** Pinta las Zonas Peligrosas en el propio relieve, cara a cara, y seca sus árboles. */
+  private paintPerils(): void {
+    const position = this.soil.getAttribute('position');
+    const color = this.soil.getAttribute('color');
+    const { r, g, b } = this.bad;
+    const ash = 0.16;
+    for (let i = 0; i < position.count; i += 3) {
+      const x = (position.getX(i) + position.getX(i + 1) + position.getX(i + 2)) / 3;
+      const y = -(position.getZ(i) + position.getZ(i + 1) + position.getZ(i + 2)) / 3;
+      const { k, done } = this.stainAt(x, y);
+      const mix = k * (done ? 0.45 : 0.7);
+      const at = i * 3;
+      const red = (this.soilColors[at] ?? 0) * (1 - mix) + (done ? ash : r) * mix;
+      const green = (this.soilColors[at + 1] ?? 0) * (1 - mix) + (done ? ash : g) * mix;
+      const blue = (this.soilColors[at + 2] ?? 0) * (1 - mix) + (done ? ash : b) * mix;
+      for (let v = i; v < i + 3; v += 1) color.setXYZ(v, red, green, blue);
+    }
+    color.needsUpdate = true;
+    this.paintTrees();
+  }
+
+  private paintTrees(): void {
+    const c = new Color();
+    const dry = new Color('#4a2a22');
+    this.trees.forEach((spot, i) => {
+      c.setScalar(0.82 + spot.tint * 0.3);
+      const { k, done } = this.stainAt(spot.x, spot.y);
+      if (k > 0) c.lerp(dry, k * (done ? 0.35 : 0.8));
+      this.forest.setColorAt(i, c);
+    });
+    if (this.forest.instanceColor) this.forest.instanceColor.needsUpdate = true;
   }
 
   private buildRoute(journey: MapJourney): void {
@@ -1111,6 +1202,21 @@ export default function MapScene({ journey, still, software, theme, onPhase }: M
             </div>
           );
         })}
+        {(journey.perils ?? []).map((peril, i) => (
+          <div
+            key={`${String(i)}:${peril.name}`}
+            ref={attach(perilId(i))}
+            data-testid="map-peril"
+            className={cx(
+              'invisible absolute top-0 left-0 max-w-[8rem] truncate rounded px-1 text-[0.62rem] leading-tight font-semibold shadow-sm',
+              peril.left > 0
+                ? 'border border-no bg-surface/90 text-no'
+                : 'bg-surface/85 text-muted',
+            )}
+          >
+            ⚠ {peril.name || t('tor.journey.perils.unnamed')}
+          </div>
+        ))}
         {ERIADOR_BEYOND.map((far) => {
           const label = mapPlaceName(far.id, locale);
           if (!label) return null;

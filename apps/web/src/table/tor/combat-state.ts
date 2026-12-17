@@ -32,6 +32,7 @@ import {
 import type { OracleEvent, TorCompany, TorHero } from '../../lib/types.ts';
 import { foeName } from '../../tor/names.ts';
 import { type OwnFoeDraft, ownFoeStats } from './own-foe.ts';
+import { hasVirtue } from './virtue-state.ts';
 
 export type TorCombat = NonNullable<TorCompany['combat']>;
 export type CombatFoe = TorCombat['foes'][number];
@@ -89,6 +90,8 @@ export interface CombatStageState {
   darkness: boolean;
   sunlight: boolean;
   fire: boolean;
+  /** Bajo tierra o en un sitio estrecho. */
+  cramped: boolean;
   heroes: StageHero[];
   foes: StageFoe[];
 }
@@ -116,6 +119,7 @@ export function combatStageState(company: TorCompany, locale: Locale): CombatSta
     darkness: combat.darkness,
     sunlight: combat.sunlight,
     fire: combat.fire,
+    cramped: combat.cramped,
     heroes: [...combat.heroes]
       .sort((a, b) => position(a.heroId) - position(b.heroId))
       .flatMap((s) => {
@@ -160,7 +164,7 @@ export function combatStageState(company: TorCompany, locale: Locale): CombatSta
 // ── Turno: quién ha actuado y qué toca ─────────────────────────────────────
 
 export interface RoundProgress {
-  /** Héroes que ya atacaron, intentaron una tarea o huir en esta ronda. */
+  /** Héroes que ya atacaron, intentaron una tarea (no secundaria) o huir en esta ronda. */
   acted: ReadonlySet<string>;
   /** Algún adversario ya actuó en esta ronda (uno a uno, sin pasar de ronda). */
   foesActed: boolean;
@@ -175,7 +179,9 @@ export function roundProgress(events: readonly OracleEvent[]): RoundProgress {
     if (event?.kind !== 'systemRoll' || event.retconnedBy !== null) continue;
     const v = event.value;
     if (v.action === 'combatRound' || v.action === 'combatStart' || v.action === 'combatEnd') break;
-    if (v.action === 'combatAttack' || v.action === 'combatTask') acted.add(v.heroId);
+    if (v.action === 'combatAttack' || (v.action === 'combatTask' && !v.secondary)) {
+      acted.add(v.heroId);
+    }
     if (v.action === 'combatFoeAttack' || v.action === 'combatFell') foesActed = true;
   }
   return { acted, foesActed };
@@ -248,13 +254,16 @@ export const isStrider = (company: Pick<TorCompany, 'mode'>): boolean => company
 
 /**
  * Lo mismo que comprueba el motor (p. 96): Escaramuza solo en Strider Mode; Retaguardia exige no
- * más del doble de enemigos que de héroes y dos compañeros cuerpo a cuerpo por cada héroe atrás.
+ * más del doble de enemigos que de héroes y dos compañeros cuerpo a cuerpo por cada héroe atrás (uno,
+ * si tiene «Gente pequeña»).
  */
 export function stanceProblem(input: {
   strider: boolean;
   /** Postura de cada héroe que sigue en pie, ya con los cambios. */
   stances: readonly TorStance[];
   activeFoes: number;
+  /** Cuántos de los que van a Retaguardia tienen «Gente pequeña». */
+  smallFolk?: number;
   force?: boolean;
 }): StanceProblem | null {
   const { stances } = input;
@@ -263,8 +272,16 @@ export function stanceProblem(input: {
   if (rearward === 0 || input.force === true) return null;
   if (input.activeFoes > 2 * stances.length) return 'rearwardOutnumbered';
   const close = stances.filter((s) => TOR_STANCE_DATA[s].kind === 'close').length;
-  return close < 2 * rearward ? 'rearwardCover' : null;
+  return close < 2 * rearward - (input.smallFolk ?? 0) ? 'rearwardCover' : null;
 }
+
+/** A cuántos de los que van a Retaguardia les basta un compañero delante («Gente pequeña»). */
+export const smallFolkBehind = (
+  company: Pick<TorCompany, 'heroes'>,
+  stances: ReadonlyMap<string, TorStance>,
+): number =>
+  company.heroes.filter((h) => stances.get(h.id) === 'rearward' && hasVirtue(h, 'small-folk'))
+    .length;
 
 /** ¿Qué pasaría si este héroe cambia a esta postura en el combate en curso? */
 export function stanceChangeProblem(
@@ -277,13 +294,14 @@ export function stanceChangeProblem(
   if (!combat) return null;
   const seized = (statusOf(combat, heroId)?.seizedBy ?? null) !== null;
   if (seized && next !== 'forward') return 'seized';
-  const stances = combat.heroes
+  const standing = combat.heroes
     .filter((s) => s.heroId === heroId || isStanding(company, s.heroId))
-    .map((s) => (s.heroId === heroId ? next : s.stance));
+    .map((s) => ({ id: s.heroId, stance: s.heroId === heroId ? next : s.stance }));
   return stanceProblem({
     strider: isStrider(company),
-    stances,
+    stances: standing.map((s) => s.stance),
     activeFoes: combat.foes.filter((f) => f.status === 'active').length,
+    smallFolk: smallFolkBehind(company, new Map(standing.map((s) => [s.id, s.stance]))),
     force,
   });
 }
@@ -399,6 +417,8 @@ export type FoeSpec = {
   count: number;
   name?: string;
   hatred?: TorCulture;
+  /** Guardar el adversario propio para otros combates. */
+  keep?: boolean;
 } & ({ adversary: TorAdversary } | { stats: TorFoeStats });
 
 /** Grupos para `torCombatStart`: los del libro, en su orden, y los propios. */
@@ -424,6 +444,7 @@ export function foeSpecs(
         count: draft.count,
         // El motor añade «Odio a un pueblo» si no lleva ya el que vale para todas las tiradas.
         ...(stats.hatred === null ? {} : { hatred: stats.hatred }),
+        ...(draft.keep ? { keep: true } : {}),
       };
     }),
   ];

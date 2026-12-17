@@ -7,7 +7,7 @@
  * Cada tirada deja su tarjeta en el registro; el éxito y el desastre cierran el consejo solos.
  */
 import {
-  ATTITUDE_DICE,
+  councilDice,
   COUNCIL_INTERACTION_SKILLS,
   COUNCIL_INTRODUCTION_SKILLS,
   skillRoll,
@@ -25,7 +25,9 @@ import { safeExplain } from '../../lib/plain-safe.ts';
 import type { TorCompany } from '../../lib/types.ts';
 import { OptionCard, useTorNames } from '../../tor/ui.tsx';
 import { SongList } from './fellowship-panel.tsx';
+import { RollHelp, useRollHelp } from './roll-help.tsx';
 import { HeroPicker, type TorRun } from './tor-tools.tsx';
+import { hasVirtue } from './virtue-state.ts';
 
 const ignore = () => undefined;
 
@@ -405,13 +407,26 @@ function RollForm({
   );
   const [skill, setSkill] = useState<Skill>(suggested[0] ?? 'persuade');
   const [bonus, setBonus] = useState<(typeof BONUSES)[number]>(0);
-  const [spendHope, setSpendHope] = useState(false);
   const [intent, setIntent] = useState('');
   const hero = company.heroes.find((h) => h.id === heroId) ?? company.heroes[0];
+  const help = useRollHelp({
+    hero,
+    moment: {
+      attack: false,
+      skill,
+      scene: 'council',
+      phase: company.phase,
+      interaction: !introduction,
+    },
+  });
   if (!hero) return <p className="text-sm text-muted">{t('tor.roll.noHeroes')}</p>;
   const roll = skillRoll(hero.sheet, skill);
-  const attitudeDice = introduction ? 0 : ATTITUDE_DICE[council.attitude];
-  const dice = Math.max(0, roll.dice + attitudeDice + bonus + (spendHope ? 1 : 0));
+  // Con «Amistoso y familiar», la audiencia siempre lo trata como a un amigo.
+  const attitudeDice = councilDice(
+    council,
+    help.friendly || hasVirtue(hero, 'friendly-and-familiar'),
+  );
+  const dice = Math.max(0, roll.dice + attitudeDice + bonus + help.hopeDice);
   return (
     <form
       className="flex flex-col gap-4"
@@ -425,12 +440,12 @@ function RollForm({
             skill,
             council: true,
             modifierDice: bonus,
-            spendHope: spendHope && hero.state.hope > 0,
+            ...help.body,
             ...(intent.trim() ? { intent: intent.trim() } : {}),
           },
         }).then(() => {
           setIntent('');
-          setSpendHope(false);
+          help.reset();
           setBonus(0);
         }, ignore);
       }}
@@ -496,19 +511,7 @@ function RollForm({
         </div>
         <p className="text-xs text-muted">{t('tor.council.bonusHint')}</p>
       </fieldset>
-      <Checkbox
-        label={t('tor.roll.spendHope')}
-        hint={
-          hero.state.hope > 0
-            ? `${t('tor.company.hope')} ${String(hero.state.hope)}/${String(hero.sheet.maxHope)}`
-            : t('tor.roll.noHope')
-        }
-        disabled={hero.state.hope <= 0}
-        checked={spendHope && hero.state.hope > 0}
-        onChange={(e) => {
-          setSpendHope(e.target.checked);
-        }}
-      />
+      <RollHelp fields={help.fields} />
       <div className="rounded-lg border border-line bg-raised px-3 py-2 text-sm">
         <p className="font-semibold">
           {t('tor.council.pool', { skill: name('skills', skill), dice, tn: roll.tn })}

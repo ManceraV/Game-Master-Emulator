@@ -213,8 +213,8 @@ export function CombatStage({ state }: { state: CombatStageState }) {
       .filter((f) => f.status !== 'active')
       .map((f) => ({ key: f.id, node: <FoeToken foe={f} /> })),
   ];
-  const conditions = (['darkness', 'sunlight', 'fire'] as const).filter((c) => state[c]);
-  const icons = { darkness: '🌑', sunlight: '☀', fire: '🔥' } as const;
+  const conditions = (['darkness', 'sunlight', 'fire', 'cramped'] as const).filter((c) => state[c]);
+  const icons = { darkness: '🌑', sunlight: '☀', fire: '🔥', cramped: '🧱' } as const;
 
   return (
     <figure

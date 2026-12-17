@@ -57,6 +57,8 @@ export function registerTorRoutes(
     tor.torCombatTask(deps, actor, params.adventureId, body),
   );
   on('torCombatRound', ({ actor, params }) => tor.torCombatRound(deps, actor, params.adventureId));
+  on('torRest', ({ actor, params, body }) => tor.torRest(deps, actor, params.adventureId, body));
+  on('torHarm', ({ actor, params, body }) => tor.torHarm(deps, actor, params.adventureId, body));
   on('torCombatEnd', ({ actor, params, body }) =>
     tor.torCombatEnd(deps, actor, params.adventureId, body),
   );

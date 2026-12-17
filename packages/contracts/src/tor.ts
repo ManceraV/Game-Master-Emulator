@@ -34,6 +34,8 @@ import {
   TOR_FOE_STATUSES,
   TOR_HEX_TERRAINS,
   TOR_GENERAL_VIRTUES,
+  TOR_HARM_LEVELS,
+  TOR_HARM_SOURCES,
   TOR_HERO_SPECIALS,
   TOR_HEIR_MAX,
   TOR_HEIR_STEP,
@@ -45,7 +47,9 @@ import {
   TOR_PROFICIENCIES,
   TOR_REGIONS,
   TOR_RESISTANCES,
+  TOR_RESTS,
   TOR_REWARDS,
+  TOR_ROLL_VIRTUES,
   TOR_ROUND_CHANGES,
   TOR_SEASONS,
   TOR_SHIELDS,
@@ -82,6 +86,8 @@ export const TorRewardTarget = z.union([z.enum(['armour', 'helm', 'shield']), To
 export const TorPatron = z.enum(TOR_PATRONS);
 /** Virtudes generales y culturales (las culturales se ganan al subir SABIDURÍA). */
 export const TorVirtue = z.enum(TOR_VIRTUES);
+/** Virtudes que el jugador elige usar en una tirada (las demás se aplican solas). */
+export const TorRollVirtue = z.enum(TOR_ROLL_VIRTUES);
 export const TorMilestone = z.enum(TOR_MILESTONES);
 export const TorUndertaking = z.enum(TOR_UNDERTAKINGS);
 export const TorSongKind = z.enum(TOR_SONG_KINDS);
@@ -179,6 +185,8 @@ export const TorAdvancement = z.object({
     .object({ name: Text(80), reserve: z.int().min(0).max(TOR_HEIR_MAX) })
     .nullable()
     .default(null),
+  /** «Alto destino» cumplido: +2 a la Esperanza máxima. */
+  highDestiny: z.boolean().default(false),
 });
 export type TorAdvancement = z.infer<typeof TorAdvancement>;
 
@@ -239,6 +247,10 @@ export const TorHeroState = z.object({
   extraRewards: z.array(Text(80)).max(12),
   famousItems: z.int().min(0).max(10),
   fellowshipFocus: Id.nullable(),
+  /** Usos gastados de las Virtudes que se agotan, por clave (`elbereth-gilthoniel`…). */
+  virtueUses: z.record(z.string().max(60), z.int().min(0).max(999)),
+  /** «Hechizos rotos»: habilidades marcadas, una por atributo. */
+  brokenSpells: z.array(TorSkill).max(3),
   notes: OptionalText(4000),
 });
 export type TorHeroState = z.infer<typeof TorHeroState>;
@@ -350,12 +362,21 @@ export const TorCombat = z.object({
   darkness: z.boolean(),
   sunlight: z.boolean(),
   fire: z.boolean(),
+  /** Bajo tierra o en un sitio estrecho. */
+  cramped: z.boolean().default(false),
   foes: z.array(TorCombatFoe).max(TOR_MAX_FOES),
   heroes: z.array(TorCombatHeroStatus).max(4),
   rally: z.object({ round: z.int(), stances: z.array(TorStance) }).nullable(),
   rallyUsedRound: z.int().nullable(),
+  /** «Realeza revelada»: ronda en la que toda la Compañía está Inspirada. */
+  inspiredRound: z.int().nullable().default(null),
 });
 export type TorCombat = z.infer<typeof TorCombat>;
+
+/** Adversario propio guardado para otros combates. */
+export const TorOwnFoe = z.object({ name: Text(60), stats: TorFoeStats });
+export type TorOwnFoe = z.infer<typeof TorOwnFoe>;
+export const TOR_MAX_OWN_FOES = 30;
 
 // ── Compañía ───────────────────────────────────────────────────────────────
 
@@ -416,7 +437,9 @@ export const TorJourney = z.object({
   stops: z.array(TorJourneyStop).max(60).default([]),
   /** Toda la Compañía va a caballo: la mitad de días donde se puede cabalgar (p. 111). */
   mounted: z.boolean().default(false),
-  /** A caballo, el último de los `days` fue solo medio día. */
+  /** Marcha forzada: la mitad de días y 1 de Fatiga por día (p. 111). No a caballo. */
+  forced: z.boolean().default(false),
+  /** A caballo o en marcha forzada, el último de los `days` fue solo medio día. */
   halfDay: z.boolean().default(false),
   perils: z.array(TorPerilousArea).max(20).default([]),
   pending: TorPendingJourneyEvent.nullable().default(null).catch(null),
@@ -433,7 +456,9 @@ export const TorJourneyUpdate = z.object({
   days: z.int().min(0).max(365).optional(),
   /** Corrige dónde está la Compañía (se ajusta al camino). */
   progress: Hex.optional(),
+  /** A caballo y en marcha forzada a la vez, no: activar una quita la otra. */
   mounted: z.boolean().optional(),
+  forced: z.boolean().optional(),
   /** Todas las Zonas Peligrosas del camino (sustituyen a las que hubiera). */
   perils: z
     .array(TorPerilousArea.omit({ left: true }))
@@ -549,6 +574,8 @@ export const TorCompanyState = z.object({
   /** «Estudiar mapas»: +1 al dado de Proeza de los sucesos de viaje hasta la próxima Fase. */
   ponderedMaps: z.boolean().default(false),
   songs: z.array(TorSong).max(30).default([]),
+  /** Adversarios propios guardados. */
+  ownFoes: z.array(TorOwnFoe).max(TOR_MAX_OWN_FOES).default([]).catch([]),
 });
 export type TorCompanyState = z.infer<typeof TorCompanyState>;
 
@@ -576,6 +603,7 @@ export const TorCompany = z.object({
   strengthened: z.boolean(),
   ponderedMaps: z.boolean(),
   songs: z.array(TorSong),
+  ownFoes: z.array(TorOwnFoe),
   fellowship: z.object({ current: z.int(), max: z.int() }),
   eye: z.object({ current: z.int(), starting: z.int(), threshold: z.int() }),
   /** Puntos de Experiencia previa para crear un héroe nuevo con la Compañía actual. */
@@ -600,6 +628,8 @@ export const UpdateTorCompanyRequest = z.object({
   notes: OptionalText(4000).optional(),
   /** Canciones de la Compañía (marcar cantada, renombrar o borrar). */
   songs: z.array(TorSong).max(30).optional(),
+  /** Adversarios propios guardados: la lista entera (para renombrar o borrar). */
+  ownFoes: z.array(TorOwnFoe).max(TOR_MAX_OWN_FOES).optional(),
   /** Notas de la misión en curso (solo si hay una). */
   questNotes: OptionalText(2000).optional(),
   /** Papeles de viaje (3-4 héroes): un único Guía, todos cubiertos y nadie sin papel. */
@@ -654,6 +684,15 @@ export const TorRollRequest = z.object({
   /** `shadow`: fuente y puntos de Sombra en juego (el éxito quita 1 + 1 por icono). */
   shadowSource: ShadowSource.optional(),
   shadowPoints: z.int().min(0).max(10).optional(),
+  /** `shadow`: la causa un espíritu o un fantasma («Contra lo invisible»). */
+  spirit: z.boolean().default(false),
+  /** Es de noche o están bajo tierra («Oscuridad para oscuros asuntos»). */
+  dark: z.boolean().default(false),
+  /**
+   * Virtud que el jugador elige usar en esta tirada. Las que inspiran o dan un éxito mágico ya gastan
+   * la Esperanza; las que siempre valen no se eligen: se aplican solas.
+   */
+  virtue: TorRollVirtue.optional(),
   /** Qué intenta el héroe (para el registro). */
   intent: OptionalText(300).optional(),
   /** `skill`: qué pasa si falla. Sin él se juzga como riesgo normal. */
@@ -730,6 +769,30 @@ export const TorEyeRequest = z.object({
   reason: OptionalText(200).optional(),
 });
 export const TorRevelationRequest = z.object({ manualRolls: TorManualRolls.optional() });
+
+// ── Descansos y daño fuera de combate (reglas básicas p. 71 y 134) ─────────
+
+export const TorRest = z.enum(TOR_RESTS);
+export const TorRestRequest = z.object({
+  /** Corto: una hora a mediodía. Prolongado: dormir una noche. */
+  kind: TorRest,
+  /** Un lugar seguro y resguardado, no al borde del camino: además baja 1 la Fatiga. */
+  refuge: z.boolean().default(false),
+  /** Puntos de Comunidad que se gastan en la Esperanza de cada héroe. */
+  fellowship: z.record(Id, z.int().min(0).max(30)).default({}),
+});
+
+export const TorHarmSource = z.enum(TOR_HARM_SOURCES);
+export const TorHarmLevel = z.enum(TOR_HARM_LEVELS);
+export const TorHarmRequest = z.object({
+  heroId: Id,
+  /** Frío, caída, fuego, asfixia o veneno. */
+  source: TorHarmSource,
+  /** Moderado, severo o atroz. */
+  level: TorHarmLevel,
+  note: OptionalText(300).optional(),
+  manualRolls: TorManualRolls.optional(),
+});
 
 // ── Experiencia y Fase de Comunidad: peticiones ────────────────────────────
 
@@ -827,13 +890,17 @@ export const TorFoeSpec = z
     adversary: TorAdversary.optional(),
     /** Estadísticas propias (obligatorias si no es un adversario del libro). */
     stats: TorFoeStats.optional(),
+    /** Nombre de un adversario propio guardado en la Compañía. */
+    saved: Text(60).optional(),
+    /** Guardar estas estadísticas propias, con su nombre, para otros combates. */
+    keep: z.boolean().optional(),
     name: OptionalText(60).optional(),
     count: z.int().min(1).max(TOR_MAX_FOES).default(1),
     /** «Odio» opcional de algunos adversarios (pueblo odiado). */
     hatred: TorCulture.nullable().optional(),
   })
-  .refine((f) => f.adversary !== undefined || f.stats !== undefined, {
-    error: 'Indica un adversario del libro o sus estadísticas.',
+  .refine((f) => f.adversary !== undefined || f.stats !== undefined || f.saved !== undefined, {
+    error: 'Indica un adversario del libro, uno guardado o sus estadísticas.',
   });
 
 export const TorCombatStartRequest = z.object({
@@ -843,6 +910,8 @@ export const TorCombatStartRequest = z.object({
   sunlight: z.boolean().default(false),
   /** Los héroes llevan antorchas u otro fuego. */
   fire: z.boolean().default(false),
+  /** Bajo tierra o en un sitio estrecho, como dentro de un edificio. */
+  cramped: z.boolean().default(false),
   /** Postura inicial por héroe (por defecto, Abierta). */
   stances: z.record(Id, TorStance).default({}),
 });
@@ -869,6 +938,8 @@ export const TorCombatAttackRequest = z.object({
   escape: z.boolean().default(false),
   /** Andanada inicial a distancia, antes del cuerpo a cuerpo. */
   volley: z.boolean().default(false),
+  /** Virtud que el jugador elige usar en este ataque. */
+  virtue: TorRollVirtue.optional(),
   manualRolls: TorManualRolls.optional(),
 });
 export const TorCombatFoesRequest = z.object({
@@ -894,6 +965,10 @@ export const TorCombatTaskRequest = z.object({
   targetHeroId: Id.optional(),
   /** «Corto de entendederas»: qué troll. */
   foeId: TorFoeId.optional(),
+  /** Virtud que el jugador elige usar en esta tirada. */
+  virtue: TorRollVirtue.optional(),
+  /** Como acción secundaria, además de atacar: solo si una Virtud lo permite. */
+  secondary: z.boolean().default(false),
   spendHope: z.boolean().default(false),
   inspired: z.boolean().default(false),
   modifierDice: z.int().min(-6).max(6).default(0),
@@ -914,6 +989,13 @@ const EyeChange = z.object({
   threshold: z.int(),
   hunt: z.boolean(),
 });
+/** Virtudes del héroe que contaron en la tirada. */
+const VirtuesUsed = z.array(TorVirtue).default([]);
+/** Héroes que ganan menos Fatiga que los demás, y por qué Virtud. */
+const FatigueReliefs = z
+  .array(z.object({ heroId: Id, heroName: z.string(), fatigue: z.int(), virtue: TorVirtue }))
+  .default([]);
+
 /** Cómo va el consejo tras una tirada (Presentación o Interacción). */
 export const TorCouncilProgress = z.object({
   stage: z.enum(['introduction', 'interaction']),
@@ -942,6 +1024,10 @@ export const TorMarch = z.object({
   /** Zona Peligrosa en la que entra la Compañía. */
   peril: TorPerilousArea.nullable().default(null),
   mounted: z.boolean().default(false),
+  /** Marcha forzada: Fatiga que gana cada héroe, y quién gana menos. */
+  forced: z.boolean().default(false),
+  fatigue: z.int().default(0),
+  reliefs: FatigueReliefs,
 });
 
 /** Cómo se resolvió un suceso de viaje. */
@@ -991,6 +1077,9 @@ export const TorRollValue = z.object({
     .object({ heroId: Id, heroName: z.string(), dice: z.int(), focus: z.boolean() })
     .nullable()
     .default(null),
+  virtues: VirtuesUsed,
+  /** Sombra que costó la Virtud elegida («Valor desesperado»). */
+  virtueShadow: z.int().default(0),
 });
 export const TorTellingValue = z.object({
   action: z.literal('telling'),
@@ -1042,6 +1131,9 @@ export const TorJourneyEventValue = z.object({
   role: TorJourneyRole.nullable().default(null),
   targetDie: z.int().nullable().default(null),
   targets: z.array(Id).default([]),
+  /** «Memoria de los días antiguos»: se tiró como en Tierras Fronterizas. */
+  remembered: z.boolean().default(false),
+  reliefs: FatigueReliefs,
 });
 export const TorEyeValue = z.object({
   action: z.literal('eye'),
@@ -1049,6 +1141,41 @@ export const TorEyeValue = z.object({
   reset: z.boolean(),
 });
 const PointsChange = z.object({ from: z.int(), to: z.int() });
+
+export const TorRestValue = z.object({
+  action: z.literal('rest'),
+  kind: TorRest,
+  refuge: z.boolean(),
+  /** Puntos de Comunidad gastados y los que quedan. */
+  fellowship: z.int(),
+  fellowshipLeft: z.int(),
+  heroes: z.array(
+    z.object({
+      heroId: Id,
+      heroName: z.string(),
+      endurance: PointsChange,
+      hope: PointsChange,
+      fatigue: PointsChange,
+      virtues: VirtuesUsed,
+    }),
+  ),
+});
+export const TorHarmValue = z.object({
+  action: z.literal('harm'),
+  heroId: Id,
+  heroName: z.string(),
+  source: TorHarmSource,
+  level: TorHarmLevel,
+  feat: FeatRoll,
+  endurance: PointsChange,
+  unharmed: z.boolean(),
+  wound: z.enum(TOR_WOUNDS).nullable(),
+  wounded: z.boolean(),
+  injuryDays: z.int().nullable(),
+  /** Hay que atenderlo antes de una hora o muere (p. 101). */
+  dying: z.boolean(),
+  virtues: VirtuesUsed,
+});
 
 export const TorMilestoneValue = z.object({
   action: z.literal('milestone'),
@@ -1277,6 +1404,7 @@ export const TorCombatAttackValue = z.object({
   change: z
     .object({ endurance: FromTo, pool: FromTo, wounds: z.int(), status: TorFoeStatus })
     .nullable(),
+  virtues: VirtuesUsed,
 });
 export const TorCombatFoeAttackValue = z.object({
   action: z.literal('combatFoeAttack'),
@@ -1299,6 +1427,7 @@ export const TorCombatFoeAttackValue = z.object({
   poisoned: z.boolean(),
   seized: z.boolean(),
   shieldBroken: z.boolean(),
+  virtues: VirtuesUsed,
 });
 export const TorCombatFellValue = z.object({
   action: z.literal('combatFell'),
@@ -1313,6 +1442,7 @@ export const TorCombatFellValue = z.object({
       shadowGained: z.int(),
       daunted: z.boolean(),
       asleep: z.boolean(),
+      virtues: VirtuesUsed,
     }),
   ),
   restored: z.array(TorFoeRef),
@@ -1344,6 +1474,9 @@ export const TorCombatTaskValue = z.object({
   targetHeroId: Id.nullable(),
   stances: z.array(TorStance),
   dice: z.int(),
+  /** Fue una acción secundaria: aún puede atacar esta ronda. */
+  secondary: z.boolean().default(false),
+  virtues: VirtuesUsed,
 });
 export const TorCombatEndValue = z.object({
   action: z.literal('combatEnd'),
@@ -1352,6 +1485,8 @@ export const TorCombatEndValue = z.object({
   foes: z.array(TorFoeRef.extend({ status: TorFoeStatus })),
   healed: z.array(Id),
   dying: z.array(Id),
+  /** «Desafío»: Aguante que recuperan al acabar. */
+  recovered: z.array(z.object({ heroId: Id, heroName: z.string(), endurance: FromTo })).default([]),
 });
 
 export const SystemRollInput = z.discriminatedUnion('action', [
@@ -1366,6 +1501,8 @@ export const SystemRollInput = z.discriminatedUnion('action', [
   TorJourneyEventRequest.extend({ action: z.literal('journeyEvent') }),
   TorEyeRequest.extend({ action: z.literal('eye') }),
   TorRevelationRequest.extend({ action: z.literal('revelation') }),
+  TorRestRequest.extend({ action: z.literal('rest') }),
+  TorHarmRequest.extend({ action: z.literal('harm') }),
   TorCombatStartRequest.extend({ action: z.literal('combatStart') }),
   TorCombatStanceRequest.extend({ action: z.literal('combatStance') }),
   TorCombatAttackRequest.extend({ action: z.literal('combatAttack') }),
@@ -1405,6 +1542,8 @@ export const SystemRollValue = z.discriminatedUnion('action', [
   TorJourneyEventValue,
   TorEyeValue,
   TorRevelationValue,
+  TorRestValue,
+  TorHarmValue,
   TorCombatStartValue,
   TorCombatStanceValue,
   TorCombatAttackValue,

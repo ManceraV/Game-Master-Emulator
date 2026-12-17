@@ -86,6 +86,8 @@ describe('tarjetas de The One Ring', () => {
           weary: false,
           miserable: false,
           shadowGained: null,
+          virtues: [],
+          virtueShadow: 0,
           eye: null,
         },
       );

@@ -43,10 +43,15 @@ import {
   spendPerilPoint,
   startPlaySession,
   testExpectedScene,
+  sourceOfInjury,
+  takeRest,
+  type TorHarmLevel,
+  type TorHarmSource,
 } from '@gme/engine';
 import { esTable, uuid } from './fixtures.ts';
 import { combatSamples } from './tor-combat-fixtures.ts';
 import { SHADOWED } from './tor-shadow-fixtures.ts';
+import { harmed, resting, virtueRoll } from './tor-virtue-fixtures.ts';
 
 export type Kind = OracleEvent['kind'];
 
@@ -318,6 +323,95 @@ function journeySamples(): OracleEvent[] {
     roll([3, 1, 1], {
       journeyEvent: { ...outcome, event: 'joyful-sight', applies: false, days: 0 },
     }),
+  ];
+}
+
+/** Virtudes, marcha forzada, descansos y daño fuera de combate. */
+function virtueSamples(): OracleEvent[] {
+  const friend = uuid(701);
+  const reliefs = [
+    { heroId: friend, heroName: 'Bran', fatigue: 0, virtue: 'endurance-of-the-ranger' },
+  ];
+  const help = virtueRoll(['desperate-courage'], 'desperate-courage');
+  const magic = virtueRoll(['ways-of-the-wild'], 'ways-of-the-wild');
+  const march = { advance: 4, from: 3, to: 6, legEnd: 12, hexes: 12, days: 2, totalDays: 4 };
+  const remembered = journeyEvent(scriptedRng([5, 9, 3]), 'dark', null, 0, 'pair', true);
+  const rest = (kind: 'short' | 'prolonged', heroes: Parameters<typeof resting>[0][]) => {
+    const refuge = kind === 'prolonged';
+    const fellowship = refuge ? { [HERO]: 2 } : {};
+    const o = takeRest({ kind, refuge, fellowship, heroes: heroes.map((h) => resting(h)) });
+    return event(
+      'systemRoll',
+      { action: 'rest', kind, refuge, fellowship },
+      { ...o, value: { action: 'rest', ...o.value, fellowshipLeft: 1 } },
+    );
+  };
+  const harm = (
+    dice: number[],
+    source: TorHarmSource,
+    level: TorHarmLevel,
+    o: Parameters<typeof harmed>[0] = {},
+  ) => {
+    const out = sourceOfInjury(scriptedRng(dice), harmed({ id: HERO, ...o }), source, level);
+    return event(
+      'systemRoll',
+      { action: 'harm', heroId: HERO, source, level },
+      { ...out, value: { action: 'harm', ...out.value } },
+    );
+  };
+  return [
+    torRoll(
+      'skill',
+      [8, 6, 4, 5, 3],
+      { baseDice: 2, hope: 'inspired', tn: 14 },
+      { virtues: help.value.virtues, virtueShadow: 1 },
+    ),
+    torRoll(
+      'skill',
+      [6, 4],
+      { baseDice: 2, magical: true, tn: 14 },
+      { virtues: magic.value.virtues, hopeSpent: 1 },
+    ),
+    torRoll(
+      'skill',
+      [8, 6, 4],
+      { baseDice: 2, tn: 14 },
+      {
+        march: {
+          ...march,
+          arrived: false,
+          finished: false,
+          peril: null,
+          forced: true,
+          fatigue: 2,
+          reliefs,
+        },
+      },
+    ),
+    event(
+      'systemRoll',
+      { action: 'journeyEvent' },
+      {
+        ...remembered,
+        value: { action: 'journeyEvent', ...remembered.value, heroId: HERO, reliefs },
+      },
+    ),
+    rest('short', [
+      { id: HERO, virtues: ['cram'], endurance: 12 },
+      { id: friend, name: 'Bran', wounded: true, virtues: ['tough-as-old-tree-roots'] },
+    ]),
+    rest('prolonged', [{ id: HERO, hope: 0, virtues: ['the-art-of-smoking'] }]),
+    harm([3, 7], 'falling', 'moderate'),
+    harm([12], 'poison', 'severe'),
+    harm([11, 4], 'cold', 'grievous'),
+    harm([11, 6], 'fire', 'severe'),
+    harm([9], 'fire', 'severe', {
+      endurance: 4,
+      wounded: true,
+      virtues: ['high-destiny'],
+      highDestiny: true,
+    }),
+    harm([4], 'suffocation', 'severe'),
   ];
 }
 
@@ -844,6 +938,7 @@ export const SAMPLES: { readonly [K in Kind]: readonly OracleEvent[] } = {
     ...questSamples(),
     ...focusSamples(),
     ...journeySamples(),
+    ...virtueSamples(),
     event(
       'systemRoll',
       { action: 'revelation' },

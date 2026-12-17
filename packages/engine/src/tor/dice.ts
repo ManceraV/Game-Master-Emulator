@@ -51,15 +51,30 @@ export interface FeatRoll {
   kept: FeatFace;
 }
 
-/** Tira el dado de Proeza (dos si la tirada es Favorecida o Desfavorecida) y elige el que toca. */
-export function rollFeat(r: Resolver, mode: FeatMode, purpose: string): FeatRoll {
+/**
+ * Lo que menos duele, en las tiradas en las que el número es el daño (gravedad de una Herida, frío,
+ * caídas…): la runa, luego el número más bajo, y el Ojo lo último.
+ */
+export const harmRank = (face: FeatFace): number =>
+  face === 'rune' ? 11 : face === 'eye' ? 0 : 11 - face;
+
+/**
+ * Tira el dado de Proeza (dos si la tirada es Favorecida o Desfavorecida) y elige el que toca. `rank`
+ * dice qué cara es mejor: por defecto, la más alta.
+ */
+export function rollFeat(
+  r: Resolver,
+  mode: FeatMode,
+  purpose: string,
+  rank: (face: FeatFace) => number = featRank,
+): FeatRoll {
   const first = featFromD12(r.roll(12, purpose));
   if (mode === 'normal') {
     r.step('TOR.FEAT', { mode, kept: featKey(first), other: null });
     return { mode, rolled: [first], kept: first };
   }
   const second = featFromD12(r.roll(12, purpose));
-  const better = featRank(second) > featRank(first) ? second : first;
+  const better = rank(second) > rank(first) ? second : first;
   const worse = better === first ? second : first;
   const kept = mode === 'favoured' ? better : worse;
   const other = kept === better ? worse : better;

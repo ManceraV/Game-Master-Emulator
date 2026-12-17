@@ -6,6 +6,7 @@ import type { OracleEvent } from '@gme/contracts';
 import { TOR_ADVERSARY_DATA } from '@gme/engine';
 import type { Locale } from '../locale.ts';
 import { torDescription, torName } from './names.ts';
+import { virtuesWhy } from './virtue-explain.ts';
 
 type SystemRollValue = Extract<OracleEvent, { kind: 'systemRoll' }>['value'];
 export type CombatValue = Extract<
@@ -313,6 +314,7 @@ export function combatWhy(v: CombatValue, locale: Locale): string[] {
             : `Piercing Blow: the enemy rolls Protection. ${rollWhy(v.protection.roll, locale)}`,
         );
       }
+      out.push(...virtuesWhy(v.virtues, locale));
       return out;
     }
     case 'combatFoeAttack': {
@@ -327,6 +329,7 @@ export function combatWhy(v: CombatValue, locale: Locale): string[] {
         );
       }
       if (v.poisoned) out.push(torDescription('fellAbilities', 'orc-poison', locale));
+      out.push(...virtuesWhy(v.virtues, locale, v.heroName));
       return out;
     }
     case 'combatFell': {
@@ -343,6 +346,7 @@ export function combatWhy(v: CombatValue, locale: Locale): string[] {
           es
             ? `${h.heroName}: ${rollWhy(h.roll, locale)} Gana ${h.shadowGained} de Sombra${h.daunted ? ' y queda sobrecogido' : ''}${h.asleep ? ' y cae dormido' : ''}.`
             : `${h.heroName}: ${rollWhy(h.roll, locale)} Gains ${h.shadowGained} Shadow${h.daunted ? ' and is daunted' : ''}${h.asleep ? ' and falls asleep' : ''}.`,
+          ...virtuesWhy(h.virtues, locale, h.heroName),
         );
       }
       if (v.restored.length > 0) {
@@ -373,17 +377,36 @@ export function combatWhy(v: CombatValue, locale: Locale): string[] {
       return [
         `${torName('skills', v.skill, locale)}: ${rollWhy(v.roll, locale)}`,
         torDescription('combatTasks', v.task, locale),
+        ...virtuesWhy(v.virtues, locale),
+        ...(v.secondary
+          ? [
+              es
+                ? 'Fue una acción secundaria: aún puede atacar en esta ronda.'
+                : 'It was a secondary action: they can still attack this round.',
+            ]
+          : []),
       ];
     case 'combatEnd': {
       const standing = v.foes.filter((f) => f.status === 'active').length;
-      if (standing === 0)
-        return [es ? 'No quedaba ningún adversario en pie.' : 'No adversary was left standing.'];
-      if (standing === 1)
-        return [es ? 'Un adversario seguía en pie.' : 'One adversary was still standing.'];
+      const left =
+        standing === 0
+          ? es
+            ? 'No quedaba ningún adversario en pie.'
+            : 'No adversary was left standing.'
+          : standing === 1
+            ? es
+              ? 'Un adversario seguía en pie.'
+              : 'One adversary was still standing.'
+            : es
+              ? `${String(standing)} adversarios seguían en pie.`
+              : `${String(standing)} adversaries were still standing.`;
       return [
-        es
-          ? `${String(standing)} adversarios seguían en pie.`
-          : `${String(standing)} adversaries were still standing.`,
+        left,
+        ...v.recovered.map((h) =>
+          es
+            ? `«Desafío»: ${h.heroName} recobra ${h.endurance.to - h.endurance.from} de Aguante al acabar la pelea.`
+            : `“Defiance”: ${h.heroName} regains ${h.endurance.to - h.endurance.from} Endurance as the fight ends.`,
+        ),
       ];
     }
   }

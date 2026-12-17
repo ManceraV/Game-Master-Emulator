@@ -43,6 +43,12 @@ export function combatHero(id: string, o: Partial<TorCombatHero> = {}): TorComba
     weapons: ['sword'],
     weaponRewards: {},
     dourHanded: 0,
+    virtues: [],
+    virtueUses: {},
+    brokenSpells: [],
+    highDestiny: false,
+    heart: 4,
+    focus: null,
     valour: 2,
     valourFavoured: false,
     wisdom: 2,
@@ -64,7 +70,7 @@ export function combatHero(id: string, o: Partial<TorCombatHero> = {}): TorComba
   };
 }
 
-const toughStats = (o: Partial<TorFoeStats>): TorFoeStats => ({
+export const toughStats = (o: Partial<TorFoeStats>): TorFoeStats => ({
   attributeLevel: 3,
   endurance: 4,
   might: 2,

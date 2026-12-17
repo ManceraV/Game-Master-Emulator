@@ -50,6 +50,7 @@ import { councilOutcomes } from './tor-council-fixtures.ts';
 import { focusOutcomes } from './tor-focus-fixtures.ts';
 import { questOutcomes } from './tor-quest-fixtures.ts';
 import { shadowOutcomes } from './tor-shadow-fixtures.ts';
+import { virtueOutcomes } from './tor-virtue-fixtures.ts';
 import { fellowshipOutcomes } from './tor-fellowship-fixtures.ts';
 
 export function must<T>(value: T | undefined | null, what = 'valor'): T {
@@ -249,6 +250,7 @@ export function realOutcomes(): Outcome<unknown>[] {
   for (const outcome of shadowOutcomes()) push(outcome);
   for (const outcome of questOutcomes()) push(outcome);
   for (const outcome of focusOutcomes()) push(outcome);
+  for (const outcome of virtueOutcomes()) push(outcome);
 
   return out;
 }

@@ -63,6 +63,8 @@ export {
   revelationText,
 } from './tor/tables.ts';
 export { foeName } from './tor/combat-explain.ts';
+export { recoveredText } from './tor/rest-explain.ts';
+export { virtueNames } from './tor/virtue-explain.ts';
 export { pointsText, rewardText } from './tor/fellowship-explain.ts';
 export { rollRisk, TOR_SPECIAL_SUCCESSES } from './tor/explain.ts';
 export { TOR_PROBLEM_CODES, torProblemText } from './tor/problems.ts';

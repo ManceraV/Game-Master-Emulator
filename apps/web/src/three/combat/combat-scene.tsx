@@ -976,8 +976,8 @@ export default function CombatScene({
         : name('stances', id);
   const heroes = new Map(state.heroes.map((h) => [h.id, h]));
   const foes = new Map(state.foes.map((f) => [f.id, f]));
-  const conditions = (['darkness', 'sunlight', 'fire'] as const).filter((c) => state[c]);
-  const icons = { darkness: '🌑', sunlight: '☀', fire: '🔥' } as const;
+  const conditions = (['darkness', 'sunlight', 'fire', 'cramped'] as const).filter((c) => state[c]);
+  const icons = { darkness: '🌑', sunlight: '☀', fire: '🔥', cramped: '🧱' } as const;
 
   const labels: ReactNode[] = layout.figures.map((p) => {
     const hero = heroes.get(p.id);

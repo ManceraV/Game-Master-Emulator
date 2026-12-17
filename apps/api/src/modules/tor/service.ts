@@ -34,6 +34,7 @@ import {
   TorCompanyState,
   type TorEyeRequest,
   type TorFortuneRequest,
+  type TorHarmRequest,
   type TorHero,
   TorHeroBuild,
   TorHeroState,
@@ -41,7 +42,9 @@ import {
   type TorLoreRequest,
   type TorJourneyEventOutcome,
   type TorMarch,
+  TOR_MAX_OWN_FOES,
   type TorPlayResponse,
+  type TorRestRequest,
   type TorRevelationRequest,
   type TorRollRequest,
   type TorTellingRequest,
@@ -56,7 +59,7 @@ import { conflict, notFound, ruleViolation } from '../../http/errors.ts';
 import { ANY_ROLE, campaignFor, type CampaignRow, PLAY_ROLES } from '../campaigns/access.ts';
 import type { Actor } from '../identity/actor.ts';
 import { diceFor, play, type PlayContext, type PlayDeps, push } from '../play/service.ts';
-import { updateJourney } from './journey.ts';
+import { startsJourney, updateJourney } from './journey.ts';
 
 type Body<T extends z.ZodType> = z.output<T>;
 type HeroRow = typeof playerCharacters.$inferSelect;
@@ -188,6 +191,7 @@ function companyDto(
     strengthened: state.strengthened,
     ponderedMaps: state.ponderedMaps,
     songs: state.songs,
+    ownFoes: state.ownFoes,
     fellowship: { current: d.fellowship, max: d.fellowshipMax },
     eye: { current: d.eye, starting: d.startingEye, threshold: d.threshold },
     experienceBudget: engine.previousExperienceBudget(Math.min(4, heroes.length + 1)),
@@ -220,6 +224,17 @@ async function saveHero(tx: Executor, hero: LoadedHero): Promise<void> {
     })
     .where(eq(playerCharacters.id, hero.row.id));
 }
+
+/** Recupera las Virtudes que se usan una vez por combate, consejo, viaje o Fase. */
+function refreshUses(hero: LoadedHero, moment: engine.TorVirtueScene | 'fellowship'): boolean {
+  const virtueUses = engine.refreshVirtueUses(hero.state.virtueUses, moment);
+  if (Object.keys(virtueUses).length === Object.keys(hero.state.virtueUses).length) return false;
+  hero.state = { ...hero.state, virtueUses };
+  return true;
+}
+
+const virtuesOf = (hero: LoadedHero): engine.TorVirtue[] =>
+  engine.heroVirtueIds(hero.build, hero.advancement, hero.state);
 
 function failBuild(problems: engine.TorBuildProblem[]): never {
   throw ruleViolation('La construcción del héroe no es válida.', { problems });
@@ -268,6 +283,11 @@ export function updateTorCompany(
     }
     if (journey !== undefined) {
       next.journey = journey === null ? null : updateJourney(state.journey, journey);
+      if (journey !== null && startsJourney(state.journey, journey)) {
+        for (const hero of await loadHeroes(tx, campaign.id)) {
+          if (refreshUses(hero, 'journey')) await saveHero(tx, hero);
+        }
+      }
     }
     if (body.phase === 'fellowship' && state.phase !== 'fellowship') {
       // Fase de Comunidad: la Comunidad se recupera entera.
@@ -749,7 +769,6 @@ export function torRoll(
     const hero = heroOf(t, body.heroId);
     const d = derived(t.company, t.heroes);
     const sheet = sheetOf(hero, d.mode);
-    const conditions = engine.torConditions(sheet, hero.state);
     const plan = planRoll(body, sheet, hero);
     const journey = body.march ? marchingJourney(t, body) : null;
     const resolving = body.resolveEvent ? pendingEvent(t, body, hero) : null;
@@ -768,12 +787,18 @@ export function torRoll(
         throw ruleViolation(`La Tirada de Marcha la hace el Guía de la Compañía: ${name}.`);
       }
     }
-    if (body.spendHope) {
-      if (hero.state.hope < 1)
+    const help = rollHelp(t, body, hero, sheet, council, body.spendHope && inspired);
+    const conditions = engine.torConditions(sheet, hero.state);
+    const spent = help.value.hopeSpent;
+    if (spent > 0) {
+      if (hero.state.hope < spent)
         throw ruleViolation(`${hero.build.name} no tiene Esperanza que gastar.`);
-      hero.state.hope -= 1;
+      hero.state.hope -= spent;
       t.dirtyHeroes.add(hero);
     }
+    // Virtudes que cambian cómo lo trata la audiencia: siempre, o solo en esta tirada.
+    const familiar = virtuesOf(hero).includes('friendly-and-familiar');
+    const friendly = familiar || (help.value.effect?.friendly ?? false);
     // Apoyo (p. 20-21): otro héroe gasta 1 de Esperanza; (2d) si quien tira es su Foco (p. 55).
     let support: { outcome: engine.Outcome<engine.TorSupport>; helper: LoadedHero } | null = null;
     if (body.supportBy) {
@@ -798,21 +823,24 @@ export function torRoll(
       // En la Interacción, la actitud de la audiencia pone o quita un dado (p. 106).
       modifierDice:
         body.modifierDice +
-        (council ? engine.councilDice(council) : 0) +
+        (council ? engine.councilDice(council, friendly) : 0) +
+        help.value.dice +
         // El terreno del suceso de viaje: +1 por camino, −1 si es difícil (p. 113).
         (resolving?.pending.dice ?? 0) +
         (support?.outcome.value.dice ?? 0),
-      hope: body.spendHope ? (inspired ? 'inspired' : 'hope') : 'none',
+      hope: help.value.hope,
       tn: body.tn ?? plan.tn,
-      favoured: body.favoured || plan.favoured,
+      favoured: body.favoured || plan.favoured || help.value.favoured,
       // Un Defecto que empeora la tirada la hace Desfavorecida (p. 141).
       illFavoured: body.illFavoured || conditions.illFavouredAll || body.flaw !== undefined,
       weary: conditions.weary,
       miserable: conditions.miserable,
-      magical: body.magical,
+      magical: body.magical || (help.value.effect?.magical ?? false),
     });
     dice.finish();
     const v = outcome.value;
+    const virtues = [...help.value.virtues];
+    const virtueShadow = help.value.effect?.shadow ?? 0;
 
     let shadowGained: number | null = null;
     if (body.kind === 'shadow' && body.shadowPoints !== undefined) {
@@ -823,7 +851,9 @@ export function torRoll(
     }
     // El Ojo vigila (Strider Mode p. 13): +1 por un Ojo fuera de combate, + la Sombra ganada.
     const counts = !body.inCombat && t.company.phase === 'adventuring';
-    const eyeDelta = counts ? (v.feat?.kept === 'eye' ? 1 : 0) + (shadowGained ?? 0) : 0;
+    const eyeDelta = counts
+      ? (v.feat?.kept === 'eye' ? 1 : 0) + (shadowGained ?? 0) + virtueShadow
+      : 0;
     const eye = moveEye(t, eyeDelta);
 
     // Tirada de Marcha: la Compañía avanza hasta el próximo suceso o llega (p. 110-111).
@@ -839,7 +869,9 @@ export function torRoll(
         ...step,
         hexes: journey.hexes,
         totalDays: journey.days,
-        mounted: journey.mounted,
+        mounted: journey.mounted && !journey.forced,
+        forced: journey.forced,
+        reliefs: fatigueReliefs(t, step.fatigue, 'march'),
       };
     }
 
@@ -864,8 +896,15 @@ export function torRoll(
     }
 
     // Consejo: la Presentación fija el tiempo; la Interacción suma éxitos (pp. 106-107).
-    const counsel = council ? engine.councilRoll(council, v, hero.row.id) : null;
-    if (counsel) {
+    const welcome = t.heroes.filter((h) => virtuesOf(h).includes('friendly-and-familiar')).length;
+    const counsel = council
+      ? engine.councilRoll(council, v, hero.row.id, { extraTime: welcome, friendly })
+      : null;
+    if (counsel && council) {
+      const interaction = engine.councilStage(council) === 'interaction';
+      if (interaction ? familiar && council.attitude !== 'friendly' : welcome > 0) {
+        virtues.push('friendly-and-familiar');
+      }
       t.company.council = counsel.value.council;
       t.dirtyCompany = true;
     }
@@ -876,6 +915,7 @@ export function torRoll(
       {
         rolls: outcome.rolls,
         trace: [
+          ...help.trace,
           ...(support?.outcome.trace ?? []),
           ...outcome.trace,
           ...(eye?.trace ?? []),
@@ -897,7 +937,7 @@ export function torRoll(
         success: v.success,
         automatic: v.automatic,
         degree: v.degree,
-        hopeSpent: body.spendHope ? 1 : 0,
+        hopeSpent: spent,
         favoured: v.feat?.mode ?? 'normal',
         weary: conditions.weary,
         miserable: conditions.miserable,
@@ -914,16 +954,28 @@ export function torRoll(
               focus: support.outcome.value.focus,
             }
           : null,
+        virtues,
+        virtueShadow,
       },
       dice.source,
     );
+    if (help.value.effect?.rumour && v.success) {
+      // «Extraño como noticias de Bree»: el éxito trae un rumor, con la inspiración de las tablas.
+      const columns: engine.LoreColumn[] = ['action', 'aspect', 'focus'];
+      const context = `Rumor que oye ${hero.build.name}`;
+      const rumour = engine.loreTable(deps.rng(), columns);
+      pushValue(t, { action: 'lore', context, columns }, rumour, {
+        action: 'lore',
+        entries: rumour.value,
+      });
+    }
     revelationIfHunted(t, eye?.value ?? null);
     // Éxito o desastre: el consejo acaba solo. Si se agotó el tiempo, la mesa elige.
     const result = counsel?.value.progress.result;
     if (result === 'success' || result === 'disaster') finishCouncil(t, null, deps, true);
 
     // Fortuna y Mala Fortuna (Strider Mode p. 8), si la mesa las usa.
-    if (t.company.useFortuneTables && v.feat && !body.magical) {
+    if (t.company.useFortuneTables && v.feat && v.automatic !== 'magical') {
       const table =
         v.success && v.feat.kept === 'rune'
           ? 'fortune'
@@ -941,6 +993,92 @@ export function torRoll(
         );
       }
     }
+  });
+}
+
+/**
+ * Las Virtudes del héroe en la tirada (docs/07 §7): las que valen siempre y la que haya elegido el
+ * jugador, que queda gastada. La Sombra que cueste se gana antes de tirar.
+ */
+function rollHelp(
+  t: TorContext,
+  body: Body<typeof TorRollRequest>,
+  hero: LoadedHero,
+  sheet: engine.TorSheet,
+  council: engine.TorCouncilState | null,
+  inspired: boolean,
+): engine.Outcome<engine.TorRollVirtueValue> {
+  const { combat, journey } = t.company;
+  const travelling =
+    journey !== null &&
+    (journey.hexes === 0 || journey.progress < journey.hexes || journey.pending !== null);
+  const scene = council
+    ? 'council'
+    : combat && body.inCombat
+      ? 'combat'
+      : travelling
+        ? 'journey'
+        : null;
+  const conditions = engine.torConditions(sheet, hero.state);
+  const outcome = engine.rollVirtues({
+    hero: {
+      virtues: virtuesOf(hero),
+      wisdom: hero.state.wisdom,
+      uses: hero.state.virtueUses,
+      brokenSpells: hero.state.brokenSpells,
+    },
+    roll: {
+      kind: body.kind,
+      shadowSource: body.shadowSource,
+      spirit: body.spirit,
+      dark: body.dark,
+      weary: conditions.weary,
+      miserable: conditions.miserable,
+      wounded: hero.state.wounded,
+    },
+    chosen: body.virtue && {
+      virtue: body.virtue,
+      moment: {
+        attack: false,
+        skill: body.kind === 'skill' ? (body.skill ?? null) : null,
+        scene,
+        phase: t.company.phase,
+        cramped: scene === 'combat' && combat !== null && combat.cramped,
+        interaction: council !== null && engine.councilStage(council) === 'interaction',
+      },
+    },
+    hope: engine.hopeUse(body.spendHope, inspired),
+  });
+  if (body.virtue) {
+    hero.state = engine.clampTorState(sheet, {
+      ...hero.state,
+      virtueUses: outcome.value.uses,
+      brokenSpells: outcome.value.brokenSpells,
+      shadow: hero.state.shadow + (outcome.value.effect?.shadow ?? 0),
+    });
+    t.dirtyHeroes.add(hero);
+  }
+  return outcome;
+}
+
+/** Quién gana menos Fatiga que los demás en el viaje, y por qué Virtud. */
+function fatigueReliefs(t: TorContext, fatigue: number, source: 'event' | 'march') {
+  return t.heroes.flatMap((h) => {
+    const relief = engine.journeyFatigue(
+      { virtues: virtuesOf(h), armour: h.build.armour, shield: h.build.shield },
+      fatigue,
+      source,
+    );
+    return relief.virtue === null
+      ? []
+      : [
+          {
+            heroId: h.row.id,
+            heroName: h.build.name,
+            fatigue: relief.fatigue,
+            virtue: relief.virtue,
+          },
+        ];
   });
 }
 
@@ -1043,6 +1181,8 @@ export function torFortune(
   });
 }
 
+const remembers = (hero: LoadedHero) => virtuesOf(hero).includes('memory-of-ancient-days');
+
 export function torJourneyEvent(
   deps: PlayDeps,
   actor: Actor,
@@ -1083,6 +1223,13 @@ export function torJourneyEvent(
       terrain,
       t.company.ponderedMaps ? 1 : 0,
       mode,
+      // «Memoria de los días antiguos»: si el suceso le toca a ese Elfo, como en Tierras Fronterizas.
+      roles
+        ? engine.TOR_JOURNEY_ROLES.filter((role) => {
+            const who = heroId && roles[role].includes(heroId) ? heroId : roles[role][0];
+            return who !== undefined && remembers(heroOf(t, who));
+          })
+        : heroId !== null && remembers(heroOf(t, heroId)),
     );
     dice.finish();
     const role = outcome.value.role;
@@ -1092,7 +1239,14 @@ export function torJourneyEvent(
       t,
       { action: 'journeyEvent', ...body },
       outcome,
-      { action: 'journeyEvent', ...outcome.value, heroId, hex, targets },
+      {
+        action: 'journeyEvent',
+        ...outcome.value,
+        heroId,
+        hex,
+        targets,
+        reliefs: fatigueReliefs(t, outcome.value.fatigue, 'event'),
+      },
       dice.source,
     );
     if (journey && hex !== null) {
@@ -1156,6 +1310,117 @@ export function torRevelation(
   });
 }
 
+// ── Descansos y daño fuera de combate (docs/07-the-one-ring.md §5) ─────────
+
+export function torRest(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorRestRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    if (t.company.combat) throw conflict('Terminen el combate antes de descansar.');
+    if (t.company.fellowshipPhase) {
+      throw conflict(
+        'En la Fase de Comunidad los héroes ya descansan: no hace falta otro descanso.',
+      );
+    }
+    if (t.heroes.length === 0) throw conflict('La Compañía necesita al menos un héroe.');
+    for (const heroId of Object.keys(body.fellowship)) heroOf(t, heroId);
+    const d = derived(t.company, t.heroes);
+    const outcome = engine.takeRest({
+      kind: body.kind,
+      refuge: body.refuge,
+      fellowship: body.fellowship,
+      heroes: t.heroes.map((h) => {
+        const sheet = sheetOf(h, d.mode);
+        return {
+          id: h.row.id,
+          name: h.build.name,
+          strength: sheet.attributes.strength,
+          wisdom: h.state.wisdom,
+          virtues: virtuesOf(h),
+          endurance: h.state.endurance,
+          maxEndurance: sheet.maxEndurance,
+          hope: h.state.hope,
+          maxHope: sheet.maxHope,
+          fatigue: h.state.fatigue,
+          wounded: h.state.wounded,
+        };
+      }),
+    });
+    const spent = outcome.value.fellowship;
+    if (spent > d.fellowship) {
+      throw ruleViolation(
+        d.fellowship === 1
+          ? 'Solo queda 1 punto de Comunidad.'
+          : `Solo quedan ${d.fellowship} puntos de Comunidad.`,
+      );
+    }
+    if (spent > 0) {
+      t.company.fellowship = d.fellowship - spent;
+      t.dirtyCompany = true;
+    }
+    for (const line of outcome.value.heroes) {
+      const hero = heroOf(t, line.heroId);
+      hero.state = {
+        ...hero.state,
+        endurance: line.endurance.to,
+        hope: line.hope.to,
+        fatigue: line.fatigue.to,
+      };
+      t.dirtyHeroes.add(hero);
+    }
+    pushValue(t, { action: 'rest', ...body }, outcome, {
+      action: 'rest',
+      ...outcome.value,
+      fellowshipLeft: d.fellowship - spent,
+    });
+  });
+}
+
+export function torHarm(
+  deps: PlayDeps,
+  actor: Actor,
+  adventureId: string,
+  body: Body<typeof TorHarmRequest>,
+) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const hero = heroOf(t, body.heroId);
+    const { mode } = derived(t.company, t.heroes);
+    const virtues = virtuesOf(hero);
+    const dice = diceFor(deps, body.manualRolls);
+    const outcome = engine.sourceOfInjury(
+      dice.rng,
+      {
+        id: hero.row.id,
+        name: hero.build.name,
+        virtues,
+        endurance: hero.state.endurance,
+        maxHope: sheetOf(hero, mode).maxHope,
+        wounded: hero.state.wounded,
+        injuryDays: hero.state.injuryDays,
+        highDestiny: virtues.includes('high-destiny') && !hero.advancement.highDestiny,
+      },
+      body.source,
+      body.level,
+    );
+    dice.finish();
+    const v = outcome.value;
+    if (v.virtues.includes('high-destiny')) {
+      hero.advancement = { ...hero.advancement, highDestiny: true };
+    }
+    hero.state = engine.clampTorState(sheetOf(hero, mode), {
+      ...hero.state,
+      endurance: v.endurance.to,
+      wounded: v.wounded,
+      injuryDays: v.injuryDays,
+    });
+    t.dirtyHeroes.add(hero);
+    pushValue(t, { action: 'harm', ...body }, outcome, { action: 'harm', ...v }, dice.source);
+  });
+}
+
 // ── Combate (docs/07-the-one-ring.md §Combate) ─────────────────────────────
 //
 // El combate en curso vive en `system_state.combat`; el motor recibe a los héroes ya calculados y
@@ -1185,14 +1450,12 @@ function applyCombat(
   const { mode } = derived(t.company, t.heroes);
   for (const [heroId, patch] of Object.entries(vitals)) {
     const hero = heroOf(t, heroId);
-    const sheet = sheetOf(hero, mode);
-    hero.state = engine.clampTorState(sheet, { ...hero.state, ...patch });
+    const { highDestiny, ...vital } = patch;
+    if (highDestiny) hero.advancement = { ...hero.advancement, highDestiny };
+    hero.state = engine.clampTorState(sheetOf(hero, mode), { ...hero.state, ...vital });
     t.dirtyHeroes.add(hero);
   }
 }
-
-const hopeOf = (spendHope: boolean, inspired: boolean) =>
-  spendHope ? (inspired ? 'inspired' : 'hope') : 'none';
 
 const FOE_TURN_ACTION = {
   attack: 'combatFoeAttack',
@@ -1217,6 +1480,37 @@ function pushFoeTurn(
   }
 }
 
+const sameName = (a: string, b: string) =>
+  a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+
+/** Pone las estadísticas de los adversarios propios guardados y guarda los que se quieran repetir. */
+function ownFoes(
+  t: TorContext,
+  foes: Body<typeof TorCombatStartRequest>['foes'],
+): engine.TorFoeSpec[] {
+  return foes.map(({ saved, keep, ...foe }) => {
+    if (saved !== undefined) {
+      const found = t.company.ownFoes.find((o) => sameName(o.name, saved));
+      if (!found)
+        throw ruleViolation(`No hay ningún adversario guardado con el nombre «${saved}».`);
+      return { ...foe, adversary: undefined, stats: found.stats, name: foe.name || found.name };
+    }
+    if (keep && foe.stats) {
+      const name = foe.name?.trim();
+      if (!name) throw ruleViolation('Ponle nombre al adversario para guardarlo.');
+      const others = t.company.ownFoes.filter((o) => !sameName(o.name, name));
+      if (others.length >= TOR_MAX_OWN_FOES) {
+        throw ruleViolation(
+          `Ya hay ${TOR_MAX_OWN_FOES} adversarios guardados: borren alguno antes de guardar otro.`,
+        );
+      }
+      t.company.ownFoes = [...others, { name, stats: foe.stats }];
+      t.dirtyCompany = true;
+    }
+    return foe;
+  });
+}
+
 export function torCombatStart(
   deps: PlayDeps,
   actor: Actor,
@@ -1230,7 +1524,7 @@ export function torCombatStart(
     if (t.company.council) throw conflict('Terminen el consejo antes del combate.');
     if (t.heroes.length === 0) throw conflict('La Compañía necesita al menos un héroe.');
     for (const heroId of Object.keys(body.stances)) heroOf(t, heroId);
-    const result = engine.startCombat(combatHeroes(t), body);
+    const result = engine.startCombat(combatHeroes(t), { ...body, foes: ownFoes(t, body.foes) });
     applyCombat(t, result.combat, result.vitals);
     for (const outcome of result.results) {
       pushValue(t, { action: 'combatStart', ...body }, outcome, {
@@ -1289,10 +1583,11 @@ export function torCombatAttack(
       foeId: body.foeId,
       weapon: body.weapon,
       twoHanded: body.twoHanded,
-      hope: hopeOf(body.spendHope, body.inspired),
+      hope: engine.hopeUse(body.spendHope, body.inspired),
       modifierDice: body.modifierDice,
       favoured: body.favoured,
       illFavoured: body.illFavoured,
+      virtue: body.virtue,
       specials: body.specials,
       escape: body.escape,
       volley: body.volley,
@@ -1381,10 +1676,12 @@ export function torCombatTask(
       skill: body.skill,
       targetHeroId: body.targetHeroId,
       foeId: body.foeId,
-      hope: hopeOf(body.spendHope, body.inspired),
+      hope: engine.hopeUse(body.spendHope, body.inspired),
       modifierDice: body.modifierDice,
       favoured: body.favoured,
       illFavoured: body.illFavoured,
+      virtue: body.virtue,
+      secondary: body.secondary,
     });
     dice.finish();
     applyCombat(t, result.combat, result.vitals);
@@ -1522,6 +1819,7 @@ export function torFellowshipStart(
         injuryDays: line.injuryDays === null ? null : Math.min(30, line.injuryDays),
         skillPoints: line.skillPoints.to,
       };
+      refreshUses(hero, 'fellowship');
       if (line.age) hero.build = { ...hero.build, age: Math.min(500, line.age.to) };
       t.dirtyHeroes.add(hero);
     }
@@ -1790,6 +2088,7 @@ export function torCouncilStart(
     });
     dice.finish();
     const v = outcome.value;
+    for (const hero of t.heroes) if (refreshUses(hero, 'council')) t.dirtyHeroes.add(hero);
     t.company.council = v.council;
     t.dirtyCompany = true;
     const telling = (r: engine.TellingResult | null) =>

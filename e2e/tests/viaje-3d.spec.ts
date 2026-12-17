@@ -83,6 +83,20 @@ test.describe('con los efectos 3D', () => {
       await expectFitsScreen(page, 'panel de viaje');
     });
 
+    await test.step('una Zona Peligrosa se pinta en el mapa, con su nombre', async () => {
+      const zones = dialog.locator('summary', { hasText: 'Zonas Peligrosas' });
+      await zones.click();
+      await dialog.getByRole('textbox', { name: 'Nombre (opcional)' }).fill('Bosque de los Trolls');
+      await dialog.getByRole('spinbutton', { name: 'Del hexágono' }).fill('21');
+      await dialog.getByRole('spinbutton', { name: 'Al hexágono' }).fill('25');
+      await dialog.getByRole('button', { name: 'Añadir zona' }).click();
+      await expect(map.getByTestId('map-peril')).toHaveText('⚠ Bosque de los Trolls');
+      await expect(map.getByTestId('map-peril')).toBeVisible();
+      await zones.click();
+      await map.scrollIntoViewIfNeeded();
+      await expectFitsScreen(page, 'Zona Peligrosa en el mapa');
+    });
+
     await test.step('la Marcha espera a los dados y después mueve a la Compañía', async () => {
       await dialog.getByRole('button', { name: 'Tirar VIAJAR' }).click();
       await expect(overlay).toHaveAttribute('data-state', 'rolling');
@@ -162,12 +176,12 @@ test('a caballo, por una Zona Peligrosa, y la tirada que pide cada suceso', asyn
     await setup.getByRole('combobox', { name: 'Desde' }).fill('La aldea');
     await setup.getByRole('combobox', { name: 'Hasta' }).fill('La cabaña');
     await setup.getByRole('spinbutton', { name: 'Hexágonos hasta el destino' }).fill('18');
-    await setup.getByRole('checkbox', { name: /Toda la Compañía va a caballo/ }).check();
+    await setup.getByRole('radio', { name: 'A caballo' }).click();
     await setup.getByRole('button', { name: 'Emprender el viaje' }).click();
   });
 
   const dialog = page.getByRole('dialog', { name: 'La aldea → La cabaña' });
-  await expect(dialog.getByText('A caballo', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('A caballo', { exact: true }).first()).toBeVisible();
 
   await test.step('se marca una Zona Peligrosa', async () => {
     await dialog.locator('summary', { hasText: 'Zonas Peligrosas' }).click();

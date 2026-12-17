@@ -25,6 +25,7 @@ import {
   type TorCulture,
   type TorProficiency,
   type TorSkill,
+  type TorVirtue,
   type TorWeapon,
 } from './data.ts';
 import {
@@ -33,6 +34,7 @@ import {
   featFromD12,
   featKey,
   featMode,
+  harmRank,
   rollFeat,
   rollTor,
   type TorRollResult,
@@ -40,7 +42,6 @@ import {
 import {
   EMPTY_ADVANCEMENT,
   gearRewards,
-  heroVirtues,
   skillRoll,
   type TorAdvancement,
   type TorHeroBuild,
@@ -48,6 +49,19 @@ import {
   type TorSheet,
 } from './hero.ts';
 import { type TellingChance, tellingTable } from './strider.ts';
+import {
+  heroVirtueIds,
+  noteVirtues,
+  passiveVirtues,
+  refreshVirtueUses,
+  type TorPassiveRoll,
+  spendRollVirtue,
+  type TorRollVirtue,
+  type TorVirtueEffect,
+  type TorVirtueHelp,
+  virtueEffectName,
+  virtueNeedsHope,
+} from './virtues.ts';
 
 // ── Posturas y tareas de combate (pp. 95-96, 102-103; Strider Mode p. 15) ──
 
@@ -210,11 +224,15 @@ export interface TorCombatState {
   sunlight: boolean;
   /** Los héroes llevan antorchas u otro fuego. */
   fire: boolean;
+  /** Bajo tierra o en un sitio estrecho, como dentro de un edificio. */
+  cramped: boolean;
   foes: TorFoeState[];
   heroes: TorCombatHeroState[];
   /** «Reagrupar a los compañeros»: (1d) en la ronda indicada para estas posturas. */
   rally: { round: number; stances: TorStance[] } | null;
   rallyUsedRound: number | null;
+  /** «Realeza revelada»: ronda en la que toda la Compañía está Inspirada. */
+  inspiredRound: number | null;
 }
 
 export interface TorVitals {
@@ -252,6 +270,15 @@ export interface TorCombatHero {
   weaponRewards: Partial<Record<TorWeapon, readonly ('fell' | 'grievous' | 'keen')[]>>;
   /** Veces que tiene la virtud «Mano dura». */
   dourHanded: number;
+  virtues: readonly TorVirtue[];
+  /** Usos gastados de sus Virtudes y habilidades marcadas de «Hechizos rotos». */
+  virtueUses: Readonly<Record<string, number>>;
+  brokenSpells: readonly TorSkill[];
+  /** «Alto destino» aún por cumplir. */
+  highDestiny: boolean;
+  heart: number;
+  /** Foco de Comunidad. */
+  focus: string | null;
   valour: number;
   valourFavoured: boolean;
   wisdom: number;
@@ -267,6 +294,11 @@ export interface TorVitalsPatch {
   shadow: number;
   wounded: boolean;
   injuryDays: number | null;
+  /** Solo si cambian. */
+  virtueUses?: Record<string, number>;
+  brokenSpells?: TorSkill[];
+  /** Se cumplió su «Alto destino»: +2 a la Esperanza máxima. */
+  highDestiny?: true;
 }
 
 export interface TorCombatResult<T> {
@@ -335,16 +367,30 @@ function newHeroState(heroId: string, stanceId: TorStance): TorCombatHeroState {
   };
 }
 
+interface SpentVirtues {
+  uses: Record<string, number>;
+  brokenSpells: TorSkill[];
+  /** Cumplió su «Alto destino» en esta operación. */
+  destiny: boolean;
+}
+
 /** Contexto de trabajo de una operación: copia del estado y vitales que cambian. */
 class Work {
   readonly c: TorCombatState;
   readonly heroes: Map<string, TorCombatHero>;
   readonly vitals: Map<string, TorVitals>;
+  readonly spent: Map<string, SpentVirtues>;
 
   constructor(combat: TorCombatState, heroes: readonly TorCombatHero[]) {
     this.c = clone(combat);
     this.heroes = new Map(heroes.map((h) => [h.id, h]));
     this.vitals = new Map(heroes.map((h) => [h.id, { ...h.vitals }]));
+    this.spent = new Map(
+      heroes.map((h) => [
+        h.id,
+        { uses: { ...h.virtueUses }, brokenSpells: [...h.brokenSpells], destiny: false },
+      ]),
+    );
     // Héroes nuevos en la Compañía entran en Abierta; los que ya no están, salen.
     const known = new Set(this.c.heroes.map((s) => s.heroId));
     for (const h of heroes) if (!known.has(h.id)) this.c.heroes.push(newHeroState(h.id, 'open'));
@@ -363,6 +409,11 @@ class Work {
   vital(id: string): TorVitals {
     this.hero(id);
     return this.vitals.get(id) as TorVitals;
+  }
+
+  spentBy(id: string): SpentVirtues {
+    this.hero(id);
+    return this.spent.get(id) as SpentVirtues;
   }
 
   foe(id: string): TorFoeState {
@@ -390,6 +441,12 @@ class Work {
     const out: Record<string, TorVitalsPatch> = {};
     for (const h of this.heroes.values()) {
       const now = vitalsPatch(this.vital(h.id));
+      const spent = this.spentBy(h.id);
+      if (JSON.stringify(spent.uses) !== JSON.stringify(h.virtueUses)) now.virtueUses = spent.uses;
+      if (spent.brokenSpells.length !== h.brokenSpells.length) {
+        now.brokenSpells = spent.brokenSpells;
+      }
+      if (spent.destiny) now.highDestiny = true;
       if (JSON.stringify(now) !== JSON.stringify(vitalsPatch(h.vitals))) out[h.id] = now;
     }
     return out;
@@ -399,6 +456,70 @@ class Work {
     engage(this);
     return { combat: this.c, vitals: this.patch(), results };
   }
+}
+
+// ── Virtudes (pp. 81-89) ───────────────────────────────────────────────────
+
+const hasVirtue = (hero: TorCombatHero, virtue: TorVirtue) => hero.virtues.includes(virtue);
+
+/** Lo que las Virtudes del héroe dan solas a una tirada de combate. */
+function combatHelp(
+  w: Work,
+  heroId: string,
+  roll: Pick<TorPassiveRoll, 'kind' | 'shadowSource' | 'spirit'>,
+): TorVirtueHelp {
+  const v = w.vital(heroId);
+  const { weary, miserable } = conditions(v);
+  const help = passiveVirtues(w.hero(heroId).virtues, {
+    ...roll,
+    dark: w.c.darkness,
+    weary,
+    miserable,
+    wounded: v.wounded,
+  });
+  // «Realeza revelada» de cualquiera inspira a toda la Compañía durante la ronda siguiente.
+  if (help.inspiredBy === null && w.c.inspiredRound === w.c.round) {
+    help.inspiredBy = 'royalty-revealed';
+  }
+  return help;
+}
+
+/** La Virtud que el jugador elige para esta tirada: la gasta y dice qué hace. */
+function chooseVirtue(
+  w: Work,
+  r: Resolver,
+  heroId: string,
+  virtue: TorRollVirtue | undefined,
+  roll: { attack: boolean; skill: TorSkill | null },
+  used: TorVirtue[],
+): TorVirtueEffect | null {
+  if (virtue === undefined) return null;
+  const hero = w.hero(heroId);
+  const spent = w.spentBy(heroId);
+  const use = spendRollVirtue(
+    {
+      virtues: hero.virtues,
+      wisdom: hero.wisdom,
+      uses: spent.uses,
+      brokenSpells: spent.brokenSpells,
+    },
+    virtue,
+    {
+      ...roll,
+      scene: 'combat',
+      phase: 'adventuring',
+      forward: w.state(heroId).stance === 'forward',
+      round: w.c.round,
+      cramped: w.c.cramped,
+    },
+  );
+  spent.uses = use.uses;
+  spent.brokenSpells = use.brokenSpells;
+  const v = w.vital(heroId);
+  v.shadow = Math.min(v.maxHope, v.shadow + use.effect.shadow);
+  used.push(virtue);
+  r.step('TOR.VIRTUE', { virtue, effect: virtueEffectName(use.effect) });
+  return use.effect;
 }
 
 // ── Trabado (pp. 96-97; propuesta sin GM §3) ───────────────────────────────
@@ -456,6 +577,7 @@ export interface TorCombatStartInput {
   darkness?: boolean | undefined;
   sunlight?: boolean | undefined;
   fire?: boolean | undefined;
+  cramped?: boolean | undefined;
   /** Postura inicial de cada héroe (por defecto Abierta). */
   stances?: Readonly<Record<string, TorStance>> | undefined;
 }
@@ -515,12 +637,16 @@ export function startCombat(
     darkness: input.darkness ?? false,
     sunlight: input.sunlight ?? false,
     fire: input.fire ?? false,
+    cramped: input.cramped ?? false,
     foes,
     heroes: heroes.map((h) => newHeroState(h.id, stances[h.id] ?? 'open')),
     rally: null,
     rallyUsedRound: null,
+    inspiredRound: null,
   };
   const w = new Work(combat, heroes);
+  // Lo que se usa una vez por combate vuelve a estar disponible.
+  for (const spent of w.spent.values()) spent.uses = refreshVirtueUses(spent.uses, 'combat');
   const r = new Resolver(NO_DICE);
   r.step('TOR.COMBAT.ROUND', { round: 1 });
   return w.finish([r.done({ round: 1, foes: foes.map(foeRef) })]);
@@ -551,12 +677,17 @@ export function setStances(
   }
   const inFight = w.c.heroes.filter((s) => w.standing(s.heroId));
   const close = inFight.filter((s) => TOR_STANCE_DATA[s.stance].kind === 'close').length;
-  const rearward = inFight.filter((s) => s.stance === 'rearward').length;
+  const rearward = inFight.filter((s) => s.stance === 'rearward');
+  // «Gente pequeña»: a un hobbit con esa Virtud le basta un compañero delante.
+  const cover = rearward.reduce(
+    (n, s) => n + (hasVirtue(w.hero(s.heroId), 'small-folk') ? 1 : 2),
+    0,
+  );
   let code: TorStanceProblemCode | null = null;
   if (!opts.strider && inFight.some((s) => s.stance === 'skirmish')) code = 'skirmishStriderOnly';
-  else if (rearward > 0 && !opts.force) {
+  else if (rearward.length > 0 && !opts.force) {
     if (w.activeFoes().length > 2 * inFight.length) code = 'rearwardOutnumbered';
-    else if (close < 2 * rearward) code = 'rearwardCover';
+    else if (close < cover) code = 'rearwardCover';
   }
   if (code !== null) {
     fail(
@@ -591,15 +722,17 @@ export const foeFeatValue = (face: FeatFace): number =>
 
 function rollFoe(
   r: Resolver,
-  input: { dice: number; tn: number; favoured: boolean; weary: boolean },
+  input: { dice: number; tn: number; favoured: boolean; illFavoured?: boolean; weary: boolean },
 ): TorFoeRoll {
   const dice = Math.max(0, input.dice);
-  const mode = featMode(input.favoured, false);
+  const mode = featMode(input.favoured, input.illFavoured ?? false);
   const rolled = [featFromD12(r.roll(12, 'tor.feat'))];
   if (mode !== 'normal') rolled.push(featFromD12(r.roll(12, 'tor.feat')));
-  const values = rolled.map(foeFeatValue);
-  const pick = Math.max(...values);
-  const kept = rolled[values.indexOf(pick)] as FeatFace;
+  // Para la Sombra, el Ojo gana a un 10 (es éxito automático) y la runa es lo peor.
+  const rank = (face: FeatFace) => (face === 'eye' ? 11 : foeFeatValue(face));
+  const sorted = [...rolled].sort((a, b) => rank(b) - rank(a));
+  const kept = (mode === 'illFavoured' ? sorted.at(-1) : sorted[0]) as FeatFace;
+  const pick = foeFeatValue(kept);
   const successDice: number[] = [];
   for (let i = 0; i < dice; i += 1) successDice.push(r.roll(6, 'tor.success'));
   const counted = successDice.map((d) => (input.weary && d <= 3 ? 0 : d));
@@ -661,6 +794,8 @@ export interface TorHeroAttackInput {
   escape?: boolean | undefined;
   /** Andanada inicial a distancia (antes de las rondas cuerpo a cuerpo). */
   volley?: boolean | undefined;
+  /** Virtud que el jugador elige para esta tirada. */
+  virtue?: TorRollVirtue | undefined;
 }
 
 export interface TorFoeProtection {
@@ -695,6 +830,8 @@ export interface TorHeroAttackValue {
   toughness: boolean;
   protection: TorFoeProtection | null;
   change: TorFoeChange | null;
+  /** Virtudes del héroe que contaron en este ataque. */
+  virtues: TorVirtue[];
 }
 
 const weaponProficiency = (weapon: TorAttackWeapon): TorProficiency | 'brawling' =>
@@ -766,6 +903,17 @@ function spendHope(w: Work, heroId: string, hope: 'none' | 'hope' | 'inspired'):
   return 1;
 }
 
+/** La Esperanza de una tirada: la Virtud elegida puede gastarla o dejar al héroe Inspirado. */
+function hopeFor(
+  asked: 'none' | 'hope' | 'inspired' | undefined,
+  virtue: TorRollVirtue | undefined,
+  chosen: TorVirtueEffect | null,
+): 'none' | 'hope' | 'inspired' {
+  if (chosen?.inspired) return 'inspired';
+  if (virtue !== undefined && virtueNeedsHope(virtue)) return 'hope';
+  return asked ?? 'none';
+}
+
 export function heroAttack(
   rng: Rng,
   combat: TorCombatState,
@@ -797,6 +945,7 @@ export function heroAttack(
     toughness: false,
     protection: null,
     change: null,
+    virtues: [],
   };
 
   if (escape && s.stance === 'rearward') {
@@ -862,16 +1011,35 @@ export function heroAttack(
   const snakeSpeed = !escape && has(foe, 'snake-like-speed') && foe.pool >= 1;
   if (snakeSpeed) spendPool(r, foe, 1, 'snake-like-speed');
 
-  const hope = input.hope ?? 'none';
+  const chosen = chooseVirtue(
+    w,
+    r,
+    hero.id,
+    input.virtue,
+    { attack: !escape, skill: null },
+    value.virtues,
+  );
+  let hope = hopeFor(input.hope, input.virtue, chosen);
   value.hopeSpent = spendHope(w, hero.id, hope);
   const cond = conditions(w.vital(hero.id));
+  const help = combatHelp(w, hero.id, { kind: 'combat' });
+  // «Matadragones»: contra criaturas de Poder 2 o más; «Certero»: los ataques a distancia.
+  if (!escape && foe.stats.might >= 2 && hasVirtue(hero, 'dragon-slayer')) {
+    help.favoured = true;
+    help.virtues.push('dragon-slayer');
+  }
+  if (!escape && ranged && hasVirtue(hero, 'sure-at-the-mark')) {
+    help.favoured = true;
+    help.virtues.push('sure-at-the-mark');
+  }
+  hope = noteVirtues(r, help, hope, value.virtues);
   const roll = r.absorb(
     rollTor(rng, {
       baseDice: attackDice(hero, prof),
-      modifierDice: stanceDice + bonusDice + (input.modifierDice ?? 0),
+      modifierDice: stanceDice + bonusDice + help.dice + (input.modifierDice ?? 0),
       hope,
       tn,
-      favoured: input.favoured ?? false,
+      favoured: (input.favoured ?? false) || help.favoured || (chosen?.favoured ?? false),
       illFavoured: (input.illFavoured ?? false) || snakeSpeed || cond.illFavouredAll,
       weary: cond.weary,
       miserable: cond.miserable,
@@ -887,6 +1055,12 @@ export function heroAttack(
   }
 
   if (roll.success) {
+    if (foe.pool > 0 && hasVirtue(hero, 'gleam-of-wrath')) {
+      // «Destello de ira»: 1 de Odio o Determinación, y 1 más por icono.
+      value.virtues.push('gleam-of-wrath');
+      r.step('TOR.VIRTUE', { virtue: 'gleam-of-wrath', effect: 'pool' });
+      spendPool(r, foe, 1 + roll.icons, null);
+    }
     let icons = roll.icons;
     if (s.seizedBy !== null && icons > 0) {
       // Soltarse cuesta un icono de un ataque con éxito (p. 144).
@@ -938,7 +1112,12 @@ export function heroAttack(
           (rewards.includes('fell') ? 2 : 0);
     const damage =
       (data === null ? 1 : data.damage) + (rewards.includes('grievous') ? 1 : 0) + heavy;
-    const hit = hitFoe(r, w, foe, { damage, piercing, injury, attacker: hero });
+    const fierce = ranged && piercing && hasVirtue(hero, 'fierce-shot');
+    if (fierce) {
+      value.virtues.push('fierce-shot');
+      r.step('TOR.VIRTUE', { virtue: 'fierce-shot', effect: 'foeProtection' });
+    }
+    const hit = hitFoe(r, w, foe, { damage, piercing, injury, fierce, attacker: hero });
     Object.assign(value, {
       damage,
       piercing: piercing || hit.toughness,
@@ -960,7 +1139,14 @@ function hitFoe(
   r: Resolver,
   w: Work,
   foe: TorFoeState,
-  hit: { damage: number; piercing: boolean; injury: number; attacker: TorCombatHero },
+  hit: {
+    damage: number;
+    piercing: boolean;
+    injury: number;
+    /** «Tiro feroz»: la Protección del adversario es Desfavorecida. */
+    fierce: boolean;
+    attacker: TorCombatHero;
+  },
 ): { toughness: boolean; protection: TorFoeProtection | null } {
   const from = foe.endurance;
   let to = Math.max(0, from - hit.damage);
@@ -991,6 +1177,7 @@ function hitFoe(
       dice: foe.stats.armour + extraDice,
       tn: hit.injury,
       favoured: has(foe, 'hatred-all') && foe.stats.hatred === hit.attacker.culture,
+      illFavoured: hit.fierce,
       weary: foe.weary,
     });
     protection = { roll, extraDice };
@@ -1037,6 +1224,8 @@ export interface TorFoeAttackValue {
   poisoned: boolean;
   seized: boolean;
   shieldBroken: boolean;
+  /** Virtudes del héroe que lo protegieron. */
+  virtues: TorVirtue[];
 }
 
 export interface TorFoeAttackInput {
@@ -1158,7 +1347,14 @@ function foeAttackOnce(
     fell.push('denizen-of-the-dark');
   }
   const shieldParry = s.shieldBroken ? 0 : hero.shieldParry * (opts.volley ? 2 : 1);
-  const tn = hero.parry + shieldParry + s.fendOff;
+  const virtues: TorVirtue[] = [];
+  // «Gente pequeña»: casi todo es más grande que un hobbit; «La senda de Durin»: en sitios estrechos.
+  if (st.kind === 'close' && !plan.attack.ranged && hasVirtue(hero, 'small-folk')) {
+    virtues.push('small-folk');
+  }
+  if (w.c.cramped && hasVirtue(hero, 'durins-way')) virtues.push('durins-way');
+  for (const virtue of virtues) r.step('TOR.VIRTUE', { virtue, effect: 'parry' });
+  const tn = hero.parry + shieldParry + s.fendOff + 2 * virtues.length;
   r.step('TOR.COMBAT.ATTACK', { tn, parry: tn, stanceDice, bonusDice: bonus, foe: true });
   const weary = foe.weary || foe.intimidated;
   foe.intimidated = false;
@@ -1189,6 +1385,7 @@ function foeAttackOnce(
     poisoned: false,
     seized: false,
     shieldBroken: false,
+    virtues,
   };
 
   if (roll.success) {
@@ -1242,13 +1439,17 @@ function foeAttackOnce(
         fell.push('horrible-strength');
         illFavoured = true;
       }
-      const hope = opts.protectionHope.has(hero.id) && !s.daunted && v.hope >= 1;
-      if (hope) v.hope -= 1;
+      const spends = opts.protectionHope.has(hero.id) && !s.daunted && v.hope >= 1;
+      if (spends) v.hope -= 1;
+      const help = combatHelp(w, hero.id, { kind: 'protection' });
+      const hope = noteVirtues(r, help, spends ? 'hope' : 'none', value.virtues);
       const protection = r.absorb(
         rollTor(rng, {
           baseDice: hero.protection,
-          hope: hope ? 'hope' : 'none',
+          modifierDice: help.dice,
+          hope,
           tn: plan.attack.injury - hero.protectionBonus,
+          favoured: help.favoured,
           illFavoured,
           weary: wearyBefore,
           miserable: conditions(v).miserable,
@@ -1267,6 +1468,7 @@ function foeAttackOnce(
 function wound(r: Resolver, w: Work, foe: TorFoeState, heroId: string, value: TorFoeAttackValue) {
   const v = w.vital(heroId);
   const s = w.state(heroId);
+  const hero = w.hero(heroId);
   value.poisoned = has(foe, 'orc-poison');
   if (value.poisoned) value.fell.push('orc-poison');
   let days: number | null = null;
@@ -1274,9 +1476,18 @@ function wound(r: Resolver, w: Work, foe: TorFoeState, heroId: string, value: To
   if (!v.wounded) {
     const deadly = has(foe, 'deadly-wound');
     if (deadly) value.fell.push('deadly-wound');
-    const { kept } = rollFeat(r, deadly ? 'illFavoured' : 'normal', 'tor.feat');
-    severity = kept === 'rune' ? 'moderate' : kept === 'eye' ? 'grievous' : 'severe';
-    days = typeof kept === 'number' ? kept : kept === 'rune' ? 0 : null;
+    const tough = hasVirtue(hero, 'tough-as-old-tree-roots');
+    if (tough) {
+      value.virtues.push('tough-as-old-tree-roots');
+      r.step('TOR.VIRTUE', { virtue: 'tough-as-old-tree-roots', effect: 'wound' });
+    }
+    ({ severity, days } = woundSeverity(r, tough, deadly));
+  }
+  if (severity !== 'moderate' && severity !== 'severe' && destinyLeft(w, hero)) {
+    // «Alto destino»: la primera Herida que lo mataría lo deja Herido, pero vivo.
+    ({ severity, days } = saveByDestiny(r, v));
+    w.spentBy(heroId).destiny = true;
+    value.virtues.push('high-destiny');
   }
   v.wounded = true;
   v.injuryDays = days;
@@ -1288,6 +1499,34 @@ function wound(r: Resolver, w: Work, foe: TorFoeState, heroId: string, value: To
   value.wound = severity;
   value.injuryDays = severity === 'severe' ? days : null;
   r.step('TOR.COMBAT.WOUND', { severity, days: value.injuryDays });
+}
+
+/** Días de una Herida que debía matar al héroe y no lo hizo (los de un moribundo salvado, p. 101). */
+export const DESTINY_INJURY_DAYS = 10;
+
+/** Gravedad de una Herida con el dado de Proeza (p. 101): runa leve, 1-10 grave (días), Ojo mortal. */
+export function woundSeverity(
+  r: Resolver,
+  tough: boolean,
+  deadly = false,
+): { severity: TorWound; days: number | null } {
+  const { kept } = rollFeat(r, featMode(tough, deadly), 'tor.feat', harmRank);
+  if (kept === 'rune') return { severity: 'moderate', days: 0 };
+  if (kept === 'eye') return { severity: 'grievous', days: null };
+  return { severity: 'severe', days: kept };
+}
+
+const destinyLeft = (w: Work, hero: TorCombatHero) =>
+  hero.highDestiny && !w.spentBy(hero.id).destiny;
+
+/** «Alto destino»: sigue vivo, con la Herida que tuviera, y sube 2 su Esperanza máxima. */
+export function saveByDestiny(
+  r: Resolver,
+  vitals: { maxHope: number; injuryDays: number | null },
+): { severity: 'severe'; days: number } {
+  r.step('TOR.VIRTUE', { virtue: 'high-destiny', effect: 'destiny' });
+  vitals.maxHope += 2;
+  return { severity: 'severe', days: vitals.injuryDays ?? DESTINY_INJURY_DAYS };
 }
 
 /** Un ataque concreto de un adversario (la mesa decide quién, a quién o con qué). */
@@ -1325,6 +1564,7 @@ export interface TorFellHero {
   shadowGained: number;
   daunted: boolean;
   asleep: boolean;
+  virtues: TorVirtue[];
 }
 
 export interface TorFellValue {
@@ -1367,15 +1607,24 @@ function shadowTest(
   heroId: string,
   points: number,
   dread: boolean,
+  spirit: boolean,
 ): TorFellHero {
   const hero = w.hero(heroId);
   const v = w.vital(heroId);
   const cond = conditions(v);
+  const virtues: TorVirtue[] = [];
+  const help = combatHelp(w, heroId, {
+    kind: 'shadow',
+    shadowSource: dread ? 'dread' : 'sorcery',
+    spirit,
+  });
+  noteVirtues(r, help, 'none', virtues);
   const roll = r.absorb(
     rollTor(rng, {
       baseDice: dread ? hero.valour : hero.wisdom,
+      modifierDice: help.dice,
       tn: dread ? hero.heartTn : hero.witsTn,
-      favoured: dread ? hero.valourFavoured : hero.wisdomFavoured,
+      favoured: (dread ? hero.valourFavoured : hero.wisdomFavoured) || help.favoured,
       illFavoured: cond.illFavouredAll,
       weary: cond.weary,
       miserable: cond.miserable,
@@ -1390,6 +1639,7 @@ function shadowTest(
     shadowGained: gained,
     daunted: false,
     asleep: false,
+    virtues,
   };
 }
 
@@ -1415,6 +1665,7 @@ function fellResult(
 function foeFellBefore(rng: Rng, w: Work, foe: TorFoeState): Outcome<TorFoeTurnValue>[] {
   const out: Outcome<TorFoeTurnValue>[] = [];
   const standing = w.c.heroes.filter((s) => w.standing(s.heroId));
+  const spirit = foe.stats.family === 'undead';
   // «Infundir miedo»: una vez por combate, al principio.
   if (has(foe, 'strike-fear') && !foe.usedStrikeFear && foe.pool >= 1) {
     const r = new Resolver(rng);
@@ -1422,7 +1673,7 @@ function foeFellBefore(rng: Rng, w: Work, foe: TorFoeState): Outcome<TorFoeTurnV
     spendPool(r, foe, 1, 'strike-fear');
     foe.usedStrikeFear = true;
     const tests = standing.map((s) => {
-      const test = shadowTest(rng, r, w, s.heroId, foe.stats.fearPoints, true);
+      const test = shadowTest(rng, r, w, s.heroId, foe.stats.fearPoints, true, spirit);
       test.daunted = !test.roll.success;
       s.daunted ||= test.daunted;
       return test;
@@ -1435,7 +1686,7 @@ function foeFellBefore(rng: Rng, w: Work, foe: TorFoeState): Outcome<TorFoeTurnV
     const r = new Resolver(rng);
     const from = foe.pool;
     spendPool(r, foe, 1, 'dreadful-spells');
-    const test = shadowTest(rng, r, w, target, 3, false);
+    const test = shadowTest(rng, r, w, target, 3, false, spirit);
     test.asleep = !test.roll.success || conditions(w.vital(target)).miserable;
     w.state(target).asleep = test.asleep;
     out.push(fellResult(r, foe, 'dreadful-spells', from, [test], []));
@@ -1585,6 +1836,52 @@ export interface TorCombatTaskInput {
   modifierDice?: number | undefined;
   favoured?: boolean | undefined;
   illFavoured?: boolean | undefined;
+  /** Virtud que el jugador elige para esta tirada. */
+  virtue?: TorRollVirtue | undefined;
+  /** Como acción secundaria, además del ataque: una Virtud se lo permite. */
+  secondary?: boolean | undefined;
+}
+
+/** Virtudes que dejan hacer una tarea como acción secundaria. */
+export const TOR_SECONDARY_VIRTUES: Partial<Readonly<Record<TorCombatTask, TorVirtue>>> = {
+  'intimidate-foe': 'baruk-khazad',
+  'rally-comrades': 'royalty-revealed',
+  'prepare-shot': 'deadly-archery',
+  'protect-companion': 'dwarf-friend',
+};
+
+/** Con qué Virtud puede ese héroe hacer esa tarea como acción secundaria, o `null`. */
+export function secondaryTaskVirtue(
+  combat: Pick<TorCombatState, 'round' | 'heroes'>,
+  heroes: readonly Pick<
+    TorCombatHero,
+    'id' | 'culture' | 'virtues' | 'virtueUses' | 'weapons' | 'focus'
+  >[],
+  heroId: string,
+  task: TorCombatTask,
+  targetHeroId?: string,
+): TorVirtue | null {
+  const hero = heroes.find((h) => h.id === heroId);
+  const virtue = TOR_SECONDARY_VIRTUES[task];
+  if (!hero || !virtue) return null;
+  if (task === 'protect-companion') {
+    // «Amigo de los Enanos»: el bardo y su Foco enano, los dos en Defensiva, cada uno al otro.
+    const target = heroes.find((h) => h.id === targetHeroId);
+    if (!target) return null;
+    const stanceOf = (id: string) => combat.heroes.find((s) => s.heroId === id)?.stance;
+    const pair = (bardo: typeof hero, dwarf: typeof hero) =>
+      bardo.virtues.includes(virtue) &&
+      bardo.focus === dwarf.id &&
+      dwarf.culture === 'dwarves-of-durins-folk';
+    const both = stanceOf(hero.id) === 'defensive' && stanceOf(target.id) === 'defensive';
+    return both && (pair(hero, target) || pair(target, hero)) ? virtue : null;
+  }
+  if (!hero.virtues.includes(virtue)) return null;
+  if (virtue === 'deadly-archery') return hero.weapons.includes('bow') ? virtue : null;
+  // Una vez por combate; el grito de «¡Baruk Khazâd!» vale también para el ataque de esa ronda.
+  const used = hero.virtueUses[virtue] ?? 0;
+  if (used === 0) return virtue;
+  return virtue === 'baruk-khazad' && used === combat.round ? virtue : null;
 }
 
 export interface TorCombatTaskValue {
@@ -1602,6 +1899,9 @@ export interface TorCombatTaskValue {
   stances: TorStance[];
   /** Dados ganados o quitados (Proteger, Preparar el disparo, Ganar terreno, Corto de entendederas). */
   dice: number;
+  /** Fue una acción secundaria: aún puede atacar. */
+  secondary: boolean;
+  virtues: TorVirtue[];
 }
 
 export function combatTask(
@@ -1643,15 +1943,38 @@ export function combatTask(
     w.c.rallyUsedRound = w.c.round;
   }
 
-  const hope = input.hope ?? 'none';
+  const virtues: TorVirtue[] = [];
+  if (input.secondary) {
+    const allowing =
+      secondaryTaskVirtue(
+        w.c,
+        [...w.heroes.values()].map((h) => ({ ...h, virtueUses: w.spentBy(h.id).uses })),
+        hero.id,
+        input.task,
+        input.targetHeroId,
+      ) ?? fail(`${hero.name} no puede hacer esa tarea como acción secundaria.`);
+    virtues.push(allowing);
+    r.step('TOR.VIRTUE', { virtue: allowing, effect: 'secondary' });
+    if (allowing === 'baruk-khazad' || allowing === 'royalty-revealed') {
+      w.spentBy(hero.id).uses[allowing] = w.c.round;
+    }
+    if (allowing === 'royalty-revealed') w.c.inspiredRound = w.c.round + 1;
+  }
+  const chosen = chooseVirtue(w, r, hero.id, input.virtue, { attack: false, skill }, virtues);
+  let hope = hopeFor(input.hope, input.virtue, chosen);
   const hopeSpent = spendHope(w, hero.id, hope);
   const line = hero.skills[skill];
   const cond = conditions(w.vital(hero.id));
+  const magical = chosen?.magical ?? false;
+  const help = combatHelp(w, hero.id, { kind: 'skill' });
+  // Un éxito mágico ya gasta la Esperanza de la tirada: no da dados.
+  hope = magical ? 'none' : noteVirtues(r, help, hope, virtues);
   const roll = r.absorb(
     rollTor(rng, {
       baseDice: line.dice,
-      modifierDice: input.modifierDice ?? 0,
+      modifierDice: help.dice + (input.modifierDice ?? 0),
       hope,
+      magical,
       tn: line.tn,
       favoured: (input.favoured ?? false) || line.favoured,
       illFavoured: (input.illFavoured ?? false) || cond.illFavouredAll,
@@ -1670,6 +1993,8 @@ export function combatTask(
     targetHeroId: target === null ? null : target.heroId,
     stances: [],
     dice: 0,
+    secondary: input.secondary ?? false,
+    virtues,
   };
   const icons = roll.icons;
   if (roll.success && input.task === 'intimidate-foe') {
@@ -1715,6 +2040,8 @@ export interface TorCombatEndValue {
   /** Héroes con una Herida leve que se curan tras el combate (p. 101). */
   healed: string[];
   dying: string[];
+  /** «Desafío»: Aguante que recuperan al acabar. */
+  recovered: { heroId: string; heroName: string; endurance: { from: number; to: number } }[];
 }
 
 /** Qué ha pasado si nadie lo dice: todos fuera = victoria; ningún héroe en pie = derrota/huida. */
@@ -1738,6 +2065,17 @@ export function endCombat(
   const r = new Resolver(NO_DICE);
   const healed = w.c.heroes.filter((s) => s.moderateWound).map((s) => s.heroId);
   for (const id of healed) Object.assign(w.vital(id), { wounded: false, injuryDays: null });
+  const recovered: TorCombatEndValue['recovered'] = [];
+  for (const { heroId, dying } of w.c.heroes) {
+    const hero = w.hero(heroId);
+    const v = w.vital(heroId);
+    if (!hasVirtue(hero, 'defiance') || dying || v.wounded || conditions(v).miserable) continue;
+    const from = v.endurance;
+    v.endurance = Math.min(v.maxEndurance, from + Math.max(hero.heart, hero.valour));
+    if (v.endurance === from) continue;
+    recovered.push({ heroId, heroName: hero.name, endurance: { from, to: v.endurance } });
+    r.step('TOR.VIRTUE', { virtue: 'defiance', effect: 'recover' });
+  }
   r.step('TOR.COMBAT.END', { outcome: final, rounds: w.c.round });
   return w.finish([
     r.done({
@@ -1746,6 +2084,7 @@ export function endCombat(
       foes: w.c.foes.map((f) => ({ ...foeRef(f), status: f.status })),
       healed,
       dying: w.c.heroes.filter((s) => s.dying).map((s) => s.heroId),
+      recovered,
     }),
   ]);
 }
@@ -1786,6 +2125,7 @@ export function torCombatHero(
       return [skill, { dice: line.dice, tn: line.tn, favoured: line.favoured }];
     }),
   ) as TorCombatHero['skills'];
+  const virtues = heroVirtueIds(build, advancement, state);
   return {
     id,
     name: build.name,
@@ -1802,9 +2142,13 @@ export function torCombatHero(
     proficiencies: { ...sheet.proficiencies },
     weapons: [...build.weapons],
     weaponRewards,
-    dourHanded:
-      heroVirtues(build, advancement).filter((v) => v.virtue === 'dour-handed').length +
-      state.extraVirtues.filter((v) => v === 'dour-handed').length,
+    dourHanded: virtues.filter((v) => v === 'dour-handed').length,
+    virtues,
+    virtueUses: state.virtueUses,
+    brokenSpells: state.brokenSpells,
+    highDestiny: virtues.includes('high-destiny') && !advancement.highDestiny,
+    heart: sheet.attributes.heart,
+    focus: state.fellowshipFocus,
     valour: state.valour,
     valourFavoured: sheet.favouredRolls.includes('valour'),
     wisdom: state.wisdom,

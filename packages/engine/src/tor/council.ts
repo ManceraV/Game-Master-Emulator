@@ -60,9 +60,13 @@ export type TorCouncilStage = 'introduction' | 'interaction';
 export const councilStage = (council: TorCouncilState): TorCouncilStage =>
   council.timeLimit === null ? 'introduction' : 'interaction';
 
+/** Actitud con la que la audiencia trata a un héroe: hay Virtudes que la hacen siempre amistosa. */
+export const attitudeTowards = (council: TorCouncilState, friendly: boolean): TorAttitude =>
+  friendly ? 'friendly' : council.attitude;
+
 /** Dados que pone o quita la audiencia en la tirada siguiente. */
-export const councilDice = (council: TorCouncilState): number =>
-  councilStage(council) === 'interaction' ? ATTITUDE_DICE[council.attitude] : 0;
+export const councilDice = (council: TorCouncilState, friendly = false): number =>
+  councilStage(council) === 'interaction' ? ATTITUDE_DICE[attitudeTowards(council, friendly)] : 0;
 
 /** Se acabó el tiempo sin llegar a la Resistencia: la mesa elige cómo termina. */
 export const councilTimeUp = (council: TorCouncilState): boolean =>
@@ -152,11 +156,19 @@ export function councilRoll(
   council: TorCouncilState,
   roll: { success: boolean; icons: number },
   heroId: string,
+  opts: {
+    /** Tiradas de más para la Interacción (una por héroe «Amistoso y cercano»). */
+    extraTime?: number;
+    /** La audiencia es amistosa con este héroe. */
+    friendly?: boolean;
+  } = {},
 ): Outcome<TorCouncilRollValue> {
   const r = new Resolver(NO_DICE);
   if (council.timeLimit === null) {
     // Presentación (p. 106): éxito = Resistencia + 1 por icono; fallo = Resistencia y riesgo de desastre.
-    const timeLimit = council.resistance + (roll.success ? roll.icons : 0);
+    const extraTime = opts.extraTime ?? 0;
+    const timeLimit = council.resistance + (roll.success ? roll.icons : 0) + extraTime;
+    if (extraTime > 0) r.step('TOR.VIRTUE', { virtue: 'friendly-and-familiar', effect: 'council' });
     r.step('TOR.COUNCIL.INTRODUCTION', {
       success: roll.success,
       icons: roll.icons,
@@ -215,7 +227,7 @@ export function councilRoll(
       resistance: council.resistance,
       attempts,
       timeLimit: council.timeLimit,
-      attitudeDice: ATTITUDE_DICE[council.attitude],
+      attitudeDice: councilDice(council, opts.friendly),
       result,
     },
   });

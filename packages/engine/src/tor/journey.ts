@@ -105,21 +105,27 @@ export function countPerilEvent(
 /**
  * Días que cuesta recorrer los hexágonos `from`..`to`: uno por hexágono y otro más si es difícil. Si
  * toda la Compañía va a caballo, la mitad (p. 111), salvo en las Zonas Peligrosas: son bosque
- * espeso, pasos de montaña o pantano, terreno difícil por el que no se puede cabalgar. Puede salir
- * medio día.
+ * espeso, pasos de montaña o pantano, terreno difícil por el que no se puede cabalgar. En marcha
+ * forzada, medio día por hexágono (el día de más del terreno difícil no cambia). Puede salir medio
+ * día.
  */
 export function journeyDays(
   terrain: readonly TorHexTerrain[],
   from: number,
   to: number,
-  { mounted = false, perils = [] }: { mounted?: boolean; perils?: readonly TorPerilousArea[] } = {},
+  {
+    mounted = false,
+    forced = false,
+    perils = [],
+  }: { mounted?: boolean; forced?: boolean; perils?: readonly TorPerilousArea[] } = {},
 ): number {
   let days = 0;
   for (let hex = from + 1; hex <= to; hex++) {
     const ground = terrain[hex - 1] ?? 'open';
     const inPeril = ground !== 'road' && perilAt(perils, hex) !== undefined;
-    const cost = ground === 'hard' || inPeril ? 2 : 1;
-    days += mounted && !inPeril ? cost / 2 : cost;
+    const extra = ground === 'hard' || inPeril ? 1 : 0;
+    if (forced) days += 0.5 + extra;
+    else days += mounted && !inPeril ? (1 + extra) / 2 : 1 + extra;
   }
   return days;
 }
@@ -132,6 +138,8 @@ export interface MarchState {
   season: TorSeason;
   /** Toda la Compañía va a caballo. */
   mounted?: boolean;
+  /** Marcha forzada (p. 111): la mitad de días, a 1 de Fatiga por día. A pie. */
+  forced?: boolean;
   /** Días de viaje hasta ahora (redondeados hacia arriba) y si el último fue solo medio. */
   days?: number;
   halfDay?: boolean;
@@ -154,6 +162,8 @@ export interface MarchStep {
   halfDay: boolean;
   /** Zona Peligrosa en la que se entra: ahí se para la Compañía. */
   peril: TorPerilousArea | null;
+  /** Fatiga que gana cada héroe en este tramo: 1 por día de marcha forzada. */
+  fatigue: number;
 }
 
 /**
@@ -175,9 +185,11 @@ export function marchStep(state: MarchState, roll: { success: boolean; icons: nu
   const to = peril ? peril.from : reach;
   const arrived = to >= legEnd;
   const before = (state.days ?? 0) - (state.halfDay ? 0.5 : 0);
+  const forced = state.forced ?? false;
+  const mounted = (state.mounted ?? false) && !forced;
   const after =
-    before +
-    journeyDays(state.terrain, state.progress, to, { mounted: state.mounted ?? false, perils });
+    before + journeyDays(state.terrain, state.progress, to, { mounted, forced, perils });
+  const days = Math.ceil(after) - Math.ceil(before);
   return {
     advance,
     from: state.progress,
@@ -185,9 +197,10 @@ export function marchStep(state: MarchState, roll: { success: boolean; icons: nu
     legEnd,
     arrived,
     finished: arrived && legEnd >= state.hexes,
-    days: Math.ceil(after) - Math.ceil(before),
+    days,
     halfDay: !Number.isInteger(after),
     peril,
+    fatigue: forced ? days : 0,
   };
 }
 

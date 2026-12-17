@@ -59,7 +59,9 @@ import {
   weaponInjury,
 } from './combat-state.ts';
 import { Bar } from './company-panel.tsx';
+import { RollHelp, useRollHelp } from './roll-help.tsx';
 import type { TorRun } from './tor-tools.tsx';
+import { secondaryVirtue } from './virtue-state.ts';
 
 const ignore = () => undefined;
 
@@ -291,6 +293,32 @@ function HopeCheckbox({
 const canSpendHope = (hero: TorHero, status: CombatHeroStatus) =>
   !status.daunted && hero.state.hope > 0;
 
+/** La Virtud y la Esperanza de un ataque o de una tarea de combate. */
+function useCombatHelp(
+  combat: TorCombat,
+  hero: TorHero,
+  status: CombatHeroStatus,
+  skill: TorSkill | null,
+) {
+  const { t } = useTranslation();
+  return useRollHelp({
+    hero,
+    kind: skill === null ? 'combat' : 'skill',
+    dark: combat.darkness,
+    moment: {
+      attack: skill === null,
+      skill,
+      scene: 'combat',
+      phase: 'adventuring',
+      forward: status.stance === 'forward',
+      round: combat.round,
+      cramped: combat.cramped,
+    },
+    inspired: combat.inspiredRound === combat.round ? t('tor.virtue.companyInspired') : null,
+    blocked: status.daunted ? t('tor.combat.attack.daunted') : null,
+  });
+}
+
 // ── Qué toca ahora y lo último que pasó ────────────────────────────────────
 
 function NowBox({
@@ -475,7 +503,7 @@ function AttackForm({
   const [foeId, setFoeId] = useState(() => defaultTarget(combat, hero.id)?.id ?? '');
   const [weapon, setWeapon] = useState<AttackWeapon | ''>('');
   const [volley, setVolley] = useState(false);
-  const [hope, setHope] = useState(false);
+  const help = useCombatHelp(combat, hero, status, null);
   const [oneHanded, setOneHanded] = useState(false);
   const [icons, setIcons] = useState<readonly TorHeroSpecial[]>([]);
   const seized = status.seizedBy !== null;
@@ -504,7 +532,7 @@ function AttackForm({
         ...(weapon === '' ? {} : { weapon }),
         ...(versatile ? { twoHanded } : {}),
         ...(picks.length > 0 ? { specials: picks } : {}),
-        spendHope: hope && canSpendHope(hero, status),
+        ...help.body,
         volley: volley && canVolley,
       },
     }).then(onDone, ignore);
@@ -584,13 +612,7 @@ function AttackForm({
           }}
         />
       ) : null}
-      <HopeCheckbox
-        label={t('tor.combat.attack.spendHope')}
-        hero={hero}
-        status={status}
-        checked={hope}
-        onChange={setHope}
-      />
+      <RollHelp fields={help.fields} />
       {weapons.length > 0 ? (
         <IconPicker options={options} picks={picks} onChange={setIcons} />
       ) : null}
@@ -631,7 +653,8 @@ function TaskForm({
   const { company, combat, adventureId, run, pending } = ctx;
   const skills = TOR_TASK_SKILLS[task];
   const [skill, setSkill] = useState<TorSkill>(skills[0]);
-  const [hope, setHope] = useState(false);
+  const help = useCombatHelp(combat, hero, status, skill);
+  const [extra, setExtra] = useState<boolean | null>(null);
   const companions = company.heroes.filter((h) => {
     const s = combat.heroes.find((x) => x.heroId === h.id);
     return (
@@ -649,6 +672,15 @@ function TaskForm({
   const line = skillRoll(hero.sheet, skill);
   const rallyUsed = task === 'rally-comrades' && combat.rallyUsedRound === combat.round;
   const noCompanion = task === 'protect-companion' && companions.length === 0;
+  // Una Virtud puede dejarle hacerla además de atacar; si solo vale una vez por combate, lo decide él.
+  const allows = secondaryVirtue(
+    company,
+    hero.id,
+    task,
+    task === 'protect-companion' ? targetId : undefined,
+  );
+  const onceOnly = allows === 'baruk-khazad' || allows === 'royalty-revealed';
+  const secondary = allows !== null && (extra ?? !onceOnly);
 
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -658,7 +690,8 @@ function TaskForm({
         heroId: hero.id,
         task,
         skill,
-        spendHope: hope && canSpendHope(hero, status),
+        ...help.body,
+        secondary,
         ...(task === 'protect-companion' && targetId ? { targetHeroId: targetId } : {}),
         ...(task === 'dull-witted' && trollId ? { foeId: trollId } : {}),
       },
@@ -732,13 +765,23 @@ function TaskForm({
           {t('tor.combat.task.rallyUsed')}
         </p>
       ) : null}
-      <HopeCheckbox
-        label={t('tor.combat.attack.spendHope')}
-        hero={hero}
-        status={status}
-        checked={hope}
-        onChange={setHope}
-      />
+      {allows ? (
+        <Checkbox
+          label={t('tor.combat.task.secondary')}
+          hint={
+            allows === 'royalty-revealed'
+              ? t('tor.combat.task.secondaryRoyalty', { virtue: name('virtues', allows) })
+              : onceOnly
+                ? t('tor.combat.task.secondaryOnce', { virtue: name('virtues', allows) })
+                : t('tor.combat.task.secondaryHint', { virtue: name('virtues', allows) })
+          }
+          checked={secondary}
+          onChange={(e) => {
+            setExtra(e.target.checked);
+          }}
+        />
+      ) : null}
+      <RollHelp fields={help.fields} />
       <FormButtons
         submit={t('tor.combat.task.submit')}
         disabled={pending || rallyUsed || noCompanion}
@@ -910,6 +953,7 @@ function HeroCard({
     status.fendOff > 0 ? t('tor.combat.hero.fendOff', { count: status.fendOff }) : null,
     status.protectDice > 0 ? t('tor.combat.hero.protected', { count: status.protectDice }) : null,
     status.shotDice > 0 ? t('tor.combat.hero.shot', { count: status.shotDice }) : null,
+    combat.inspiredRound === combat.round ? t('tor.combat.hero.inspired') : null,
   ].filter((x) => x !== null);
 
   return (

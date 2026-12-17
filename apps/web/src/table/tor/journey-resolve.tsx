@@ -6,11 +6,12 @@
 import { skillRoll } from '@gme/engine';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, SelectField } from '../../components/ui.tsx';
+import { Button, SelectField } from '../../components/ui.tsx';
 import { useLocale } from '../../i18n/index.ts';
 import { useTorNames } from '../../tor/ui.tsx';
 import type { Journey } from './journey-state.ts';
 import { type PlayProps, Section } from './journey-ui.tsx';
+import { RollHelp, useRollHelp } from './roll-help.tsx';
 import { HeroPicker } from './tor-tools.tsx';
 
 const ignore = () => undefined;
@@ -26,13 +27,17 @@ export function ResolveSection({
   const locale = useLocale();
   const { name, description } = useTorNames();
   const [heroId, setHeroId] = useState('');
-  const [spendHope, setSpendHope] = useState(false);
   const [supportBy, setSupportBy] = useState('');
   // Con papeles, quienes ocupan el que salió; si no, el objetivo del suceso.
   const who = event.targets.length > 0 ? event.targets : event.heroId ? [event.heroId] : [];
   const candidates =
     who.length > 0 ? company.heroes.filter((h) => who.includes(h.id)) : company.heroes;
   const hero = candidates.find((h) => h.id === heroId) ?? candidates[0];
+  const help = useRollHelp({
+    hero,
+    moment: { attack: false, skill: event.skill, scene: 'journey', phase: company.phase },
+    inspired: hero?.sheet.strider ? t('tor.journey.march.inspired') : null,
+  });
   if (!hero) return null;
   const roll = skillRoll(hero.sheet, event.skill);
   const helpers = company.heroes.filter((h) => h.id !== hero.id && h.state.hope > 0);
@@ -47,7 +52,7 @@ export function ResolveSection({
         kind: 'skill',
         skill: event.skill,
         resolveEvent: true,
-        spendHope: spendHope && hero.state.hope > 0,
+        ...help.body,
         ...(helper ? { supportBy: helper.id } : {}),
       },
     }).then(ignore, ignore);
@@ -86,21 +91,7 @@ export function ResolveSection({
             </span>
           ) : null}
         </p>
-        <Checkbox
-          label={t('tor.roll.spendHope')}
-          hint={
-            hero.state.hope > 0
-              ? hero.sheet.strider
-                ? t('tor.journey.march.inspired')
-                : `${t('tor.company.hope')} ${String(hero.state.hope)}/${String(hero.sheet.maxHope)}`
-              : t('tor.roll.noHope')
-          }
-          disabled={hero.state.hope <= 0}
-          checked={spendHope && hero.state.hope > 0}
-          onChange={(e) => {
-            setSpendHope(e.target.checked);
-          }}
-        />
+        <RollHelp fields={help.fields} />
         {helpers.length > 0 ? (
           <SelectField
             label={t('tor.roll.support')}

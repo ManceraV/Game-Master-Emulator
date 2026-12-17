@@ -48,12 +48,18 @@ function updatePerils(
   });
 }
 
+/** Cambiar el origen o el destino empieza un viaje nuevo. */
+export const startsJourney = (current: Journey | null, body: JourneyUpdate): boolean =>
+  current === null ||
+  (body.from !== undefined && body.from !== current.from) ||
+  (body.to !== undefined && body.to !== current.to);
+
 export function updateJourney(current: Journey | null, body: JourneyUpdate): Journey {
   const base = current ?? TorJourney.parse({ from: '', to: '', days: 0, nextTargetIndex: 0 });
   const from = body.from ?? base.from;
   const to = body.to ?? base.to;
   let next: Journey = { ...base, from, to, season: body.season ?? base.season };
-  if (current === null || from !== base.from || to !== base.to) {
+  if (startsJourney(current, body)) {
     const route = mapRoute(from, to);
     next = {
       ...next,
@@ -73,7 +79,15 @@ export function updateJourney(current: Journey | null, body: JourneyUpdate): Jou
     next = { ...next, ...manualRoute(body.hexes ?? next.hexes, hard) };
   }
   if (body.days !== undefined) next = { ...next, days: body.days, halfDay: false };
-  if (body.mounted !== undefined) next.mounted = body.mounted;
+  // A caballo no hay marcha forzada: activar una quita la otra.
+  if (body.mounted !== undefined) {
+    next.mounted = body.mounted;
+    if (body.mounted) next.forced = false;
+  }
+  if (body.forced !== undefined) {
+    next.forced = body.forced;
+    if (body.forced) next.mounted = false;
+  }
   if (body.progress !== undefined) next.progress = body.progress;
   next.progress = Math.min(next.progress, next.hexes);
   next.stops = next.stops.filter((s) => s.hex <= next.hexes);

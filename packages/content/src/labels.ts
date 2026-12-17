@@ -381,6 +381,7 @@ export const ROLL_PURPOSES = [
   'tor.journey',
   'tor.journey.detail',
   'tor.journey.target',
+  'tor.harm',
   'tor.revelation',
   'tor.quest',
 ] as const;
@@ -429,6 +430,7 @@ export const INTERNAL_LABELS: Readonly<Record<Locale, InternalTable>> = {
       'tor.journey': 'el suceso de viaje',
       'tor.journey.detail': 'el detalle del suceso',
       'tor.journey.target': 'a quién le toca el suceso',
+      'tor.harm': 'cuánto daño hace',
       'tor.quest': 'la misión del Mecenas',
       'tor.revelation': 'el Episodio de Revelación',
     },
@@ -471,6 +473,7 @@ export const INTERNAL_LABELS: Readonly<Record<Locale, InternalTable>> = {
       'tor.journey': 'the journey event',
       'tor.journey.detail': 'the event detail',
       'tor.journey.target': 'who faces the event',
+      'tor.harm': 'how much it hurts',
       'tor.quest': 'the patron’s quest',
       'tor.revelation': 'the Revelation Episode',
     },

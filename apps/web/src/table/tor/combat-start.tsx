@@ -13,9 +13,13 @@ import {
   type TorAdversary,
   type TorStance,
 } from '@gme/engine';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useToast } from '../../components/toast.tsx';
 import { Button, Checkbox, SelectField, TextField } from '../../components/ui.tsx';
+import { api } from '../../lib/api.ts';
+import { keys } from '../../lib/queries.ts';
 import type { TorCompany } from '../../lib/types.ts';
 import { useTorNames } from '../../tor/ui.tsx';
 import {
@@ -26,11 +30,12 @@ import {
   foeSpecs,
   isStrider,
   MAX_FOE_GROUPS,
+  smallFolkBehind,
   stanceProblem,
   totalFoes,
 } from './combat-state.ts';
 import { StanceGuide, stancesFor } from './combat-stance.tsx';
-import { newOwnFoe, type OwnFoeDraft } from './own-foe.ts';
+import { newOwnFoe, type OwnFoeDraft, savedFoeDraft } from './own-foe.ts';
 import { OwnFoeForm } from './own-foe-form.tsx';
 import type { TorRun } from './tor-tools.tsx';
 
@@ -265,6 +270,91 @@ function OwnFoes({
   );
 }
 
+type SavedFoe = TorCompany['ownFoes'][number];
+
+/** Los adversarios propios que la Compañía guardó en otros combates. */
+function SavedFoes({
+  company,
+  canAdd,
+  disabled,
+  onAdd,
+}: {
+  company: TorCompany;
+  canAdd: (foe: SavedFoe) => boolean;
+  disabled: boolean;
+  onAdd: (foe: SavedFoe) => void;
+}) {
+  const { t } = useTranslation();
+  const { name } = useTorNames();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const forget = useMutation({
+    mutationFn: (foe: SavedFoe) =>
+      api('updateTorCompany', {
+        params: { campaignId: company.campaignId },
+        body: { ownFoes: company.ownFoes.filter((f) => f.name !== foe.name) },
+      }),
+    onSuccess: (next) => {
+      queryClient.setQueryData(keys.torCompany(company.campaignId), next);
+    },
+    onError: toast.fail,
+  });
+  return (
+    <div role="group" aria-label={t('tor.combat.saved.group')}>
+      <p className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">
+        {t('tor.combat.saved.group')}
+      </p>
+      <ul className="flex flex-col gap-1.5">
+        {company.ownFoes.map((foe) => (
+          <li
+            key={foe.name}
+            className="flex items-start justify-between gap-3 rounded-lg border border-line px-3 py-2"
+          >
+            <div className="min-w-0">
+              <p className="font-semibold break-words">{foe.name}</p>
+              <p className="text-xs">
+                {t('tor.combat.start.stats', {
+                  endurance: foe.stats.endurance,
+                  pool: name('foePools', foe.stats.pool),
+                  poolMax: foe.stats.poolMax,
+                  parry: foe.stats.parry,
+                  armour: foe.stats.armour,
+                })}
+              </p>
+            </div>
+            <span className="flex shrink-0 gap-1">
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={disabled || !canAdd(foe)}
+                aria-label={t('tor.combat.start.add', { name: foe.name })}
+                onClick={() => {
+                  onAdd(foe);
+                }}
+              >
+                +
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={disabled || forget.isPending}
+                aria-label={t('tor.combat.saved.forget', { name: foe.name })}
+                onClick={() => {
+                  if (window.confirm(t('tor.combat.saved.confirm', { name: foe.name }))) {
+                    forget.mutate(foe);
+                  }
+                }}
+              >
+                ✕
+              </Button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function CombatStartForm({
   company,
   adventureId,
@@ -287,15 +377,21 @@ export function CombatStartForm({
   const [darkness, setDarkness] = useState(false);
   const [sunlight, setSunlight] = useState(false);
   const [fire, setFire] = useState(false);
+  const [cramped, setCramped] = useState(false);
   const [stances, setStances] = useState<Readonly<Record<string, TorStance>>>({});
   const strider = isStrider(company);
   const groups = foeSpecs(counts, details, own, locale);
   const total = totalFoes(counts, own);
   const stanceOf = (heroId: string): TorStance => stances[heroId] ?? 'open';
+  const fighters = company.heroes.filter((h) => h.state.endurance > 0);
   const problem = stanceProblem({
     strider,
-    stances: company.heroes.filter((h) => h.state.endurance > 0).map((h) => stanceOf(h.id)),
+    stances: fighters.map((h) => stanceOf(h.id)),
     activeFoes: total,
+    smallFolk: smallFolkBehind(
+      { heroes: fighters },
+      new Map(fighters.map((h) => [h.id, stanceOf(h.id)])),
+    ),
   });
 
   if (company.heroes.length === 0) {
@@ -312,6 +408,7 @@ export function CombatStartForm({
         darkness,
         sunlight,
         fire,
+        cramped,
         stances: Object.fromEntries(company.heroes.map((h) => [h.id, stanceOf(h.id)])),
         ...(text.trim() ? { description: text.trim() } : {}),
       },
@@ -370,6 +467,23 @@ export function CombatStartForm({
             </ul>
           </div>
         ))}
+        {company.ownFoes.length > 0 ? (
+          <SavedFoes
+            company={company}
+            disabled={pending || editing !== null}
+            canAdd={(foe) =>
+              total < TOR_MAX_FOES &&
+              (groups.length < MAX_FOE_GROUPS || own.some((d) => d.name === foe.name))
+            }
+            onAdd={(foe) => {
+              setOwn((current) =>
+                current.some((d) => d.name === foe.name)
+                  ? current.map((d) => (d.name === foe.name ? { ...d, count: d.count + 1 } : d))
+                  : [...current, savedFoeDraft(foe, locale)],
+              );
+            }}
+          />
+        ) : null}
         <OwnFoes
           own={own}
           canAdd={total < TOR_MAX_FOES && groups.length < MAX_FOE_GROUPS}
@@ -419,6 +533,14 @@ export function CombatStartForm({
           checked={fire}
           onChange={(e) => {
             setFire(e.target.checked);
+          }}
+        />
+        <Checkbox
+          label={t('tor.combat.start.cramped')}
+          hint={t('tor.combat.start.crampedHint')}
+          checked={cramped}
+          onChange={(e) => {
+            setCramped(e.target.checked);
           }}
         />
       </fieldset>

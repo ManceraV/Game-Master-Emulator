@@ -48,6 +48,7 @@ const stage = (heroes: StageHero[], foes: StageFoe[]): CombatStageState => ({
   darkness: false,
   sunlight: false,
   fire: false,
+  cramped: false,
   heroes,
   foes,
 });

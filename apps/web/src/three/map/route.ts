@@ -78,6 +78,47 @@ export function pointAtHex(
   return { x: first.x, y: first.y, heading: 0 };
 }
 
+/** Media anchura de una Zona Peligrosa pintada, en hexágonos. */
+const PERIL_RADIUS = 1.7;
+
+/**
+ * El trozo de camino que ocupa una Zona Peligrosa, de medio hexágono antes a medio después: puntos
+ * lo bastante juntos para medir a qué distancia queda el suelo de alrededor.
+ */
+export function perilPath(
+  path: readonly RoutePoint[],
+  from: number,
+  to: number,
+): { x: number; y: number }[] {
+  const first = path[0];
+  const last = path.at(-1);
+  if (!first || !last || path.length < 2) return [];
+  const start = Math.max(first.hex, from - 0.5);
+  const end = Math.min(last.hex, to + 0.5);
+  if (end < start) return [];
+  const steps = Math.max(1, Math.ceil((end - start) / 0.35));
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const { x, y } = pointAtHex(path, start + ((end - start) * i) / steps);
+    return { x, y };
+  });
+}
+
+/**
+ * Cuánta pintura de la Zona Peligrosa le toca a un punto (0 a 1): plena junto al camino y con el
+ * borde irregular, como una mancha. `noise` va de 0 a 1.
+ */
+export function perilStain(
+  zone: readonly { x: number; y: number }[],
+  x: number,
+  y: number,
+  noise: number,
+): number {
+  let near = Infinity;
+  for (const p of zone) near = Math.min(near, Math.hypot(p.x - x, p.y - y));
+  const reach = PERIL_RADIUS * (0.8 + noise * 0.4);
+  return Math.min(1, Math.max(0, (reach - near) / 0.5));
+}
+
 export interface Box {
   minX: number;
   maxX: number;

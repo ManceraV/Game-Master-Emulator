@@ -80,6 +80,7 @@ import { JourneyBanner, JourneyDialog } from '../table/tor/journey-panel.tsx';
 import { CompanyPanel } from '../table/tor/company-panel.tsx';
 import { CouncilBanner, CouncilDialog } from '../table/tor/council-panel.tsx';
 import { QuestBanner, QuestDialog } from '../table/tor/quest-panel.tsx';
+import { HarmDialog, RestDialog } from '../table/tor/rest-panel.tsx';
 import { MadnessBanner, ShadowDialog } from '../table/tor/shadow-panel.tsx';
 import { GmVoiceProvider } from '../table/voice/gm-voice.tsx';
 import { VoiceBanner, VoiceButton } from '../table/voice/voice-ui.tsx';
@@ -1294,6 +1295,30 @@ export function TablePage() {
         {isTor && company.data ? (
           <QuestDialog
             open={torTool === 'quest' && !readOnly}
+            onClose={() => {
+              setTorTool(null);
+            }}
+            company={company.data}
+            adventureId={adventureId}
+            run={runTor}
+            pending={play.isPending}
+          />
+        ) : null}
+        {isTor && company.data ? (
+          <RestDialog
+            open={torTool === 'rest' && !readOnly}
+            onClose={() => {
+              setTorTool(null);
+            }}
+            company={company.data}
+            adventureId={adventureId}
+            run={runTor}
+            pending={play.isPending}
+          />
+        ) : null}
+        {isTor && company.data ? (
+          <HarmDialog
+            open={torTool === 'harm' && !readOnly}
             onClose={() => {
               setTorTool(null);
             }}

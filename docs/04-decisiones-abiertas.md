@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28 y D29, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28–D30, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -31,6 +31,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D27 | Varias voces | El narrador cuenta y cada personaje habla con un tipo de voz; lo reparte Claude o la app, y la mesa lo cambia; cada tipo admite una voz de ElevenLabs | Implementada, sin probar con ElevenLabs; pendiente de revisión (2026-12-16) |
 | D28 | Copias de seguridad | Copia diaria en un repositorio privado de GitHub; cada una se restaura y se compara antes de guardarla | Implementada, falta conectarla (2026-12-17) |
 | D29 | Retratos e imágenes propias | Un retrato por personaje, pintado o subido, que va como referencia en las ilustraciones donde sale; también se pueden subir imágenes al diario | Implementada, sin probar con claves reales; pendiente de revisión (2026-12-17) |
+| D30 | Completar The One Ring | Virtudes que cambian la partida, descansos, daño fuera de combate, marcha forzada, adversarios guardados, el riesgo a los dados y las Zonas Peligrosas pintadas en el mapa | Implementada, pendiente de revisión (2026-12-17) |
 
 ---
 
@@ -373,7 +374,7 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - **Zonas Peligrosas.** La Compañía se detiene al entrar y no sale hasta vivir tantos sucesos como el Peligro de la zona. Dentro no se monta y cada hexágono cuesta 2 días, salvo por camino. Si la etapa termina ahí, manda la llegada. **(a revisar)**
 
 **Resolución, combate:**
-- **Adversarios propios.** Al empezar un combate se copian los números de uno del libro y se cambian. Son de ese combate: todavía no se guardan para otro.
+- **Adversarios propios.** Al empezar un combate se copian los números de uno del libro y se cambian. Desde [D30](#d30) se pueden guardar para otro combate.
 - **Nombre y pueblo odiado** también para los del libro.
 - **Armas versátiles:** a dos manos si no se lleva escudo, y se puede cambiar.
 - **Iconos de éxito:** en qué se gastan (hasta 3) se elige antes de tirar, para que la tirada salga resuelta de una vez. **(a revisar)**
@@ -553,3 +554,35 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - Al añadir a alguien a la lista de Personajes no se le propone un retrato: hay que tocar el círculo.
 
 **Estado:** implementada, pendiente de revisión (2026-12-17). Falta probarla con una clave real: solo así se verá cuánto se parecen los personajes.
+
+<a id="d30"></a>
+
+## D30. Completar The One Ring
+
+**Contexto:** quedaban reglas que la mesa tenía que recordar y apuntar a mano: casi todas las Virtudes culturales, los descansos, el daño que no viene de un combate y la marcha forzada. Los adversarios inventados se perdían al acabar el combate.
+
+**Resolución** (bloque elegido por el usuario, 2026-12-17):
+
+- **Virtudes.** Las que siempre valen se aplican solas; las que se gastan se eligen al tirar, una por tirada; cuatro permiten una tarea de combate además de atacar. Lista completa: [doc 7 §15](07-the-one-ring.md#15-virtudes-en-juego).
+- **Descansos y daño fuera de combate.** Dos botones nuevos en la Mesa y dos tools, `tor_rest` y `tor_harm`. La app apunta el resultado en la hoja: [doc 7 §16](07-the-one-ring.md#16-descansos-y-daño-fuera-de-combate).
+- **Marcha forzada.** Se elige al preparar el viaje, en lugar de ir a pie o a caballo.
+- **Adversarios guardados.** Quedan en la Compañía y salen al empezar otro combate.
+- **Riesgo.** Si la mesa duda, lo deciden los dados con la Tabla de Respuestas.
+- **Prueba de Sombra** en el formulario de tiradas: antes solo la podía hacer Claude.
+- **Zonas Peligrosas** pintadas en la maqueta del viaje.
+
+**A revisar** (el libro no lo aclara o la app lo simplifica):
+
+- Gente pequeña cuenta a todos los adversarios como más grandes que un hobbit.
+- La marcha forzada no se combina con los caballos.
+- Hechizos rotos marca cada habilidad la primera vez que se usa, no al ganar la Virtud.
+- Alto destino, tras una Herida mortal, deja 10 días de convalecencia. Si ya estaba Herido, deja los que le quedaban.
+- Del Cram solo cuenta el del héroe con más SABIDURÍA, y no ayuda a los Heridos.
+- El lenguaje de las aves no sirve en un combate en sitio estrecho.
+- En el daño y en la gravedad de una Herida, el «mejor» dado es el que menos duele, o sea, el más bajo.
+- La Fatiga del viaje y la de la marcha forzada se aplican con un botón, no solas.
+- El público Amistoso de Amigo de los Enanos se elige en cada tirada, porque la app no sabe quiénes escuchan.
+
+**Sin cambios en la base de datos:** todo son eventos `systemRoll` y estado guardado en JSON.
+
+**Estado:** implementada, pendiente de revisión (2026-12-17).

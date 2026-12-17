@@ -61,6 +61,7 @@ describe('TOR: Tirada de Marcha', () => {
       arrived: false,
       finished: false,
       days: 4,
+      fatigue: 0,
       halfDay: false,
       peril: null,
     });

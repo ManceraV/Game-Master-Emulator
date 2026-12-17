@@ -41,11 +41,13 @@ import {
   TorMilestoneRequest,
   TorUndertakingRequest,
   TorFortuneRequest,
+  TorHarmRequest,
   TorHeroBuild,
   TorHeroState,
   TorJourneyEventRequest,
   TorLoreRequest,
   TorPlayResponse,
+  TorRestRequest,
   TorRevelationRequest,
   TorRollRequest,
   TorSkill,
@@ -54,7 +56,10 @@ import {
 } from '@gme/contracts';
 import {
   adversaryStats,
+  HARM_REPEAT,
   heroOrder,
+  heroVirtueIds,
+  isRollVirtue,
   levelCost,
   holdingPeril,
   terrainAt,
@@ -124,6 +129,7 @@ function heroSummary(hero: Company['heroes'][number], fellowship = false) {
     virtues: [{ virtue: hero.build.virtue }, ...hero.advancement.virtues].map((v) =>
       torName('virtues', v.virtue, 'en'),
     ),
+    ...virtueSummary(hero),
     rewards: [
       { reward: hero.build.reward, target: hero.build.rewardTarget },
       ...hero.advancement.rewards,
@@ -140,6 +146,22 @@ function heroSummary(hero: Company['heroes'][number], fellowship = false) {
     combat: sheet.proficiencies,
     features: sheet.features.map((f) => torName('features', f, 'en')),
     strider: sheet.strider,
+  };
+}
+
+/** Virtudes que el jugador elige en una tirada (`virtue`) y lo que ya gastó. */
+function virtueSummary(hero: Company['heroes'][number]) {
+  const choose = heroVirtueIds(hero.build, hero.advancement, hero.state).filter(isRollVirtue);
+  return {
+    ...(choose.length > 0 && {
+      virtuesToChoose: choose.map((v) => ({
+        virtue: v,
+        name: torName('virtues', v, 'en'),
+        effect: torDescription('virtues', v, 'en'),
+      })),
+    }),
+    ...(Object.keys(hero.state.virtueUses).length > 0 && { virtueUses: hero.state.virtueUses }),
+    ...(hero.state.brokenSpells.length > 0 && { brokenSpells: hero.state.brokenSpells }),
   };
 }
 
@@ -189,6 +211,7 @@ function companySummary(company: Company) {
     council: councilSummary(company),
     quest: questSummary(company),
     questsDone: company.questsDone,
+    savedFoes: company.ownFoes.map((f) => f.name),
   };
 }
 
@@ -272,6 +295,7 @@ function journeySummary(j: Company['journey']) {
     legEnds: j.legs,
     terrainHere: j.hexes > 0 ? terrainAt(j.terrain, j.progress, j.perils) : null,
     mounted: j.mounted,
+    forcedMarch: j.forced,
     perilousAreas: j.perils.map((p) => ({
       name: p.name,
       hexes: `${String(p.from)}-${String(p.to)}`,
@@ -326,9 +350,13 @@ function combatSummary(company: Company) {
   return {
     round: c.round,
     description: c.description,
-    conditions: [c.darkness && 'darkness', c.sunlight && 'sunlight', c.fire && 'fire'].filter(
-      (x) => x !== false,
-    ),
+    conditions: [
+      c.darkness && 'darkness',
+      c.sunlight && 'sunlight',
+      c.fire && 'fire',
+      c.cramped && 'cramped quarters',
+      c.inspiredRound === c.round && 'the whole Company is Inspired this round',
+    ].filter((x) => x !== false),
     heroOrder: heroOrder(c).map(heroName),
     heroes: c.heroes.map((s) => ({
       heroId: s.heroId,
@@ -366,8 +394,18 @@ function combatSummary(company: Company) {
 
 type March = NonNullable<Extract<SystemRoll['value'], { action: 'roll' }>['march']>;
 
+/** « Except Bran: 0 (Endurance of the Ranger).» */
+const reliefHint = (reliefs: March['reliefs']) =>
+  reliefs
+    .map((r) => ` ${r.heroName} only ${String(r.fatigue)} (${torName('virtues', r.virtue, 'en')}).`)
+    .join('');
+
 function marchHint(m: March): string {
-  const moved = `The Company advances ${String(m.to - m.from)} hexes (hex ${String(m.to)} of ${String(m.hexes)}; ${String(m.totalDays)} days on the road).`;
+  const forced =
+    m.forced && m.fatigue > 0
+      ? ` Forced march: every hero gains ${String(m.fatigue)} Fatigue (apply with tor_update_hero).${reliefHint(m.reliefs)}`
+      : '';
+  const moved = `The Company advances ${String(m.to - m.from)} hexes (hex ${String(m.to)} of ${String(m.hexes)}; ${String(m.totalDays)} days on the road).${forced}`;
   const arrival =
     'Arrival: each hero rolls TRAVEL (tor_roll, journey: true); a success removes 1 Fatigue + 1 per icon (tor_update_hero). Mounts remove their Vigour first.';
   if (m.finished)
@@ -422,6 +460,11 @@ function councilHint(p: CouncilProgress, success: boolean): string {
   }
 }
 
+const virtuesHint = (virtues: readonly string[]) =>
+  virtues.length > 0
+    ? ` Virtue${virtues.length > 1 ? 's' : ''}: ${virtues.map((v) => torName('virtues', v, 'en')).join(', ')}.`
+    : '';
+
 const face = (f: 'eye' | 'rune' | number) =>
   f === 'eye' ? 'Eye' : f === 'rune' ? 'Gandalf rune' : String(f);
 
@@ -442,7 +485,9 @@ function torHint(event: SystemRoll): string {
         (v.eye ? ` Eye Awareness ${v.eye.from} → ${v.eye.to}.` : '') +
         (v.support
           ? ` ${v.support.heroName} supported (+${v.support.dice}d${v.support.focus ? ', their Fellowship Focus' : ''}).`
-          : '');
+          : '') +
+        virtuesHint(v.virtues) +
+        (v.virtueShadow > 0 ? ` The Virtue cost ${String(v.virtueShadow)} Shadow.` : '');
       if (v.march)
         return `${v.heroName}: Marching Test, ${outcome.toLowerCase()} (${v.total} vs TN ${v.tn}).${eye} ${marchHint(v.march)}`;
       if (v.journeyEvent)
@@ -482,7 +527,7 @@ function torHint(event: SystemRoll): string {
       const fatigue = v.group
         ? `Fatigue ${v.fatigue} for every hero`
         : `Fatigue ${v.fatigue} for the target`;
-      return `Journey event "${name}"${at} — ${detail}. ${fatigue} (apply with tor_update_hero). ${how}`;
+      return `Journey event "${name}"${at} — ${detail}. ${fatigue} (apply with tor_update_hero).${reliefHint(v.reliefs)}${v.remembered ? ' Memory of Ancient Days: rolled as in a Border Land.' : ''} ${how}`;
     }
     case 'eye':
       return v.eye.hunt
@@ -490,6 +535,29 @@ function torHint(event: SystemRoll): string {
         : `Eye Awareness is ${v.eye.to}; the Hunt starts at ${v.eye.threshold}.`;
     case 'revelation':
       return `Revelation Episode: ${revelationText(v.entry, 'en')} Introduce this threat soon. Eye Awareness resets to ${v.eyeAfter}.`;
+    case 'rest':
+      return `${v.kind === 'short' ? 'Short Rest (about an hour)' : 'Prolonged Rest (a night’s sleep)'}: ${v.heroes
+        .map(
+          (h) =>
+            `${h.heroName} Endurance ${String(h.endurance.from)} → ${String(h.endurance.to)}, Hope ${String(h.hope.from)} → ${String(h.hope.to)}, Fatigue ${String(h.fatigue.from)} → ${String(h.fatigue.to)}${virtuesHint(h.virtues)}`,
+        )
+        .join(
+          '; ',
+        )}. Already applied.${v.fellowship > 0 ? ` Fellowship left: ${String(v.fellowshipLeft)}.` : ''} Let the heroes talk while they rest.`;
+    case 'harm': {
+      const what = `${v.heroName}: ${torName('harmLevels', v.level, 'en').toLowerCase()} harm from ${torName('harmSources', v.source, 'en').toLowerCase()}`;
+      if (v.unharmed) return `${what} — unharmed (rune). Narrate the lucky escape.`;
+      const end = v.dying
+        ? ' They are DYING: a HEALING roll (tor_roll) within the hour saves them, otherwise they die.'
+        : v.wound
+          ? ` They are Wounded (${torName('wounds', v.wound, 'en')}).`
+          : '';
+      const every = HARM_REPEAT[v.source];
+      const again = every
+        ? ` While they stay exposed, roll again ${{ 'half-hour': 'every half hour', round: 'every round', day: 'at the end of each day' }[every]}.`
+        : '';
+      return `${what}: Endurance ${String(v.endurance.from)} → ${String(v.endurance.to)} (already applied).${end}${virtuesHint(v.virtues)}${again}`;
+    }
     case 'combatStart':
       return `Combat begins (round ${String(v.round)}) against ${v.foes.map((f) => foeName(f, 'en')).join(', ')}. Ask each player for a stance (tor_set_stance), then let heroes act in stance order (tor_attack or tor_combat_task), then call tor_adversary_attack.`;
     case 'combatStance':
@@ -507,7 +575,7 @@ function torHint(event: SystemRoll): string {
           ? ` ${foe} has ${String(v.change.endurance.to)} Endurance left.`
           : ` ${foe} is ${v.change.status} — describe it.`
         : '';
-      return `${v.heroName} hits ${foe} for ${String(v.damage)} damage${v.piercing ? ' with a Piercing Blow' : ''}.${left}`;
+      return `${v.heroName} hits ${foe} for ${String(v.damage)} damage${v.piercing ? ' with a Piercing Blow' : ''}.${left}${virtuesHint(v.virtues)}`;
     }
     case 'combatFoeAttack': {
       const foe = foeName(v.foe, 'en');
@@ -527,9 +595,9 @@ function torHint(event: SystemRoll): string {
       return `Round ${String(v.round)} begins.${morale} Players may change stance (tor_set_stance); then heroes act again.`;
     }
     case 'combatTask':
-      return `${v.heroName} ${v.roll.success ? 'succeeds at' : 'fails'} ${torName('combatTasks', v.task, 'en')}. ${torDescription('combatTasks', v.task, 'en')}`;
+      return `${v.heroName} ${v.roll.success ? 'succeeds at' : 'fails'} ${torName('combatTasks', v.task, 'en')}. ${torDescription('combatTasks', v.task, 'en')}${virtuesHint(v.virtues)}${v.secondary ? ' Secondary action: they can still attack this round.' : ''}`;
     case 'combatEnd':
-      return `Combat over after ${String(v.rounds)} round(s): ${torName('combatOutcomes', v.outcome, 'en')}.${v.dying.length > 0 ? ' Some heroes are dying: make it the next scene.' : ''} Narrate the aftermath. If the fight was dangerous, award tor_milestone "survive-dangerous-combat".`;
+      return `Combat over after ${String(v.rounds)} round(s): ${torName('combatOutcomes', v.outcome, 'en')}.${v.dying.length > 0 ? ' Some heroes are dying: make it the next scene.' : ''}${v.recovered.map((h) => ` Defiance: ${h.heroName} regains ${String(h.endurance.to - h.endurance.from)} Endurance.`).join('')} Narrate the aftermath. If the fight was dangerous, award tor_milestone "survive-dangerous-combat".`;
     case 'milestone':
       return `Milestone "${torName('milestones', v.milestone, 'en')}": ${v.heroes.map((h) => h.heroName).join(', ')} gain ${String(v.skillPoints)} Skill and ${String(v.adventurePoints)} Adventure points, to spend in the next Fellowship Phase. Only one milestone per scene or challenge.`;
     case 'fellowshipStart':
@@ -665,7 +733,8 @@ You are the Loremaster's voice for a Company of 1-4 heroes sharing one screen. T
 
 ## Resolving actions
 - When a hero attempts something risky, call tor_roll (kind "skill" + skill). Spend Hope only if the player says so. Use journey: true for skill rolls while travelling (Strider heroes become Inspired). inCombat: true during fights (the Eye does not count).
-- Roll only when failing would matter (danger, hidden knowledge, an unwilling character). Before the roll, tell the player the risk and pass it as risk: "standard" (on a failure, a plain failure or a success with a setback), "hazardous" (failure plus a new problem) or "foolish" (disaster).
+- Roll only when failing would matter (danger, hidden knowledge, an unwilling character). Before the roll, tell the player the risk and pass it as risk: "standard" (on a failure, a plain failure or a success with a setback), "hazardous" (failure plus a new problem) or "foolish" (disaster). If you cannot tell how risky it is, let the dice say: tor_ask "Is this an ordinary risk?" at likely — yes: standard, no: hazardous, the Eye: foolish.
+- Virtues that always count are applied by the app; pass dark: true (night or underground) and spirit: true (a ghost causes the Shadow) when they are true, because some Virtues depend on it. Virtues the player chooses to use on a roll are in virtuesToChoose: offer them when they fit and pass virtue. Those that Inspire or give a Magical success already spend 1 Hope.
 - After the roll, always narrate the consequence. On a success, each icon buys one advantage: learn something extra, go unnoticed, take half the time, reach one more person or group, count one extra success, or save a companion who failed the same roll. On a failure, apply the risk; the hero may try again only with a different skill, keeping what went wrong.
 - Valour (fear, courage), Wisdom (temptation, judgement), Protection (after a Piercing Blow, injury = TN) and Shadow tests (shadowSource dread/greed/sorcery + shadowPoints) are tor_roll kinds too.
 - An Eye outside combat raises Eye Awareness. With Fortune tables on, a rune success or an Eye failure adds a Fortune/Ill-Fortune twist automatically.
@@ -678,17 +747,22 @@ You are the Loremaster's voice for a Company of 1-4 heroes sharing one screen. T
 - Set the region with tor_update_company (border, wild, dark) and the journey: journey.from and journey.to. Places in Eriador (Hobbiton, Bree, Weathertop, Rivendell, Fornost, Tharbad, Moria…) get a route on the map and a hex count automatically; elsewhere, also give journey.hexes (10 miles each) and journey.hardHexes. Set journey.season (summer = spring/summer, winter = autumn/winter).
 - Loop: a Marching Test (tor_roll kind "skill", skill "travel", march: true) moves the Company 2 hexes on a failure (1 in autumn/winter) or 3 + 1 per icon on a success. Unless it arrives, call tor_journey_event there, have the target hero make the skill roll it names (tor_roll with resolveEvent: true: the app adds the terrain dice, and Mishap or Short Cut change the days by themselves) and apply Fatigue/consequences with tor_update_hero. Then the next Marching Test.
 - Horseback: if every hero rides, set journey.mounted: true; days are halved (rounded up), except inside Perilous Areas, where nobody can ride. Set it back to false if they dismount.
+- Forced march: if the Company is in a hurry and on foot, set journey.forced: true; days are halved, but every hero gains 1 Fatigue per day. The Marching Test says how much; apply it with tor_update_hero.
 - Perilous Areas (thick forest, mountain passes, marshes, haunted barrows): when the route crosses one, set journey.perils [{name, from, to, rating}] with the hexes it covers and its Peril (1 mild, 2-3 serious). The Company stops on entering and must face that many events before the next Marching Test. Use them sparingly, for places the story has warned about.
 - Solo uses the Strider event table; with 2+ heroes the core table applies: every hero gains the event's Fatigue, Despair gives everyone 1 Shadow and Joyful Sight everyone 1 Hope.
 - 3-4 heroes use journey roles: Guide (makes the Marching Tests), Hunter, Look-out and Scout. Before the first journey, propose roles from the heroes' best TRAVEL, HUNTING, AWARENESS and EXPLORE and set them with tor_update_company journeyRoles (one Guide, every role covered, every hero in at least one). A Success die on each event picks the role that faces it.
 - Journeys over 20 hexes are split into legs; the app stops the Company at the end of each leg. On arrival each hero rolls TRAVEL to shed Fatigue (1 + 1 per icon). End the journey with journey: null.
 
+## Rests and harm outside combat
+- tor_rest when the Company stops: "short" (an hour: each hero regains STRENGTH in Endurance, the Wounded none) or "prolonged" (a night's sleep: all of it, or STRENGTH if Wounded; a hero at 0 Hope regains 1). refuge: true for a safe, sheltered place (a house, a hidden dell), which also removes 1 Fatigue. Players may spend Fellowship points on Hope: fellowship {heroId: points}.
+- tor_harm for cold, falls, fire, suffocation or poison (instead of inventing a number): level moderate, severe or grievous. A failed risky roll usually means moderate, a hazardous one severe and a disaster grievous. At 0 Endurance a fall or fire Wounds the hero; cold, suffocation and poison leave them dying.
+
 ## The Eye of Mordor
 - The app tracks Eye Awareness and rolls a Revelation Episode when the Hunt threshold is reached. Use tor_eye to add Eye Awareness for Shadow gained outside combat or magic (reason required), or to reset it.
 
 ## Combat
-- tor_adversaries lists the book adversaries (stats, attacks, fell abilities). Start with tor_combat_start (foes: adversary + count, or your own stats). The app tracks rounds, stances, Endurance, Hate/Resolve, wounds and who is engaged with whom; tor_combat_status shows it all.
-- Each round: players pick stances (tor_set_stance; Skirmish only in Strider Mode, Rearward needs cover). Heroes act in stance order: tor_attack (best weapon by default, spendHope only if the player says so, escape: true to flee) or tor_combat_task (Intimidate Foe, Rally Comrades, Protect Companion, Prepare Shot, Gain Ground...).
+- tor_adversaries lists the book adversaries (stats, attacks, fell abilities). Start with tor_combat_start (foes: adversary + count, your own stats, or saved: the name of one in savedFoes; keep: true saves your own stats for other fights; cramped: true underground or indoors). The app tracks rounds, stances, Endurance, Hate/Resolve, wounds and who is engaged with whom; tor_combat_status shows it all.
+- Each round: players pick stances (tor_set_stance; Skirmish only in Strider Mode, Rearward needs cover). Heroes act in stance order: tor_attack (best weapon by default, spendHope only if the player says so, escape: true to flee) or tor_combat_task (Intimidate Foe, Rally Comrades, Protect Companion, Prepare Shot, Gain Ground...). Some Virtues let a hero do the task and attack in the same round: secondary: true.
 - Then tor_adversary_attack: every foe acts (fell abilities, then as many attacks as its Might) and the next round starts. Give foeId to move a single foe.
 - Hero Endurance, Hope, Shadow and wounds update automatically. End with tor_combat_end when the foes are gone, the heroes flee or you decide (victory, escape, defeat, parley).
 
@@ -801,7 +875,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Roll for a hero (The One Ring)',
       description:
-        'Resolve a hero action with the Feat die + Success dice against the hero’s Target Number. kind: "skill" (with skill), "combat" (proficiency + targetParry), "valour", "wisdom", "protection" (injury = TN) or "shadow" (shadowSource + shadowPoints). The sheet decides dice, TN and Favoured; Weary and Miserable apply automatically. Set spendHope only when the player chooses to. march: true (skill "travel") is a Marching Test that moves the current journey forward. resolveEvent: true is the skill roll that the pending journey event asks for: the app checks the skill and the hero, adds the terrain dice and changes the journey days (Mishap, Short Cut). flaw: the id of one of the hero’s Flaws (see their summary) when it makes this roll worse: the roll is Ill-favoured. supportBy (skill rolls, 2+ heroes): another hero who spends 1 Hope to support: +1 die, or +2 if the roller is their Fellowship Focus; only one supporter. With 3-4 heroes the Marching Test is rolled by the Guide.',
+        'Resolve a hero action with the Feat die + Success dice against the hero’s Target Number. kind: "skill" (with skill), "combat" (proficiency + targetParry), "valour", "wisdom", "protection" (injury = TN) or "shadow" (shadowSource + shadowPoints). The sheet decides dice, TN and Favoured; Weary and Miserable apply automatically. Set spendHope only when the player chooses to. march: true (skill "travel") is a Marching Test that moves the current journey forward. resolveEvent: true is the skill roll that the pending journey event asks for: the app checks the skill and the hero, adds the terrain dice and changes the journey days (Mishap, Short Cut). flaw: the id of one of the hero’s Flaws (see their summary) when it makes this roll worse: the roll is Ill-favoured. supportBy (skill rolls, 2+ heroes): another hero who spends 1 Hope to support: +1 die, or +2 if the roller is their Fellowship Focus; only one supporter. With 3-4 heroes the Marching Test is rolled by the Guide. virtue: one of the hero’s virtuesToChoose, when the player wants to use it (it spends its own Hope). dark: true at night or underground; spirit: true when a ghost causes the Shadow.',
       inputSchema: TorRollRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
       annotations: PLAY,
     },
@@ -941,6 +1015,42 @@ export const torTools: McpToolModule = (server, ctx) => {
   );
 
   server.registerTool(
+    'tor_rest',
+    {
+      title: 'Short or Prolonged Rest',
+      description:
+        'The whole Company rests outside combat. kind "short": about an hour; each hero regains Endurance equal to STRENGTH (the Wounded, none). kind "prolonged": a night’s sleep; all Endurance (STRENGTH if Wounded), and a hero at 0 Hope regains 1. refuge: true in a safe, sheltered place: a Prolonged Rest also removes 1 Fatigue. fellowship: {heroId: points} spends the Company’s Fellowship points on Hope, if the players want. Everything is applied to the sheets.',
+      inputSchema: TorRestRequest.extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(ctx, await tor.torRest(deps, actor, id, TorRestRequest.parse(body)));
+      }),
+  );
+
+  server.registerTool(
+    'tor_harm',
+    {
+      title: 'Harm outside combat',
+      description:
+        'A hero is hurt by extreme cold, a fall, fire, suffocation or poison: a Feat die decides how much Endurance they lose (rune: unharmed; Eye: all of it). level: moderate (two dice, the one that hurts less), severe (one die) or grievous (two dice, the one that hurts more). At 0 Endurance a fall or fire Wounds the hero; cold, suffocation and poison leave them dying. The sheet is updated. While the danger lasts, call it again: cold every half hour, fire and suffocation every round, poison at the end of each day.',
+      inputSchema: TorHarmRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => {
+        const { adventureId: id, ...body } = args;
+        return playResult(
+          ctx,
+          await tor.torHarm(deps, actor, id, TorHarmRequest.parse(body)),
+          body.note,
+        );
+      }),
+  );
+
+  server.registerTool(
     'tor_adversaries',
     {
       title: 'List the adversaries (The One Ring)',
@@ -974,7 +1084,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Start a combat',
       description:
-        'Start a fight against one or more groups of foes: { adversary, count } from tor_adversaries, or your own stats (attributeLevel, endurance, might, pool, poolMax, parry, armour, attacks, abilities…; start from a similar book adversary and change what the story needs). name gives a group its own name; hatred (a hero culture) makes its attacks on that people Favoured: typical of Orcs. Optional description, darkness/sunlight/fire, and initial stances per hero id (default Open). Only one combat at a time.',
+        'Start a fight against one or more groups of foes: { adversary, count } from tor_adversaries, or your own stats (attributeLevel, endurance, might, pool, poolMax, parry, armour, attacks, abilities…; start from a similar book adversary and change what the story needs). name gives a group its own name; hatred (a hero culture) makes its attacks on that people Favoured: typical of Orcs. saved: the name of one of the Company’s savedFoes, instead of stats; keep: true (with name and stats) saves it for other fights. Optional description, darkness/sunlight/fire, cramped (underground or in close quarters), and initial stances per hero id (default Open). Only one combat at a time.',
       inputSchema: TorCombatStartRequest.extend({ adventureId }).shape,
       annotations: PLAY,
     },
@@ -1012,7 +1122,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Hero attacks',
       description:
-        'A hero attacks a foe (default: the one engaged with them). The app picks the best weapon for the stance unless you name one, spends icons on special damage (heavy-blow, fend-off, pierce, shield-thrust; pass specials in order if the player wants something else) and resolves Piercing Blows and foe Protection. escape: true to flee (Defensive/Skirmish roll; Rearward leaves freely). volley: true for the opening ranged volley. twoHanded: a versatile weapon (long sword, spear, long-hafted axe) is held in both hands by default when there is no shield; false if the other hand is busy, for example with a torch. spendHope only when the player says so.',
+        'A hero attacks a foe (default: the one engaged with them). The app picks the best weapon for the stance unless you name one, spends icons on special damage (heavy-blow, fend-off, pierce, shield-thrust; pass specials in order if the player wants something else) and resolves Piercing Blows and foe Protection. escape: true to flee (Defensive/Skirmish roll; Rearward leaves freely). volley: true for the opening ranged volley. twoHanded: a versatile weapon (long sword, spear, long-hafted axe) is held in both hands by default when there is no shield; false if the other hand is busy, for example with a torch. spendHope only when the player says so. virtue: one of the hero’s virtuesToChoose, when the player wants to use it.',
       inputSchema: TorCombatAttackRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
       annotations: PLAY,
     },
@@ -1031,7 +1141,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Combat task',
       description:
-        'Instead of attacking, a hero attempts their stance task: intimidate-foe (Forward, AWE), rally-comrades (Open, ENHEARTEN), protect-companion (Defensive, BATTLE; targetHeroId), prepare-shot (Rearward, SCAN), gain-ground (Skirmish, ATHLETICS or SCAN), dull-witted (Forward, RIDDLE against a troll; foeId). The skill is chosen automatically unless you pass one.',
+        'Instead of attacking, a hero attempts their stance task: intimidate-foe (Forward, AWE), rally-comrades (Open, ENHEARTEN), protect-companion (Defensive, BATTLE; targetHeroId), prepare-shot (Rearward, SCAN), gain-ground (Skirmish, ATHLETICS or SCAN), dull-witted (Forward, RIDDLE against a troll; foeId). The skill is chosen automatically unless you pass one. secondary: true when a Virtue lets the hero do it besides attacking (Baruk Khazâd!, Royalty Revealed, Deadly Archery, Dwarf-friend); the app checks it. virtue: one of the hero’s virtuesToChoose.',
       inputSchema: TorCombatTaskRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
       annotations: PLAY,
     },
@@ -1359,7 +1469,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Council roll (The One Ring)',
       description:
-        'A roll in the current council. First the Introduction (the spokesperson, Awe/Courtesy/Riddle): the time limit is the Resistance, +1 roll per icon on a success. Then Interaction rolls (Enhearten, Insight, Persuade, Riddle, Song…): each success adds 1 + 1 per icon. The audience attitude adds its die automatically; modifierDice 1-2 rewards a speech that touches what matters to the audience. The council ends by itself on success or disaster.',
+        'A roll in the current council. First the Introduction (the spokesperson, Awe/Courtesy/Riddle): the time limit is the Resistance, +1 roll per icon on a success. Then Interaction rolls (Enhearten, Insight, Persuade, Riddle, Song…): each success adds 1 + 1 per icon. The audience attitude adds its die automatically; modifierDice 1-2 rewards a speech that touches what matters to the audience. virtue: one of the hero’s virtuesToChoose (dwarf-friend when speaking to Dwarves). The council ends by itself on success or disaster.',
       inputSchema: {
         adventureId,
         heroId,
@@ -1367,6 +1477,7 @@ export const torTools: McpToolModule = (server, ctx) => {
         intent: TorRollRequest.shape.intent,
         spendHope: TorRollRequest.shape.spendHope,
         modifierDice: TorRollRequest.shape.modifierDice,
+        virtue: TorRollRequest.shape.virtue,
       },
       annotations: PLAY,
     },
@@ -1432,7 +1543,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Update the Company',
       description:
-        'Change Company trackers: Fellowship points, region (border/wild/dark), hunt modifiers, phase (adventuring/fellowship: entering fellowship refills Fellowship, returning to adventuring resets the Eye), patron, safe haven, journey, notes or questNotes (notes on the current patron quest). journey: from and to (two Eriador places get a map route and hex count; otherwise also hexes and hardHexes), season (summer or winter), days so far, progress (hex reached), mounted (the whole Company rides: half the days), perils (the full list of Perilous Areas on the route: name, from and to hexes, rating 1-6); changing from or to starts a new journey; null ends it. journeyRoles (3-4 heroes): {guide: [exactly one hero id], hunter, lookout, scout: [hero ids]}; every role covered and every hero in at least one; they are remembered between journeys.',
+        'Change Company trackers: Fellowship points, region (border/wild/dark), hunt modifiers, phase (adventuring/fellowship: entering fellowship refills Fellowship, returning to adventuring resets the Eye), patron, safe haven, journey, notes or questNotes (notes on the current patron quest). journey: from and to (two Eriador places get a map route and hex count; otherwise also hexes and hardHexes), season (summer or winter), days so far, progress (hex reached), mounted (the whole Company rides: half the days), forced (forced march on foot: half the days, 1 Fatigue per day), perils (the full list of Perilous Areas on the route: name, from and to hexes, rating 1-6); changing from or to starts a new journey; null ends it. journeyRoles (3-4 heroes): {guide: [exactly one hero id], hunter, lookout, scout: [hero ids]}; every role covered and every hero in at least one; they are remembered between journeys.',
       inputSchema: UpdateTorCompanyRequest.extend({ campaignId }).shape,
       annotations: PLAY,
     },

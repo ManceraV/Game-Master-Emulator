@@ -291,10 +291,10 @@ Las coordenadas son propias, en hexágonos de 10 millas, con Bree en (0, 0) (`pa
 
   Los días suman 1 por hexágono, o 2 si es difícil. Con el rasgo Andariego, la Esperanza da 2 dados.
 - **Suceso.** El suceso de viaje se tira en el hexágono donde está la Compañía, con el terreno que marca el mapa (se puede cambiar), y queda como parada. Después, el panel ofrece la tirada que pide («Resolver el suceso»), con la habilidad, el héroe y los dados del terreno ya puestos. El Contratiempo y el Atajo cambian solos los días.
-- **A caballo.** Con «Toda la Compañía va a caballo», la mitad de días, salvo en las Zonas Peligrosas.
-- **Zonas Peligrosas.** Se marcan en el panel con sus hexágonos y su Peligro. Salen en la tira con borde de rayas. Las reglas: [doc 7 §5](07-the-one-ring.md#5-decisiones-de-reglas).
+- **Cómo viajan.** A pie, a caballo (la mitad de días, salvo en las Zonas Peligrosas) o en marcha forzada (la mitad de días y 1 de Fatiga por día). Al preparar el viaje se ve la Fatiga que costará.
+- **Zonas Peligrosas.** Se marcan en el panel con sus hexágonos y su Peligro. Salen en la tira con borde de rayas y en la maqueta como una mancha: el suelo se tiñe de rojo, los árboles se secan y debajo va su nombre. Cuando ya no les quedan sucesos, la mancha pasa a ceniza. Se pinta en el propio relieve, cara a cara, solo cuando cambian las zonas. Las reglas: [doc 7 §5](07-the-one-ring.md#5-decisiones-de-reglas).
 - **Fin de etapa y llegada.** Cada héroe tira VIAJAR para quitarse Fatiga: 1, y 1 más por icono. Al llegar, el viaje se termina en «Corregir el viaje».
-- **Corregir.** Los días, el hexágono, la estación y si van a caballo se cambian a mano.
+- **Corregir.** Los días, el hexágono, la estación y cómo viajan se cambian a mano.
 
 ### 6.3 Espera a los dados
 
@@ -317,29 +317,29 @@ Al probarlo salió un fallo de foco que afectaba a todos los diálogos. Si el bo
 
 | Archivo | Qué hace |
 |---|---|
-| `packages/engine/src/tor/journey.ts` | Avance de la Marcha, etapas, días (también a caballo), terreno de cada hexágono y Zonas Peligrosas |
+| `packages/engine/src/tor/journey.ts` | Avance de la Marcha, etapas, días (también a caballo y en marcha forzada), terreno de cada hexágono y Zonas Peligrosas |
 | `packages/content/src/tolkien/map.ts` | Lugares, caminos y lugares lejanos de Eriador; `findRoute` y `resolveMapPlace` |
 | `apps/api/src/modules/tor/journey.ts` | Planear, recontar y corregir el viaje |
 | `apps/web/src/table/tor/journey-state.ts` | El viaje que se ve (espera a los dados) y qué toca ahora |
 | `apps/web/src/table/tor/journey-panel.tsx` | El panel «Viaje» y el aviso en la Mesa |
 | `apps/web/src/table/tor/journey-resolve.tsx`, `journey-perils.tsx` | La tirada que resuelve un suceso y las Zonas Peligrosas |
 | `apps/web/src/three/map/terrain.ts` | El relieve: costa, montañas, colinas, ríos, lagos, bosques y pantanos (sin Three.js) |
-| `apps/web/src/three/map/route.ts` | La curva de la ruta, el punto de cada hexágono, el encuadre y las flechas del borde |
+| `apps/web/src/three/map/route.ts` | La curva de la ruta, el punto de cada hexágono, la mancha de una Zona Peligrosa, el encuadre y las flechas del borde |
 | `apps/web/src/three/map/journey-map.tsx` | Elige si hay maqueta y carga la escena (paquete principal) |
 | `apps/web/src/three/map/map-scene.tsx` | `MapWorld`, la escena imperativa, y los nombres |
 
 ### 6.7 Pruebas
 
-- `packages/engine/test/tor-journey.test.ts`: avance, etapas, días a pie y a caballo, Zonas Peligrosas y consecuencias de los sucesos.
+- `packages/engine/test/tor-journey.test.ts`: avance, etapas, días a pie, a caballo y en marcha forzada, Zonas Peligrosas y consecuencias de los sucesos.
 - `packages/content/test/tolkien-map.test.ts`: rutas, nombres y alias.
 - `apps/api/test/tor.test.ts` (bloque «Viaje») y `apps/api/test/mcp-tor.test.ts`: planear, marchar, sucesos con su hexágono, corregir y terminar.
 - `apps/web/test/journey-map.test.ts`:
   - lo que se ve mientras ruedan los dados y qué toca después;
-  - la ruta, el encuadre y las flechas del borde;
+  - la ruta, el encuadre, la mancha de las Zonas Peligrosas y las flechas del borde;
   - que los lugares caigan en tierra y los vados y puentes, en un río.
 - `apps/web/test/dialog.test.tsx`: Escape cierra el diálogo de encima aunque el foco haya caído al `body`.
 - `e2e/tests/viaje-3d.spec.ts`, en ordenador y móvil:
-  - la maqueta; la ruta de Bree a Rivendel; la Marcha, que espera a los dados y luego anima; el suceso con su hexágono; el aviso en la Mesa;
+  - la maqueta; la ruta de Bree a Rivendel; una Zona Peligrosa pintada con su nombre; la Marcha, que espera a los dados y luego anima; el suceso con su hexágono; el aviso en la Mesa;
   - sin 3D, la tira lleva el viaje; corregir y terminar;
   - a caballo, por una Zona Peligrosa, con la tirada que resuelve el suceso.
 
@@ -398,5 +398,5 @@ Se pinta en un `canvas` 2D solo mientras dura. Medido en un navegador sin ventan
 
 ## 8. Pendiente
 
-- **Viaje:** la marcha forzada (p. 111); pintar las Zonas Peligrosas en la maqueta. Los nombres de las regiones están colocados a ojo.
+- **Viaje:** los nombres de las regiones están colocados a ojo.
 - **Ideas para los dados:** sonido sintetizado al chocar (sin archivos; necesita su propio interruptor) y elegir los colores de los dados en Ajustes.

@@ -55,6 +55,9 @@ export const TOR_NAME_GROUPS = [
   'journeyRoles',
   'focusHarms',
   'groupEvents',
+  'rests',
+  'harmSources',
+  'harmLevels',
 ] as const;
 export type TorNameGroup = (typeof TOR_NAME_GROUPS)[number];
 
@@ -946,6 +949,34 @@ const EN: Table = {
     'joyful-sight': [
       'Joyful Sight',
       'If the roll succeeds, everyone in the Company regains 1 Hope.',
+    ],
+  },
+  rests: {
+    short: [
+      'Short Rest',
+      'An hour’s halt: each hero regains Endurance equal to their STRENGTH. The Wounded regain none.',
+    ],
+    prolonged: [
+      'Prolonged Rest',
+      'A night’s sleep: each hero regains all their Endurance, or their STRENGTH if Wounded. Whoever has 0 Hope regains 1.',
+    ],
+  },
+  harmSources: {
+    cold: ['Extreme cold', 'At 0 Endurance, the cold leaves the hero dying.'],
+    falling: ['Fall', 'At 0 Endurance, a fall leaves the hero Wounded.'],
+    fire: ['Fire', 'At 0 Endurance, the fire leaves the hero Wounded.'],
+    suffocation: ['Suffocation', 'At 0 Endurance, the hero is dying for want of air.'],
+    poison: ['Poison', 'At 0 Endurance, the poison leaves the hero dying.'],
+  },
+  harmLevels: {
+    moderate: [
+      'Moderate',
+      'Moderate harm: two Feat dice are rolled and the one that hurts less counts.',
+    ],
+    severe: ['Severe', 'Severe harm: a single Feat die is rolled.'],
+    grievous: [
+      'Grievous',
+      'Grievous harm: two Feat dice are rolled and the one that hurts more counts.',
     ],
   },
 };
@@ -1904,6 +1935,31 @@ const ES: Table = {
       'Visión alegre',
       'Si la tirada sale bien, toda la Compañía recupera 1 de Esperanza.',
     ],
+  },
+  rests: {
+    short: [
+      'Descanso Corto',
+      'Un alto de una hora: cada héroe recupera tanto Aguante como su FUERZA. Quien está Herido no recupera nada.',
+    ],
+    prolonged: [
+      'Descanso Prolongado',
+      'Una noche de sueño: cada héroe recupera todo su Aguante, o su FUERZA si está Herido. Quien está a 0 de Esperanza recupera 1.',
+    ],
+  },
+  harmSources: {
+    cold: ['Frío extremo', 'A 0 de Aguante, el frío deja al héroe moribundo.'],
+    falling: ['Caída', 'A 0 de Aguante, la caída deja al héroe Herido.'],
+    fire: ['Fuego', 'A 0 de Aguante, el fuego deja al héroe Herido.'],
+    suffocation: ['Asfixia', 'A 0 de Aguante, la falta de aire deja al héroe moribundo.'],
+    poison: ['Veneno', 'A 0 de Aguante, el veneno deja al héroe moribundo.'],
+  },
+  harmLevels: {
+    moderate: [
+      'Moderado',
+      'Daño moderado: se tiran dos dados de Proeza y cuenta el que menos duele.',
+    ],
+    severe: ['Severo', 'Daño severo: se tira un solo dado de Proeza.'],
+    grievous: ['Atroz', 'Daño atroz: se tiran dos dados de Proeza y cuenta el que más duele.'],
   },
 };
 

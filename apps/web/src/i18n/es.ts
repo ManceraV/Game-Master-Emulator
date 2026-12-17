@@ -1464,6 +1464,10 @@ export const es = {
       unknown: 'Hay un problema con la construcción ({{code}}).',
     },
     tools: {
+      rest: 'Descansar',
+      restHint: 'Recuperar fuerzas: un alto corto o una noche.',
+      harm: 'Daño',
+      harmHint: 'Frío, caídas, fuego, asfixia o veneno.',
       label: 'Herramientas de The One Ring',
       intro: 'Tiradas y tablas del juego:',
       more: 'The One Ring',
@@ -1804,6 +1808,19 @@ export const es = {
       notReady: 'Este héroe aún no tiene un heredero con 10 puntos de reserva.',
     },
     roll: {
+      shadowSource: 'De dónde viene la Sombra',
+      shadowPoints: 'Sombra en juego',
+      shadowPointsHint:
+        'Si falla, la gana toda. Si acierta, gana 1 menos, y otro menos por cada icono.',
+      spirit: 'La causa un espíritu o un fantasma',
+      spiritHint: '«{{virtue}}» le da un dado más.',
+      dark: 'Es de noche o están bajo tierra',
+      darkHint: 'Por «{{virtue}}», la Esperanza da 2 dados.',
+      askRisk: 'Que lo decidan los dados',
+      askRiskHint:
+        'Pregunta a la Tabla de Respuestas: sí, riesgo normal; no, arriesgada; si sale el Ojo, temeraria.',
+      riskQuestion: '¿Es un riesgo normal?',
+      riskSays: 'Los dados dicen: {{risk}}.',
       title: 'Tirada',
       hero: 'Héroe',
       kind: 'Qué se tira',
@@ -1840,6 +1857,64 @@ export const es = {
       supportIsFocus: ' · 2 dados, es su Foco',
       supportNoHope: '{{name}} (sin Esperanza)',
     },
+    virtue: {
+      use: 'Usar una Virtud',
+      none: 'Ninguna',
+      hint: 'Aquí salen solo las que se eligen al tirar: las demás se aplican solas.',
+      hopeIncluded: 'La Virtud ya gasta 1 de Esperanza.',
+      inspiredBy: 'Por «{{name}}», la Esperanza da 2 dados.',
+      companyInspired: 'Por «Realeza revelada», en esta ronda la Esperanza da 2 dados.',
+      usesLeft_one: 'Le queda {{count}} uso en esta Fase de Aventuras.',
+      usesLeft_other: 'Le quedan {{count}} usos en esta Fase de Aventuras.',
+      marks:
+        '{{skill}} queda marcada: desde ahora es su habilidad de ese atributo para esta Virtud.',
+      marked: 'Habilidades marcadas: {{list}}.',
+      unmarked: 'Todavía no marcó ninguna habilidad: se marca al usarla por primera vez.',
+      destinyDone: 'Ya se cumplió: +2 a la Esperanza máxima.',
+      rumourDone: 'Ya la usó en esta Fase de Comunidad.',
+      effects: {
+        'desperate-courage': 'Gasta 1 de Esperanza y gana 1 de Sombra: tira 2 dados más.',
+        'elbereth-gilthoniel': 'Gasta 1 de Esperanza: tira 2 dados más.',
+        'the-language-of-birds':
+          'Gasta 1 de Esperanza: tira 2 dados más. Una sola vez en cada viaje, consejo o combate.',
+        'broken-spells': 'Gasta 1 de Esperanza: acierta seguro y los dados solo dicen los iconos.',
+        'ways-of-the-wild':
+          'Gasta 1 de Esperanza: acierta seguro y los dados solo dicen los iconos.',
+        'baruk-khazad':
+          'Este ataque es Favorecido. Una vez por combate; en la misma ronda también puede intimidar.',
+        'dwarf-friend':
+          'Si la audiencia son Enanos, lo reciben como a un amigo: esta tirada cuenta como Amistosa.',
+        'strange-as-news-from-bree':
+          'Si acierta, oye un rumor: la Tabla del Saber da las palabras para inventarlo.',
+      },
+    },
+    rest: {
+      title: 'Descansar',
+      explain: 'Parar un rato o dormir devuelve fuerzas. La app lo apunta en cada ficha.',
+      kind: 'Cuánto descansan',
+      refuge: 'Es un lugar seguro y resguardado',
+      refugeHint:
+        'Una posada, una casa amiga, una cueva escondida… Cada héroe se quita además 1 de Fatiga. Al borde del camino no vale.',
+      fellowship: 'Gastar Comunidad en Esperanza',
+      fellowshipHint_one: 'Cada punto devuelve 1 de Esperanza a un héroe. Queda {{count}} punto.',
+      fellowshipHint_other:
+        'Cada punto devuelve 1 de Esperanza a un héroe. Quedan {{count}} puntos.',
+      preview: 'Lo que recuperan',
+      submit: 'Descansar',
+      inCombat: 'Primero terminen el combate.',
+      inFellowship: 'En la Fase de Comunidad los héroes ya descansan: no hace falta otro descanso.',
+    },
+    harm: {
+      title: 'Daño fuera de combate',
+      explain:
+        'Para el daño que no viene de una pelea. Un dado de Proeza dice cuánto Aguante pierde: la runa lo deja ileso y el Ojo se lo quita todo.',
+      source: 'Qué le hace daño',
+      level: 'Qué tan grave es',
+      note: 'Qué pasó (opcional)',
+      notePlaceholder: 'Se rompió el hielo del lago',
+      now: '{{name}}: Aguante {{value}} de {{max}}.',
+      submit: 'Tirar el daño',
+    },
     telling: {
       label: 'Pregunta al destino',
       placeholder: '¿Hay alguien despierto en la posada?',
@@ -1859,6 +1934,17 @@ export const es = {
         'Saca una palabra por columna: qué se hace, cómo es y de qué trata. Interprétalas juntas.',
     },
     journey: {
+      pace: {
+        label: 'Cómo viajan',
+        foot: 'A pie',
+        mounted: 'A caballo',
+        forced: 'Marcha forzada',
+        footHint: 'Al paso normal: un día por hexágono, y uno más si el terreno es difícil.',
+        mountedHint:
+          'Toda la Compañía va a caballo: la mitad de días, salvo en las Zonas Peligrosas, donde no se puede cabalgar.',
+        forcedHint:
+          'A pie y casi sin parar: medio día por hexágono, pero cada día de marcha suma 1 de Fatiga a cada héroe.',
+      },
       title: 'Viaje',
       titleRoute: '{{from}} → {{to}}',
       explain: 'Un suceso suelto, sin contar el camino: les dice qué ocurre y qué habilidad tirar.',
@@ -1891,13 +1977,13 @@ export const es = {
         summer: 'Primavera o verano',
         winter: 'Otoño o invierno',
         seasonHint: 'Con mal tiempo, una Tirada de Marcha fallida avanza 1 hexágono en lugar de 2.',
-        mounted: 'Toda la Compañía va a caballo',
-        mountedHint:
-          'El viaje dura la mitad de días, salvo en las Zonas Peligrosas: allí no se puede cabalgar.',
+        forcedCost_one: 'Cada héroe ganará {{count}} de Fatiga por la marcha forzada.',
+        forcedCost_other: 'Cada héroe ganará unos {{count}} de Fatiga por la marcha forzada.',
         start: 'Emprender el viaje',
         loose: 'Solo un suceso, sin contar el camino',
       },
       status: {
+        forced: 'Marcha forzada',
         where: 'Hexágono {{progress}} de {{hexes}}',
         days_one: '1 día de camino',
         days_other: '{{count}} días de camino',
@@ -2011,6 +2097,15 @@ export const es = {
       submit: 'Tirar',
     },
     cards: {
+      virtues_one: 'Virtud: {{list}}.',
+      virtues_other: 'Virtudes: {{list}}.',
+      virtueShadow: 'Usar la Virtud le costó {{count}} de Sombra.',
+      applyFatigueEach: 'Aplicar a cada héroe su Fatiga',
+      fatigueAppliedEach: 'Fatiga aplicada a cada héroe',
+      rest: 'Descanso',
+      restFellowship_one: 'Gastaron {{count}} punto de Comunidad. Puntos que quedan: {{left}}.',
+      restFellowship_other: 'Gastaron {{count}} puntos de Comunidad. Puntos que quedan: {{left}}.',
+      harm: 'Daño',
       roll: '{{hero}} · {{what}}',
       system: 'Tirada del sistema',
       success: 'Éxito',
@@ -2107,6 +2202,9 @@ export const es = {
       cancel: 'Cancelar',
       heroesTitle: 'Héroes',
       start: {
+        cramped: 'Es un sitio estrecho',
+        crampedHint:
+          'Bajo tierra o dentro de un edificio. Algunas Virtudes sirven solo ahí; otras, solo al aire libre.',
         intro:
           'Elijan contra quién luchan y cuántos son. La app lleva las rondas, el Aguante y el Odio de cada enemigo, y tira los dados por ellos.',
         foes: 'Enemigos',
@@ -2135,7 +2233,15 @@ export const es = {
         stancesHint: 'Pueden cambiarla al empezar cada ronda.',
         submit: 'Empezar el combate',
       },
+      saved: {
+        group: 'Guardados de otros combates',
+        forget: 'Olvidar: {{name}}',
+        confirm: '¿Olvidar a {{name}}? Ya no saldrá en la lista de guardados.',
+      },
       own: {
+        keep: 'Guardarlo para otros combates',
+        keepHint:
+          'Se guarda en la Compañía al empezar el combate. Si ya hay uno con ese nombre, este lo reemplaza.',
         group: 'Adversarios propios',
         open: 'Inventar un adversario',
         title: 'Adversario propio',
@@ -2199,6 +2305,7 @@ export const es = {
         fallen: 'Ningún héroe sigue en pie: terminen el combate.',
       },
       stage: {
+        cramped: 'Sitio estrecho',
         label: 'Campo de batalla',
         hint: 'Arriba, los enemigos que no están trabados; debajo, cada postura de la más adelantada a la más atrasada. A la derecha de cada héroe, los enemigos que pelean cuerpo a cuerpo con él.',
         enemies: 'Enemigos sin trabar',
@@ -2235,6 +2342,7 @@ export const es = {
       force: 'Usar Retaguardia igualmente: el terreno lo permite',
       forceHint: 'Por ejemplo, disparan desde lo alto de un muro o desde la otra orilla de un río.',
       hero: {
+        inspired: 'La Compañía está Inspirada en esta ronda: la Esperanza da 2 dados',
         order: '{{n}}.º en actuar',
         acted: 'Ya actuó',
         next: 'Le toca',
@@ -2302,6 +2410,11 @@ export const es = {
         'dull-witted': 'Confunde a un troll con palabras: pierde Odio.',
       },
       task: {
+        secondary: 'Hacerlo además de atacar',
+        secondaryHint: '«{{virtue}}» se lo permite.',
+        secondaryOnce: '«{{virtue}}» se lo permite, una vez por combate.',
+        secondaryRoyalty:
+          '«{{virtue}}» se lo permite, una vez por combate. En la ronda siguiente, la Esperanza dará 2 dados a toda la Compañía.',
         roll_one: 'Tira {{skill}}: NO {{tn}} · {{count}} dado de Éxito',
         roll_other: 'Tira {{skill}}: NO {{tn}} · {{count}} dados de Éxito',
         skill: 'Habilidad',

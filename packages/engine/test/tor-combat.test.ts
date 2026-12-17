@@ -60,6 +60,12 @@ function hero(id: string, o: Partial<TorCombatHero> = {}): TorCombatHero {
     weapons: ['sword'],
     weaponRewards: {},
     dourHanded: 0,
+    virtues: [],
+    virtueUses: {},
+    brokenSpells: [],
+    highDestiny: false,
+    heart: 4,
+    focus: null,
     valour: 2,
     valourFavoured: false,
     wisdom: 2,
@@ -870,7 +876,8 @@ describe('TOR combate: ataque de un adversario', () => {
       }).results[0],
     ).value;
     expect(hd.fell).toContain('deadly-wound');
-    expect(hd.injuryDays).toBe(3);
+    // «Herida mortal»: la peor de dos, los más días.
+    expect(hd.injuryDays).toBe(9);
   });
 
   it('andanada, Intimidado, Proteger, Empujón y Esperanza en la Protección', () => {

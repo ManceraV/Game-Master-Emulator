@@ -60,6 +60,8 @@ export interface OwnFoeDraft {
   attacks: readonly OwnAttackDraft[];
   abilities: readonly TorFellAbility[];
   hatred: TorCulture | '';
+  /** Guardarlo en la Compañía para otros combates. */
+  keep: boolean;
 }
 
 export const newAttack = (): OwnAttackDraft => ({
@@ -88,15 +90,23 @@ export const newOwnFoe = (): OwnFoeDraft => ({
   attacks: [newAttack()],
   abilities: [],
   hatred: '',
+  keep: false,
 });
 
 /** Copia los números de un adversario del libro; el nombre y cuántos son no se tocan. */
-export function copyAdversary(
+export const copyAdversary = (
   draft: OwnFoeDraft,
   adversary: TorAdversary,
   locale: Locale,
-): OwnFoeDraft {
-  const s = adversaryStats(adversary);
+): OwnFoeDraft => withStats(draft, adversaryStats(adversary), locale);
+
+/** Uno guardado en la Compañía, listo para pelear o para retocarlo. */
+export const savedFoeDraft = (
+  saved: { name: string; stats: TorFoeStats },
+  locale: Locale,
+): OwnFoeDraft => withStats({ ...newOwnFoe(), name: saved.name }, saved.stats, locale);
+
+function withStats(draft: OwnFoeDraft, s: TorFoeStats, locale: Locale): OwnFoeDraft {
   return {
     ...draft,
     family: s.family ?? '',

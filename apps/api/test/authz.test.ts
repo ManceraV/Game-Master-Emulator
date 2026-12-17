@@ -167,6 +167,8 @@ const SAMPLE_BODIES = {
   torFortune: { table: 'fortune' },
   torJourneyEvent: {},
   torEye: { delta: 1 },
+  torRest: { kind: 'short' },
+  torHarm: { heroId: '00000000-0000-4000-8000-000000000001', source: 'fire', level: 'severe' },
   torRevelation: {},
   torCombatStart: { foes: [{ adversary: 'orc-soldier' }] },
   torCombatStance: { stances: {} },

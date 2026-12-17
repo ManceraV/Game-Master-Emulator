@@ -25,7 +25,9 @@ import type { CallArgs } from '../../lib/api.ts';
 import { api } from '../../lib/api.ts';
 import { keys } from '../../lib/queries.ts';
 import type { TorCompany, TorPlayResponse, TorRisk } from '../../lib/types.ts';
-import { OptionCard, useTorNames } from '../../tor/ui.tsx';
+import { OptionCard, Stepper, useTorNames } from '../../tor/ui.tsx';
+import { RollHelp, useRollHelp } from './roll-help.tsx';
+import { hasVirtue, isTravelling } from './virtue-state.ts';
 
 export type TorPlayName =
   | 'torRoll'
@@ -54,7 +56,9 @@ export type TorPlayName =
   | 'torHardenWill'
   | 'torQuestStart'
   | 'torQuestEnd'
-  | 'torFocusHarm';
+  | 'torFocusHarm'
+  | 'torRest'
+  | 'torHarm';
 
 export type TorRun = <N extends TorPlayName>(
   name: N,
@@ -160,6 +164,8 @@ export type TorTool =
   | 'journey'
   | 'council'
   | 'quest'
+  | 'rest'
+  | 'harm'
   | 'shadow'
   | 'eye'
   | 'fortune'
@@ -171,17 +177,21 @@ const TOOLS: readonly { id: TorTool; icon: string }[] = [
   { id: 'journey', icon: '⛰' },
   { id: 'council', icon: '⚜' },
   { id: 'quest', icon: '⚑' },
+  { id: 'rest', icon: '⛺' },
+  { id: 'harm', icon: '🩹' },
   { id: 'shadow', icon: '☾' },
   { id: 'eye', icon: '👁' },
   { id: 'fortune', icon: '☘' },
   { id: 'milestone', icon: '★' },
   { id: 'fellowship', icon: '❦' },
 ];
-/** Herramientas con panel propio (viaje, consejo, misión, Sombra, hitos, Comunidad): no pasan por `TorDialogs`. */
+/** Herramientas con panel propio (en su archivo): no pasan por `TorDialogs`. */
 export const OWN_PANEL: ReadonlySet<TorTool> = new Set([
   'journey',
   'council',
   'quest',
+  'rest',
+  'harm',
   'shadow',
   'milestone',
   'fellowship',
@@ -367,7 +377,10 @@ export function HeroPicker({
   );
 }
 
-type RollKind = 'skill' | 'valour' | 'wisdom';
+const ROLL_KINDS = ['skill', 'valour', 'wisdom', 'shadow'] as const;
+type RollKind = (typeof ROLL_KINDS)[number];
+/** De dónde viene una Sombra que se puede resistir (la de una fechoría, no). */
+const SHADOW_SOURCES = ['dread', 'greed', 'sorcery'] as const;
 
 function SkillRollForm({
   company,
@@ -385,12 +398,29 @@ function SkillRollForm({
     preset?.triedSkill === 'awareness' ? 'insight' : 'awareness',
   );
   const [risk, setRisk] = useState<TorRisk>(preset?.risk ?? 'standard');
-  const [spendHope, setSpendHope] = useState(false);
+  const [askedRisk, setAskedRisk] = useState(false);
+  const [shadowSource, setShadowSource] = useState<(typeof SHADOW_SOURCES)[number]>('dread');
+  const [shadowPoints, setShadowPoints] = useState(1);
+  const [spirit, setSpirit] = useState(false);
+  const [dark, setDark] = useState(false);
   const [journey, setJourney] = useState(false);
   const [intent, setIntent] = useState(preset?.intent ?? '');
   const [flaw, setFlaw] = useState('');
   const [supportBy, setSupportBy] = useState('');
   const hero = company.heroes.find((h) => h.id === heroId) ?? company.heroes[0];
+  const inTheDark = dark && hero !== undefined && hasVirtue(hero, 'dark-for-dark-business');
+  const help = useRollHelp({
+    hero,
+    kind,
+    dark: inTheDark,
+    moment: {
+      attack: false,
+      skill: kind === 'skill' ? skill : null,
+      scene: isTravelling(company) ? 'journey' : null,
+      phase: company.phase,
+    },
+    inspired: journey && hero?.sheet.strider ? t('tor.journey.march.inspired') : null,
+  });
 
   if (!hero) return <p className="text-sm text-muted">{t('tor.roll.noHeroes')}</p>;
   const roll = skillRoll(hero.sheet, skill);
@@ -402,6 +432,7 @@ function SkillRollForm({
   // Apoyo (p. 20-21): otro héroe con Esperanza; (2d) si quien tira es su Foco (p. 55).
   const helpers = company.heroes.filter((h) => h.id !== hero.id);
   const helper = helpers.find((h) => h.id === supportBy && h.state.hope > 0) ?? null;
+  const haunted = hasVirtue(hero, 'against-the-unseen');
 
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -411,13 +442,34 @@ function SkillRollForm({
         heroId: hero.id,
         kind,
         ...(kind === 'skill' ? { skill, risk } : {}),
-        spendHope,
+        ...(kind === 'shadow'
+          ? { shadowSource, shadowPoints, spirit: haunted && shadowSource === 'dread' && spirit }
+          : {}),
+        ...help.body,
+        dark: inTheDark,
         journey,
         ...(flawOn ? { flaw: flawOn } : {}),
         ...(kind === 'skill' && helper ? { supportBy: helper.id } : {}),
-        ...(intent.trim() ? { intent: intent.trim() } : {}),
+        ...(intent.trim() && kind !== 'shadow' ? { intent: intent.trim() } : {}),
       },
     }).then(onDone, () => undefined);
+  };
+
+  /** La Tabla de Respuestas decide el riesgo: sí, normal; no, arriesgada; el Ojo, temeraria. */
+  const askRisk = () => {
+    void run('torTelling', {
+      params: { adventureId },
+      body: { question: t('tor.roll.riskQuestion'), chance: 'likely' },
+    }).then(
+      ({ events }) => {
+        const event = events.find((e) => e.kind === 'systemRoll');
+        if (event?.value.action !== 'telling') return;
+        const { answer, extreme } = event.value;
+        setRisk(answer === 'yes' ? 'standard' : extreme ? 'foolish' : 'hazardous');
+        setAskedRisk(true);
+      },
+      () => undefined,
+    );
   };
 
   return (
@@ -431,7 +483,7 @@ function SkillRollForm({
       )}
       <HeroPicker company={company} value={hero.id} onChange={setHeroId} />
       <div role="radiogroup" aria-label={t('tor.roll.kind')} className="flex flex-wrap gap-2">
-        {(['skill', 'valour', 'wisdom'] as const).map((k) => (
+        {ROLL_KINDS.map((k) => (
           <button
             key={k}
             type="button"
@@ -482,16 +534,56 @@ function SkillRollForm({
           </div>
         </>
       ) : null}
-      <TextField
-        label={t('tor.roll.intent')}
-        placeholder={t('tor.roll.intentPlaceholder')}
-        hint={t('tor.roll.intentHint')}
-        value={intent}
-        maxLength={300}
-        onChange={(e) => {
-          setIntent(e.target.value);
-        }}
-      />
+      {kind === 'shadow' ? (
+        <>
+          <SelectField
+            label={t('tor.roll.shadowSource')}
+            hint={description('shadowSources', shadowSource)}
+            value={shadowSource}
+            onChange={(e) => {
+              const next = SHADOW_SOURCES.find((s) => s === e.target.value);
+              if (next) setShadowSource(next);
+            }}
+          >
+            {SHADOW_SOURCES.map((s) => (
+              <option key={s} value={s}>
+                {name('shadowSources', s)}
+              </option>
+            ))}
+          </SelectField>
+          <div className="flex flex-col gap-1">
+            <Stepper
+              label={t('tor.roll.shadowPoints')}
+              value={shadowPoints}
+              min={1}
+              max={10}
+              onChange={setShadowPoints}
+            />
+            <p className="text-xs text-muted">{t('tor.roll.shadowPointsHint')}</p>
+          </div>
+          {haunted && shadowSource === 'dread' ? (
+            <Checkbox
+              label={t('tor.roll.spirit')}
+              hint={t('tor.roll.spiritHint', { virtue: name('virtues', 'against-the-unseen') })}
+              checked={spirit}
+              onChange={(e) => {
+                setSpirit(e.target.checked);
+              }}
+            />
+          ) : null}
+        </>
+      ) : (
+        <TextField
+          label={t('tor.roll.intent')}
+          placeholder={t('tor.roll.intentPlaceholder')}
+          hint={t('tor.roll.intentHint')}
+          value={intent}
+          maxLength={300}
+          onChange={(e) => {
+            setIntent(e.target.value);
+          }}
+        />
+      )}
       {kind === 'skill' ? (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">{t('tor.roll.risk')}</legend>
@@ -504,6 +596,7 @@ function SkillRollForm({
                 aria-checked={risk === r}
                 onClick={() => {
                   setRisk(r);
+                  setAskedRisk(false);
                 }}
                 className="rounded-lg border border-line px-3 py-1.5 text-sm hover:border-accent aria-checked:border-accent aria-checked:bg-raised"
               >
@@ -511,7 +604,19 @@ function SkillRollForm({
               </button>
             ))}
           </div>
-          <p className="text-xs text-muted">{description('risks', risk)}</p>
+          <p aria-live="polite" className="text-xs text-muted">
+            {askedRisk ? `${t('tor.roll.riskSays', { risk: name('risks', risk) })} ` : ''}
+            {description('risks', risk)}
+          </p>
+          <Button
+            size="sm"
+            className="self-start"
+            title={t('tor.roll.askRiskHint')}
+            disabled={pending}
+            onClick={askRisk}
+          >
+            {t('tor.roll.askRisk')}
+          </Button>
         </fieldset>
       ) : null}
       {conditions.length > 0 ? (
@@ -538,19 +643,17 @@ function SkillRollForm({
           ))}
         </SelectField>
       ) : null}
-      <Checkbox
-        label={t('tor.roll.spendHope')}
-        hint={
-          hero.state.hope > 0
-            ? `${t('tor.company.hope')} ${String(hero.state.hope)}/${String(hero.sheet.maxHope)}`
-            : t('tor.roll.noHope')
-        }
-        disabled={hero.state.hope <= 0}
-        checked={spendHope && hero.state.hope > 0}
-        onChange={(e) => {
-          setSpendHope(e.target.checked);
-        }}
-      />
+      {hasVirtue(hero, 'dark-for-dark-business') ? (
+        <Checkbox
+          label={t('tor.roll.dark')}
+          hint={t('tor.roll.darkHint', { virtue: name('virtues', 'dark-for-dark-business') })}
+          checked={dark}
+          onChange={(e) => {
+            setDark(e.target.checked);
+          }}
+        />
+      ) : null}
+      <RollHelp fields={help.fields} />
       {kind === 'skill' && helpers.length > 0 ? (
         <SelectField
           label={t('tor.roll.support')}
@@ -809,6 +912,8 @@ const TITLES: Record<
   | 'tor.journey.title'
   | 'tor.council.title'
   | 'tor.quest.title'
+  | 'tor.rest.title'
+  | 'tor.harm.title'
   | 'tor.shadow.title'
   | 'tor.eye.title'
   | 'tor.fortune.title'
@@ -820,6 +925,8 @@ const TITLES: Record<
   journey: 'tor.journey.title',
   council: 'tor.council.title',
   quest: 'tor.quest.title',
+  rest: 'tor.rest.title',
+  harm: 'tor.harm.title',
   shadow: 'tor.shadow.title',
   eye: 'tor.eye.title',
   fortune: 'tor.fortune.title',
