@@ -48,11 +48,13 @@ ok 'la base restaurada es igual'
 
 [[ "$(query "$server/vuelta" -c 'select title from campaigns')" == \
   "$(query "$server/juego" -c 'select title from campaigns')" ]] || fail 'El título cambió.'
-[[ "$(query "$server/vuelta" -c 'select (select count(*) from sessions) + (select count(*) from narration_audio)')" == 0 ]] ||
-  fail 'La copia lleva sesiones o audio.'
-[[ "$(query "$server/juego" -c 'select (select count(*) from sessions) + (select count(*) from narration_audio)')" == 2 ]] ||
-  fail 'La base de ejemplo no tenía sesiones ni audio: esta prueba no probaba nada.'
-ok 'sin sesiones ni audio'
+temporary='select (select count(*) from sessions) + (select count(*) from push_subscriptions)
+  + (select count(*) from narration_audio)'
+[[ "$(query "$server/vuelta" -c "$temporary")" == 0 ]] ||
+  fail 'La copia lleva sesiones, avisos o audio.'
+[[ "$(query "$server/juego" -c "$temporary")" == 3 ]] ||
+  fail 'La base de ejemplo no tenía sesiones, avisos ni audio: esta prueba no probaba nada.'
+ok 'sin sesiones, avisos ni audio'
 
 if query "$server/vuelta" -c "update oracle_events set signature = 'y'" 2>/dev/null; then
   fail 'El registro restaurado se puede modificar.'

@@ -28,11 +28,13 @@ import {
 import { api } from '../lib/api.ts';
 import { describeUserAgent, formatDate } from '../lib/format.ts';
 import { keys, sessionQuery, sessionsQuery } from '../lib/queries.ts';
+import { forgetHere } from '../push/device.ts';
+import { PhoneSettings } from '../push/phone-settings.tsx';
 import { SoundField } from '../sound/sound-field.tsx';
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <section className="gme-card flex flex-col gap-4 px-5 py-5">
+    <section id={id} className="gme-card flex scroll-mt-20 flex-col gap-4 px-5 py-5">
       <h2 className="font-display text-xl font-semibold">{title}</h2>
       {children}
     </section>
@@ -219,6 +221,8 @@ export function SettingsPage() {
   });
 
   const goToLogin = async () => {
+    // Quien use después este navegador no debe recibir los avisos de esta cuenta (D34).
+    void forgetHere().catch(() => undefined);
     queryClient.clear();
     queryClient.setQueryData(keys.session, null);
     await navigate({ to: '/login' });
@@ -314,6 +318,10 @@ export function SettingsPage() {
 
         <Section title={t('sound.title')}>
           <SoundField />
+        </Section>
+
+        <Section id="celular" title={t('phone.title')}>
+          <PhoneSettings />
         </Section>
 
         <Section title={t('settings.sessions')}>

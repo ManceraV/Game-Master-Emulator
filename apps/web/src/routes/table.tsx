@@ -86,6 +86,7 @@ import { useSound } from '../sound/engine.ts';
 import { TableSounds } from '../sound/table-sounds.tsx';
 import { GmVoiceProvider } from '../table/voice/gm-voice.tsx';
 import { VoiceBanner, VoiceButton } from '../table/voice/voice-ui.tsx';
+import { PhoneInvite } from '../push/phone-invite.tsx';
 import {
   FellowshipBanner,
   FellowshipDialog,
@@ -812,7 +813,10 @@ export function TablePage() {
       ready={eventsData.isSuccess}
     >
       {/* `isolate`: el ambiente (z negativo) queda encima del fondo de la Mesa y debajo de todo lo demás. */}
-      <div data-accent={accent} className="gme-paper isolate flex h-dvh flex-col">
+      <div
+        data-accent={accent}
+        className="gme-paper gme-safe-x gme-safe-top isolate flex h-dvh flex-col"
+      >
         {ambience.active ? (
           <AmbienceLayer
             accent={isAccent(accent) ? accent : 'amber'}
@@ -843,6 +847,7 @@ export function TablePage() {
           }}
         />
         <VoiceBanner />
+        <PhoneInvite worthIt={claudePlays || sharing.shared} />
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[17rem_minmax(0,1fr)_21rem]">
           <aside className="hidden min-w-0 overflow-x-hidden overflow-y-auto border-r border-line px-4 py-5 lg:block">
             {statePanel}
@@ -892,7 +897,7 @@ export function TablePage() {
 
             <section
               id="question"
-              className="min-h-0 overflow-y-auto border-t border-line bg-surface/95 px-4 py-3"
+              className="min-h-0 overflow-y-auto border-t border-line bg-surface/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
             >
               <div className="mx-auto flex max-w-3xl flex-col gap-3">
                 {readOnly ? null : (

@@ -25,5 +25,6 @@ where c.relkind = 'r'
     ('public', 'mcp_auth_codes'),
     ('public', 'mcp_tokens'),
     ('public', 'narration_audio'),
+    ('public', 'push_subscriptions'),
     ('public', 'sessions')
   )

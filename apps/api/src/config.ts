@@ -13,6 +13,7 @@ import {
   type VoiceType,
 } from '@gme/contracts';
 import { z } from 'zod';
+import { parseVapidKey } from './modules/push/vapid.ts';
 
 const bool = z
   .enum(['true', 'false', '1', '0', ''])
@@ -195,6 +196,14 @@ export interface Config {
   logLevel: z.infer<typeof Env>['LOG_LEVEL'];
   voice: VoiceConfig | null;
   images: ImagesConfig;
+  push: PushConfig | null;
+}
+
+/** Avisos en el celular (D34). La clave nunca sale del servidor ni va a los logs. */
+export interface PushConfig {
+  privateKey: Buffer;
+  /** Quién manda los avisos, para el servicio que los entrega. */
+  subject: string;
 }
 
 type RawEnv = Record<string, string | undefined>;
@@ -268,6 +277,8 @@ export function loadConfig(raw: RawEnv, cwd: string): Config {
   const e = parsed.data;
   const path = (p: string) => (isAbsolute(p) ? p : resolve(cwd, p));
   const publicUrl = new URL(e.PUBLIC_URL);
+  // Una clave rara no tumba el servicio: los avisos quedan apagados.
+  const pushKey = parseVapidKey(secret(raw, 'VAPID_PRIVATE_KEY')?.trim() ?? '');
 
   const config: Config = {
     env: e.NODE_ENV,
@@ -308,6 +319,11 @@ export function loadConfig(raw: RawEnv, cwd: string): Config {
     images: {
       services: imageServices(raw, e.IMAGE_SERVICE, e.OPENAI_BASE_URL),
       monthlyLimit: e.IMAGE_MONTHLY_LIMIT,
+    },
+    push: pushKey && {
+      privateKey: pushKey,
+      // Apple rechaza los avisos si esto no es una dirección web o de correo de verdad.
+      subject: publicUrl.protocol === 'https:' ? publicUrl.origin : 'mailto:dev@localhost',
     },
   };
 

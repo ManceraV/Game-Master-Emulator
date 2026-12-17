@@ -14,6 +14,7 @@ pg pg_dump --dbname="$DATABASE_URL" --snapshot="$GME_SNAPSHOT" \
   --exclude-table-data=public.mcp_auth_codes \
   --exclude-table-data=public.mcp_tokens \
   --exclude-table-data=public.narration_audio \
+  --exclude-table-data=public.push_subscriptions \
   --exclude-table-data=public.sessions \
   --file="$GME_DUMP"
 touch "$GME_DUMP.ok"

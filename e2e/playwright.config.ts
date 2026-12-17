@@ -3,6 +3,7 @@
  * ordenador". Se compila la web y la sirve la propia API, como en producción: misma CSP, mismo
  * origen y la base de datos en memoria (PGlite), así cada ejecución empieza de cero.
  */
+import { createECDH } from 'node:crypto';
 import { defineConfig, devices } from '@playwright/test';
 
 // `E2E_PORT` permite ejecutar varias copias a la vez (p. ej. en worktrees distintos).
@@ -10,6 +11,15 @@ const PORT = Number(process.env['E2E_PORT'] ?? 4173);
 const BASE_URL = `http://localhost:${PORT}`;
 /** Servicio de imágenes de mentira (fake-openai.ts). */
 const PAINTER_PORT = PORT + 1000;
+/** Servicio de avisos de mentira (fake-push.ts). */
+const PUSH_PORT = PORT + 2000;
+/** Clave de los avisos (D34), nueva en cada ejecución: no es el secreto de nadie. */
+const vapid = createECDH('prime256v1');
+vapid.generateKeys();
+const scalar = vapid.getPrivateKey();
+const VAPID_PRIVATE_KEY = Buffer.concat([Buffer.alloc(32 - scalar.length), scalar]).toString(
+  'base64url',
+);
 // En Windows se usa el Edge del sistema (sin descargar navegadores); en CI, el Chromium de Playwright.
 const channel =
   process.env['PLAYWRIGHT_CHANNEL'] ?? (process.platform === 'win32' ? 'msedge' : undefined);
@@ -52,7 +62,16 @@ export default defineConfig({
       env: { PORT: String(PAINTER_PORT) },
     },
     {
-      command: 'pnpm --filter @gme/web build && node src/main.ts',
+      command: 'node fake-push.ts',
+      url: `http://127.0.0.1:${PUSH_PORT}`,
+      reuseExistingServer: !process.env['CI'],
+      stdout: 'ignore',
+      stderr: 'pipe',
+      env: { PORT: String(PUSH_PORT) },
+    },
+    {
+      // Con `push-relay.ts`, los avisos van al servicio de mentira y no a internet.
+      command: 'pnpm --filter @gme/web build && node --import ../../e2e/push-relay.ts src/main.ts',
       cwd: '../apps/api',
       url: `${BASE_URL}/api/v1/health`,
       timeout: 180_000,
@@ -72,6 +91,8 @@ export default defineConfig({
         RATE_LIMIT_PER_MINUTE: '100000',
         OPENAI_API_KEY: 'de-mentira',
         OPENAI_BASE_URL: `http://127.0.0.1:${PAINTER_PORT}/v1`,
+        VAPID_PRIVATE_KEY,
+        FAKE_PUSH_URL: `http://127.0.0.1:${PUSH_PORT}`,
       },
     },
   ],

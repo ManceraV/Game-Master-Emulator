@@ -6,7 +6,7 @@
 import { LIVE_READY_EVENT, LiveMessage, liveUrl } from '@gme/contracts';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { liveClientId } from './api.ts';
+import { api, liveClientId } from './api.ts';
 import { keys } from './queries.ts';
 
 /** Varios avisos seguidos (Claude encadena jugadas) se juntan en un solo refresco. */
@@ -37,6 +37,18 @@ export function openLive(campaignId: string, { onChange, onStatus }: LiveHandler
   let gather: ReturnType<typeof setTimeout> | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let wait = FIRST_RETRY_MS;
+  /** El nombre que da el servidor a este canal, para decirle si la pantalla se ve (D34). */
+  let channel = '';
+  // Quien tiene la campaña a la vista no recibe avisos en el celular; con la pestaña detrás o el
+  // celular bloqueado, sí.
+  const tellView = () => {
+    if (!channel) return;
+    void api('setLiveView', {
+      params: { campaignId },
+      body: { channel, visible: document.visibilityState === 'visible' },
+      keepalive: true,
+    }).catch(() => undefined);
+  };
 
   const changed = () => {
     gather ??= setTimeout(() => {
@@ -47,8 +59,11 @@ export function openLive(campaignId: string, { onChange, onStatus }: LiveHandler
   const connect = () => {
     const current = new EventSource(liveUrl(campaignId));
     source = current;
-    current.addEventListener(LIVE_READY_EVENT, () => {
+    current.addEventListener(LIVE_READY_EVENT, (event) => {
       wait = FIRST_RETRY_MS;
+      channel = event instanceof MessageEvent ? event.lastEventId : '';
+      // El servidor da cada canal por visto: solo hace falta decirle lo contrario.
+      if (document.visibilityState === 'hidden') tellView();
       onStatus(true);
       // Lo que pasó antes de conectar (o durante un corte) no se avisó.
       changed();
@@ -67,8 +82,10 @@ export function openLive(campaignId: string, { onChange, onStatus }: LiveHandler
     };
   };
   connect();
+  document.addEventListener('visibilitychange', tellView);
 
   return () => {
+    document.removeEventListener('visibilitychange', tellView);
     clearTimeout(gather);
     clearTimeout(retry);
     source?.close();

@@ -43,10 +43,14 @@ app.log.info(
     privateContent: privateDir !== null,
     providers: Object.keys(oauth),
     devLogin: config.devLogin,
+    push: config.push !== null,
     signingKey: signer.kid,
   },
   'Game Master Emulator listo',
 );
+if (!config.push && (process.env['VAPID_PRIVATE_KEY'] || process.env['VAPID_PRIVATE_KEY_FILE'])) {
+  app.log.warn('VAPID_PRIVATE_KEY no es una clave válida: los avisos quedan apagados (docs/12).');
+}
 if (config.env !== 'production' && !config.signingKeyPem) {
   app.log.warn(
     'Clave de firma de desarrollo en .data/; en producción usa ORACLE_SIGNING_KEY_FILE.',

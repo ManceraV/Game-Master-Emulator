@@ -222,6 +222,12 @@ const SAMPLE_BODIES = {
   getChronicle: undefined,
   updateChapter: { body: 'Mío.' },
   deleteChapter: undefined,
+  getPush: undefined,
+  savePushDevice: undefined,
+  removePushDevice: undefined,
+  updateNotices: undefined,
+  testPush: undefined,
+  setLiveView: { channel: '00000000-0000-4000-8000-000000000001', visible: true },
 } satisfies Record<EndpointName, unknown>;
 
 const scoped = (Object.keys(endpoints) as EndpointName[]).filter((name) =>

@@ -814,6 +814,66 @@ export const en: MessagesShape<typeof es> = {
     randomEventHint: 'When it happens, a Random Event with Current Context focus.',
     create: 'Set up',
   },
+  phone: {
+    title: 'On your phone',
+    intro:
+      'Install the app to open it from an icon, full screen, and get a notification when something happens in your games, even with the app closed. It works on a computer too.',
+    installTitle: 'Install the app',
+    installed: 'You are already using the installed app.',
+    justInstalled: 'Done: it is now among your apps. Open it from its icon.',
+    install: 'Install the app',
+    installHint: 'It gets its own icon on the home screen and opens without the browser bar.',
+    installMenu:
+      'Open the browser menu and look for “Install app” or “Add to Home screen”. If it is not there, try Chrome, Edge or Safari.',
+    iosTitle: 'On iPhone or iPad:',
+    ios: {
+      safari: 'Open this page in Safari.',
+      share:
+        'Tap Share: the square with an arrow pointing up. If you cannot see it, it is in the “···” menu.',
+      add: 'Choose “Add to Home Screen” and confirm.',
+      open: 'Open the app from its new icon and sign in again: it starts without a session.',
+    },
+    noticesTitle: 'Notifications',
+    loading: 'Checking what this device can do…',
+    noServer:
+      'Notifications are not enabled on this server: its key (VAPID_PRIVATE_KEY) is missing. The steps are in docs/12.',
+    unsupported: 'This browser cannot receive notifications.',
+    needsInstall:
+      'On iPhone and iPad, notifications only reach the app added to the Home Screen (iOS 16.4 or later). Add it with the steps above and turn them on from there.',
+    blocked:
+      'Notifications from this app are blocked. Allow them in the browser settings (the padlock next to the address) or, for the installed app, in the phone settings.',
+    off: 'Notifications are off on this device.',
+    on_one: 'This device gets notifications.',
+    on_other: 'This device gets notifications. You get them on {{count}} devices.',
+    enable: 'Turn on notifications here',
+    enableHint: 'The browser will ask for permission.',
+    enabled: 'Notifications are on for this device.',
+    denied:
+      'Without permission, notifications cannot arrive. You can allow them later in the browser settings.',
+    enableFailed: 'Notifications could not be turned on here. Try again in a while.',
+    disable: 'Remove from this device',
+    disabled: 'This device no longer gets notifications.',
+    test: 'Send a test notification',
+    testSent: 'Sent: it should arrive in a few seconds.',
+    testGone: 'This device was no longer subscribed. Turn notifications on again.',
+    testFailed: 'The notification service did not accept it. Try again in a while.',
+    kindsTitle: 'Which notifications you want',
+    kindsHint:
+      'They apply to all your devices. They never come from the campaign you are looking at.',
+    kinds: {
+      narration: 'The GM narrated',
+      narrationHint:
+        'With the start of what was said. Also when Claude narrates with your account.',
+      play: 'Someone played on the web',
+      playHint:
+        'Another person at the table asked or rolled. Several plays in a row arrive together.',
+      illustration: 'Illustration ready',
+      illustrationHint: 'An illustration of the adventure has finished painting.',
+    },
+    invite: 'Want your phone to tell you when the GM narrates, even with the app closed?',
+    inviteOpen: 'Show me how',
+    inviteClose: 'Do not show again',
+  },
   sound: {
     title: 'Table sounds',
     on: 'Play dice and result sounds',

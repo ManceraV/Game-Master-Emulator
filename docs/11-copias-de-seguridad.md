@@ -12,7 +12,7 @@ Hace falta porque el plan gratuito de Neon solo permite volver atrás 6 horas y 
 
 Si falla, GitHub avisa por correo a quien puso el flujo de trabajo. Si se parara del todo, no avisa nadie: de vez en cuando conviene mirar que la última *release* sea de hoy.
 
-**Qué no lleva**, porque caduca solo o permite entrar en una cuenta: las sesiones, los permisos temporales de Claude, el audio de las narraciones (7 días) y los reintentos de peticiones. Después de restaurar hay que iniciar sesión otra vez y volver a conectar Claude.
+**Qué no lleva**, porque caduca solo o permite entrar en una cuenta: las sesiones, los dispositivos que reciben avisos ([D34](04-decisiones-abiertas.md#d34)), los permisos temporales de Claude, el audio de las narraciones (7 días) y los reintentos de peticiones. Después de restaurar hay que iniciar sesión otra vez, volver a conectar Claude y abrir la app en cada celular para que vuelvan los avisos.
 
 ## 2. Ponerlas en marcha
 

@@ -63,4 +63,4 @@ Dónde está: en el diario («Leer la crónica»), en cada aventura de la campa�
 
 El libro se arma al pedirlo, a partir del registro, el diario y las ilustraciones; no se guarda nada más. Por eso siempre está al día, y por eso la versión pulida es lo único que tiene tabla propia. Pulir no es una jugada: no pasa por el registro firmado.
 
-API: [doc 5 §5.10](05-api.md#510-crónica). Tools: [doc 6 §6.2](06-mcp.md#62-tools).
+API: [doc 5 §5.11](05-api.md#511-crónica). Tools: [doc 6 §6.2](06-mcp.md#62-tools).

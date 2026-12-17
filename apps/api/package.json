@@ -10,7 +10,8 @@
     "build": "node build.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "keys:generate": "node src/tools/generate-signing-key.ts"
+    "keys:generate": "node src/tools/generate-signing-key.ts",
+    "push:key": "node src/tools/generate-push-key.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

@@ -51,7 +51,7 @@ export function OAuthConsentPage() {
   const invalid = params === null || info.isError;
 
   return (
-    <div className="gme-paper flex min-h-dvh flex-col">
+    <div className="gme-paper gme-safe-x gme-safe-top gme-safe-bottom flex min-h-dvh flex-col">
       <header className="flex items-center px-6 py-4">
         <Brand />
       </header>

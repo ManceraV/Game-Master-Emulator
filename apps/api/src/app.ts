@@ -39,8 +39,13 @@ import { LiveHub } from './modules/live/hub.ts';
 import { registerLiveRoutes } from './modules/live/routes.ts';
 import { registerMcpRoutes } from './modules/mcp/routes.ts';
 import { registerPlayRoutes } from './modules/play/routes.ts';
+import type { PlayDeps } from './modules/play/service.ts';
 import { registerTorRoutes } from './modules/tor/routes.ts';
 import type { OracleSigner } from './modules/play/signer.ts';
+import { registerPushRoutes } from './modules/push/routes.ts';
+import { createSender, type PushFetch } from './modules/push/send.ts';
+import { createPushService } from './modules/push/service.ts';
+import { createVapid } from './modules/push/vapid.ts';
 import { elevenLabsProvider, type TtsProvider } from './modules/voice/provider.ts';
 import { registerVoiceRoutes } from './modules/voice/routes.ts';
 import { createVoiceService } from './modules/voice/service.ts';
@@ -61,6 +66,8 @@ export interface AppDeps {
   imageProviders?: readonly ImageProvider[];
   /** Baja las imágenes que trae Claude (D32). Los tests no salen a internet. */
   fetchImage?: (url: string) => Promise<Uint8Array>;
+  /** Avisos (D34). Los tests ponen un servicio de mentira y no esperan a que se junten. */
+  push?: { fetch: PushFetch; gatherMs: number };
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -107,7 +114,36 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const authenticate = sessionAuthenticator({ config, db: deps.db, oauth: deps.oauth, now });
   const live = new LiveHub();
   const endpointDeps: EndpointDeps = { db: deps.db, authenticate, live };
-  const playDeps = { db: deps.db, catalog: deps.catalog, signer: deps.signer, rng, now };
+  const push = createPushService({
+    db: deps.db,
+    sender: config.push
+      ? createSender({
+          vapid: createVapid(config.push, now),
+          log: {
+            warn: (details, message) => {
+              app.log.warn(details, message);
+            },
+          },
+          ...(deps.push && { fetch: deps.push.fetch }),
+        })
+      : null,
+    isWatching: (campaignId, userId) => live.isWatching(campaignId, userId),
+    now,
+    log: {
+      error: (details, message) => {
+        app.log.error(details, message);
+      },
+    },
+    ...(deps.push && { gatherMs: deps.push.gatherMs }),
+  });
+  const playDeps: PlayDeps = {
+    db: deps.db,
+    catalog: deps.catalog,
+    signer: deps.signer,
+    rng,
+    now,
+    onPlayed: push.played,
+  };
   const studio = createStudio({
     db: deps.db,
     providers: deps.imageProviders ?? imageProviders(config.images),
@@ -122,7 +158,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       live.publish(campaignId, { by: null });
     },
   });
-  const images = createImagesService({ db: deps.db, studio, now });
+  const images = createImagesService({ db: deps.db, studio, now, onReady: push.illustrated });
   const portraits = createPortraitsService({ db: deps.db, studio, now });
   const voice = createVoiceService({
     db: deps.db,
@@ -163,6 +199,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       endpointDeps,
     );
     registerLiveRoutes(api, { db: deps.db, hub: live }, endpointDeps);
+    registerPushRoutes(api, { db: deps.db, push }, endpointDeps);
     api.get(`${API_PREFIX}/openapi.json`, { schema: { hide: true } }, () => app.swagger());
     done();
   });

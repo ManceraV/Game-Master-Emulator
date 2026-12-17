@@ -13,6 +13,8 @@ beforeAll(async () => {
   mkdirSync(join(dist, 'assets'));
   writeFileSync(join(dist, 'index.html'), '<!doctype html><title>GME</title>');
   writeFileSync(join(dist, 'assets', 'app-abc123.js'), 'console.log(1);');
+  writeFileSync(join(dist, 'sw.js'), 'self;');
+  writeFileSync(join(dist, 'manifest.webmanifest'), '{}');
   t = await createTestApp({ WEB_DIST_DIR: dist });
 });
 afterAll(async () => {
@@ -35,6 +37,18 @@ describe('SPA', () => {
     expect(response.statusCode).toBe(200);
     expect(response.headers['content-type']).toContain('javascript');
     expect(response.headers['cache-control']).toContain('immutable');
+  });
+
+  it('lo de la app instalada (D34) se vuelve a pedir en cada despliegue', async () => {
+    for (const [url, type] of [
+      ['/sw.js', 'javascript'],
+      ['/manifest.webmanifest', 'application/manifest+json'],
+    ] as const) {
+      const response = await t.app.inject({ method: 'GET', url });
+      expect(response.statusCode, url).toBe(200);
+      expect(response.headers['content-type']).toContain(type);
+      expect(response.headers['cache-control']).toBe('no-cache');
+    }
   });
 
   it('un asset que no existe es 404, no index.html', async () => {

@@ -93,6 +93,7 @@ import {
 } from './schemas.ts';
 import { chronicleEndpoints } from './chronicle.ts';
 import { imageEndpoints } from './images.ts';
+import { pushEndpoints } from './push.ts';
 import { MemberRole, sharingEndpoints } from './sharing.ts';
 import { SPEAKER_NAME_MAX, voiceEndpoints, VoiceType } from './voices.ts';
 
@@ -1725,6 +1726,8 @@ export const endpoints = {
 
   // Crónica (D33)
   ...chronicleEndpoints,
+  // Avisos en el celular (D34)
+  ...pushEndpoints,
 } as const;
 
 export type Endpoints = typeof endpoints;
