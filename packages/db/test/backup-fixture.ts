@@ -18,6 +18,7 @@ import {
   playerCharacters,
   portraitImages,
   portraits,
+  pushSubscriptions,
   sessions,
   users,
 } from '../src/index.ts';
@@ -129,9 +130,18 @@ export async function seedGame(db: Database): Promise<{ adventureId: string; eve
     mime: 'audio/mpeg',
     audio: new Uint8Array([1, 2, 3]),
   });
-  await db
-    .insert(sessions)
-    .values({ userId: user.id, tokenHash: 'b'.repeat(64), expiresAt: new Date('2027-01-01') });
+  const session = one(
+    await db
+      .insert(sessions)
+      .values({ userId: user.id, tokenHash: 'b'.repeat(64), expiresAt: new Date('2027-01-01') })
+      .returning(),
+  );
+  await db.insert(pushSubscriptions).values({
+    sessionId: session.id,
+    endpoint: 'https://fcm.googleapis.com/fcm/send/prueba',
+    p256dh: 'x',
+    auth: 'x',
+  });
   return { adventureId: adventure.id, eventId };
 }
 

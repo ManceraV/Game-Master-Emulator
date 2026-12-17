@@ -88,6 +88,11 @@ export const users = pgTable('users', {
   email: text(),
   avatarUrl: text(),
   locale: locale().notNull().default('es'),
+  /** Avisos que la persona apagó (`NoticeKind`, D34); los demás, y los que vengan, están activos. */
+  mutedNotices: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -125,6 +130,20 @@ export const sessions = pgTable(
   },
   (t) => [index().on(t.userId)],
 );
+
+/**
+ * Aparatos que reciben avisos (D34, docs/12): uno por sesión, porque cada navegador tiene una sesión
+ * y una suscripción. La dirección y las claves las da el navegador; sirven para escribirle.
+ */
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  sessionId: uuid()
+    .primaryKey()
+    .references(() => sessions.id, { onDelete: 'cascade' }),
+  endpoint: text().notNull().unique(),
+  p256dh: text().notNull(),
+  auth: text().notNull(),
+  createdAt: createdAt(),
+});
 
 // ── Campañas ───────────────────────────────────────────────────────────────
 
