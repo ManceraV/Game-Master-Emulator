@@ -82,6 +82,8 @@ import { CouncilBanner, CouncilDialog } from '../table/tor/council-panel.tsx';
 import { QuestBanner, QuestDialog } from '../table/tor/quest-panel.tsx';
 import { HarmDialog, RestDialog } from '../table/tor/rest-panel.tsx';
 import { MadnessBanner, ShadowDialog } from '../table/tor/shadow-panel.tsx';
+import { useSound } from '../sound/engine.ts';
+import { TableSounds } from '../sound/table-sounds.tsx';
 import { GmVoiceProvider } from '../table/voice/gm-voice.tsx';
 import { VoiceBanner, VoiceButton } from '../table/voice/voice-ui.tsx';
 import {
@@ -257,6 +259,7 @@ export function TablePage() {
   const effects = useEffects3d();
   const ambience = useAmbience3d();
   const specialFx = useSpecialFx();
+  const sound = useSound();
   const theme = useTheme();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -340,7 +343,7 @@ export function TablePage() {
     events,
     ready: eventsData.isSuccess,
     veiled: dice.veiled,
-    active: specialFx.active,
+    active: specialFx.active || sound.on,
     locale,
   });
 
@@ -1415,7 +1418,18 @@ export function TablePage() {
           <DiceOverlay roll={dice.current} onDone={dice.next} onReveal={dice.reveal} />
         ) : null}
 
-        <FxLayer fx={fx.current} still={specialFx.still} onDone={fx.next} />
+        <FxLayer
+          fx={fx.current}
+          still={specialFx.still}
+          visual={specialFx.active}
+          onDone={fx.next}
+        />
+        <TableSounds
+          scope={adventureId}
+          events={events}
+          ready={eventsData.isSuccess}
+          dice3d={effects.active}
+        />
 
         <CommandPalette
           open={paletteOpen}

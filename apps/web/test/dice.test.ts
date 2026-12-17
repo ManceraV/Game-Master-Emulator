@@ -1,6 +1,6 @@
 import { Quaternion } from 'three';
 import { describe, expect, it } from 'vitest';
-import { throwDice } from '../src/three/dice/physics.ts';
+import { FPS, throwDice } from '../src/three/dice/physics.ts';
 import {
   DIE_FACES,
   type DieKind,
@@ -140,5 +140,41 @@ describe('física de la tirada', () => {
         expect(last?.[i * 7 + 1] ?? 99).toBeLessThan(1.2);
       }
     }
+  });
+
+  it('apunta los golpes que se oyen: en orden, mientras se ve la tirada y de más a menos', () => {
+    const throwSome = (count: number, seed: number) => {
+      const shape = dieShape('d6');
+      const shapes = Array.from({ length: count }, () => shape);
+      return throwDice(
+        shapes,
+        shapes.map(() => 0),
+        mulberry32(seed),
+      );
+    };
+    const strongest = (hits: readonly { force: number }[]) =>
+      Math.max(0, ...hits.map((h) => h.force));
+    const alone = [1, 2, 3, 4].map((seed) => throwSome(1, seed));
+    const many = [5, 6, 7].map((seed) => throwSome(8, seed));
+    for (const { hits, frames } of [...alone, ...many]) {
+      expect(hits.length).toBeGreaterThan(1);
+      expect(hits.length).toBeLessThanOrEqual(60);
+      expect(hits.map((h) => h.at)).toEqual(hits.map((h) => h.at).sort((a, b) => a - b));
+      expect(hits.at(-1)?.at ?? Infinity).toBeLessThan(frames.length / FPS);
+      for (const { force } of hits) {
+        expect(force).toBeGreaterThan(0);
+        expect(force).toBeLessThanOrEqual(1);
+      }
+      // Cae fuerte y se va apagando.
+      expect(strongest(hits)).toBeGreaterThan(0.5);
+      expect(strongest(hits.slice(-2))).toBeLessThan(strongest(hits));
+    }
+    // Un dado solo no choca con otro; ocho, sí.
+    expect(alone.flatMap((r) => r.hits).some((h) => h.surface === 'dice')).toBe(false);
+    expect(many.every((r) => r.hits.some((h) => h.surface === 'dice'))).toBe(true);
+    // Uno solo suena menos veces que un puñado.
+    expect(Math.max(...alone.map((r) => r.hits.length))).toBeLessThan(
+      Math.min(...many.map((r) => r.hits.length)),
+    );
   });
 });

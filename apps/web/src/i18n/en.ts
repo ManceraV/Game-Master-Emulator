@@ -814,9 +814,17 @@ export const en: MessagesShape<typeof es> = {
     randomEventHint: 'When it happens, a Random Event with Current Context focus.',
     create: 'Set up',
   },
+  sound: {
+    title: 'Table sounds',
+    on: 'Play dice and result sounds',
+    hint: 'Dice knock against wood and felt, and each result has its own sound: success, failure, Gandalf’s rune, the Eye of Sauron and the words of inspiration. They turn themselves down while the GM speaks. Only on this device.',
+    volume: 'Sound volume',
+    test: 'Try the sounds',
+    unsupported: 'This browser cannot play these sounds.',
+  },
   voice: {
     button: 'Voice',
-    title: 'GM voice',
+    title: 'Voice and sound',
     explain:
       'When Claude narrates with gm_narrate, the narration reaches the Table and this screen can read it aloud. If you play in the same room, let only one screen narrate.',
     enabled: 'Narrate on this screen',
@@ -835,7 +843,7 @@ export const en: MessagesShape<typeof es> = {
     noVoices: 'This browser has no voices in the language of the game.',
     unsupported: 'This browser cannot read aloud.',
     rate: 'Speed',
-    volume: 'Volume',
+    volume: 'Voice volume',
     test: 'Test the voice',
     sample:
       'The crypt door gives way with a long creak… [pause] [whispers] Nobody touched it. [long pause] [voice: Guard] Who goes there? [narrator] What do you do?',

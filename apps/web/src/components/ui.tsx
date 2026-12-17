@@ -210,6 +210,44 @@ export function Checkbox({
   );
 }
 
+/** Deslizador con su valor al lado. */
+export function RangeField({
+  label,
+  min,
+  max,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  min: number;
+  max: number;
+  value: number;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      <span className="flex justify-between">
+        {label}
+        <span className="font-mono text-xs text-muted">{value.toFixed(2)}</span>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={0.05}
+        value={value}
+        disabled={disabled}
+        className="accent-[var(--gme-accent)]"
+        onChange={(e) => {
+          onChange(Number(e.target.value));
+        }}
+      />
+    </label>
+  );
+}
+
 // ── Diálogo y hoja ─────────────────────────────────────────────────────────
 
 const FOCUSABLE =

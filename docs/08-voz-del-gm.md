@@ -38,11 +38,12 @@ Las voces de los personajes son opcionales y van aparte (§0.6).
 
 ### 0.3 Usar la voz en la Mesa
 
-- El botón 🔈 de la cabecera abre «Voz del GM»:
+- El botón 🔈 de la cabecera abre «Voz y sonido»:
   - «Narrar en esta pantalla»;
   - «Usar la voz del servidor», con los créditos del mes;
   - la voz del navegador, la velocidad y el volumen;
   - las voces de los personajes (§0.6);
+  - los sonidos de los dados y los resultados ([09 §8](09-graficos-3d.md#8-sonido)), que bajan mientras habla el GM;
   - «Probar la voz», que usa siempre la voz del navegador y no gasta créditos.
 - Los ajustes se guardan en cada navegador. Si están en la misma habitación, activen la narración en **una sola PC**.
 - Usen **Edge**: tiene las voces naturales es-MX (Jorge, Dalia). Chrome solo ve las locales, más robóticas.
@@ -96,7 +97,7 @@ Un salto de línea devuelve la palabra al narrador, y cada voz empieza con el es
 1. Claude, con `cast` en `gm_narrate`, según quién es el personaje;
 2. si Claude no dice nada, la app: busca palabras claras («anciana», «niño», «guerrera»…) en el nombre, las notas o el concepto del personaje y, si no hay ninguna, reparte el tipo menos usado. No adivina por el nombre propio.
 
-En «Voz del GM → Voces de los personajes», cualquiera que juegue lo cambia, añade a alguien o lo quita. Lo que pone la mesa manda: Claude ya no puede cambiarlo.
+En «Voz y sonido → Voces de los personajes», cualquiera que juegue lo cambia, añade a alguien o lo quita. Lo que pone la mesa manda: Claude ya no puede cambiarlo.
 
 **Con ElevenLabs**, cada tipo suena con la voz que se le ponga, en uno de estos dos sitios:
 

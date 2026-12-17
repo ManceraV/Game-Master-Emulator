@@ -15,6 +15,7 @@ import {
   World,
 } from 'cannon-es';
 import { Quaternion } from 'three';
+import type { DiceSurface } from '../../sound/cues.ts';
 import { type DieShape, symmetryBetween, upReadout } from './shapes.ts';
 
 export interface Tray {
@@ -40,9 +41,27 @@ const FLAT = 0.985;
 /** Desde aquí el fieltro frena cada vez más: los dados casi redondos (d12) no ruedan sin fin. */
 const BRAKE_AFTER = 1.8;
 
+/** Un golpe que se oye: cuándo (segundos), contra qué y cómo de fuerte (0 a 1). */
+export interface DiceHit {
+  at: number;
+  surface: DiceSurface;
+  force: number;
+}
+
+/** Cambio de velocidad en un paso que ya es un golpe, y el que suena a todo volumen. */
+const SOFTEST_HIT = 0.7;
+const HARDEST_HIT = 14;
+/** Dos golpes iguales más juntos que esto se oyen como uno. */
+const SAME_HIT = 0.03;
+const MAX_HITS = 60;
+/** Más lejos que esto, dos dados no se tocan. */
+const NEAR = 2.3;
+
 export interface ThrowResult {
   /** Por fotograma: x, y, z, qx, qy, qz, qw de cada dado. */
   frames: Float32Array[];
+  /** Los golpes de los dados, en orden. */
+  hits: DiceHit[];
   /** Lectura que quedó arriba en la simulación. */
   landed: number[];
   /** Rotación que se aplica al dibujo para que quede arriba la lectura pedida. */
@@ -108,7 +127,7 @@ function simulate(
   shapes: readonly DieShape[],
   random: () => number,
   tray: Tray,
-): { frames: Float32Array[]; finals: CQuaternion[] } {
+): { frames: Float32Array[]; hits: DiceHit[]; finals: CQuaternion[] } {
   const { world, dice } = buildWorld(tray);
   const spacing = Math.min(1.45, (tray.halfZ - 1) * 0.85);
   const bodies = shapes.map((shape, i) => {
@@ -156,10 +175,35 @@ function simulate(
     frames.push(frame);
   };
   record();
+  const hits: DiceHit[] = [];
+  const before = bodies.map(() => new Vec3());
+  /** Un cambio brusco de velocidad es un golpe; su dirección dice contra qué. */
+  const listen = (at: number): void => {
+    bodies.forEach((b, i) => {
+      const was = before[i];
+      if (!was) return;
+      const dx = b.velocity.x - was.x;
+      const dy = b.velocity.y - was.y - world.gravity.y * STEP;
+      const dz = b.velocity.z - was.z;
+      const change = Math.hypot(dx, dy, dz);
+      if (change < SOFTEST_HIT || hits.length >= MAX_HITS) return;
+      const atEdge =
+        Math.abs(b.position.x) > tray.halfX - 1.15 || Math.abs(b.position.z) > tray.halfZ - 1.15;
+      const touching = bodies.some((o) => o !== b && o.position.distanceTo(b.position) < NEAR);
+      const surface: DiceSurface =
+        dy > change * 0.6 ? 'felt' : atEdge ? 'wood' : touching ? 'dice' : 'felt';
+      const force = Math.min(1, change / HARDEST_HIT);
+      const same = hits.findLast((h) => h.surface === surface && at - h.at < SAME_HIT);
+      if (same) same.force = Math.max(same.force, force);
+      else hits.push({ at, surface, force });
+    });
+  };
   const maxSteps = Math.round(MAX_SECONDS / STEP);
   let restingSteps = 0;
   for (let step = 1; step <= maxSteps; step += 1) {
+    bodies.forEach((b, i) => before[i]?.copy(b.velocity));
     world.step(STEP);
+    listen(step * STEP);
     if (step * STEP > BRAKE_AFTER) {
       for (const b of bodies) {
         b.angularDamping = Math.min(0.95, b.angularDamping + 0.006);
@@ -177,7 +221,7 @@ function simulate(
     // Unos fotogramas quietos al final para que la vista se asiente.
     if (restingSteps > 12) break;
   }
-  return { frames, finals: bodies.map((b) => b.quaternion.clone()) };
+  return { frames, hits, finals: bodies.map((b) => b.quaternion.clone()) };
 }
 
 const toThree = (q: CQuaternion): Quaternion => new Quaternion(q.x, q.y, q.z, q.w);
@@ -212,6 +256,7 @@ export function throwDice(
   );
   return {
     frames: best.frames,
+    hits: best.hits,
     landed: best.landed,
     corrections,
     cocked: best.cocked,

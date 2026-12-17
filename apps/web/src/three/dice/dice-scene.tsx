@@ -17,6 +17,7 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { playSound } from '../../sound/engine.ts';
 import { softwareWebGl } from '../effects.ts';
 import { FPS, type ThrowResult, throwDice, TRAY, type Tray as TraySize } from './physics.ts';
 import { type DicePlan, dieLabels } from './plan.ts';
@@ -257,12 +258,15 @@ function Dice({
   const time = useRef(0);
   const settled = useRef(false);
   const started = useRef(false);
+  /** Cuántos golpes han sonado ya. */
+  const heard = useRef(0);
   const scratch = useMemo(() => new Quaternion(), []);
 
   useEffect(() => {
     time.current = 0;
     settled.current = false;
     started.current = false;
+    heard.current = 0;
   }, [result]);
 
   useFrame((_, delta) => {
@@ -272,6 +276,10 @@ function Dice({
     } else {
       time.current += Math.min(delta, MAX_STEP);
     }
+    // Los golpes suenan cuando se ven; si un fotograma se retrasa, solo los tres últimos.
+    const due = result.hits.filter((h, i) => i >= heard.current && h.at <= time.current);
+    heard.current += due.length;
+    for (const { surface, force } of due.slice(-3)) playSound({ kind: 'hit', surface, force });
     const last = result.frames.length - 1;
     const index = Math.min(last, Math.floor(time.current * FPS));
     const frame = result.frames[index];

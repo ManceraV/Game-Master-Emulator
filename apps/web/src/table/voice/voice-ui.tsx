@@ -1,13 +1,14 @@
 /**
- * Lo que se ve de la voz del GM (D15): el botón y el panel «Voz del GM» de la cabecera, el aviso de
+ * Lo que se ve de la voz del GM (D15): el botón y el panel «Voz y sonido» de la cabecera, el aviso de
  * narración nueva cuando el navegador pide un clic, y el cuerpo de la tarjeta de cada narración.
  */
 import { plainNarration } from '@gme/content';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, cx, Dialog, SelectField } from '../../components/ui.tsx';
+import { Button, Checkbox, cx, Dialog, RangeField, SelectField } from '../../components/ui.tsx';
 import { useLocale } from '../../i18n/index.ts';
 import type { NarrationEventT } from '../../lib/types.ts';
+import { SoundField } from '../../sound/sound-field.tsx';
 import { CastSection } from './cast-ui.tsx';
 import { voicesFor } from './engines.ts';
 import { useGmVoice } from './gm-voice.tsx';
@@ -151,7 +152,7 @@ function VoiceDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
               ))}
             </SelectField>
           )}
-          <Range
+          <RangeField
             label={t('voice.rate')}
             min={0.6}
             max={1.4}
@@ -161,7 +162,7 @@ function VoiceDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
             }}
           />
         </section>
-        <Range
+        <RangeField
           label={t('voice.volume')}
           min={0}
           max={1}
@@ -171,42 +172,12 @@ function VoiceDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
           }}
         />
         <CastSection campaignId={voice.campaignId} />
+        <section className="flex flex-col gap-3 rounded-lg border border-line px-3 py-2">
+          <h3 className="text-sm font-semibold">{t('sound.title')}</h3>
+          <SoundField />
+        </section>
       </div>
     </Dialog>
-  );
-}
-
-function Range({
-  label,
-  min,
-  max,
-  value,
-  onChange,
-}: {
-  label: string;
-  min: number;
-  max: number;
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-sm">
-      <span className="flex justify-between">
-        {label}
-        <span className="font-mono text-xs text-muted">{value.toFixed(2)}</span>
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={0.05}
-        value={value}
-        className="accent-[var(--gme-accent)]"
-        onChange={(e) => {
-          onChange(Number(e.target.value));
-        }}
-      />
-    </label>
   );
 }
 

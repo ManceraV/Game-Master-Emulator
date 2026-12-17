@@ -264,12 +264,12 @@ describe('la Mesa lee lo que narra el GM', () => {
   });
 });
 
-describe('el panel «Voz del GM»', () => {
+describe('el panel «Voz y sonido»', () => {
   it('guarda «Narrar en esta pantalla» y dice los créditos del servidor', async () => {
     const user = userEvent.setup();
     render(table(ON)([]));
-    await user.click(screen.getByRole('button', { name: 'Voz del GM' }));
-    const dialog = screen.getByRole('dialog', { name: 'Voz del GM' });
+    await user.click(screen.getByRole('button', { name: 'Voz y sonido' }));
+    const dialog = screen.getByRole('dialog', { name: 'Voz y sonido' });
     expect(
       within(dialog).getByText(/ElevenLabs \(eleven_v4_turbo\): 12.300 de 121.000 créditos/),
     ).toBeInTheDocument();
@@ -299,8 +299,8 @@ describe('varias voces (D27)', () => {
   const openPanel = async (ui: ReactNode) => {
     const user = userEvent.setup();
     render(ui);
-    await user.click(screen.getByRole('button', { name: 'Voz del GM' }));
-    const dialog = screen.getByRole('dialog', { name: 'Voz del GM' });
+    await user.click(screen.getByRole('button', { name: 'Voz y sonido' }));
+    const dialog = screen.getByRole('dialog', { name: 'Voz y sonido' });
     return {
       user,
       section: within(dialog).getByRole('region', { name: 'Voces de los personajes' }),

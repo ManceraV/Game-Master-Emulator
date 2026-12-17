@@ -89,8 +89,8 @@ test('la Mesa lee en voz alta lo que narra el GM', async ({ page }) => {
   const log = page.getByRole('log', { name: 'Registro de la escena' });
 
   await test.step('esta pantalla narra', async () => {
-    await page.getByRole('button', { name: 'Voz del GM' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Voz del GM' });
+    await page.getByRole('button', { name: 'Voz y sonido' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Voz y sonido' });
     await expect(dialog.getByText('No hay voz en el servidor')).toBeVisible();
     await dialog.getByRole('checkbox', { name: 'Narrar en esta pantalla' }).check();
     await expectFitsScreen(page, 'panel de voz');
@@ -133,9 +133,9 @@ test('la Mesa lee en voz alta lo que narra el GM', async ({ page }) => {
   });
 
   await test.step('el reparto se ve y se cambia en el panel', async () => {
-    await page.getByRole('button', { name: 'Voz del GM' }).click();
+    await page.getByRole('button', { name: 'Voz y sonido' }).click();
     const cast = page
-      .getByRole('dialog', { name: 'Voz del GM' })
+      .getByRole('dialog', { name: 'Voz y sonido' })
       .getByRole('region', { name: 'Voces de los personajes' });
     const osric = cast.getByRole('combobox', { name: 'Osric' });
     await expect(osric).toHaveValue('deepMale');
@@ -150,7 +150,7 @@ test('la Mesa lee en voz alta lo que narra el GM', async ({ page }) => {
     await cast.getByRole('button', { name: 'Quitar la voz de Berit' }).click();
     await expect(cast.getByRole('combobox', { name: 'Berit' })).toHaveCount(0);
     await page.reload();
-    await page.getByRole('button', { name: 'Voz del GM' }).click();
+    await page.getByRole('button', { name: 'Voz y sonido' }).click();
     await expect(osric).toHaveValue('creature');
   });
 

@@ -10,6 +10,9 @@ import type { Locale } from '@gme/content';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OracleEvent } from '../lib/types.ts';
+import { soundOf } from '../sound/cues.ts';
+import { playSound } from '../sound/engine.ts';
+import type { Playing } from '../sound/synth.ts';
 import { revealedSince, topSeq } from '../three/reveal.ts';
 import { cuesOf, type FxCue } from './cues.ts';
 
@@ -20,6 +23,8 @@ const SAFETY_MS = 8000;
 const SKIP_MS = 180;
 /** Primero se ve lo que salió en los dados; luego llega el efecto. */
 const LEAD_MS = 450;
+/** Sin la imagen, cuánto se espera antes de que suene el siguiente. */
+const SOUND_ONLY_MS = { sign: 1400, words: 2200 } as const;
 
 interface QueueOptions {
   /** Aventura: al cambiar, se olvida lo visto. */
@@ -80,21 +85,39 @@ const describe = (cue: FxCue): string =>
 export function FxLayer({
   fx,
   still,
+  visual = true,
   onDone,
 }: {
   fx: QueuedFx | null;
   still: boolean;
+  /** Con los efectos apagados solo queda el sonido. */
+  visual?: boolean;
   onDone: () => void;
 }) {
   if (!fx) return null;
+  if (!visual) return <FxSound key={fx.id} cue={fx.cue} onDone={onDone} />;
   // Cada efecto estrena lienzo: así uno nunca pinta sobre los restos del anterior.
   return <FxPlayer key={fx.id} cue={fx.cue} still={still} onDone={onDone} />;
+}
+
+function FxSound({ cue, onDone }: { cue: FxCue; onDone: () => void }) {
+  useEffect(() => {
+    const start = window.setTimeout(() => playSound(soundOf(cue)), LEAD_MS);
+    const end = window.setTimeout(onDone, LEAD_MS + SOUND_ONLY_MS[cue.kind]);
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(end);
+    };
+  }, [cue, onDone]);
+  return null;
 }
 
 function FxPlayer({ cue, still, onDone }: { cue: FxCue; still: boolean; onDone: () => void }) {
   const { t } = useTranslation();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<'loading' | 'playing' | 'leaving'>('loading');
+  /** Lo que suena con el efecto; `false` si alguien lo quitó antes de empezar. */
+  const sound = useRef<Playing | false | null>(null);
   const sign = cue.kind === 'sign' ? cue.sign : null;
   const caption = sign === 'rune' ? t('fx.rune') : sign === 'eye' ? t('fx.eye') : null;
 
@@ -116,6 +139,7 @@ function FxPlayer({ cue, still, onDone }: { cue: FxCue; still: boolean; onDone: 
           caption,
           still,
           onStart: () => {
+            if (sound.current === null) sound.current = playSound(soundOf(cue));
             // Si alguien ya tocó algo, se sigue yendo.
             setState((s) => (s === 'leaving' ? s : 'playing'));
           },
@@ -137,6 +161,8 @@ function FxPlayer({ cue, still, onDone }: { cue: FxCue; still: boolean; onDone: 
   // Un clic o una tecla lo quitan; no los consume: quien escribe sigue escribiendo.
   useEffect(() => {
     const leave = (): void => {
+      if (sound.current) sound.current.stop();
+      sound.current = false;
       setState('leaving');
     };
     window.addEventListener('pointerdown', leave, { capture: true });

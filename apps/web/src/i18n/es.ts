@@ -821,9 +821,17 @@ export const es = {
     randomEventHint: 'Al ocurrir, un Evento Aleatorio con foco Contexto actual.',
     create: 'Programar',
   },
+  sound: {
+    title: 'Sonidos de la Mesa',
+    on: 'Que suenen los dados y los resultados',
+    hint: 'Los dados chocan contra la madera y el fieltro, y cada resultado tiene su sonido: el éxito, el fracaso, la runa de Gandalf, el Ojo de Sauron y las palabras de inspiración. Bajan solos mientras habla el GM. Solo en este dispositivo.',
+    volume: 'Volumen de los sonidos',
+    test: 'Probar los sonidos',
+    unsupported: 'Este navegador no puede reproducir estos sonidos.',
+  },
   voice: {
     button: 'Voz',
-    title: 'Voz del GM',
+    title: 'Voz y sonido',
     explain:
       'Cuando Claude narra con gm_narrate, la narración llega a la Mesa y esta pantalla puede leerla en voz alta. Si juegan en la misma habitación, que narre una sola pantalla.',
     enabled: 'Narrar en esta pantalla',
@@ -842,7 +850,7 @@ export const es = {
     noVoices: 'Este navegador no tiene voces en el idioma de la partida.',
     unsupported: 'Este navegador no puede leer en voz alta.',
     rate: 'Velocidad',
-    volume: 'Volumen',
+    volume: 'Volumen de la voz',
     test: 'Probar la voz',
     sample:
       'La puerta de la cripta cede con un crujido largo… [pausa] [susurro] Nadie la tocó. [pausa larga] [voz: Guardia] ¿Quién anda ahí? [narrador] ¿Qué hacen?',

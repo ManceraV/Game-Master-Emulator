@@ -32,6 +32,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D28 | Copias de seguridad | Copia diaria en un repositorio privado de GitHub; cada una se restaura y se compara antes de guardarla | Implementada, falta conectarla (2026-12-17) |
 | D29 | Retratos e imágenes propias | Un retrato por personaje, pintado o subido, que va como referencia en las ilustraciones donde sale; también se pueden subir imágenes al diario | Implementada, sin probar con claves reales; pendiente de revisión (2026-12-17) |
 | D30 | Completar The One Ring | Virtudes que cambian la partida, descansos, daño fuera de combate, marcha forzada, adversarios guardados, el riesgo a los dados y las Zonas Peligrosas pintadas en el mapa | Implementada, pendiente de revisión (2026-12-17) |
+| D31 | Sonido | Los dados y los efectos suenan; el navegador los sintetiza, sin archivos, con su propio interruptor | Implementada, medida pero sin escuchar; pendiente de revisión (2026-12-17) |
 
 ---
 
@@ -468,7 +469,7 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 **A revisar:**
 - Todo resultado tiene efecto, también un Sí o un No normales, que son discretos. Si cansan, se pueden dejar solo los excepcionales.
 - En un ataque enemigo, los colores se ven desde los héroes.
-- Va sin sonido.
+- El sonido llegó después: [D31](#d31).
 
 **Estado:** implementada, pendiente de revisión (2026-12-16).
 
@@ -584,5 +585,25 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - El público Amistoso de Amigo de los Enanos se elige en cada tirada, porque la app no sabe quiénes escuchan.
 
 **Sin cambios en la base de datos:** todo son eventos `systemRoll` y estado guardado en JSON.
+
+**Estado:** implementada, pendiente de revisión (2026-12-17).
+
+<a id="d31"></a>
+
+## D31. Sonido
+
+**Contexto:** los dados ruedan y los resultados se ven, pero la Mesa era muda salvo por la voz del GM.
+
+**Resolución** (bloque elegido por el usuario, 2026-12-17): los dados y los efectos especiales suenan. Qué suena y cómo funciona: [09 §8](09-graficos-3d.md#8-sonido).
+
+- **Sintetizado, sin archivos.** No hay nada que descargar ni licencias que cuidar, y cada golpe sale distinto. A cambio, no suena tan real como una grabación.
+- **Su propio interruptor**, aparte del de los efectos: hay quien quiere ver sin oír y quien quiere oír sin ver.
+- **El panel «Voz del GM» pasa a llamarse «Voz y sonido»**, para bajar los sonidos sin salir de la partida.
+
+**A revisar:**
+- Nadie los ha escuchado todavía: se han medido (volumen, duración y espectro), pero si gustan o no solo se sabe oyéndolos.
+- Vienen encendidos, al 60 %.
+- «Menos movimiento» no los apaga.
+- Si varias pantallas están en la misma habitación, suenan todas. Conviene apagarlos en las demás.
 
 **Estado:** implementada, pendiente de revisión (2026-12-17).

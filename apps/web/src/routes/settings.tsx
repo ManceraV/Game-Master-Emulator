@@ -28,6 +28,7 @@ import {
 import { api } from '../lib/api.ts';
 import { describeUserAgent, formatDate } from '../lib/format.ts';
 import { keys, sessionQuery, sessionsQuery } from '../lib/queries.ts';
+import { SoundField } from '../sound/sound-field.tsx';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -309,6 +310,10 @@ export function SettingsPage() {
           <EffectsField />
           <AmbienceField />
           <FxField />
+        </Section>
+
+        <Section title={t('sound.title')}>
+          <SoundField />
         </Section>
 
         <Section title={t('settings.sessions')}>

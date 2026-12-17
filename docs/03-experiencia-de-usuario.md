@@ -107,11 +107,13 @@ Móvil: el feed ocupa la pantalla; Caos y listas están en una hoja inferior des
 
 **Efectos especiales** ([D25](04-decisiones-abiertas.md#d25)): al llegar un resultado, un efecto breve lo pone en escena: luz para el éxito, esquirlas grises para el fracaso, la runa de Gandalf, el Ojo de Sauron, y las palabras de inspiración hechas de lo que evocan. Esperan a los dados, se quitan al tocar algo y se apagan en Ajustes.
 
+**Sonido** ([D31](04-decisiones-abiertas.md#d31)): los dados suenan al chocar y cada efecto tiene su sonido. Se apagan o se bajan en «Voz y sonido» y en Ajustes, y bajan solos mientras habla el GM.
+
 **Ilustrar** ([D26](04-decisiones-abiertas.md#d26)): «Ilustrar este momento…» en el menú de cada tarjeta y «🎨 Ilustrar» en las herramientas del GM. La imagen se pinta sin parar la partida, aparece entre las tarjetas y se queda en el diario y en el álbum de la campaña. En el mismo diálogo, otra pestaña permite subir una imagen propia.
 
 **Retratos** ([D29](04-decisiones-abiertas.md#d29)): cada personaje lleva un círculo junto a su nombre, en las listas, la Compañía, la hoja del héroe y la campaña. Sin retrato muestra sus iniciales; al tocarlo se ve grande y se pinta, se sube o se quita. Al ilustrar, «Quién sale» enseña qué retratos acompañan al encargo y deja quitarlos.
 
-**Varias voces** ([D27](04-decisiones-abiertas.md#d27)): en «Voz del GM», la sección «Voces de los personajes» enseña quién habla con qué tipo de voz y quién la eligió. Se cambia ahí mismo, sin botón de guardar. Los ids de ElevenLabs están plegados y solo los ve quien creó la campaña.
+**Varias voces** ([D27](04-decisiones-abiertas.md#d27)): en «Voz y sonido», la sección «Voces de los personajes» enseña quién habla con qué tipo de voz y quién la eligió. Se cambia ahí mismo, sin botón de guardar. Los ids de ElevenLabs están plegados y solo los ve quien creó la campaña.
 
 **Pantallas bajas:** en un portátil con poca altura, las explicaciones de las herramientas se esconden, «Lo que el GM tiene en cuenta» empieza plegado y el registro conserva siempre casi un tercio del alto; si no cabe todo, se desplazan los controles.
 

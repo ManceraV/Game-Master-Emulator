@@ -1,6 +1,6 @@
-# 9. Gráficos 3D
+# 9. Gráficos 3D, efectos y sonido
 
-Estado: **dados 3D, ambiente de mesa, combate, mapa de viaje en 3D y efectos especiales hechos** · Actualizado: 2026-12-16
+Estado: **dados 3D, ambiente de mesa, combate, mapa de viaje en 3D, efectos especiales y sonido hechos** · Actualizado: 2026-12-17
 
 El 3D está para sumergirse en la partida, no para jugar: cada resolución sigue en su tarjeta, con su explicación, y el 3D solo la pone en escena en los momentos que lo merecen. Decisión: [D16](04-decisiones-abiertas.md#d16).
 
@@ -13,6 +13,7 @@ El 3D está para sumergirse en la partida, no para jugar: cada resolución sigue
 | 3 | Combate en 3D | Miniaturas talladas de héroes y enemigos en un tablero de franjas, según su postura, en el panel de combate de The One Ring | Hecho |
 | 4 | Mapa de viaje | Maqueta tallada de Eriador, de diseño propio, con la ruta de la Compañía, su avance por Tiradas de Marcha y cada suceso donde ocurrió, en el panel «Viaje» de The One Ring | Hecho |
 | 5 | Efectos especiales | Sobre la Mesa, uno o dos segundos: el éxito, el fracaso, la runa de Gandalf, el Ojo de Sauron y las palabras de inspiración hechas de lo que evocan (2D, sin Three.js) | Hecho |
+| 6 | Sonido | Los golpes de los dados y un sonido para cada efecto, hechos por el navegador en el momento | Hecho |
 
 ## 2. Reglas comunes
 
@@ -396,7 +397,57 @@ Se pinta en un `canvas` 2D solo mientras dura. Medido en un navegador sin ventan
 - `apps/web/test/fx.test.tsx`: qué efecto da cada suceso, la cola, la capa y el ajuste.
 - `e2e/tests/efectos.spec.ts`, en ordenador y móvil: las palabras, una respuesta, el clic que lo quita, volver a entrar y «Nunca».
 
-## 8. Pendiente
+## 8. Sonido
+
+Decisión: [D31](04-decisiones-abiertas.md#d31).
+
+### 8.1 Qué suena
+
+| Cuándo | Sonido |
+|---|---|
+| Dados 3D | Cada golpe, en el momento en que se ve: sordo en el fieltro, hueco en la madera y seco contra otro dado; más fuerte cuanto más fuerte choca |
+| Tirada sin dados 3D | Un puñado de dados que cae y se para en menos de medio segundo |
+| Éxito y fracaso | Dos campanas que suben; dos cuerdas graves que bajan |
+| Gran éxito y desastre | Un arpegio con metales lejanos; un gong roto con cascotes |
+| Runa de Gandalf | Una campana por trazo y el estallido, a la vez que se dibuja |
+| Ojo de Sauron | Un rugido grave que se abre y se cierra con el Ojo, con un susurro que no llega a ser palabra |
+| Palabras de inspiración | Una nota por palabra y, debajo, lo que evocan las dos primeras con tema: fuego que crepita, viento, latidos, acero… (los 22 temas del §7.2) |
+
+### 8.2 Sin estorbar
+
+- Se enciende, se apaga y se prueba en Ajustes y en el panel «Voz y sonido» de la Mesa. Viene encendido, al 60 %, y cada dispositivo guarda lo suyo.
+- **Solo suena después del primer clic o tecla en la página:** los navegadores no dejan antes. Lo que llegue antes no suena, ni entonces ni más tarde.
+- Baja al 30 % mientras habla el GM.
+- Un clic o una tecla que quitan un efecto también cortan su sonido.
+- No depende de «menos movimiento». Con los efectos especiales apagados, los resultados siguen sonando.
+- Con la pestaña oculta, calla. Lo ya jugado no suena al entrar en la Mesa.
+
+### 8.3 Cómo se hace
+
+Todo se sintetiza con Web Audio: osciladores, ruido filtrado y el eco de una sala pequeña, también calculado. No hay archivos, descargas ni licencias. El módulo de los sonidos pesa unos 3 KB comprimidos y se descarga con el primer gesto. Tras 12 segundos sin nada que sonar, el audio se duerme para no gastar batería.
+
+Los golpes de los dados salen de la misma simulación que los mueve (§3.2): un cambio brusco de velocidad es un golpe, y su dirección dice contra qué. cannon-es solo avisa del primer contacto, así que sus avisos no bastan.
+
+Un compresor evita que varios dados a la vez saturen. Medidos los 38 sonidos en el navegador, los picos quedan entre 0,1 y 0,45 al 60 % y por debajo de 0,85 al 100 % (1 es el máximo).
+
+### 8.4 Código
+
+| Archivo | Qué hace |
+|---|---|
+| `apps/web/src/sound/cues.ts` | Qué puede sonar y el sonido de cada efecto |
+| `apps/web/src/sound/synth.ts` | Los sonidos |
+| `apps/web/src/sound/engine.ts` | El ajuste, el primer gesto, el volumen y el descanso |
+| `apps/web/src/sound/table-sounds.tsx` | Dados sin 3D y bajar mientras habla el GM |
+| `apps/web/src/sound/sound-field.tsx` | El interruptor, el volumen y «Probar los sonidos» |
+| `apps/web/src/three/dice/physics.ts` | `hits`: los golpes de cada tirada |
+
+### 8.5 Pruebas
+
+- `apps/web/test/sound.test.tsx`: cada sonido empieza y acaba solo, cuándo calla, el volumen mientras habla el GM, los efectos, los dados sin 3D y el ajuste.
+- `apps/web/test/dice.test.ts`: los golpes van en orden, dentro de la tirada y de más a menos.
+- `e2e/tests/sonido.spec.ts`, en ordenador y móvil: probar, preguntar, volver a entrar, apagar y los golpes de los dados 3D. Cuenta las notas que empiezan; cómo suenan hay que oírlo.
+
+## 9. Pendiente
 
 - **Viaje:** los nombres de las regiones están colocados a ojo.
-- **Ideas para los dados:** sonido sintetizado al chocar (sin archivos; necesita su propio interruptor) y elegir los colores de los dados en Ajustes.
+- **Idea para los dados:** elegir sus colores en Ajustes.
