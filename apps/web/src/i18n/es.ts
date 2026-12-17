@@ -1308,6 +1308,14 @@ export const es = {
   },
   settings: {
     title: 'Ajustes',
+    version: {
+      title: 'Versión',
+      dev: 'versión de desarrollo',
+      builtAt: 'del {{date}}',
+      latest: 'Es la versión más nueva.',
+      outdated: 'Hay una versión más nueva. Recarga la página para usarla.',
+      reload: 'Recargar',
+    },
     profile: 'Perfil',
     displayName: 'Nombre visible',
     language: 'Idioma',

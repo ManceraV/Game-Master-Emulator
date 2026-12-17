@@ -21,7 +21,7 @@ Inicio (mis campañas, agrupadas por sistema de rol)
      │       └─ Diario de la aventura
      ├─ Personajes jugadores · Elementos (hilos y PNJ de la campaña)
      └─ Ajustes de reglas
-Ajustes de cuenta · En el celular (instalar la app, avisos) · Seguridad (cuentas vinculadas, sesiones) · Aplicaciones conectadas (MCP) · Packs de tablas
+Ajustes de cuenta · En el celular (instalar la app, avisos) · Seguridad (cuentas vinculadas, sesiones) · Aplicaciones conectadas (MCP) · Packs de tablas · Versión
 Glosario y guía de reglas
 ```
 

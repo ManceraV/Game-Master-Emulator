@@ -1,6 +1,35 @@
+import { execSync } from 'node:child_process';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+
+/** Commit de esta compilación: Render lo pasa al construir; en local, el de git. */
+function gitCommit(): string | null {
+  const fromEnv = process.env['RENDER_GIT_COMMIT'] || process.env['GITHUB_SHA'];
+  if (fromEnv) return fromEnv.trim().slice(0, 7);
+  try {
+    const out = execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] });
+    return out.toString().trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Versión de la web (Ajustes → Versión). `build.json` deja el mismo identificador junto a la web
+ * compilada: el servidor lo publica en `health` y la pantalla sabe si hay una versión más nueva.
+ */
+const BUILD = { id: new Date().toISOString(), commit: gitCommit() };
+
+function buildInfo(): Plugin {
+  return {
+    name: 'gme-build-info',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify(BUILD) });
+    },
+  };
+}
 
 /** Three.js y lo que solo usa la escena 3D: van en un paquete que se descarga aparte. */
 const THREE_LIBS =
@@ -8,7 +37,8 @@ const THREE_LIBS =
 
 // En desarrollo la API corre en :3000; el proxy mantiene el mismo origen para las cookies de sesión.
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), buildInfo()],
+  define: { __APP_BUILD__: JSON.stringify(BUILD) },
   server: {
     port: 5173,
     strictPort: true,

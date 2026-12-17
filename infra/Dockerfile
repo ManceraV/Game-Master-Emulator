@@ -24,6 +24,8 @@ RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps apps
+# Render pasa el commit como argumento de construcción: Ajustes → Versión lo muestra.
+ARG RENDER_GIT_COMMIT=""
 RUN pnpm --filter @gme/web build && pnpm --filter @gme/api build
 
 FROM base AS prod-deps

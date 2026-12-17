@@ -183,7 +183,7 @@ describe('Defensas HTTP', () => {
 
   it('cabeceras de seguridad y CSP estricta', async () => {
     const response = await t.app.inject({ method: 'GET', url: api('/health') });
-    expect(response.json()).toMatchObject({ status: 'ok' });
+    expect(response.json()).toMatchObject({ status: 'ok', commit: null, build: null });
     const csp = response.headers['content-security-policy'] as string;
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("script-src 'self'");

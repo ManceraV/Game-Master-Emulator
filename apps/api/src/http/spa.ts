@@ -1,9 +1,26 @@
 /** En producción la API sirve la SPA compilada (docs/01 §1.4, una sola imagen). */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import type { FastifyInstance } from 'fastify';
 import { notFound } from './errors.ts';
+
+/**
+ * Identificador de la compilación de la web (`build.json`, lo escribe `vite.config.ts`). La web
+ * compara el suyo con este para saber si la pantalla abierta es de una versión anterior.
+ */
+export function readWebBuild(distDir: string | null): string | null {
+  if (!distDir) return null;
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(join(distDir, 'build.json'), 'utf8'));
+    if (typeof parsed === 'object' && parsed !== null && 'id' in parsed) {
+      return typeof parsed.id === 'string' ? parsed.id : null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export async function registerSpa(app: FastifyInstance, distDir: string | null): Promise<void> {
   if (!distDir || !existsSync(join(distDir, 'index.html'))) {

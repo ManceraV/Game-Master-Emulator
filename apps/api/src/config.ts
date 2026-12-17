@@ -43,6 +43,8 @@ const Env = z.object({
   ACCESS_CODE: z.string().min(12).optional(),
   CONTENT_PRIVATE_DIR: z.string().optional(),
   WEB_DIST_DIR: z.string().optional(),
+  /** Render lo pone con el commit desplegado: Ajustes lo muestra como versión. */
+  RENDER_GIT_COMMIT: z.string().optional(),
   DEV_LOGIN: bool,
   /** Detrás de Caddy: confiar en X-Forwarded-* para la IP del cliente. */
   TRUST_PROXY: bool,
@@ -189,6 +191,8 @@ export interface Config {
   devSigningKeyPath: string;
   contentPrivateDir: string | null;
   webDistDir: string | null;
+  /** Commit desplegado (7 caracteres), o `null` fuera de Render. */
+  commit: string | null;
   devLogin: boolean;
   trustProxy: boolean;
   sessionTtlDays: number;
@@ -299,6 +303,7 @@ export function loadConfig(raw: RawEnv, cwd: string): Config {
     devSigningKeyPath: path('.data/oracle-signing-key.pem'),
     contentPrivateDir: e.CONTENT_PRIVATE_DIR ? path(e.CONTENT_PRIVATE_DIR) : null,
     webDistDir: e.WEB_DIST_DIR ? path(e.WEB_DIST_DIR) : null,
+    commit: e.RENDER_GIT_COMMIT?.trim().slice(0, 7) || null,
     devLogin: e.DEV_LOGIN && e.NODE_ENV !== 'production',
     trustProxy: e.TRUST_PROXY,
     sessionTtlDays: e.SESSION_TTL_DAYS,

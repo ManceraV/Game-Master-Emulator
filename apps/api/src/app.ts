@@ -19,7 +19,7 @@ import type { Config } from './config.ts';
 import { endpointRegistrar, type EndpointDeps } from './http/endpoint.ts';
 import { registerErrorHandler } from './http/errors.ts';
 import { registerSecurity } from './http/security.ts';
-import { registerSpa } from './http/spa.ts';
+import { readWebBuild, registerSpa } from './http/spa.ts';
 import { registerSharingRoutes } from './modules/campaigns/members-routes.ts';
 import { registerBookRoutes } from './modules/books/routes.ts';
 import { registerCampaignRoutes } from './modules/campaigns/routes.ts';
@@ -179,9 +179,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     },
   });
 
+  const webBuild = readWebBuild(config.webDistDir);
   await app.register((api, _options, done) => {
     endpointRegistrar(api, endpointDeps)('health', () =>
-      Promise.resolve({ status: 'ok' as const, version: ENGINE_VERSION }),
+      Promise.resolve({
+        status: 'ok' as const,
+        version: ENGINE_VERSION,
+        commit: config.commit,
+        build: webBuild,
+      }),
     );
     registerIdentityRoutes(api, { config, db: deps.db, oauth: deps.oauth, now }, endpointDeps);
     registerCampaignRoutes(api, { db: deps.db, catalog: deps.catalog }, endpointDeps);

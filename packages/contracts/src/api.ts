@@ -947,7 +947,15 @@ export const MeaningTablesResponse = z.object({
   }),
 });
 
-export const Health = z.object({ status: z.literal('ok'), version: z.string() });
+export const Health = z.object({
+  status: z.literal('ok'),
+  /** Versión del motor del oráculo. */
+  version: z.string(),
+  /** Commit desplegado (7 caracteres), o `null` fuera de Render. */
+  commit: z.string().nullable(),
+  /** Compilación de la web que sirve el servidor (`build.json`), o `null` si no sirve ninguna. */
+  build: z.string().nullable(),
+});
 
 /**
  * Voz del GM en el servidor (D15). Sin proveedor configurado (`provider: null`), la Mesa lee con la

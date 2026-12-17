@@ -1301,6 +1301,14 @@ export const en: MessagesShape<typeof es> = {
   },
   settings: {
     title: 'Settings',
+    version: {
+      title: 'Version',
+      dev: 'development version',
+      builtAt: 'built {{date}}',
+      latest: 'This is the latest version.',
+      outdated: 'A newer version is out. Reload the page to use it.',
+      reload: 'Reload',
+    },
     profile: 'Profile',
     displayName: 'Display name',
     language: 'Language',

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { type SubmitEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AppVersion } from '../components/app-version.tsx';
 import { ThemeToggle } from '../components/theme-toggle.tsx';
 import { useToast } from '../components/toast.tsx';
 import {
@@ -376,6 +377,10 @@ export function SettingsPage() {
           >
             {t('settings.deleteAccount')}
           </Button>
+        </Section>
+
+        <Section id="version" title={t('settings.version.title')}>
+          <AppVersion />
         </Section>
       </div>
 

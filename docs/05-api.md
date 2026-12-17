@@ -10,6 +10,7 @@ La referencia completa sale de los esquemas Zod de `packages/contracts` y la sir
 - **CSRF:** toda petición que no sea `GET`, `HEAD` u `OPTIONS` tiene que llevar `Origin` igual a `PUBLIC_URL`; si no, responde 403. Los navegadores lo envían solos.
 - **Lo ajeno no existe:** pedir una campaña, aventura, evento o entrada de diario de la que no eres miembro devuelve 404, nunca 403, para no revelar qué ids existen. Lo cubre `apps/api/test/authz.test.ts`, que llama a cada endpoint como intruso. Un miembro sin el papel necesario (p. ej. un jugador que intenta borrar la campaña) recibe 403 (§5.7).
 - **Límites de frecuencia:** 600 peticiones por minuto en general y 30 por minuto en el inicio y la vuelta de OAuth.
+- **Versión:** `health` dice el commit desplegado (`commit`, de `RENDER_GIT_COMMIT`) y la compilación de la web que sirve (`build`, del `build.json` que deja `vite build`). Ajustes → Versión compara esa compilación con la de la pantalla abierta y, si no coinciden, ofrece recargar.
 - **Jugadas:** los endpoints marcados con `play: true` (preguntas, eventos, escenas, listas, PNJ, dados, retcon…) responden `{ events, state }`. `events` son los eventos nuevos del registro y `state` es el estado completo de la aventura después de la jugada, así la web no necesita otra petición.
 
 ## 5.2 Errores
