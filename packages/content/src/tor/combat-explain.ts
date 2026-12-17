@@ -43,6 +43,41 @@ export function foeName(foe: FoeRef, locale: Locale): string {
 const names = (foes: readonly FoeRef[], locale: Locale) =>
   foes.map((f) => foeName(f, locale)).join(', ');
 
+type Start = Of<'combatStart'>;
+
+/** «Para 2 héroes (el libro pide 3): 1 adversario menos.» Solo en los combates de un libro. */
+function startAdjustment({ adjusted }: Start, locale: Locale): string | null {
+  if (!adjusted) return null;
+  const { heroes, table, missing } = adjusted;
+  if (locale === 'es') {
+    const who = heroes === 1 ? '1 héroe' : `${heroes} héroes`;
+    const less =
+      missing === 0
+        ? 'mismos adversarios, con el jefe debilitado'
+        : `${missing} ${missing === 1 ? 'adversario' : 'adversarios'} menos`;
+    return `Ajustado para ${who} (la aventura pide ${table}): ${less}.`;
+  }
+  const who = heroes === 1 ? '1 hero' : `${heroes} heroes`;
+  const less =
+    missing === 0
+      ? 'same adversaries, with a weakened leader'
+      : `${missing} fewer ${missing === 1 ? 'adversary' : 'adversaries'}`;
+  return `Adjusted for ${who} (the adventure wants ${table}): ${less}.`;
+}
+
+function startLine(v: Start, locale: Locale): string {
+  const es = locale === 'es';
+  const who = names(v.foes, locale);
+  if (v.joined) {
+    // Sin nadie nuevo: solo se quitó el ajuste, y el jefe recupera sus fuerzas.
+    if (v.foes.length === 0) {
+      return es ? 'El combate queda como en la aventura.' : 'The fight is as the adventure has it.';
+    }
+    return es ? `Se suman al combate: ${who}.` : `Joining the fight: ${who}.`;
+  }
+  return es ? `Empieza el combate contra ${who}.` : `Combat begins against ${who}.`;
+}
+
 const face = (f: FeatFace, locale: Locale): string =>
   f === 'eye'
     ? locale === 'es'
@@ -85,9 +120,7 @@ export function combatLine(v: CombatValue, locale: Locale): string {
   const es = locale === 'es';
   switch (v.action) {
     case 'combatStart':
-      return es
-        ? `Empieza el combate contra ${names(v.foes, locale)}.`
-        : `Combat begins against ${names(v.foes, locale)}.`;
+      return startLine(v, locale);
     case 'combatStance':
       return `${es ? 'Posturas' : 'Stances'}: ${v.changes
         .map((c) => `${c.heroName} → ${torName('stances', c.to, locale)}`)
@@ -168,6 +201,7 @@ export function combatStory(v: CombatValue, locale: Locale): CombatStory {
   const es = locale === 'es';
   switch (v.action) {
     case 'combatStart':
+      if (v.joined) return { headline: v.description || startLine(v, locale), hint: null };
       return {
         headline: v.description || (es ? '¡Combate!' : 'Combat!'),
         hint: es
@@ -285,9 +319,14 @@ export function combatWhy(v: CombatValue, locale: Locale): string[] {
   switch (v.action) {
     case 'combatStart':
       return [
-        es
-          ? `${v.foes.length} adversarios entran en combate; se traban con los héroes que luchan cuerpo a cuerpo.`
-          : `${v.foes.length} adversaries join the fight and engage the heroes in close combat.`,
+        ...(v.foes.length > 0
+          ? [
+              es
+                ? `${v.foes.length} adversarios entran en combate; se traban con los héroes que luchan cuerpo a cuerpo.`
+                : `${v.foes.length} adversaries join the fight and engage the heroes in close combat.`,
+            ]
+          : [startLine(v, locale)]),
+        ...[startAdjustment(v, locale)].filter((line) => line !== null),
       ];
     case 'combatStance':
       return [

@@ -91,6 +91,7 @@ import {
   Text,
   TraceStep,
 } from './schemas.ts';
+import { bookEndpoints, BookStart } from './books.ts';
 import { imageEndpoints } from './images.ts';
 import { MemberRole, sharingEndpoints } from './sharing.ts';
 import { SPEAKER_NAME_MAX, voiceEndpoints, VoiceType } from './voices.ts';
@@ -285,6 +286,8 @@ export const CreateCampaignRequest = z.object({
       /** Rasgos de la aventura escrita: encuentros y peligros que pueden salir (p. 158–160). */
       features: z.array(Text(200)).max(25).default([]),
       preparedAdventure: PreparedAdventure.optional(),
+      /** Aventura de la biblioteca (D35): trae su título, sus listas y sus reglas. */
+      book: BookStart.optional(),
     })
     .prefault({}),
 });
@@ -462,6 +465,8 @@ export const AdventureState = z.object({
   session: PlaySessionDto,
   /** Lo que la mesa le corrigió al GM y aún no está resuelto (D24). */
   corrections: z.array(CorrectionDto),
+  /** Sale de una aventura de la biblioteca (D35): hay algo que pedir en `getBookPlay`. */
+  book: z.boolean().optional(),
 });
 
 export const CreateAdventureRequest = z.object({
@@ -470,6 +475,8 @@ export const CreateAdventureRequest = z.object({
   carryOver: z.boolean().default(true),
   /** Si esta aventura sale de un libro; sin decirlo, vale el ajuste de la campaña. */
   preparedAdventure: PreparedAdventure.optional(),
+  /** Aventura de la biblioteca (D35): trae su título, sus listas y sus reglas. */
+  book: BookStart.optional(),
 });
 export const UpdateAdventureRequest = z.object({
   title: Text(120).optional(),
@@ -1683,6 +1690,14 @@ export const endpoints = {
     response: TorPlayResponse,
     play: true,
   }),
+  /** Quita el ajuste a una mesa pequeña (D35): llegan quienes faltaban y los jefes, enteros. */
+  torCombatUnadjust: def({
+    method: 'POST',
+    path: '/adventures/:adventureId/tor/combat/unadjust',
+    params: AdventureParams,
+    response: TorPlayResponse,
+    play: true,
+  }),
   torCouncilEnd: def({
     method: 'POST',
     path: '/adventures/:adventureId/tor/council/end',
@@ -1721,6 +1736,9 @@ export const endpoints = {
 
   // Reparto de voces (D27)
   ...voiceEndpoints,
+
+  // Aventuras pre-hechas (D35)
+  ...bookEndpoints,
 } as const;
 
 export type Endpoints = typeof endpoints;
