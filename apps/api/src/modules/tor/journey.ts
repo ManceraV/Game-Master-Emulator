@@ -48,9 +48,25 @@ function updatePerils(
   });
 }
 
-/** Cambiar el origen o el destino empieza un viaje nuevo. */
+/** El camino dado hexágono a hexágono (el de una aventura pre-hecha, D35). */
+const knownRoute = (terrain: engine.TorHexTerrain[]) => ({
+  waypoints: [],
+  hexes: terrain.length,
+  terrain,
+  legs: engine.journeyLegs(terrain.length),
+});
+
+/** La región por la que va la Compañía, si el viaje las lleva apuntadas. */
+export function regionAt(journey: Journey | null): engine.TorRegion | undefined {
+  const regions = journey?.regions ?? [];
+  if (!journey || regions.length === 0) return undefined;
+  return regions[Math.max(0, Math.min(journey.progress, regions.length) - 1)];
+}
+
+/** Cambiar el origen, el destino o el camino empieza un viaje nuevo. */
 export const startsJourney = (current: Journey | null, body: JourneyUpdate): boolean =>
   current === null ||
+  body.terrain !== undefined ||
   (body.from !== undefined && body.from !== current.from) ||
   (body.to !== undefined && body.to !== current.to);
 
@@ -60,10 +76,11 @@ export function updateJourney(current: Journey | null, body: JourneyUpdate): Jou
   const to = body.to ?? base.to;
   let next: Journey = { ...base, from, to, season: body.season ?? base.season };
   if (startsJourney(current, body)) {
-    const route = mapRoute(from, to);
+    const route = body.terrain ? knownRoute(body.terrain) : mapRoute(from, to);
     next = {
       ...next,
       ...(route ?? manualRoute(body.hexes ?? 0, body.hardHexes ?? 0)),
+      regions: body.regions ?? [],
       progress: 0,
       days: 0,
       halfDay: false,

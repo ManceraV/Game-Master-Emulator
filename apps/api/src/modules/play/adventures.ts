@@ -47,6 +47,7 @@ import {
   type Role,
 } from '../campaigns/access.ts';
 import { displayNames } from '../campaigns/members.ts';
+import { startingBook } from '../books/start.ts';
 import type { Actor } from '../identity/actor.ts';
 
 type AdventureRow = typeof adventures.$inferSelect;
@@ -82,6 +83,8 @@ interface NewAdventure {
   carriedLists: readonly CarriedList[] | null;
   /** Marcadores que siguen abiertos en la aventura anterior. */
   advanced?: AdventureAdvanced;
+  /** Aventura de la biblioteca de la que sale (D35). */
+  bookId?: string | null;
 }
 
 /**
@@ -105,6 +108,7 @@ export async function createAdventureRecords(tx: Executor, input: NewAdventure):
       number: input.number,
       title: input.title,
       chaosFactor: input.chaosFactor,
+      bookId: input.bookId ?? null,
       advanced: {
         ...input.advanced,
         ...(inUse.length > 0 && {
@@ -410,6 +414,7 @@ export async function adventureState(
     perilPoints: perilState(settings, adventure.advanced),
     session: { ...(adventure.advanced.session ?? NO_SESSION) },
     corrections: await correctionDtos(db, adventure.advanced),
+    ...(adventure.advanced.book && { book: true }),
   };
 }
 
@@ -440,6 +445,7 @@ export async function createAdventure(
 ) {
   return db.transaction(async (tx) => {
     const campaign = await campaignFor(tx, actor, campaignId, PLAY_ROLES);
+    const book = input.book ? await startingBook(tx, actor, input.book, campaign.ruleset) : null;
     const [previous] = await tx
       .select()
       .from(adventures)
@@ -449,13 +455,15 @@ export async function createAdventure(
     let carriedLists: CarriedList[] | null = null;
     let chaosFactor: number = campaign.ruleSettings.startingChaosFactor;
     let advanced: AdventureAdvanced = {};
-    const prepared = input.preparedAdventure ?? campaign.ruleSettings.preparedAdventure;
+    const own = input.preparedAdventure ?? book?.prepared;
+    const prepared = own ?? campaign.ruleSettings.preparedAdventure;
     if (previous && input.carryOver) {
       const old = await loadLists(tx, previous.id);
       const active = listsInUse(old, previous.advanced);
       carriedLists = old
-        // Los Rasgos son de una aventura escrita: sin otra, no tienen a dónde ir.
-        .filter((l) => l.kind !== 'features' || prepared.enabled)
+        // Los Rasgos son de una aventura escrita: sin ella no tienen a dónde ir, y la de la biblioteca
+        // trae los suyos.
+        .filter((l) => l.kind !== 'features' || (prepared.enabled && !book))
         .map((l) => ({
           kind: l.kind,
           label: l.label,
@@ -475,14 +483,17 @@ export async function createAdventure(
     const adventureId = await createAdventureRecords(tx, {
       campaignId,
       number,
-      title: input.title ?? `${campaign.title} · ${number}`,
+      title: input.title ?? book?.title ?? `${campaign.title} · ${number}`,
       chaosFactor,
-      seedThreads: [],
-      seedCharacters: [],
+      seedThreads: book?.seeds.threads ?? [],
+      seedCharacters: book?.seeds.characters ?? [],
+      seedFeatures: prepared.enabled ? (book?.seeds.features ?? []) : [],
       carriedLists,
-      advanced,
-      ruleOverrides: input.preparedAdventure ? { preparedAdventure: prepared } : {},
+      advanced: { ...advanced, ...book?.advanced },
+      ruleOverrides: own ? { preparedAdventure: own } : {},
+      bookId: book?.bookId ?? null,
     });
+    await book?.begin(tx, campaignId, adventureId);
     await tx.update(campaigns).set({ updatedAt: new Date() }).where(eq(campaigns.id, campaignId));
     return adventureState(tx, await adventureFor(tx, actor, adventureId));
   });

@@ -6,6 +6,7 @@
 import { buildPath, type EndpointName, endpoints } from '@gme/contracts';
 import { illustrations, portraits } from '@gme/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { uploadBook } from './book-fixtures.ts';
 import { api, Client, createTestApp, type TestApp } from './helpers.ts';
 import { connectMcp } from './mcp-helpers.ts';
 import { hobbitBuild } from './tor-fixtures.ts';
@@ -90,6 +91,9 @@ beforeAll(async () => {
     })
     .returning({ id: portraits.id });
   ids['portraitId'] = portrait?.id ?? '';
+  ids['bookId'] = await uploadBook(owner.client);
+  // Pistas, combates, tablas… del libro: la clave va en la ruta.
+  ids['key'] = 'cartel';
   // Los endpoints de héroes de TOR solo necesitan un id con forma válida: el intruso no llega.
   ids['heroId'] = '00000000-0000-4000-8000-000000000001';
 });
@@ -216,6 +220,19 @@ const SAMPLE_BODIES = {
   updatePortrait: { description: 'Alta.' },
   deletePortrait: undefined,
   getCampaignVoices: undefined,
+  listBooks: undefined,
+  uploadBook: { file: {} },
+  replaceBook: { file: {} },
+  deleteBook: undefined,
+  getBookPlay: undefined,
+  getBookNotes: undefined,
+  moveBook: { to: 'fonda' },
+  openClue: {},
+  rollBookTable: undefined,
+  startBookCombat: {},
+  startBookJourney: undefined,
+  startBookCouncil: undefined,
+  torCombatUnadjust: {},
   updateCampaignVoices: { cast: [{ name: 'x', voice: 'male' }] },
 } satisfies Record<EndpointName, unknown>;
 
@@ -244,6 +261,13 @@ describe('Un usuario ajeno no ve ni toca nada', () => {
     expect(list.campaigns).toEqual([]);
   });
 
+  it('su biblioteca de aventuras no incluye la ajena', async () => {
+    const list = await intruder.client.json<{ books: unknown[] }>(
+      intruder.client.get(api('/library')),
+    );
+    expect(list.books).toEqual([]);
+  });
+
   it('y la dueña sigue teniendo todo intacto', async () => {
     const campaign = await owner.client.json<{ title: string; characters: { name: string }[] }>(
       owner.client.get(api(`/campaigns/${ids['campaignId'] ?? ''}`)),
@@ -259,7 +283,8 @@ describe('Borrado de cuenta', () => {
     const response = await owner.client.delete(api('/me'), { confirm: 'DELETE' });
     expect(response.statusCode).toBe(200);
     expect((await owner.client.get(api('/auth/session'))).statusCode).toBe(401);
-    const { campaigns, oracleEvents } = await import('@gme/db');
+    const { adventureBooks, campaigns, oracleEvents } = await import('@gme/db');
+    expect(await t.handle.db.select().from(adventureBooks)).toEqual([]);
     expect(await t.handle.db.select().from(campaigns)).toEqual([]);
     expect(await t.handle.db.select().from(oracleEvents)).toEqual([]);
   });

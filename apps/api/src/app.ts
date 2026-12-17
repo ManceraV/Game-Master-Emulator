@@ -21,6 +21,7 @@ import { registerErrorHandler } from './http/errors.ts';
 import { registerSecurity } from './http/security.ts';
 import { registerSpa } from './http/spa.ts';
 import { registerSharingRoutes } from './modules/campaigns/members-routes.ts';
+import { registerBookRoutes } from './modules/books/routes.ts';
 import { registerCampaignRoutes } from './modules/campaigns/routes.ts';
 import type { MeaningCatalog } from './modules/content/catalog.ts';
 import { registerContentRoutes } from './modules/content/routes.ts';
@@ -154,6 +155,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerJournalRoutes(api, deps.db, endpointDeps);
     registerImageRoutes(api, images, portraits, endpointDeps);
     registerContentRoutes(api, deps.catalog, endpointDeps);
+    registerBookRoutes(api, { play: playDeps, images }, endpointDeps);
     const fetchImage = deps.fetchImage ?? ((url: string) => fetchRemoteImage(url));
     registerMcpRoutes(
       api,
