@@ -27,7 +27,8 @@ export function PhoneInvite({ worthIt }: { worthIt: boolean }) {
       className="flex flex-wrap items-center gap-2 border-b border-line bg-surface/80 px-4 py-2 text-sm"
       data-testid="phone-invite"
     >
-      <span className="min-w-0 flex-1">{t('phone.invite')}</span>
+      {/* En el celular, la pregunta arriba y los botones debajo: así se lee de un tirón. */}
+      <span className="w-full sm:w-auto sm:min-w-0 sm:flex-1">{t('phone.invite')}</span>
       <Link
         to="/settings"
         hash="celular"

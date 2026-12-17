@@ -142,8 +142,17 @@ function NoticesPart() {
   const choose = useMutation({
     mutationFn: (change: Partial<Record<NoticeKind, boolean>>) =>
       api('updateNotices', { body: change }),
+    // La casilla cambia al tocarla; si el servidor no lo guarda, vuelve a como estaba.
+    onMutate: (change) => {
+      queryClient.setQueryData<PushStatus>(keys.push, (old) =>
+        old ? { ...old, notices: { ...old.notices, ...change } } : old,
+      );
+    },
     onSuccess: saved,
-    onError: toast.fail,
+    onError: (error) => {
+      toast.fail(error);
+      void queryClient.invalidateQueries({ queryKey: keys.push });
+    },
   });
 
   const message =
