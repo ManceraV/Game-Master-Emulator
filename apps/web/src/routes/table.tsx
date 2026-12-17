@@ -19,6 +19,7 @@ import { useLocale } from '../i18n/index.ts';
 import { IllustrateDialog, type IllustrateDraft } from '../illustrations/illustrate-dialog.tsx';
 import { IllustrationCard } from '../illustrations/illustration-card.tsx';
 import { illustrationsQuery } from '../illustrations/queries.ts';
+import { PortraitButton } from '../portraits/portrait.tsx';
 import { api, type CallArgs, isFinalError } from '../lib/api.ts';
 import { useIsDesktop } from '../lib/media.ts';
 import { useTheme } from '../lib/theme.ts';
@@ -448,7 +449,7 @@ export function TablePage() {
   /** Ilustrar el momento de una tarjeta o, sin tarjeta, lo último que se contó. */
   const illustrate = (event?: OracleEvent) => {
     const told = event ?? currentSceneEvents.findLast((e) => e.kind === 'narration');
-    const style = illustrations?.illustrations.at(-1)?.style;
+    const style = illustrations?.illustrations.findLast((i) => i.style)?.style;
     setIllustrating({
       description: told
         ? momentOf(told, t, locale, elementName)
@@ -662,6 +663,12 @@ export function TablePage() {
         state={state}
         elementName={elementName}
         actions={listActions}
+        portraitOf={(id, name) => (
+          <PortraitButton
+            campaignId={state.campaign.id}
+            character={{ id, name, hint: state.elements.find((e) => e.id === id)?.notes }}
+          />
+        )}
         trackActions={trackActions}
         keyedActions={keyedActions}
         perilActions={perilActions}
@@ -745,6 +752,7 @@ export function TablePage() {
       {sharing.shared && item.type === 'note' ? <AuthorLine name={item.entry.authorName} /> : null}
       {item.type === 'illustration' ? (
         <IllustrationCard
+          campaignId={state.campaign.id}
           illustration={item.illustration}
           canEdit={item.illustration.authorId === me?.id || ownsTable}
           maxHeight={40}
@@ -1223,6 +1231,7 @@ export function TablePage() {
 
         <IllustrateDialog
           draft={illustrating}
+          campaignId={state.campaign.id}
           adventureId={adventureId}
           onClose={() => {
             setIllustrating(null);

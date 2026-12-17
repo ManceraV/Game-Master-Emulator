@@ -933,7 +933,21 @@ export const es = {
     descriptionPlaceholder:
       'Una elfa de capa gris sostiene un farol ante una puerta de piedra; la nieve entra por la cueva…',
     descriptionHint:
-      'Describe el lugar, la luz y cómo son los personajes: el servicio no conoce la partida. A los personajes jugadores que nombres se les añade su concepto.',
+      'Describe el lugar, la luz y cómo son los personajes: el servicio no conoce la partida. A los personajes con retrato basta con nombrarlos.',
+    ways: { paint: 'Que la pinten', upload: 'Subir una imagen' },
+    cast: 'Quién sale',
+    castHint:
+      'Su retrato y su descripción van con el encargo para que se parezcan. Se marcan al nombrarlos; como mucho, {{max}}.',
+    castDescribedOnly:
+      'Este servicio no acepta retratos: solo recibirá la descripción de cada quien, así que se parecerán menos. Como mucho, {{max}}.',
+    withPortraits: 'Con el retrato de {{names}}.',
+    describedOnly: 'Con la descripción de {{names}}, sin su retrato.',
+    uploadChoose: 'Elegir imagen…',
+    uploadOther: 'Elegir otra…',
+    uploadPreview: 'La imagen elegida',
+    uploadHint:
+      'Un mapa, un dibujo tuyo, una foto de la mesa. Se guarda más pequeña y sin los datos de la cámara.',
+    uploadSubmit: 'Añadir',
     style: 'Estilo',
     styleAuto: 'Automático',
     shape: 'Forma',
@@ -970,7 +984,7 @@ export const es = {
       key: 'El servicio rechazó la clave. Revísala en el servidor.',
       timeout: 'El servicio tardó demasiado en responder.',
       interrupted: 'El servidor se reinició mientras se pintaba.',
-      failed: 'La ilustración no salió.',
+      failed: 'La imagen no salió.',
     },
     retry: 'Reintentar',
     rewrite: 'Describirla de otra forma…',
@@ -982,6 +996,28 @@ export const es = {
     albumEmptyHint:
       'En la Mesa, elige «Ilustrar» en el menú de una tarjeta, o pídeselo a Claude. Cada imagen se guarda aquí y en el diario de su aventura.',
     seeJournal: 'Ver el diario',
+  },
+  portraits: {
+    title: 'Retrato de {{name}}',
+    open: 'Retrato de {{name}}',
+    add: 'Ponerle retrato a {{name}}',
+    looks: 'Cómo es',
+    looksPlaceholder: 'Enana robusta, barba roja en dos trenzas, cicatriz en la ceja, capa verde…',
+    looksHint:
+      'Lo que se ve: rasgos, ropa, algo que lo distinga. Se añade a todas las ilustraciones en las que salga.',
+    saveLooks: 'Guardar la descripción',
+    styleAuto: 'Como los demás retratos',
+    paint: 'Pintar retrato',
+    repaint: 'Volver a pintar',
+    repaintConfirm: '¿Cambiar este retrato por uno nuevo? El de ahora no se puede recuperar.',
+    upload: 'Subir una imagen…',
+    unreadable: 'No se pudo abrir esa imagen. Prueba con un JPEG o un PNG.',
+    remove: 'Quitar',
+    removeConfirm: '¿Quitar este retrato? No se puede recuperar.',
+    quota: 'Cuenta como una ilustración: {{used}} de {{limit}} este mes.',
+    off: 'Todavía no hay ningún servicio que lo pinte, pero puedes subir una imagen.',
+    noRealPeople: 'No subas fotos de personas reales: el retrato se envía al servicio de imágenes.',
+    albumTitle: 'Retratos',
   },
   palette: {
     title: 'Paleta de comandos',

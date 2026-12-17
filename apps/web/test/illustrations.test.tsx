@@ -6,21 +6,29 @@ import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../src/components/toast.tsx';
 import { IllustrateDialog, type IllustrateDraft } from '../src/illustrations/illustrate-dialog.tsx';
 import { IllustrationCard } from '../src/illustrations/illustration-card.tsx';
-import type { Illustration } from '../src/lib/types.ts';
+import type { Illustration, Portrait } from '../src/lib/types.ts';
+import { PortraitButton } from '../src/portraits/portrait.tsx';
 import { groupByScene } from '../src/routes/journal.tsx';
 import { buildFeed, foldUndone, momentOf } from '../src/table/event-helpers.ts';
 import { EventCard } from '../src/table/event-card.tsx';
 import {
   ADVENTURE_ID,
   backtrackEvent,
+  CAMPAIGN_ID,
   fateEvent,
   json,
   makeState,
+  mockApi,
   mockFetch,
   NOW,
   requestOf,
   SCENE_ID,
+  sentTo,
 } from './fixtures.ts';
+
+// jsdom no sabe abrir ni reducir imágenes.
+const readImageFile = vi.hoisted(() => vi.fn<(file: Blob, maxSide: number) => Promise<string>>());
+vi.mock('../src/lib/image-file.ts', async (original) => ({ ...(await original()), readImageFile }));
 
 const picture = (overrides: Partial<Illustration> = {}): Illustration => ({
   id: '99999999-9999-4999-8999-999999999991',
@@ -40,6 +48,29 @@ const picture = (overrides: Partial<Illustration> = {}): Illustration => ({
   source: 'user',
   authorId: 'user-1',
   authorName: 'Ana',
+  portraitIds: [],
+  portraitsSent: 0,
+  createdAt: NOW,
+  ...overrides,
+});
+
+const portrait = (overrides: Partial<Portrait> = {}): Portrait => ({
+  id: '99999999-9999-4999-8999-999999999981',
+  campaignId: CAMPAIGN_ID,
+  characterId: 'berit',
+  characterKind: 'player',
+  characterName: 'Berit',
+  description: 'Barba roja.',
+  style: 'ink',
+  status: 'ready',
+  error: null,
+  service: 'openai',
+  model: 'a',
+  width: 1024,
+  height: 1024,
+  imageAt: NOW,
+  source: 'user',
+  authorName: 'Ana',
   createdAt: NOW,
   ...overrides,
 });
@@ -54,26 +85,32 @@ function show(ui: React.ReactNode) {
   return userEvent.setup();
 }
 
-const status = (services: { id: string; model: string }[], used = 3) =>
-  json(200, { services, used, limit: 60, available: services.length > 0 && used < 60 });
+const status = (services: { id: string; references?: boolean }[], used = 3) => ({
+  services: services.map((s) => ({ model: 'a', references: true, ...s })),
+  used,
+  limit: 60,
+  available: services.length > 0 && used < 60,
+});
 
 const dialog = (draft: IllustrateDraft, onClose = vi.fn()) => (
-  <IllustrateDialog draft={draft} adventureId={ADVENTURE_ID} onClose={onClose} />
+  <IllustrateDialog
+    draft={draft}
+    campaignId={CAMPAIGN_ID}
+    adventureId={ADVENTURE_ID}
+    onClose={onClose}
+  />
+);
+const card = (illustration: Illustration, canEdit = true) => (
+  <IllustrationCard campaignId={CAMPAIGN_ID} illustration={illustration} canEdit={canEdit} />
 );
 
 describe('pedir una ilustración', () => {
   it('manda lo que se ve, atado a la tarjeta, y cierra', async () => {
-    const both = () =>
-      status([
-        { id: 'openai', model: 'a' },
-        { id: 'gemini', model: 'b' },
-      ]);
-    const fetched = mockFetch(
-      both,
-      () => json(201, picture({ status: 'pending' })),
-      // Al crearla se vuelve a preguntar cuántas quedan.
-      both,
-    );
+    const fetched = mockApi({
+      'GET /images': () => status([{ id: 'openai' }, { id: 'gemini' }]),
+      'GET /portraits': () => ({ portraits: [] }),
+      'POST /illustrations': () => picture({ status: 'pending' }),
+    });
     const onClose = vi.fn();
     const eventId = fateEvent().id;
     const user = show(dialog({ description: 'La torre arde.', eventId, style: 'ink' }, onClose));
@@ -86,10 +123,8 @@ describe('pedir una ilustración', () => {
     await waitFor(() => {
       expect(onClose).toHaveBeenCalled();
     });
-    const sent = requestOf(fetched, 1);
-    expect(sent.method).toBe('POST');
-    expect(sent.url).toContain(`/adventures/${ADVENTURE_ID}/illustrations`);
-    expect(sent.body).toEqual({
+    const sent = sentTo(fetched, 'POST', `/adventures/${ADVENTURE_ID}/illustrations`);
+    expect(sent?.body).toEqual({
       description: 'La torre arde.',
       shape: 'portrait',
       style: 'ink',
@@ -98,15 +133,69 @@ describe('pedir una ilustración', () => {
     });
   });
 
-  it('sin ninguna clave explica cómo se activa', async () => {
-    mockFetch(() => status([]));
-    show(dialog({ description: 'x' }));
+  it('sin ninguna clave explica cómo se activa; subir una imagen sí se puede', async () => {
+    readImageFile.mockResolvedValue('data:image/webp;base64,QUJD');
+    const fetched = mockApi({
+      'GET /images': () => status([]),
+      'POST /illustrations/upload': () => picture({ service: null, style: null, model: null }),
+    });
+    const onClose = vi.fn();
+    const user = show(dialog({ description: 'x', sceneId: SCENE_ID }, onClose));
     expect(await screen.findByText(/ningún servicio de imágenes conectado/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pintar' })).toBeNull();
+
+    await user.click(screen.getByRole('tab', { name: 'Subir una imagen' }));
+    expect(screen.getByRole('button', { name: 'Añadir' })).toBeDisabled();
+    await user.upload(
+      screen.getByLabelText('Elegir imagen…', { selector: 'input' }),
+      new File(['x'], 'mapa.png', { type: 'image/png' }),
+    );
+    expect(await screen.findByRole('img', { name: 'La imagen elegida' })).toHaveAttribute(
+      'src',
+      'data:image/webp;base64,QUJD',
+    );
+    await user.type(screen.getByLabelText('Pie de la imagen'), 'Nuestro mapa');
+    await user.click(screen.getByRole('button', { name: 'Añadir' }));
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(sentTo(fetched, 'POST', '/illustrations/upload')?.body).toEqual({
+      image: 'QUJD',
+      caption: 'Nuestro mapa',
+      sceneId: SCENE_ID,
+    });
+  });
+
+  it('marca a quien se nombra, y se puede quitar o añadir a mano', async () => {
+    const osric = portrait({ id: 'p-osric', characterId: 'osric', characterName: 'Osric el Gris' });
+    const fetched = mockApi({
+      'GET /images': () => status([{ id: 'openai' }, { id: 'ideogram', references: false }]),
+      'GET /portraits': () => ({ portraits: [portrait(), osric] }),
+      'POST /illustrations': () => picture({ status: 'pending' }),
+    });
+    const user = show(dialog({ description: 'Berit abre la puerta.' }));
+    const berit = await screen.findByRole('checkbox', { name: 'Berit' });
+    const gris = screen.getByRole('checkbox', { name: 'Osric el Gris' });
+    expect(berit).toBeChecked();
+    expect(gris).not.toBeChecked();
+
+    await user.type(screen.getByLabelText(/¿Qué se ve\?/), ' Osric la sigue.');
+    expect(gris).toBeChecked();
+    await user.click(berit);
+    expect(berit).not.toBeChecked();
+
+    await user.selectOptions(screen.getByLabelText('Servicio'), 'ideogram');
+    expect(screen.getByText(/Este servicio no acepta retratos/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pintar' }));
+    await waitFor(() => {
+      expect(sentTo(fetched, 'POST', '/illustrations')?.body).toMatchObject({
+        portraits: ['p-osric'],
+      });
+    });
   });
 
   it('al acabarse las del mes no deja pedir más', async () => {
-    mockFetch(() => status([{ id: 'openai', model: 'a' }], 60));
+    mockApi({ 'GET /images': () => status([{ id: 'openai' }], 60) });
     show(dialog({ description: 'x' }));
     expect(await screen.findByText(/Ya se usaron las 60/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pintar' })).toBeDisabled();
@@ -115,7 +204,7 @@ describe('pedir una ilustración', () => {
 
 describe('la ilustración', () => {
   it('lista: se ve grande, con lo que se pidió', async () => {
-    const user = show(<IllustrationCard illustration={picture()} canEdit />);
+    const user = show(card(picture()));
     expect(screen.getByRole('figure')).toHaveTextContent('Ana');
     await user.click(screen.getByRole('button', { name: 'Ver en grande: La torre en llamas' }));
     expect(screen.getByRole('img', { name: 'La torre en llamas' })).toHaveAttribute(
@@ -127,7 +216,7 @@ describe('la ilustración', () => {
   });
 
   it('de otra persona: se mira, pero no se cambia', async () => {
-    const user = show(<IllustrationCard illustration={picture()} canEdit={false} />);
+    const user = show(card(picture(), false));
     await user.click(screen.getByRole('button', { name: /^Ver en grande/ }));
     expect(screen.queryByLabelText('Pie de la imagen')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Eliminar' })).toBeNull();
@@ -135,12 +224,7 @@ describe('la ilustración', () => {
   });
 
   it('la que eligió Claude lo dice; mientras se pinta no hay nada que ampliar', () => {
-    show(
-      <IllustrationCard
-        illustration={picture({ status: 'pending', source: 'mcpClient' })}
-        canEdit
-      />,
-    );
+    show(card(picture({ status: 'pending', source: 'mcpClient' })));
     expect(screen.getByRole('figure')).toHaveTextContent('Elegida por Claude');
     expect(screen.getByRole('figure')).toHaveTextContent('Pintando…');
     expect(screen.queryByRole('button')).toBeNull();
@@ -148,9 +232,7 @@ describe('la ilustración', () => {
 
   it('si falló dice por qué y se reintenta', async () => {
     const fetched = mockFetch(() => json(200, picture({ status: 'pending' })));
-    const user = show(
-      <IllustrationCard illustration={picture({ status: 'failed', error: 'credits' })} canEdit />,
-    );
+    const user = show(card(picture({ status: 'failed', error: 'credits' })));
     expect(screen.getByRole('alert')).toHaveTextContent('no tiene saldo');
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
     await waitFor(() => {
@@ -162,32 +244,123 @@ describe('la ilustración', () => {
 describe('si el servicio no quiso pintarla', () => {
   it('se describe de otra forma y la nueva sustituye a la rechazada', async () => {
     const refused = picture({ status: 'failed', error: 'refused' });
-    const both = () => status([{ id: 'openai', model: 'a' }]);
-    const fetched = mockFetch(both);
-    const user = show(<IllustrationCard illustration={refused} canEdit />);
+    // Pedir la nueva, volver a contar las del mes y borrar la rechazada.
+    const fetched = mockApi({
+      'GET /images': () => status([{ id: 'openai' }]),
+      'GET /portraits': () => ({ portraits: [] }),
+      'POST /illustrations': () => picture({ id: 'nueva', status: 'pending' }),
+      'DELETE /illustrations': () => ({ ok: true }),
+    });
+    const user = show(card(refused));
     expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Describirla de otra forma…' }));
     const description = await screen.findByLabelText(/¿Qué se ve\?/);
     expect(description).toHaveValue(refused.description);
     await user.clear(description);
     await user.type(description, 'Una torre al alba.');
-    // Pedir la nueva, volver a contar las del mes y borrar la rechazada.
-    fetched.mockImplementation((_input, init) => {
-      if (init?.method === 'POST') {
-        return Promise.resolve(json(201, picture({ id: 'nueva', status: 'pending' })));
-      }
-      if (init?.method === 'DELETE') return Promise.resolve(json(200, { ok: true }));
-      return Promise.resolve(both());
-    });
     await user.click(screen.getByRole('button', { name: 'Pintar' }));
     await waitFor(() => {
-      const sent = fetched.mock.calls.map((_, i) => requestOf(fetched, i));
-      expect(sent.find((s) => s.method === 'POST')?.body).toMatchObject({
+      expect(sentTo(fetched, 'POST', '/illustrations')?.body).toMatchObject({
         description: 'Una torre al alba.',
         sceneId: SCENE_ID,
         style: 'ink',
       });
-      expect(sent.find((s) => s.method === 'DELETE')?.url).toContain(refused.id);
+      expect(sentTo(fetched, 'DELETE', refused.id)).not.toBeNull();
+    });
+  });
+});
+
+describe('los retratos con los que se pintó', () => {
+  it.each([
+    [1, 'Con el retrato de Berit.'],
+    [0, 'Con la descripción de Berit, sin su retrato.'],
+  ])('%i aceptados', async (portraitsSent, text) => {
+    mockApi({ 'GET /portraits': () => ({ portraits: [portrait()] }) });
+    const user = show(card(picture({ portraitIds: [portrait().id], portraitsSent })));
+    await user.click(screen.getByRole('button', { name: /^Ver en grande/ }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('una imagen subida no tiene nada que contar', async () => {
+    const user = show(card(picture({ style: null, service: null, model: null, description: '' })));
+    await user.click(screen.getByRole('button', { name: /^Ver en grande/ }));
+    expect(screen.queryByText('Qué se pidió')).toBeNull();
+  });
+});
+
+describe('el retrato de un personaje', () => {
+  const button = (hint?: string) => (
+    <PortraitButton campaignId={CAMPAIGN_ID} character={{ id: 'berit', name: 'Berit', hint }} />
+  );
+
+  it('sin retrato enseña la inicial; al pintarlo propone lo que ya se sabe', async () => {
+    const fetched = mockApi({
+      'GET /images': () => status([{ id: 'openai' }]),
+      'GET /portraits': () => ({ portraits: [] }),
+      'POST /portraits': () => portrait({ status: 'pending', imageAt: null }),
+    });
+    const user = show(button('enana guerrera'));
+    const open = screen.getByRole('button', { name: 'Ponerle retrato a Berit' });
+    expect(open).toHaveTextContent('B');
+    await user.click(open);
+    expect(screen.getByLabelText('Cómo es')).toHaveValue('enana guerrera');
+    await user.type(screen.getByLabelText('Cómo es'), ', barba roja');
+    await user.click(await screen.findByRole('button', { name: 'Pintar retrato' }));
+    expect(await screen.findByText('Pintando…')).toBeInTheDocument();
+    expect(sentTo(fetched, 'POST', `/campaigns/${CAMPAIGN_ID}/portraits`)?.body).toEqual({
+      characterId: 'berit',
+      description: 'enana guerrera, barba roja',
+    });
+  });
+
+  it('con retrato: se ve, se corrige cómo es y, si falló, dice por qué', async () => {
+    const fetched = mockApi({
+      'GET /images': () => status([{ id: 'openai' }]),
+      'GET /portraits': () => ({ portraits: [portrait({ status: 'failed', error: 'refused' })] }),
+      'PATCH /portraits': () => portrait({ description: 'Sin barba.' }),
+    });
+    const user = show(button('no se usa'));
+    await user.click(await screen.findByRole('button', { name: 'Retrato de Berit' }));
+    const image = screen.getByRole('img', { name: 'Retrato de Berit' });
+    expect(image.getAttribute('src')).toMatch(/\/portraits\/.+\/image\?v=\d+$/);
+    expect(screen.getByRole('alert')).toHaveTextContent('no quiso pintar');
+    const looks = screen.getByLabelText('Cómo es');
+    expect(looks).toHaveValue('Barba roja.');
+    expect(screen.queryByRole('button', { name: 'Guardar la descripción' })).toBeNull();
+    await user.clear(looks);
+    await user.type(looks, 'Sin barba.');
+    await user.click(screen.getByRole('button', { name: 'Guardar la descripción' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Guardar la descripción' })).toBeNull();
+    });
+    expect(sentTo(fetched, 'PATCH', '/portraits')?.body).toEqual({ description: 'Sin barba.' });
+  });
+
+  it('sin servicio se sube; un archivo que no es una imagen lo dice', async () => {
+    const fetched = mockApi({
+      'GET /images': () => status([]),
+      'GET /portraits': () => ({ portraits: [] }),
+      'POST /portraits/upload': () => portrait({ service: null, style: null, model: null }),
+    });
+    const user = show(button());
+    await user.click(screen.getByRole('button', { name: 'Ponerle retrato a Berit' }));
+    expect(await screen.findByText(/Todavía no hay ningún servicio que lo pinte/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Pintar retrato' })).toBeNull();
+    const input = screen.getByLabelText('Subir una imagen…', { selector: 'input' });
+    const file = new File(['x'], 'berit.png', { type: 'image/png' });
+
+    readImageFile.mockRejectedValueOnce(new Error('no es una imagen'));
+    await user.upload(input, file);
+    expect(await screen.findByText(/No se pudo abrir esa imagen/)).toBeInTheDocument();
+    expect(sentTo(fetched, 'POST', '/portraits/upload')).toBeNull();
+
+    readImageFile.mockResolvedValueOnce('data:image/webp;base64,QUJD');
+    await user.upload(input, file);
+    expect(await screen.findByRole('img', { name: 'Retrato de Berit' })).toBeInTheDocument();
+    expect(sentTo(fetched, 'POST', '/portraits/upload')?.body).toEqual({
+      characterId: 'berit',
+      image: 'QUJD',
+      description: '',
     });
   });
 });

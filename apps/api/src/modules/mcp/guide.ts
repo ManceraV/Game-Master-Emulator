@@ -19,7 +19,7 @@ export function serverInstructions(locale: 'es' | 'en'): string {
     'Never invent the outcome of an uncertain event: ask the oracle (mythic_ask_fate_question) and narrate what it says. Players decide what their characters do.',
     'The players watch the same adventure live in the web app, so every oracle call you make is visible to them.',
     'To be heard, narrate with gm_narrate: the web app reads it aloud (see how_to_gm → "Voice at the Table").',
-    'A moment worth remembering can be painted with gm_illustrate; it is kept in the journal (see how_to_gm → "Pictures of key moments").',
+    'A moment worth remembering can be painted with gm_illustrate, and an important character with gm_portrait, so they look the same every time (see how_to_gm → "Pictures of key moments").',
   ].join('\n');
 }
 
@@ -108,9 +108,11 @@ The players may hear you instead of reading you: gm_narrate publishes your narra
 gm_illustrate has an image service paint a moment. The picture shows up at the Table and stays in the adventure's journal and the campaign's album.
 - Paint one when the players ask, or on your own when the moment deserves it: the first sight of an important place, the villain's reveal, a turning point, the last image of an adventure. Most scenes need none, and one per scene is plenty: every picture costs real money and there is a monthly limit.
 - Right after you narrate the moment, pass the id of that narration as eventId.
-- The service has no memory and does not know the game. Describe everything that is seen: place, light, action, and what each character looks like. Keep a short description of each recurring character (their list entry notes or the journal are good places) and repeat it word for word so they look alike from one picture to the next.
+- The service has no memory and does not know the game. Describe everything that is seen: place, light, action, and what each character looks like.
+- So that someone looks the same from one picture to the next, give them a portrait with gm_portrait. From then on, name them as in the Characters list and their portrait and appearance go along with the order; get_adventure_state → portraits shows who has one. Without a portrait, repeat the same description word for word.
+- You may paint on your own the portrait of someone who matters and will come back (the villain, a patron, a companion): at most one per scene, never a passer-by. For a player character, use the look their player gave, or ask for it.
 - Show only what the characters can already see. The caption is in the players' language and gives nothing away.
-- It is painted in the background: say in one short sentence that a picture is coming and go on. If it failed, read_journal says why: "refused" means describe it differently; "credits", "key" and "timeout" are for whoever runs the server, so tell the players once and do not insist.
+- Pictures and portraits are painted in the background: say in one short sentence that one is coming and go on. If it failed, read_journal (or get_adventure_state, for a portrait) says why: "refused" means describe it differently; "credits", "key" and "timeout" are for whoever runs the server, so tell the players once and do not insist.
 
 ## Style
 - Narrate briefly and vividly, then hand the spotlight back: end your turns with a question or a choice for the players.

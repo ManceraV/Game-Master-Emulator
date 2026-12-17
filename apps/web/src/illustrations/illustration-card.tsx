@@ -2,14 +2,17 @@
  * Una ilustración (D26), en la Mesa, en el diario y en el álbum: pintándose, lista o fallida. Al
  * tocarla se ve grande, con lo que se pidió, la descarga y el pie para corregirlo.
  */
+import { useQuery } from '@tanstack/react-query';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, Spinner, TextField } from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
 import { formatDate } from '../lib/format.ts';
 import type { Illustration } from '../lib/types.ts';
-import { IllustrateDialog, styleName } from './illustrate-dialog.tsx';
+import { portraitsQuery } from '../portraits/queries.ts';
+import { IllustrateDialog } from './illustrate-dialog.tsx';
 import { illustrationImageUrl, useIllustrationChanges } from './queries.ts';
+import { styleName } from './style-name.ts';
 
 const RATIO: Record<Illustration['shape'], number> = {
   landscape: 3 / 2,
@@ -22,10 +25,12 @@ const ratioOf = ({ width, height, shape }: Illustration): number =>
   width && height ? width / height : RATIO[shape];
 
 export function IllustrationCard({
+  campaignId,
   illustration,
   canEdit,
   maxHeight = 60,
 }: {
+  campaignId: string;
   illustration: Illustration;
   canEdit: boolean;
   /** Alto máximo de la imagen, en % de la pantalla. */
@@ -132,12 +137,13 @@ export function IllustrationCard({
           rewriting
             ? {
                 description: illustration.description,
-                style: illustration.style,
+                ...(illustration.style ? { style: illustration.style } : {}),
                 ...(illustration.eventId ? { eventId: illustration.eventId } : {}),
                 ...(illustration.sceneId ? { sceneId: illustration.sceneId } : {}),
               }
             : null
         }
+        campaignId={campaignId}
         adventureId={illustration.adventureId}
         onCreated={() => {
           remove.mutate();
@@ -155,6 +161,7 @@ export function IllustrationCard({
         className="w-[min(70rem,calc(100vw-1.5rem))]!"
       >
         <IllustrationView
+          campaignId={campaignId}
           illustration={illustration}
           canEdit={canEdit}
           onClose={() => {
@@ -166,17 +173,49 @@ export function IllustrationCard({
   );
 }
 
+/** Qué se pidió, en qué estilo y con qué retratos. Una imagen subida no tiene nada de eso. */
+function Details({ campaignId, illustration }: { campaignId: string; illustration: Illustration }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const { style, service, model, portraitIds, portraitsSent } = illustration;
+  const portraits = useQuery({
+    ...portraitsQuery(campaignId),
+    enabled: portraitIds.length > 0,
+  }).data?.portraits;
+  if (!style || !service) return null;
+  const names = new Intl.ListFormat(locale).format(
+    portraits?.filter((p) => portraitIds.includes(p.id)).map((p) => p.characterName) ?? [],
+  );
+  return (
+    <details className="text-sm text-muted">
+      <summary className="w-fit cursor-pointer">{t('illustrations.details')}</summary>
+      <p className="mt-2 whitespace-pre-wrap">{illustration.description}</p>
+      {names ? (
+        <p className="mt-1">
+          {t(portraitsSent > 0 ? 'illustrations.withPortraits' : 'illustrations.describedOnly', {
+            names,
+          })}
+        </p>
+      ) : null}
+      <p className="mt-1 text-xs">
+        {styleName(style, locale)} · {t(`illustrations.services.${service}`)} · {model}
+      </p>
+    </details>
+  );
+}
+
 function IllustrationView({
+  campaignId,
   illustration,
   canEdit,
   onClose,
 }: {
+  campaignId: string;
   illustration: Illustration;
   canEdit: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const locale = useLocale();
   const { caption: saveCaption, remove } = useIllustrationChanges(illustration);
   const [caption, setCaption] = useState(illustration.caption);
   const url = illustrationImageUrl(illustration.id);
@@ -219,14 +258,7 @@ function IllustrationView({
       ) : (
         <p className="font-display text-lg italic">{illustration.caption}</p>
       )}
-      <details className="text-sm text-muted">
-        <summary className="w-fit cursor-pointer">{t('illustrations.details')}</summary>
-        <p className="mt-2 whitespace-pre-wrap">{illustration.description}</p>
-        <p className="mt-1 text-xs">
-          {styleName(illustration.style, locale)} ·{' '}
-          {t(`illustrations.services.${illustration.service}`)} · {illustration.model}
-        </p>
-      </details>
+      <Details campaignId={campaignId} illustration={illustration} />
       <div className="flex flex-wrap justify-end gap-2">
         {canEdit ? (
           <Button

@@ -153,14 +153,26 @@ Ilustraciones ([D26](04-decisiones-abiertas.md#d26)), bajo `/api/v1`. No son jug
 
 | Endpoint | Ruta | Cuerpo |
 |----------|------|--------|
-| `getImages` | `GET /images` | Responde `{services: [{id, model}], used, limit, available}`; el primer servicio es el de por defecto |
+| `getImages` | `GET /images` | Responde `{services: [{id, model, references}], used, limit, available}`; el primer servicio es el de por defecto, y `references` dice si acepta retratos |
 | `listIllustrations` | `GET /adventures/:adventureId/illustrations` | |
 | `listCampaignIllustrations` | `GET /campaigns/:campaignId/illustrations` | |
-| `createIllustration` | `POST /adventures/:adventureId/illustrations` | `{description, caption?, style?, shape?, service?, eventId?, sceneId?}`. Responde 201 con `status: "pending"` y se pinta después. 409 sin servicio, sin cuota o con tres en marcha |
+| `createIllustration` | `POST /adventures/:adventureId/illustrations` | `{description, caption?, style?, shape?, service?, portraits?, eventId?, sceneId?}`. `portraits` son los ids de hasta 4 retratos; sin él, los de los personajes que se nombren, y con `[]`, ninguno. Responde 201 con `status: "pending"` y se pinta después. 409 sin servicio, sin cuota o con tres en marcha |
+| `uploadIllustration` | `POST /adventures/:adventureId/illustrations/upload` | `{image, caption, eventId?, sceneId?}`. `image` es un PNG, JPEG o WebP en base64, de 2 MB como mucho. No gasta cuota |
 | `updateIllustration` | `PATCH /illustrations/:illustrationId` | `{caption}` |
 | `retryIllustration` | `POST /illustrations/:illustrationId/retry` | Solo si falló |
 | `deleteIllustration` | `DELETE /illustrations/:illustrationId` | |
 | (imagen) | `GET /illustrations/:illustrationId/image` | Responde la imagen, no JSON; no aparece en el OpenAPI |
+
+Retratos ([D29](04-decisiones-abiertas.md#d29)), bajo `/api/v1`. Uno por personaje: `characterId` es el id de un personaje jugador o el de un elemento de tipo `character`.
+
+| Endpoint | Ruta | Cuerpo |
+|----------|------|--------|
+| `listPortraits` | `GET /campaigns/:campaignId/portraits` | |
+| `paintPortrait` | `POST /campaigns/:campaignId/portraits` | `{characterId, description, style?, service?}`. Lo pinta o lo repinta, en segundo plano. 409 sin servicio, sin cuota o si ya se está pintando |
+| `uploadPortrait` | `POST /campaigns/:campaignId/portraits/upload` | `{characterId, image, description?}` |
+| `updatePortrait` | `PATCH /portraits/:portraitId` | `{description}` |
+| `deletePortrait` | `DELETE /portraits/:portraitId` | |
+| (imagen) | `GET /portraits/:portraitId/image` | Responde la imagen, no JSON; no aparece en el OpenAPI |
 
 Voces ([D15](04-decisiones-abiertas.md#d15), [D27](04-decisiones-abiertas.md#d27)), bajo `/api/v1`:
 

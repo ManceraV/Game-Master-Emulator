@@ -28,7 +28,9 @@ import type { OAuthProvider, ProviderId } from './modules/identity/oauth.ts';
 import type { ImageProvider } from './modules/images/provider.ts';
 import { imageProviders } from './modules/images/services.ts';
 import { registerImageRoutes } from './modules/images/routes.ts';
+import { createPortraitsService } from './modules/images/portraits.ts';
 import { createImagesService } from './modules/images/service.ts';
+import { createStudio } from './modules/images/studio.ts';
 import { registerIdentityRoutes, sessionAuthenticator } from './modules/identity/routes.ts';
 import { registerJournalRoutes } from './modules/journal/routes.ts';
 import { LiveHub } from './modules/live/hub.ts';
@@ -102,7 +104,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const live = new LiveHub();
   const endpointDeps: EndpointDeps = { db: deps.db, authenticate, live };
   const playDeps = { db: deps.db, catalog: deps.catalog, signer: deps.signer, rng, now };
-  const images = createImagesService({
+  const studio = createStudio({
     db: deps.db,
     providers: deps.imageProviders ?? imageProviders(config.images),
     monthlyLimit: config.images.monthlyLimit,
@@ -116,6 +118,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       live.publish(campaignId, { by: null });
     },
   });
+  const images = createImagesService({ db: deps.db, studio, now });
+  const portraits = createPortraitsService({ db: deps.db, studio, now });
   const voice = createVoiceService({
     db: deps.db,
     provider:
@@ -145,9 +149,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerTorRoutes(api, playDeps, endpointDeps);
     registerVoiceRoutes(api, { play: playDeps, voice }, endpointDeps);
     registerJournalRoutes(api, deps.db, endpointDeps);
-    registerImageRoutes(api, images, endpointDeps);
+    registerImageRoutes(api, images, portraits, endpointDeps);
     registerContentRoutes(api, deps.catalog, endpointDeps);
-    registerMcpRoutes(api, { config, ...playDeps, voice, images, live }, endpointDeps);
+    registerMcpRoutes(api, { config, ...playDeps, voice, images, portraits, live }, endpointDeps);
     registerLiveRoutes(api, { db: deps.db, hub: live }, endpointDeps);
     api.get(`${API_PREFIX}/openapi.json`, { schema: { hide: true } }, () => app.swagger());
     done();

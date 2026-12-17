@@ -20,7 +20,7 @@ Un Game Master de bolsillo, agnóstico de sistema, basado en las mecánicas de *
 | 7 | [The One Ring](07-the-one-ring.md) | Modo Strider sin GM para 1–4 héroes, creador de héroes, Compañía, experiencia y Fase de Comunidad, consejos, Sombra y locura, misiones de Mecenas, Foco de Comunidad y papeles de viaje, tools `tor_*` y glosario de la Tierra Media |
 | 8 | [Voz del GM](08-voz-del-gm.md) | `gm_narrate`, la voz del navegador y ElevenLabs en el servidor: cómo se configura, el marcado de pausas y estilos, las voces de los personajes y la evaluación de opciones (D15, D27) |
 | 9 | [Gráficos 3D](09-graficos-3d.md) | Dados 3D que caen en el resultado del servidor, el ambiente de mesa, el combate con miniaturas y la maqueta de Eriador para los viajes (D16) |
-| 10 | [Ilustraciones](10-ilustraciones.md) | Pintar momentos clave con un servicio de imágenes, qué servicios valen, cómo se configuran y cuánto cuestan (D26) |
+| 10 | [Ilustraciones](10-ilustraciones.md) | Pintar momentos clave y retratos con un servicio de imágenes o subir los propios, qué servicios valen, cómo se configuran y cuánto cuestan (D26, D29) |
 | 11 | [Copias de seguridad](11-copias-de-seguridad.md) | La copia diaria comprobada, cómo se pone en marcha y cómo se restaura (D28) |
 
 ## Nota sobre propiedad intelectual

@@ -1,5 +1,5 @@
 import { CHAOS_MAX } from '@gme/engine';
-import { type SubmitEvent, useState } from 'react';
+import { type ReactNode, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, cx, Dialog, SelectField, TextField, WeightDots } from '../components/ui.tsx';
 import type { AdventureState, ListKind } from '../lib/types.ts';
@@ -137,17 +137,22 @@ export interface ListActions {
   onManageLists?: () => void;
 }
 
+/** El retrato de un personaje de la lista, delante de su nombre (D29). */
+type PortraitOf = (elementId: string, name: string) => ReactNode;
+
 export function ListPanel({
   kind,
   state,
   elementName,
   actions,
+  portraitOf,
   readOnly,
 }: {
   kind: ListKind;
   state: AdventureState;
   elementName: ElementName;
   actions: ListActions;
+  portraitOf?: PortraitOf | undefined;
   readOnly: boolean;
 }) {
   const { t } = useTranslation();
@@ -200,6 +205,7 @@ export function ListPanel({
                 key={id}
                 className="group flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-raised"
               >
+                {portraitOf?.(id, name)}
                 <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
                 <WeightDots count={count} label={t('table.entries', { count })} />
                 {!readOnly ? (
@@ -287,6 +293,7 @@ export function StatePanel({
   state,
   elementName,
   actions,
+  portraitOf,
   trackActions,
   keyedActions,
   perilActions,
@@ -297,6 +304,7 @@ export function StatePanel({
   state: AdventureState;
   elementName: ElementName;
   actions: ListActions;
+  portraitOf?: PortraitOf;
   /** Marcadores de progreso (reglas avanzadas de Mythic). */
   trackActions?: TrackActions;
   /** Escenas programadas (reglas avanzadas de Mythic). */
@@ -343,6 +351,7 @@ export function StatePanel({
         state={state}
         elementName={elementName}
         actions={actions}
+        portraitOf={portraitOf}
         readOnly={readOnly}
       />
       {showFeatures ? (

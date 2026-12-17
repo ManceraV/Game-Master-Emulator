@@ -69,6 +69,7 @@ export function registerEndpoint<N extends EndpointName>(
     ...(def.rateLimitPerMinute && {
       config: { rateLimit: { max: def.rateLimitPerMinute, timeWindow: '1 minute' } },
     }),
+    ...(def.bodyLimit && { bodyLimit: def.bodyLimit }),
     schema: {
       operationId: name,
       ...(def.params && { params: def.params }),

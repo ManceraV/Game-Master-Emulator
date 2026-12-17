@@ -13,6 +13,7 @@ import { useToast } from '../components/toast.tsx';
 import { Button, Checkbox, SelectField, TextArea, TextField } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import type { TorCompany, TorHero } from '../lib/types.ts';
+import { PortraitButton } from '../portraits/portrait.tsx';
 import { ConditionBadges, ProblemList, SheetView, Stepper, useTorNames } from './ui.tsx';
 
 type Trackers = Pick<
@@ -85,10 +86,21 @@ export function HeroSheet({
   return (
     <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <section className="gme-card flex min-w-0 flex-col gap-3 px-4 py-4">
-        <p className="text-sm text-muted">
-          {name('cultures', hero.build.culture)} · {name('callings', hero.build.calling)}
-          {hero.build.age ? ` · ${String(hero.build.age)}` : ''} · {name('modes', sheet.mode)}
-        </p>
+        <div className="flex items-center gap-4">
+          <PortraitButton
+            campaignId={hero.campaignId}
+            character={{
+              id: hero.id,
+              name: hero.name,
+              hint: `${name('cultures', hero.build.culture)}, ${name('callings', hero.build.calling)}`,
+            }}
+            size="lg"
+          />
+          <p className="text-sm text-muted">
+            {name('cultures', hero.build.culture)} · {name('callings', hero.build.calling)}
+            {hero.build.age ? ` · ${String(hero.build.age)}` : ''} · {name('modes', sheet.mode)}
+          </p>
+        </div>
         <ProblemList problems={hero.problems} title={t('tor.sheet.problems')} />
         <SheetView sheet={sheet} build={hero.build} />
         <section className="flex flex-col gap-1 text-sm">

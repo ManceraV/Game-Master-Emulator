@@ -4,7 +4,7 @@
  */
 import { IMAGE_SERVICES, type ImageService } from '@gme/contracts';
 import { describe, expect, it } from 'vitest';
-import type { ImageError } from '../src/modules/images/provider.ts';
+import type { ImageError, ImageReference } from '../src/modules/images/provider.ts';
 import { imageProvider } from '../src/modules/images/services.ts';
 
 const KEY = 'clave-secreta';
@@ -48,7 +48,8 @@ function painting(id: ImageService, steps: Step[], model?: string, baseUrl?: str
       },
     },
   );
-  const generate = () => provider.generate({ prompt: 'Una torre', shape: 'landscape' });
+  const generate = (references: ImageReference[] = []) =>
+    provider.generate({ prompt: 'Una torre', shape: 'landscape', references });
   const failure = () =>
     generate().then(
       () => {
@@ -192,6 +193,83 @@ describe('cada servicio pinta', () => {
       const isDownload = steps.some((s) => 'raw' in s) && url === urls.at(-1);
       expect(headers.get(auth[0]), url).toBe(isDownload ? null : auth[1]);
     }
+  });
+});
+
+/** Cómo manda cada servicio los retratos: adónde y en qué campos. `null`: no los acepta. */
+const DATA_URI = `data:image/webp;base64,${BASE64}`;
+const WITH_PORTRAITS: Record<ImageService, { url?: string; body: object } | null> = {
+  openai: {
+    url: 'https://api.openai.com/v1/images/edits',
+    body: { images: [{ image_url: DATA_URI }, { image_url: DATA_URI }], size: '1536x1024' },
+  },
+  gemini: {
+    body: {
+      input: [
+        { type: 'text', text: 'Una torre' },
+        { type: 'image', mime_type: 'image/webp', data: BASE64 },
+        { type: 'image', mime_type: 'image/webp', data: BASE64 },
+      ],
+    },
+  },
+  elevenlabs: {
+    body: {
+      images: [
+        { type: 'inline_base64', content_base64: BASE64, mime_type: 'image/webp' },
+        { type: 'inline_base64', content_base64: BASE64, mime_type: 'image/webp' },
+      ],
+    },
+  },
+  flux: { body: { images: [DATA_URI, DATA_URI] } },
+  xai: {
+    url: 'https://api.x.ai/v1/images/edits',
+    body: {
+      images: [
+        { url: DATA_URI, type: 'image_url' },
+        { url: DATA_URI, type: 'image_url' },
+      ],
+      aspect_ratio: '3:2',
+    },
+  },
+  ideogram: null,
+  fal: {
+    url: 'https://fal.run/fal-ai/flux-3.1-image/edit',
+    body: { image_urls: [DATA_URI, DATA_URI], aspect_ratio: '3:2' },
+  },
+  replicate: { body: { input: { images: [DATA_URI, DATA_URI] } } },
+};
+
+describe('con retratos de referencia', () => {
+  const portrait = { image: IMAGE, mime: 'image/webp' };
+
+  it.each(IMAGE_SERVICES)('%s', async (id) => {
+    const { steps, urls } = HAPPY[id];
+    const { provider, sent, generate } = painting(id, steps);
+    const expected = WITH_PORTRAITS[id];
+    const { image } = await generate([portrait, portrait]);
+    expect([...image]).toEqual([...IMAGE]);
+    expect(sent[0]?.url).toBe(expected?.url ?? urls[0]);
+    if (expected) {
+      expect(sent[0]?.body).toMatchObject(expected.body);
+      expect(provider.referenceName?.(0)).toBe(id === 'xai' ? '<IMAGE_0>' : 'Image 1');
+    } else {
+      expect(provider.referenceName).toBeNull();
+      expect(JSON.stringify(sent[0]?.body)).not.toContain(BASE64);
+    }
+  });
+
+  it('xAI con uno solo lo manda en otro campo', async () => {
+    const { sent, generate } = painting('xai', HAPPY.xai.steps);
+    await generate([portrait]);
+    expect(sent[0]?.body).toMatchObject({ image: { url: DATA_URI, type: 'image_url' } });
+    expect(sent[0]?.body).not.toHaveProperty('images');
+  });
+
+  it('un modelo distinto del que conocemos no los recibe donde cada modelo tiene su forma', () => {
+    for (const id of ['flux', 'fal', 'replicate'] as const) {
+      expect(painting(id, [], 'otro/modelo').provider.referenceName, id).toBeNull();
+    }
+    expect(painting('openai', [], 'gpt-image-2.5-flare').provider.referenceName).not.toBeNull();
   });
 });
 

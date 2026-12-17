@@ -1,7 +1,7 @@
 /**
- * Lo que se le pide al servicio de imágenes (D26, docs/10): la escena que describe la mesa, un
- * estilo propio y los personajes que se nombran. El encargo va en inglés, que es lo que mejor
- * entienden todos los servicios; la escena, tal cual la escribió quien la pide.
+ * Lo que se le pide al servicio de imágenes (docs/10): la escena que describe la mesa, un estilo
+ * propio y los personajes que salen (D26), o el retrato de uno (D29). El encargo va en inglés, que es
+ * lo que mejor entienden todos los servicios; lo que escribió quien la pide, tal cual.
  */
 import type { IllustrationStyle } from '@gme/contracts';
 import type { Locale } from './locale.ts';
@@ -81,42 +81,113 @@ export function defaultIllustrationStyle(
   return genres.map((g) => STYLE_BY_GENRE[g]).find((s) => s !== undefined) ?? 'oil';
 }
 
-const plain = (text: string): string =>
-  text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
+const bare = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '');
+const plain = (text: string): string => bare(text).toLocaleLowerCase('es');
 
-/** ¿Se nombra a alguien? Vale el nombre entero o el de pila, como palabra suelta. */
-function mentions(text: string, name: string): boolean {
-  const first = name.trim().split(/\s+/)[0] ?? '';
-  return [name.trim(), ...(first.length >= 3 ? [first] : [])].some((n) => {
-    if (!n) return false;
-    const escaped = plain(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'u').test(plain(text));
-  });
+/** Palabras con las que empieza un nombre y que por sí solas no dicen de quién se habla. */
+const NOT_A_NAME = new Set(
+  (
+    'el la los las lo un una unos unas the a an of de del don dona senor senora sir lady lord dama ' +
+    'capitan capitana captain rey reina king queen principe princesa prince princess duque duquesa ' +
+    'conde condesa baron baronesa maestro maestra master maester doctor doctora dr dra san santa ' +
+    'hermano hermana brother sister padre madre father mother tio tia uncle aunt viejo vieja old ' +
+    'joven young gran great mago bruja wizard witch'
+  ).split(' '),
+);
+
+/** Aparece como palabra suelta, no dentro de otra. */
+function hasWord(text: string, word: string): boolean {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'u').test(text);
+}
+
+/**
+ * ¿Se nombra a alguien? Vale el nombre entero, o el de pila si se escribe con mayúscula: «Luna abre
+ * la puerta», no «la luna». Si todo el texto va en minúsculas, no se exige.
+ */
+export function namesCharacter(text: string, name: string): boolean {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+  if (words.length > 1 && hasWord(plain(text), plain(name.trim()))) return true;
+  const short =
+    words.length === 1
+      ? words[0]
+      : words.find((w) => /^\p{Lu}/u.test(w) && !NOT_A_NAME.has(plain(w).replace(/\W/g, '')));
+  if (!short || (words.length > 1 && short.length < 3)) return false;
+  const anyCase = text === text.toLocaleLowerCase('es') || !/^\p{Lu}/u.test(short);
+  return anyCase ? hasWord(plain(text), plain(short)) : hasWord(bare(text), bare(short));
+}
+
+const NO_COPIES =
+  'do not copy the look of any film, series, video game, published artwork or real person.';
+const NO_EXTRAS = 'No text, letters, logos, borders or watermarks. No nudity or explicit gore.';
+
+const setting = (ruleset: string): string[] =>
+  ruleset === 'tor-strider'
+    ? [
+        'Setting: Middle-earth as the books describe it, late Third Age, sparsely inhabited and wild.',
+      ]
+    : [];
+
+/** Cómo es alguien, en una línea: su concepto (si no se repite) y su aspecto, sin punto final. */
+export function lookOf(concept: string, description: string): string {
+  const tidy = (text: string) => text.replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
+  const how = tidy(description);
+  const what = plain(how).includes(plain(tidy(concept))) ? '' : tidy(concept);
+  return [what, how].filter(Boolean).join('. ');
 }
 
 export interface IllustrationBrief {
   description: string;
   style: IllustrationStyle;
   ruleset: string;
-  /** Personajes de la mesa, con su concepto («enana guerrera»): se añaden los que se nombran. */
-  characters: readonly { name: string; concept: string }[];
+  /** Quiénes salen y cómo son. */
+  characters: readonly {
+    name: string;
+    look: string;
+    /** Cómo llama el servicio a la imagen adjunta con su retrato («image 1»). */
+    portrait?: string | undefined;
+  }[];
 }
 
 export function illustrationPrompt(brief: IllustrationBrief): string {
-  const cast = brief.characters
-    .filter((c) => c.concept.trim() && mentions(brief.description, c.name))
-    .map((c) => `${c.name.trim()}: ${c.concept.trim()}`);
+  const described = brief.characters.filter((c) => c.look);
+  const portrayed = brief.characters.flatMap((c) =>
+    c.portrait ? [`${c.portrait} is a portrait of ${c.name.trim()}`] : [],
+  );
   return [
     'Illustration of one key moment in a tabletop role-playing story.',
     `Scene: ${brief.description.trim()}`,
-    ...(cast.length > 0 ? [`Characters: ${cast.join('; ')}.`] : []),
-    ...(brief.ruleset === 'tor-strider'
+    ...(described.length > 0
+      ? ['Characters:', ...described.map((c) => `- ${c.name.trim()}: ${c.look}.`)]
+      : []),
+    ...(portrayed.length > 0
       ? [
-          'Setting: Middle-earth as the books describe it, late Third Age, sparsely inhabited and wild.',
+          `Reference images: ${portrayed.join('; ')}. Draw each of them as the same individual: same face, hair, build, skin and clothing. Take nothing else from the references: not their framing, pose, background, lighting or painting technique.`,
         ]
       : []),
+    ...setting(brief.ruleset),
     `Style: ${ILLUSTRATION_STYLE_TEXT[brief.style].prompt}.`,
-    'Original character and creature designs: do not copy the look of any film, series, video game, published artwork or real person.',
-    'No text, letters, logos, borders or watermarks. No nudity or explicit gore.',
+    `${portrayed.length > 0 ? 'Everything else is an original design' : 'Original character and creature designs'}: ${NO_COPIES}`,
+    NO_EXTRAS,
+  ].join('\n');
+}
+
+export interface PortraitBrief {
+  look: string;
+  style: IllustrationStyle;
+  ruleset: string;
+}
+
+/** Sin el nombre: no aporta nada al dibujo y algunos servicios lo escriben encima. */
+export function portraitPrompt(brief: PortraitBrief): string {
+  return [
+    'Portrait of a single character from a tabletop role-playing story, to be used later as a reference so the character is recognisable.',
+    `Character: ${brief.look}.`,
+    'Composition: one figure alone, from the waist up, three-quarter view, whole head inside the frame, face clearly lit and unobstructed, calm expression, plain soft background with no scenery.',
+    ...setting(brief.ruleset),
+    `Style: ${ILLUSTRATION_STYLE_TEXT[brief.style].prompt}.`,
+    `Original character design: ${NO_COPIES}`,
+    NO_EXTRAS,
   ].join('\n');
 }

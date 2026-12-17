@@ -69,6 +69,19 @@ export function useCreateIllustration(adventureId: string) {
   });
 }
 
+export function useUploadIllustration(adventureId: string) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (body: Body<'uploadIllustration'>) =>
+      api('uploadIllustration', { params: { adventureId }, body }),
+    onSuccess: (illustration) => {
+      put(queryClient, illustration);
+    },
+    onError: toast.fail,
+  });
+}
+
 export function useIllustrationChanges(illustration: Illustration) {
   const queryClient = useQueryClient();
   const toast = useToast();

@@ -1,8 +1,8 @@
 /**
  * «Ilustrar momento» (D26): contar qué se ve y elegir estilo, forma y servicio. Desde una tarjeta
- * llega ya escrito lo que pasó; casi siempre conviene añadir cómo son los personajes.
+ * llega ya escrito lo que pasó. Los personajes con retrato que se nombran van con él (D29). También
+ * se puede subir una imagen propia.
  */
-import { ILLUSTRATION_STYLE_TEXT, type Locale } from '@gme/content';
 import {
   ILLUSTRATION_CAPTION_MAX,
   ILLUSTRATION_DESCRIPTION_MAX,
@@ -15,9 +15,28 @@ import { useQuery } from '@tanstack/react-query';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../components/toast.tsx';
-import { Button, Dialog, SelectField, Spinner, TextArea, TextField } from '../components/ui.tsx';
+import { ImagePicker } from '../components/image-picker.tsx';
+import {
+  Button,
+  Dialog,
+  SelectField,
+  Spinner,
+  Tabs,
+  TextArea,
+  TextField,
+} from '../components/ui.tsx';
 import { useLocale } from '../i18n/index.ts';
-import { imagesQuery, useCreateIllustration } from './queries.ts';
+import { base64Of } from '../lib/image-file.ts';
+import { CastPicker, useCast } from './cast-picker.tsx';
+import { imagesQuery, useCreateIllustration, useUploadIllustration } from './queries.ts';
+import { styleName } from './style-name.ts';
+
+/** Lo que confirma, siempre a la vista aunque el formulario no quepa entero. */
+const ACTIONS =
+  'sticky -bottom-4 -mx-5 -mb-4 flex flex-wrap items-center gap-3 border-t border-line bg-surface px-5 py-3';
+
+/** Una imagen subida se ve como mucho así de grande. */
+const UPLOAD_SIDE = 1600;
 
 export interface IllustrateDraft {
   /** Lo que se propone pintar; se puede cambiar. */
@@ -29,6 +48,7 @@ export interface IllustrateDraft {
 }
 
 interface FormProps {
+  campaignId: string;
   adventureId: string;
   onClose: () => void;
   /** Ya está en marcha (p. ej. para quitar el intento que sustituye). */
@@ -42,16 +62,107 @@ export function IllustrateDialog({
   const { t } = useTranslation();
   return (
     <Dialog open={draft !== null} onClose={form.onClose} title={t('illustrations.title')}>
-      {draft ? <IllustrateForm key={draft.eventId ?? 'free'} draft={draft} {...form} /> : null}
+      {draft ? <Ways key={draft.eventId ?? 'free'} draft={draft} {...form} /> : null}
     </Dialog>
   );
 }
 
-export const styleName = (style: IllustrationStyle, locale: Locale): string =>
-  ILLUSTRATION_STYLE_TEXT[style].labels[locale];
+/** Pintarla o subirla. Sin ningún servicio conectado, lo segundo es lo que se puede hacer. */
+function Ways(props: FormProps & { draft: IllustrateDraft }) {
+  const { t } = useTranslation();
+  const images = useQuery(imagesQuery);
+  const [way, setWay] = useState<'paint' | 'upload'>('paint');
+  if (images.isPending) return <Spinner label={t('app.loading')} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <Tabs
+        label={t('illustrations.title')}
+        value={way}
+        onChange={setWay}
+        tabs={[
+          { id: 'paint', label: t('illustrations.ways.paint') },
+          { id: 'upload', label: t('illustrations.ways.upload') },
+        ]}
+      />
+      {way === 'paint' ? <IllustrateForm {...props} /> : <UploadForm {...props} />}
+    </div>
+  );
+}
+
+function UploadForm({
+  draft,
+  adventureId,
+  onClose,
+  onCreated,
+}: FormProps & { draft: IllustrateDraft }) {
+  const { t } = useTranslation();
+  const upload = useUploadIllustration(adventureId);
+  const [image, setImage] = useState<string | null>(null);
+  const [caption, setCaption] = useState('');
+
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (!image || !caption.trim()) return;
+    upload.mutate(
+      {
+        image: base64Of(image),
+        caption: caption.trim(),
+        ...(draft.eventId ? { eventId: draft.eventId } : {}),
+        ...(draft.sceneId ? { sceneId: draft.sceneId } : {}),
+      },
+      {
+        onSuccess: () => {
+          onCreated?.();
+          onClose();
+        },
+      },
+    );
+  };
+
+  return (
+    <form className="flex flex-col gap-4" onSubmit={submit}>
+      {image ? (
+        <img
+          src={image}
+          alt={t('illustrations.uploadPreview')}
+          className="mx-auto max-h-[40dvh] rounded-lg border border-line object-contain"
+        />
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <ImagePicker
+          label={image ? t('illustrations.uploadOther') : t('illustrations.uploadChoose')}
+          maxSide={UPLOAD_SIDE}
+          onPick={setImage}
+        />
+        <p className="min-w-0 flex-1 basis-48 text-xs text-muted">
+          {t('illustrations.uploadHint')}
+        </p>
+      </div>
+      <TextField
+        label={t('illustrations.caption')}
+        value={caption}
+        maxLength={ILLUSTRATION_CAPTION_MAX}
+        required
+        onChange={(e) => {
+          setCaption(e.target.value);
+        }}
+      />
+      <div className={`${ACTIONS} justify-end`}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!image || !caption.trim() || upload.isPending}
+        >
+          {t('illustrations.uploadSubmit')}
+        </Button>
+      </div>
+    </form>
+  );
+}
 
 function IllustrateForm({
   draft,
+  campaignId,
   adventureId,
   onClose,
   onCreated,
@@ -68,8 +179,8 @@ function IllustrateForm({
   const [style, setStyle] = useState<IllustrationStyle | ''>(draft.style ?? '');
   const [shape, setShape] = useState<IllustrationShape>('landscape');
   const [service, setService] = useState<ImageService | ''>('');
+  const cast = useCast(campaignId, description);
 
-  if (images.isPending) return <Spinner label={t('app.loading')} />;
   const { services, used, limit, available } = images.data ?? {
     services: [],
     used: 0,
@@ -97,6 +208,7 @@ function IllustrateForm({
         ...(service ? { service } : {}),
         ...(draft.eventId ? { eventId: draft.eventId } : {}),
         ...(draft.sceneId ? { sceneId: draft.sceneId } : {}),
+        ...(cast.portraits.length > 0 ? { portraits: cast.chosen } : {}),
       },
       {
         onSuccess: () => {
@@ -122,6 +234,12 @@ function IllustrateForm({
         onChange={(e) => {
           setDescription(e.target.value);
         }}
+      />
+      <CastPicker
+        cast={cast}
+        describedOnly={
+          (services.find((s) => s.id === service) ?? services[0])?.references === false
+        }
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <SelectField
@@ -176,8 +294,8 @@ function IllustrateForm({
           ))}
         </SelectField>
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 flex-1 basis-48 text-xs text-muted">
+      <div className={`${ACTIONS} justify-between`}>
+        <p className="min-w-0 flex-1 basis-40 text-xs text-muted">
           {available
             ? t('illustrations.quota', {
                 service: t(`illustrations.services.${service || (services[0]?.id ?? 'openai')}`),

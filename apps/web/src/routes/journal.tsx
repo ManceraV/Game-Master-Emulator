@@ -205,7 +205,7 @@ export function JournalPage() {
   const illustrate = () => {
     const scene =
       scenes.find((s) => s.id === sceneId) ?? scenes.findLast((s) => s.summary !== null);
-    const style = illustrations.at(-1)?.style;
+    const style = illustrations.findLast((i) => i.style)?.style;
     setIllustrating({
       description: scene?.summary ?? scene?.expectedText ?? '',
       ...(scene ? { sceneId: scene.id } : {}),
@@ -307,6 +307,7 @@ export function JournalPage() {
                   {group.illustrations.map((illustration) => (
                     <IllustrationCard
                       key={illustration.id}
+                      campaignId={adventure.data.campaign.id}
                       illustration={illustration}
                       canEdit={canEdit(illustration.authorId)}
                     />
@@ -329,6 +330,7 @@ export function JournalPage() {
       )}
       <IllustrateDialog
         draft={illustrating}
+        campaignId={adventure.data.campaign.id}
         adventureId={adventureId}
         onClose={() => {
           setIllustrating(null);

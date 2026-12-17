@@ -4,7 +4,7 @@
  * aquí no compila.
  */
 import { buildPath, type EndpointName, endpoints } from '@gme/contracts';
-import { illustrations } from '@gme/db';
+import { illustrations, portraits } from '@gme/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { api, Client, createTestApp, type TestApp } from './helpers.ts';
 import { connectMcp } from './mcp-helpers.ts';
@@ -80,6 +80,16 @@ beforeAll(async () => {
     })
     .returning({ id: illustrations.id });
   ids['illustrationId'] = illustration?.id ?? '';
+  const [portrait] = await t.handle.db
+    .insert(portraits)
+    .values({
+      campaignId: created.campaign.id,
+      elementId: ids['elementId'],
+      source: 'user',
+      description: 'Privado',
+    })
+    .returning({ id: portraits.id });
+  ids['portraitId'] = portrait?.id ?? '';
   // Los endpoints de héroes de TOR solo necesitan un id con forma válida: el intruso no llega.
   ids['heroId'] = '00000000-0000-4000-8000-000000000001';
 });
@@ -195,8 +205,14 @@ const SAMPLE_BODIES = {
   listCampaignIllustrations: undefined,
   createIllustration: { description: 'La torre.' },
   updateIllustration: { caption: 'Mía' },
+  uploadIllustration: { image: 'aGVsbG8=', caption: 'Mía' },
   retryIllustration: undefined,
   deleteIllustration: undefined,
+  listPortraits: undefined,
+  paintPortrait: { characterId: '00000000-0000-4000-8000-000000000001', description: 'Alta.' },
+  uploadPortrait: { characterId: '00000000-0000-4000-8000-000000000001', image: 'aGVsbG8=' },
+  updatePortrait: { description: 'Alta.' },
+  deletePortrait: undefined,
   getCampaignVoices: undefined,
   updateCampaignVoices: { cast: [{ name: 'x', voice: 'male' }] },
 } satisfies Record<EndpointName, unknown>;

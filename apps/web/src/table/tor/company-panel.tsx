@@ -10,6 +10,7 @@ import { Button, cx } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { keys } from '../../lib/queries.ts';
 import type { TorCompany } from '../../lib/types.ts';
+import { PortraitButton } from '../../portraits/portrait.tsx';
 import { ConditionBadges, useTorNames } from '../../tor/ui.tsx';
 import { SongList } from './fellowship-panel.tsx';
 
@@ -88,11 +89,19 @@ export function CompanyPanel({ company }: { company: TorCompany }) {
       <ul className="flex flex-col gap-2">
         {company.heroes.map((hero) => (
           <li key={hero.id} className="rounded-lg border border-line px-3 py-2">
-            <div className="flex items-baseline justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <PortraitButton
+                campaignId={company.campaignId}
+                character={{
+                  id: hero.id,
+                  name: hero.name,
+                  hint: `${name('cultures', hero.build.culture)}, ${name('callings', hero.build.calling)}`,
+                }}
+              />
               <Link
                 to="/campaigns/$campaignId/heroes/$heroId"
                 params={{ campaignId: company.campaignId, heroId: hero.id }}
-                className="min-w-0 truncate font-semibold hover:underline"
+                className="min-w-0 flex-1 truncate font-semibold hover:underline"
               >
                 {hero.name}
               </Link>

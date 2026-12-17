@@ -926,7 +926,21 @@ export const en: MessagesShape<typeof es> = {
     descriptionPlaceholder:
       'An elf in a grey cloak holds a lantern before a stone door; snow drifts into the cave…',
     descriptionHint:
-      'Describe the place, the light and what the characters look like: the service knows nothing about your game. Player characters you name get their concept added.',
+      'Describe the place, the light and what the characters look like: the service knows nothing about your game. Characters with a portrait only need naming.',
+    ways: { paint: 'Have it painted', upload: 'Upload a picture' },
+    cast: 'Who is in it',
+    castHint:
+      'Their portrait and description go along with the order so they look alike. They are ticked when you name them; {{max}} at most.',
+    castDescribedOnly:
+      'This service does not take portraits: it will only get each description, so the likeness will be weaker. {{max}} at most.',
+    withPortraits: 'With the portrait of {{names}}.',
+    describedOnly: 'With the description of {{names}}, without their portrait.',
+    uploadChoose: 'Choose a picture…',
+    uploadOther: 'Choose another…',
+    uploadPreview: 'The chosen picture',
+    uploadHint:
+      'A map, a drawing of yours, a photo of the table. It is stored smaller and without the camera’s data.',
+    uploadSubmit: 'Add',
     style: 'Style',
     styleAuto: 'Automatic',
     shape: 'Shape',
@@ -963,7 +977,7 @@ export const en: MessagesShape<typeof es> = {
       key: 'The service rejected the key. Check it on the server.',
       timeout: 'The service took too long to answer.',
       interrupted: 'The server restarted while it was being painted.',
-      failed: 'The illustration did not work out.',
+      failed: 'The picture did not work out.',
     },
     retry: 'Try again',
     rewrite: 'Describe it another way…',
@@ -975,6 +989,28 @@ export const en: MessagesShape<typeof es> = {
     albumEmptyHint:
       'At the Table, choose “Illustrate” in a card’s menu, or ask Claude for it. Every picture is kept here and in its adventure’s journal.',
     seeJournal: 'See the journal',
+  },
+  portraits: {
+    title: 'Portrait of {{name}}',
+    open: 'Portrait of {{name}}',
+    add: 'Give {{name}} a portrait',
+    looks: 'What they look like',
+    looksPlaceholder: 'Stocky dwarf, red beard in two braids, scarred eyebrow, green cloak…',
+    looksHint:
+      'What anyone can see: features, clothes, something that sets them apart. It is added to every illustration they appear in.',
+    saveLooks: 'Save the description',
+    styleAuto: 'Like the other portraits',
+    paint: 'Paint portrait',
+    repaint: 'Paint again',
+    repaintConfirm: 'Replace this portrait with a new one? The current one cannot be recovered.',
+    upload: 'Upload a picture…',
+    unreadable: 'That picture could not be opened. Try a JPEG or a PNG.',
+    remove: 'Remove',
+    removeConfirm: 'Remove this portrait? It cannot be recovered.',
+    quota: 'It counts as an illustration: {{used}} of {{limit}} this month.',
+    off: 'No service can paint it yet, but you can upload a picture.',
+    noRealPeople: 'Do not upload photos of real people: the portrait is sent to the image service.',
+    albumTitle: 'Portraits',
   },
   palette: {
     title: 'Command palette',

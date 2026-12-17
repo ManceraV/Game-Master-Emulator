@@ -10,7 +10,9 @@ import { Badge, EmptyState, PageTitle, Spinner } from '../components/ui.tsx';
 import { isFinalError } from '../lib/api.ts';
 import { useLiveCampaign } from '../lib/live.ts';
 import { campaignQuery, keys, torCompanyQuery } from '../lib/queries.ts';
-import type { TorCompany } from '../lib/types.ts';
+import type { TorCompany, TorHero } from '../lib/types.ts';
+import { PortraitAvatar } from '../portraits/portrait.tsx';
+import { portraitsQuery } from '../portraits/queries.ts';
 import { HeroCreator } from '../tor/hero-creator.tsx';
 import { HeroSheet } from '../tor/hero-sheet.tsx';
 import { TolkienGlossaryButton } from '../tor/tolkien-glossary.tsx';
@@ -47,6 +49,12 @@ function BackToCompany({ campaignId }: { campaignId: string }) {
       ◀ {t('tor.company.title')}
     </Link>
   );
+}
+
+function HeroAvatar({ hero }: { hero: TorHero }) {
+  const portraits = useQuery(portraitsQuery(hero.campaignId)).data?.portraits;
+  const portrait = portraits?.find((p) => p.characterId === hero.id);
+  return <PortraitAvatar name={hero.name} portrait={portrait} size="md" />;
 }
 
 export function CompanyPage() {
@@ -128,8 +136,9 @@ export function CompanyPage() {
         <ul className="grid gap-3 md:grid-cols-2">
           {data.heroes.map((hero) => (
             <li key={hero.id} className="gme-card flex flex-col gap-2 px-4 py-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="font-display text-xl font-semibold">{hero.name}</p>
+              <div className="flex items-center gap-3">
+                <HeroAvatar hero={hero} />
+                <p className="min-w-0 flex-1 font-display text-xl font-semibold">{hero.name}</p>
                 {hero.playerName ? (
                   <Badge>{t('tor.company.player', { name: hero.playerName })}</Badge>
                 ) : null}

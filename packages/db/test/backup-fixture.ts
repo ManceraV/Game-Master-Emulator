@@ -15,6 +15,9 @@ import {
   narrationAudio,
   openDatabase,
   oracleEvents,
+  playerCharacters,
+  portraitImages,
+  portraits,
   sessions,
   users,
 } from '../src/index.ts';
@@ -68,6 +71,30 @@ export async function seedGame(db: Database): Promise<{ adventureId: string; eve
   await db
     .insert(journalEntries)
     .values({ adventureId: adventure.id, authorId: user.id, body: 'Nadie vio salir al rey.' });
+  const hero = one(
+    await db
+      .insert(playerCharacters)
+      .values({ campaignId: campaign.id, name: 'Berit', concept: 'enana' })
+      .returning(),
+  );
+  const portrait = one(
+    await db
+      .insert(portraits)
+      .values({
+        campaignId: campaign.id,
+        playerCharacterId: hero.id,
+        authorId: user.id,
+        source: 'user',
+        description: 'Barba roja',
+        status: 'ready',
+      })
+      .returning(),
+  );
+  await db.insert(portraitImages).values({
+    portraitId: portrait.id,
+    mime: 'image/png',
+    image: Uint8Array.from({ length: 512 }, (_, i) => 255 - (i % 256)),
+  });
   const picture = one(
     await db
       .insert(illustrations)
@@ -83,6 +110,8 @@ export async function seedGame(db: Database): Promise<{ adventureId: string; eve
         status: 'ready',
         service: 'openai',
         model: 'prueba',
+        portraitIds: [portrait.id],
+        portraitsSent: 1,
       })
       .returning(),
   );

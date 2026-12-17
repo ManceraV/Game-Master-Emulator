@@ -35,6 +35,7 @@ export const keys = {
   images: ['images'] as const,
   illustrations: (adventureId: string) => ['illustrations', adventureId] as const,
   album: (campaignId: string) => ['album', campaignId] as const,
+  portraits: (campaignId: string) => ['portraits', campaignId] as const,
 };
 
 /**

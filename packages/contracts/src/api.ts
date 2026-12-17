@@ -1017,6 +1017,8 @@ export interface EndpointDef {
   play?: boolean;
   /** Límite propio de peticiones por minuto e IP (p. ej. login por código). */
   rateLimitPerMinute?: number;
+  /** Tamaño máximo del cuerpo en bytes, si lleva una imagen. */
+  bodyLimit?: number;
 }
 
 const def = <const E extends EndpointDef>(e: E): E => e;

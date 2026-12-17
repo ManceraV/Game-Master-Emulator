@@ -1,6 +1,8 @@
 /**
- * Los servicios de imágenes (D26, docs/10), según su documentación oficial del 2026-12-16. Cada uno
- * pide UNA imagen de ~1 megapíxel en 3:2, 2:3 o 1:1, con la moderación que trae de serie.
+ * Los servicios de imágenes (D26, docs/10), según su documentación oficial del 2026-12-17. Cada uno
+ * pide UNA imagen de ~1 megapíxel en 3:2, 2:3 o 1:1, con la moderación que trae de serie. Los
+ * retratos (D29) van como imágenes de referencia, menos en Ideogram, que toma la primera por la
+ * imagen que hay que editar.
  *
  * Sin adaptador: Stability AI (su documentación ya no ofrece imágenes) y Midjourney (no tiene API
  * pública y prohíbe automatizarlo).
@@ -8,7 +10,7 @@
 import type { IllustrationShape, ImageService } from '@gme/contracts';
 import type { ImageServiceConfig, ImagesConfig } from '../../config.ts';
 import { dig, ImageCall, text, type Transport } from './http.ts';
-import type { ImageProvider, ImageRequest } from './provider.ts';
+import type { ImageProvider, ImageReference, ImageRequest } from './provider.ts';
 
 const RATIO: Readonly<Record<IllustrationShape, string>> = {
   landscape: '3:2',
@@ -25,22 +27,39 @@ interface Service {
   /** Nombre para el registro del servidor. */
   name: string;
   model: string;
-  generate(call: ImageCall, config: Ready, request: ImageRequest): Promise<Uint8Array>;
+  /** Modelos que aceptan imágenes de referencia; los demás no reciben ninguna. */
+  references: (model: string) => boolean;
+  /** Cómo las llama en el encargo. */
+  referenceName?: (index: number) => string;
+  generate(call: ImageCall, config: Ready, request: Order): Promise<Uint8Array>;
 }
 type Ready = ImageServiceConfig & { model: string };
+type Order = Required<ImageRequest>;
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? (value as unknown[]) : []);
+
+const base64Of = ({ image }: ImageReference): string =>
+  Buffer.from(image.buffer, image.byteOffset, image.byteLength).toString('base64');
+const dataUri = (reference: ImageReference): string =>
+  `data:${reference.mime};base64,${base64Of(reference)}`;
+
+const always = () => true;
+const never = () => false;
 
 const openai: Service = {
   name: 'OpenAI',
   model: 'gpt-image-2.6-flare',
-  async generate(call, { apiKey, model, baseUrl }, { prompt, shape }) {
+  references: always,
+  async generate(call, { apiKey, model, baseUrl }, { prompt, shape, references }) {
     const { body } = await call.json(
-      `${baseUrl ?? 'https://api.openai.com/v1'}/images/generations`,
+      `${baseUrl ?? 'https://api.openai.com/v1'}/images/${references.length > 0 ? 'edits' : 'generations'}`,
       { authorization: `Bearer ${apiKey}` },
       {
         model,
         prompt,
+        ...(references.length > 0 && {
+          images: references.map((r) => ({ image_url: dataUri(r) })),
+        }),
         n: 1,
         size: SIZE[shape],
         quality: 'medium',
@@ -55,13 +74,24 @@ const openai: Service = {
 const gemini: Service = {
   name: 'Gemini',
   model: 'gemini-nano-banana-3',
-  async generate(call, { apiKey, model }, { prompt, shape }) {
+  references: always,
+  async generate(call, { apiKey, model }, { prompt, shape, references }) {
     const reply = await call.json(
       'https://generativelanguage.googleapis.com/v1beta/interactions',
       { 'x-goog-api-key': apiKey, 'api-revision': '2026-05-20' },
       {
         model,
-        input: prompt,
+        input:
+          references.length > 0
+            ? [
+                { type: 'text', text: prompt },
+                ...references.map((r) => ({
+                  type: 'image',
+                  mime_type: r.mime,
+                  data: base64Of(r),
+                })),
+              ]
+            : prompt,
         // Por defecto Google guarda la petición 55 días.
         store: false,
         response_format: {
@@ -84,7 +114,8 @@ const gemini: Service = {
 const elevenlabs: Service = {
   name: 'ElevenLabs',
   model: 'gemini-3.1-flash-image',
-  async generate(call, { apiKey, model }, { prompt, shape }) {
+  references: always,
+  async generate(call, { apiKey, model }, { prompt, shape, references }) {
     const url = 'https://api.elevenlabs.io/v1/flows/image';
     const headers = { 'xi-api-key': apiKey };
     const submitted = await call.json(url, headers, {
@@ -93,6 +124,13 @@ const elevenlabs: Service = {
       aspect_ratio: RATIO[shape],
       // Rechaza los campos que el modelo no conoce, y este solo vale en los de Gemini.
       ...(model.startsWith('gemini') && { resolution: '1K' }),
+      ...(references.length > 0 && {
+        images: references.map((r) => ({
+          type: 'inline_base64',
+          content_base64: base64Of(r),
+          mime_type: r.mime,
+        })),
+      }),
     });
     const id = text(dig(submitted.body, 'id'));
     if (!id) throw call.fault(submitted);
@@ -109,13 +147,15 @@ const elevenlabs: Service = {
 const flux: Service = {
   name: 'Black Forest Labs',
   model: 'flux-3.1-image',
-  async generate(call, { apiKey, model }, { prompt, shape }) {
+  references: (model) => model.startsWith('flux-3.1'),
+  async generate(call, { apiKey, model }, { prompt, shape, references }) {
     const headers = { 'x-key': apiKey };
     const submitted = await call.json(`https://api.bfl.ai/v1/${model}`, headers, {
       prompt,
       aspect_ratio: RATIO[shape],
       resolution: '1k',
       output_format: 'jpeg',
+      ...(references.length > 0 && { images: references.map(dataUri) }),
     });
     const poll = text(dig(submitted.body, 'polling_url'));
     // La dirección la da el servicio: la clave solo viaja a su dominio.
@@ -134,13 +174,18 @@ const flux: Service = {
 const xai: Service = {
   name: 'xAI',
   model: 'grok-imagine-image-2.0',
-  async generate(call, { apiKey, model }, { prompt, shape }) {
+  references: always,
+  referenceName: (index) => `<IMAGE_${String(index)}>`,
+  async generate(call, { apiKey, model }, { prompt, shape, references }) {
+    const images = references.map((r) => ({ url: dataUri(r), type: 'image_url' }));
     const { body } = await call.json(
-      'https://api.x.ai/v1/images/generations',
+      `https://api.x.ai/v1/images/${images.length > 0 ? 'edits' : 'generations'}`,
       { authorization: `Bearer ${apiKey}` },
       {
         model,
         prompt,
+        ...(images.length === 1 && { image: images[0] }),
+        ...(images.length > 1 && { images }),
         n: 1,
         aspect_ratio: RATIO[shape],
         resolution: '1k',
@@ -154,6 +199,7 @@ const xai: Service = {
 const ideogram: Service = {
   name: 'Ideogram',
   model: 'ideogram-4-6',
+  references: never,
   async generate(call, { apiKey, model }, { prompt, shape }) {
     const headers = { 'api-key': apiKey };
     // La llamada directa puede tardar más de 4 minutos y cobrar sin dar la imagen: mejor en cola.
@@ -187,9 +233,11 @@ const ideogram: Service = {
 const fal: Service = {
   name: 'fal.ai',
   model: 'fal-ai/flux-3.1-image',
-  async generate(call, { apiKey, model }, { prompt, shape }) {
+  // Con referencias es otra dirección, y cada modelo tiene la suya.
+  references: (model) => model === 'fal-ai/flux-3.1-image',
+  async generate(call, { apiKey, model }, { prompt, shape, references }) {
     const { body } = await call.json(
-      `https://fal.run/${model}`,
+      `https://fal.run/${model}${references.length > 0 ? '/edit' : ''}`,
       // Sin guardar la petición; y la imagen, en la respuesta en vez de en una dirección pública.
       { authorization: `Key ${apiKey}`, 'x-fal-store-io': '0' },
       {
@@ -198,6 +246,7 @@ const fal: Service = {
         resolution: '1k',
         output_format: 'jpeg',
         sync_mode: true,
+        ...(references.length > 0 && { image_urls: references.map(dataUri) }),
       },
     );
     return call.download(dig(body, 'images', 0, 'url'));
@@ -207,7 +256,9 @@ const fal: Service = {
 const replicate: Service = {
   name: 'Replicate',
   model: 'black-forest-labs/flux-3.1-image',
-  async generate(call, { apiKey, model }, { prompt, shape }) {
+  // El nombre del campo cambia de un modelo a otro.
+  references: (model) => model === 'black-forest-labs/flux-3.1-image',
+  async generate(call, { apiKey, model }, { prompt, shape, references }) {
     const api = 'https://api.replicate.com/v1';
     const headers = { authorization: `Bearer ${apiKey}` };
     let reply = await call.json(
@@ -220,6 +271,7 @@ const replicate: Service = {
           resolution: '1k',
           output_format: 'webp',
           output_quality: 85,
+          ...(references.length > 0 && { images: references.map(dataUri) }),
         },
       },
     );
@@ -259,12 +311,17 @@ export function imageProvider(
 ): ImageProvider {
   const service = SERVICES[config.id];
   const model = config.model ?? service.model;
+  const imitates = service.references(model);
   return {
     id: config.id,
     model,
+    referenceName: imitates
+      ? (service.referenceName ?? ((index) => `Image ${String(index + 1)}`))
+      : null,
     async generate(request) {
       const call = new ImageCall(service.name, transport);
-      return { image: await service.generate(call, { ...config, model }, request) };
+      const order = { ...request, references: imitates ? (request.references ?? []) : [] };
+      return { image: await service.generate(call, { ...config, model }, order) };
     },
   };
 }

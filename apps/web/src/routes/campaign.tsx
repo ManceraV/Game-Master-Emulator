@@ -31,6 +31,7 @@ import type {
   RuleSettings,
 } from '../lib/types.ts';
 import { DeleteCampaignDialog } from '../campaign/campaign-actions.tsx';
+import { PortraitButton } from '../portraits/portrait.tsx';
 import { MembersPanel } from '../campaign/members-panel.tsx';
 import { QueryError } from './query-error.tsx';
 
@@ -185,7 +186,14 @@ function CharacterRow({ character }: { character: PlayerCharacter }) {
   });
 
   return (
-    <li className="gme-card grid gap-3 px-5 py-4 sm:grid-cols-2">
+    <li className="gme-card grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 px-5 py-4 sm:grid-cols-[auto_1fr_1fr]">
+      <div className="self-center sm:row-span-3 sm:self-start sm:pt-1">
+        <PortraitButton
+          campaignId={character.campaignId}
+          character={{ id: character.id, name: character.name, hint: character.concept }}
+          size="lg"
+        />
+      </div>
       <TextField
         label={t('campaign.pcs.name')}
         value={draft.name}
@@ -195,6 +203,7 @@ function CharacterRow({ character }: { character: PlayerCharacter }) {
         }}
       />
       <TextField
+        className="col-span-2 sm:col-span-1"
         label={t('campaign.pcs.concept')}
         value={draft.concept}
         maxLength={300}
@@ -203,7 +212,7 @@ function CharacterRow({ character }: { character: PlayerCharacter }) {
         }}
       />
       <TextArea
-        className="sm:col-span-2"
+        className="col-span-2"
         label={t('campaign.pcs.notes')}
         value={draft.notes}
         maxLength={5000}
@@ -211,7 +220,7 @@ function CharacterRow({ character }: { character: PlayerCharacter }) {
           setDraft({ ...draft, notes: e.target.value });
         }}
       />
-      <div className="flex gap-2 sm:col-span-2">
+      <div className="col-span-2 flex gap-2 sm:col-start-2">
         <Button
           variant="primary"
           size="sm"
@@ -333,6 +342,12 @@ function ElementItem({ element }: { element: CampaignElement }) {
   const closed = element.status === 'closed';
   return (
     <li className="flex items-center gap-2">
+      {element.kind === 'character' ? (
+        <PortraitButton
+          campaignId={element.campaignId}
+          character={{ id: element.id, name: element.name, hint: element.notes }}
+        />
+      ) : null}
       <input
         aria-label={t('campaign.elements.rename', { name: element.name })}
         value={name}

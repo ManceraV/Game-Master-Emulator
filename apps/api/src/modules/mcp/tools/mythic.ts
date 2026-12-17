@@ -33,7 +33,7 @@ import { eventsPage } from '../../play/ledger.ts';
 import * as play from '../../play/service.ts';
 import { getCampaignVoices } from '../../voice/cast.ts';
 import { HOW_TO_GM } from '../guide.ts';
-import { illustrationView } from './illustrations.ts';
+import { illustrationView, portraitView } from './illustrations.ts';
 import {
   explainEvents,
   type McpToolModule,
@@ -158,7 +158,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
     {
       title: 'Get adventure state',
       description:
-        'Current state of an adventure: phase, chaos factor, open scene, previous scene summaries, threads and characters lists (with line numbers and ids), player characters, the voice each character speaks with (voiceCast, see gm_narrate), the last events explained, and the suggested next step. Call it when you start or resume play.',
+        'Current state of an adventure: phase, chaos factor, open scene, previous scene summaries, threads and characters lists (with line numbers and ids), player characters, the voice each character speaks with (voiceCast, see gm_narrate), who has a portrait and what they look like (portraits, see gm_illustrate), the last events explained, and the suggested next step. Call it when you start or resume play.',
       inputSchema: {
         adventureId,
         recentEvents: z
@@ -179,6 +179,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
             : { events: [] };
         const summary = summarizeState(state);
         const { cast } = await getCampaignVoices(db, null, actor, state.campaign.id);
+        const { portraits } = await deps.portraits.list(actor, state.campaign.id);
         return ok(
           `"${state.adventure.title}" · ${state.phase} · Chaos ${state.adventure.chaosFactor}. ${summary.nextStep}`,
           {
@@ -186,6 +187,7 @@ export const mythicTools: McpToolModule = (server, ctx) => {
             ...(cast.length > 0 && {
               voiceCast: Object.fromEntries(cast.map((c) => [c.name, c.voice])),
             }),
+            ...(portraits.length > 0 && { portraits: portraits.map(portraitView) }),
             recentEvents: explainEvents(page.events, state, locale),
           },
         );

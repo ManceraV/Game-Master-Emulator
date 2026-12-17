@@ -17,6 +17,9 @@ export {
   defaultIllustrationStyle,
   ILLUSTRATION_STYLE_TEXT,
   illustrationPrompt,
+  lookOf,
+  namesCharacter,
+  portraitPrompt,
   type IllustrationBrief,
 } from './illustration.ts';
 export {

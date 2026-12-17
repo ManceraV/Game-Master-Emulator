@@ -154,13 +154,40 @@ export function mockFetch(...responses: (() => Response)[]) {
   return fn;
 }
 
+/**
+ * Sustituye `fetch` por un mock que responde según «MÉTODO ruta»: gana la primera clave cuya ruta
+ * esté en la URL. Lo que no esté es un 404.
+ */
+export function mockApi(routes: Record<string, () => unknown>) {
+  const fn = vi.fn<typeof fetch>((input, init) => {
+    const url = urlOf(input) ?? '';
+    const found = Object.entries(routes).find(([key]) => {
+      const [method, path = ''] = key.split(' ');
+      return method === (init?.method ?? 'GET') && url.includes(path);
+    });
+    return Promise.resolve(found ? json(200, found[1]()) : json(404, {}));
+  });
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+
+/** Lo que se mandó a la primera ruta que contenga `path` con ese método. */
+export function sentTo(fn: ReturnType<typeof mockFetch>, method: string, path: string) {
+  const index = fn.mock.calls.findIndex(
+    ([input, init]) => init?.method === method && urlOf(input)?.includes(path),
+  );
+  return index < 0 ? null : requestOf(fn, index);
+}
+
+const urlOf = (input: RequestInfo | URL | undefined): string | undefined =>
+  typeof input === 'string' ? input : input instanceof URL ? input.href : input?.url;
+
 /** URL, método, cabeceras y cuerpo de la llamada `index` al `fetch` simulado. */
 export function requestOf(fn: ReturnType<typeof mockFetch>, index = 0) {
   const [input, init] = fn.mock.calls[index] ?? [];
   const headers = new Headers(init?.headers);
   const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : init?.body;
-  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input?.url;
-  return { url, method: init?.method, headers, body, init };
+  return { url: urlOf(input), method: init?.method, headers, body, init };
 }
 
 type BacktrackEvent = Extract<OracleEvent, { kind: 'backtrack' }>;

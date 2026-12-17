@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28 y D29, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -30,6 +30,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D26 | Ilustrar momentos clave | La mesa o Claude describen un momento y un servicio de imágenes lo pinta; ocho servicios, claves en el servidor y tope mensual; se guarda en el diario y en el álbum | Implementada, sin probar con claves reales; pendiente de revisión (2026-12-16) |
 | D27 | Varias voces | El narrador cuenta y cada personaje habla con un tipo de voz; lo reparte Claude o la app, y la mesa lo cambia; cada tipo admite una voz de ElevenLabs | Implementada, sin probar con ElevenLabs; pendiente de revisión (2026-12-16) |
 | D28 | Copias de seguridad | Copia diaria en un repositorio privado de GitHub; cada una se restaura y se compara antes de guardarla | Implementada, falta conectarla (2026-12-17) |
+| D29 | Retratos e imágenes propias | Un retrato por personaje, pintado o subido, que va como referencia en las ilustraciones donde sale; también se pueden subir imágenes al diario | Implementada, sin probar con claves reales; pendiente de revisión (2026-12-17) |
 
 ---
 
@@ -488,7 +489,7 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - El tope por defecto son 60 imágenes al mes entre todas las partidas (unos 2 USD).
 - El estilo por defecto de The One Ring es acuarela; el de cada género está en `STYLE_BY_GENRE`.
 - A Claude se le pide como mucho una imagen por escena, y solo si el momento lo merece.
-- No se pueden subir imágenes propias ni usar una anterior como referencia para que los personajes se parezcan más.
+- Subir imágenes propias y que los personajes se parezcan de una a otra llegó con [D29](#d29).
 
 **Estado:** implementada, pendiente de revisión (2026-12-16). Falta probarla con una clave real.
 
@@ -530,3 +531,25 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - **7 diarias, 4 semanales y 6 mensuales,** contando solo los periodos con copia: si se paran, no se borra ninguna por vieja.
 
 **Estado:** implementada (2026-12-17). Falta poner el secreto `DATABASE_URL` en el repositorio privado y lanzar la primera.
+
+<a id="d29"></a>
+
+## D29. Retratos e imágenes propias
+
+**Contexto:** con [D26](#d26), cada ilustración empezaba de cero: el mismo personaje salía distinto en cada una, y no se podían usar imágenes propias.
+
+**Resolución** (respuestas del usuario, 2026-12-17): cada personaje puede tener un retrato, y ese retrato acompaña al encargo de las ilustraciones en las que sale. Cómo funciona: [doc 10 §2](10-ilustraciones.md#2-retratos).
+
+- **Héroes y personajes.** Los jugadores y los de la lista de Personajes; no los hilos ni los lugares.
+- **Automático, se puede quitar.** Los personajes nombrados se marcan solos y se ven antes de pintar.
+- **Claude también por su cuenta.** Puede encargar el retrato de un personaje importante sin preguntar. Cuenta para el tope mensual, y la guía le pide uno por escena como mucho.
+- **Pintado o subido.** Las imágenes se reducen en el navegador: suben más rápido, ocupan menos y pierden los datos de la cámara.
+- **Uno por personaje.** Repintarlo sustituye al anterior; no se guarda un historial.
+- **El nombre se busca en el texto, sin IA.** Vale el nombre completo o su primera palabra distintiva: «Osric» marca a «Osric el Gris». Un apodo no se reconoce; se marca a mano.
+
+**A revisar:**
+- Como mucho cuatro retratos por ilustración (`ILLUSTRATION_PORTRAITS_MAX`). Es un límite prudente, sin probar con los servicios.
+- Cualquiera que juegue puede cambiar el retrato de otro personaje. Es una mesa de confianza, como con las listas.
+- Al añadir a alguien a la lista de Personajes no se le propone un retrato: hay que tocar el círculo.
+
+**Estado:** implementada, pendiente de revisión (2026-12-17). Falta probarla con una clave real: solo así se verá cuánto se parecen los personajes.

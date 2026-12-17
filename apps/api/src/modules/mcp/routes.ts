@@ -18,6 +18,7 @@ import { type EndpointDeps, endpointRegistrar } from '../../http/endpoint.ts';
 import { badRequest, notFound } from '../../http/errors.ts';
 import { audit } from '../audit/audit.ts';
 import type { LiveHub } from '../live/hub.ts';
+import type { PortraitsService } from '../images/portraits.ts';
 import type { ImagesService } from '../images/service.ts';
 import type { VoiceService } from '../voice/service.ts';
 import type { PlayDeps } from '../play/service.ts';
@@ -46,6 +47,7 @@ export interface McpDeps extends PlayDeps {
   voice: VoiceService;
   /** Ilustraciones (D26): `gm_illustrate` las pide y `read_journal` las cuenta. */
   images: ImagesService;
+  portraits: PortraitsService;
   /** Tiempo real (D23): lo que hace Claude llega a las mesas abiertas. */
   live: LiveHub;
 }

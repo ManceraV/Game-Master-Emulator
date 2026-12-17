@@ -7,34 +7,12 @@ import { illustrations } from '@gme/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { imageInfo } from '../src/modules/images/info.ts';
-import { ImageError, type ImageProvider } from '../src/modules/images/provider.ts';
-import { captionOf, STALE_MS } from '../src/modules/images/service.ts';
+import { ImageError } from '../src/modules/images/provider.ts';
+import { captionOf } from '../src/modules/images/service.ts';
+import { STALE_MS } from '../src/modules/images/studio.ts';
 import { api, Client, createTestApp, type TestApp } from './helpers.ts';
+import { painter, PNG } from './image-fixtures.ts';
 import { connectMcp, mcp, toolText } from './mcp-helpers.ts';
-
-/** PNG de 3 × 2: solo la cabecera, que es lo que mira el servidor. */
-const PNG = Uint8Array.from(
-  Buffer.from('89504e470d0a1a0a0000000d4948445200000003000000020802000000', 'hex'),
-);
-
-type Painter = ImageProvider & { prompts: string[] };
-
-/** Pintor falso: `outcome` decide cómo acaba cada encargo. */
-function painter(
-  id: ImageProvider['id'],
-  outcome: () => Promise<{ image: Uint8Array }> = () => Promise.resolve({ image: PNG }),
-): Painter {
-  const prompts: string[] = [];
-  return {
-    id,
-    model: `${id}-prueba`,
-    prompts,
-    generate({ prompt }) {
-      prompts.push(prompt);
-      return outcome();
-    },
-  };
-}
 
 interface Illustration {
   id: string;
@@ -134,8 +112,8 @@ describe('con dos servicios', () => {
       limit: 4,
       available: true,
       services: [
-        { id: 'openai', model: 'openai-prueba' },
-        { id: 'gemini', model: 'gemini-prueba' },
+        { id: 'openai', model: 'openai-prueba', references: true },
+        { id: 'gemini', model: 'gemini-prueba', references: true },
       ],
     });
   });
@@ -200,6 +178,48 @@ describe('con dos servicios', () => {
       const response = await ask(client, adventureId, { description: 'Algo.', ...anchor });
       expect(response.statusCode).toBe(400);
     }
+  });
+
+  it('la mesa sube una imagen suya: no gasta del mes y solo valen imágenes', async () => {
+    const before = (await usage()).used;
+    const send = (bytes: Uint8Array, body: object = {}) =>
+      client.post(api(`/adventures/${adventureId}/illustrations/upload`), {
+        image: Buffer.from(bytes).toString('base64'),
+        caption: 'Nuestro mapa',
+        ...body,
+      });
+    const response = await send(PNG);
+    expect(response.statusCode, response.body).toBe(201);
+    const uploaded = response.json<Illustration>();
+    expect(uploaded).toMatchObject({
+      status: 'ready',
+      caption: 'Nuestro mapa',
+      shape: 'landscape',
+      width: 3,
+      height: 2,
+      style: null,
+      service: null,
+    });
+    expect([...(await client.get(api(`/illustrations/${uploaded.id}/image`))).rawPayload]).toEqual([
+      ...PNG,
+    ]);
+    expect((await usage()).used).toBe(before);
+
+    const svg = await send(new TextEncoder().encode('<svg onload="alert(1)"/>'));
+    expect(svg.statusCode).toBe(400);
+    expect(svg.body).toContain('no es una imagen');
+    const giant = Uint8Array.from(PNG);
+    giant[16] = 1;
+    expect((await send(giant)).body).toContain('píxeles');
+    expect((await send(PNG, { caption: ' ' })).statusCode).toBe(400);
+    // Un cuerpo de casi 3 MB cabe aquí, aunque no en el resto de la API.
+    const big = new Uint8Array(1_900_000);
+    big.set(PNG);
+    const bigOne = await send(big);
+    expect(bigOne.statusCode).toBe(201);
+    expect((await send(new Uint8Array(2_300_000))).statusCode).toBeGreaterThanOrEqual(400);
+    await client.delete(api(`/illustrations/${uploaded.id}`));
+    await client.delete(api(`/illustrations/${bigOne.json<Illustration>().id}`));
   });
 
   it('quien no está en la campaña no ve nada', async () => {

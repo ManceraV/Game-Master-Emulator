@@ -6,6 +6,7 @@ import type { ProgressTrack, RuleSettings } from '@gme/engine';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   customType,
   index,
   integer,
@@ -638,13 +639,21 @@ export const illustrations = pgTable(
     source: actorType().notNull(),
     caption: text().notNull(),
     description: text().notNull(),
-    style: text().notNull(),
+    /** Sin estilo, servicio ni modelo: la subió alguien de la mesa (D29). */
+    style: text(),
     shape: text().notNull(),
     status: illustrationStatus().notNull().default('pending'),
     /** Código del fallo (`IllustrationError`). */
     error: text(),
-    service: text().notNull(),
-    model: text().notNull(),
+    service: text(),
+    model: text(),
+    /** Retratos de quienes salen (D29). Sin clave foránea: si se borra uno, la imagen sigue igual. */
+    portraitIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    /** Cuántos de ellos aceptó el servicio como imagen de referencia. */
+    portraitsSent: integer().notNull().default(0),
     width: integer(),
     height: integer(),
     /** Cuándo empezó el último intento: si tarda demasiado, es que el servidor se reinició. */
@@ -658,6 +667,51 @@ export const illustrationImages = pgTable('illustration_images', {
   illustrationId: uuid()
     .primaryKey()
     .references(() => illustrations.id, { onDelete: 'cascade' }),
+  mime: text().notNull(),
+  image: bytea().notNull(),
+});
+
+/**
+ * Retratos (D29, docs/10): uno por personaje, jugador o de la lista de Personajes. Al repintarlo, la
+ * imagen anterior se queda hasta que llega la nueva.
+ */
+export const portraits = pgTable(
+  'portraits',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    campaignId: uuid()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    playerCharacterId: uuid().references(() => playerCharacters.id, { onDelete: 'cascade' }),
+    elementId: uuid().references(() => elements.id, { onDelete: 'cascade' }),
+    /** Quien lo pidió. El retrato es de la campaña: si se va, se queda. */
+    authorId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    source: actorType().notNull(),
+    description: text().notNull(),
+    style: text(),
+    status: illustrationStatus().notNull().default('pending'),
+    error: text(),
+    service: text(),
+    model: text(),
+    width: integer(),
+    height: integer(),
+    startedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** Cuándo llegó la imagen que se ve; nulo si aún no hay. */
+    imageAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index().on(t.campaignId),
+    uniqueIndex().on(t.playerCharacterId),
+    uniqueIndex().on(t.elementId),
+    check('portraits_one_character', sql`num_nonnulls(${t.playerCharacterId}, ${t.elementId}) = 1`),
+  ],
+);
+
+export const portraitImages = pgTable('portrait_images', {
+  portraitId: uuid()
+    .primaryKey()
+    .references(() => portraits.id, { onDelete: 'cascade' }),
   mime: text().notNull(),
   image: bytea().notNull(),
 });
