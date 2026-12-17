@@ -1,0 +1,206 @@
+{
+  "format": "gme-adventure",
+  "version": 1,
+  "key": "el-molino-que-no-duerme",
+  "title": "El molino que no duerme",
+  "credit": "Aventura de ejemplo, escrita para Game Master Emulator.",
+  "language": "es",
+  "ruleset": "tor-strider",
+  "system": "The One Ring",
+  "genres": ["fantasy"],
+  "heroes": { "min": 3, "max": 4 },
+  "synopsis": "Hace años que el viejo molino de Cerro Pelado no muele nada. Pero desde la última luna sus aspas giran de noche, aunque no sople el viento, y en Vado Quedo nadie quiere subir a mirar.",
+  "start": "fonda",
+  "prepared": { "enabled": true, "diminisher": null },
+  "gm": {
+    "background": "Una banda de salteadores mandada por Brasa usa el molino para acuñar monedas falsas: el martillo lo mueven las aspas, y las aspas las mueven dos bueyes robados que giran en el sótano. Por eso dan vueltas sin viento. Hilda, la guardesa, lo sabe y calla porque tienen a su hermano trabajando en la fragua.",
+    "guidance": "El misterio dura poco: lo bueno es decidir qué hacer con Hilda y con su hermano. Si los héroes entran de frente, la ronda avisa a Brasa.",
+    "smallTable": "Con uno o dos héroes, deja que Hilda los ayude si la convencieron: abre la puerta del sótano y se ahorran la pelea del patio."
+  },
+  "seeds": {
+    "threads": ["Averiguar por qué gira el molino"],
+    "characters": ["Nerea, la fondera de Vado Quedo"],
+    "features": ["Monedas demasiado nuevas", "Alguien vigila el camino"]
+  },
+  "parts": [
+    {
+      "key": "el-vado",
+      "title": "1. Vado Quedo",
+      "summary": "Del rumor en la fonda a la puerta del molino."
+    },
+    {
+      "key": "el-molino",
+      "title": "2. Cerro Pelado",
+      "summary": "Hilda, el patio y el taller escondido."
+    }
+  ],
+  "places": [
+    {
+      "key": "vado-quedo",
+      "name": "Vado Quedo",
+      "gm": "Doce casas, una fonda y un vado que se cruza a pie. Todo el mundo sabe quién gasta monedas nuevas."
+    },
+    {
+      "key": "cerro-pelado",
+      "name": "El molino de Cerro Pelado",
+      "gm": "Torre de piedra con un patio cercado. Al sótano se baja por una trampilla detrás de las muelas."
+    }
+  ],
+  "characters": [
+    {
+      "key": "nerea",
+      "name": "Nerea",
+      "role": "Fondera",
+      "portrayal": "Habla bajito y seca siempre el mismo vaso. Quiere que alguien suba, pero no quiere ser quien lo pida.",
+      "gm": "Ha cobrado tres veces con moneda falsa y le da vergüenza decirlo."
+    },
+    {
+      "key": "hilda",
+      "name": "Hilda",
+      "role": "Guardesa del molino",
+      "portrayal": "Brazos cruzados y respuestas de una palabra. Mira hacia la torre cuando miente.",
+      "gm": "Ayudará si le prometen sacar a su hermano Teo."
+    },
+    {
+      "key": "brasa",
+      "name": "Brasa",
+      "role": "Jefe de los falsificadores",
+      "portrayal": "Sonríe antes de amenazar.",
+      "gm": "Prefiere un trato a una pelea que pierda. Huye si cae la mitad de los suyos."
+    }
+  ],
+  "adversaries": [
+    {
+      "key": "salteador",
+      "name": "Salteador",
+      "adversary": "footpad",
+      "gm": "Buscan asustar, no morir."
+    },
+    {
+      "key": "jefe",
+      "name": "Brasa",
+      "gm": "Pelea junto a la fragua: la luz le da ventaja.",
+      "stats": {
+        "attributeLevel": 4,
+        "endurance": 18,
+        "might": 1,
+        "pool": "resolve",
+        "poolMax": 4,
+        "parry": 1,
+        "armour": 2,
+        "attacks": [
+          {
+            "id": "martillo",
+            "rating": 3,
+            "damage": 5,
+            "injury": 14,
+            "specials": ["break-shield"],
+            "ranged": false
+          }
+        ],
+        "abilities": ["yell-of-triumph"],
+        "family": "ruffians",
+        "size": "normal",
+        "fearPoints": 0,
+        "hatred": null
+      }
+    }
+  ],
+  "combats": [
+    {
+      "key": "la-ronda",
+      "label": "Plantar cara a quienes rondan el patio",
+      "description": "Sombras con garrotes salen de detrás de los sacos.",
+      "foes": [{ "adversary": "salteador", "count": { "perHero": 1, "base": 0, "min": 1 } }],
+      "darkness": true,
+      "gm": "Si alguno escapa, en el taller ya los esperan."
+    },
+    {
+      "key": "el-taller",
+      "label": "Enfrentarse a quien manda en el taller",
+      "description": "El martillo se detiene y todos se vuelven hacia ustedes.",
+      "foes": [
+        { "adversary": "jefe", "leader": true },
+        { "adversary": "salteador", "count": 2 }
+      ],
+      "cramped": true,
+      "gm": "Desde la segunda ronda alguien puede soltar a los bueyes con MANUFACTURA."
+    },
+    {
+      "key": "los-del-sotano",
+      "label": "Suben más desde el sótano",
+      "foes": [{ "adversary": "salteador", "count": { "perHero": 1, "base": -1 } }],
+      "joins": true,
+      "cramped": true,
+      "gm": "En la tercera ronda, si nadie cerró la trampilla."
+    }
+  ],
+  "journeys": [
+    {
+      "key": "a-cerro-pelado",
+      "label": "Subir a Cerro Pelado",
+      "from": "Vado Quedo",
+      "to": "Cerro Pelado",
+      "season": "winter",
+      "stages": [
+        { "hexes": 3, "terrain": "road", "region": "border" },
+        { "hexes": 2, "terrain": "hard", "region": "wild" }
+      ],
+      "gm": "Si hay un suceso de viaje, usa la tabla de encuentros."
+    }
+  ],
+  "councils": [
+    {
+      "key": "con-hilda",
+      "label": "Hablar con la guardesa",
+      "goal": "Que Hilda les cuente qué pasa en el molino",
+      "audience": "Hilda, la guardesa",
+      "resistance": 3,
+      "attitude": "reluctant",
+      "gm": "Si nombran a su hermano sin amenazas, +1d."
+    }
+  ],
+  "tables": [
+    {
+      "key": "encuentros",
+      "label": "Encuentros en la subida",
+      "die": "d6",
+      "entries": [
+        {
+          "from": 1,
+          "to": 2,
+          "text": "El puente de tablas está a medio caer y alguien ha serrado las cuerdas.",
+          "scene": "puente"
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "text": "Un carro vacío baja sin cochero. Las ruedas van hundidas, como si hubiera llevado algo muy pesado."
+        },
+        { "from": 5, "to": 6, "text": "Nada, salvo el crujido lejano de las aspas." }
+      ]
+    }
+  ],
+  "handouts": [
+    {
+      "key": "cartel",
+      "title": "El cartel de la fonda",
+      "text": "SE BUSCA quien suba al molino de Cerro Pelado y vuelva. Dos noches pagadas y la cena. Preguntar en la barra.",
+      "image": "cartel"
+    },
+    {
+      "key": "plano",
+      "title": "Plano del molino (solo GM)",
+      "image": "plano",
+      "secret": true,
+      "gm": "Marca la trampilla y los bueyes: no lo enseñes."
+    }
+  ],
+  "treasures": [
+    {
+      "key": "cofre",
+      "name": "El cofre de los cuños",
+      "gm": "Cuños y 8 monedas buenas: 1 de Tesoro por héroe."
+    }
+  ]
+}
