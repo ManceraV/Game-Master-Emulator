@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28–D32, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28–D32 y D34, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -34,6 +34,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D30 | Completar The One Ring | Virtudes que cambian la partida, descansos, daño fuera de combate, marcha forzada, adversarios guardados, el riesgo a los dados y las Zonas Peligrosas pintadas en el mapa | Implementada, pendiente de revisión (2026-12-17) |
 | D31 | Sonido | Los dados y los efectos suenan; el navegador los sintetiza, sin archivos, con su propio interruptor | Implementada, medida pero sin escuchar; pendiente de revisión (2026-12-17) |
 | D32 | Higgsfield | Dos caminos: su API, con saldo propio, como un servicio más; y su conector de Claude, que gasta los créditos del plan y trae la imagen por un enlace | Implementada, sin probar con una cuenta real; pendiente de revisión (2026-12-17) |
+| D34 | La app en el celular | Instalable, con pantalla completa y una página sin conexión; avisos de narración, jugadas en la web e ilustraciones, con un interruptor por persona y nunca a quien tiene la campaña a la vista | Implementada, sin probar en un celular real; pendiente de revisión (2026-12-17) |
 
 ---
 
@@ -629,3 +630,28 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - El modelo por defecto de la API es `marketing-studio/image/flare`, porque admite retratos. Higgsfield no publica cuánto cuesta en calidad media.
 
 **Estado:** implementada, pendiente de revisión (2026-12-17). Falta probarla con una cuenta real: la API, con una clave; el conector, para ver si da un enlace directo.
+
+<a id="d34"></a>
+
+## D34. La app en el celular
+
+**Contexto:** se juega sobre todo desde el celular, y con Claude de GM la partida avanza mientras la app está cerrada. Hacía falta abrirla como una app y enterarse de lo que pasa sin tenerla delante.
+
+**Resolución** (petición del usuario, 2026-12-17): la app se instala y manda avisos. El usuario eligió los tres avisos: «El GM narró», «Alguien jugó en la web» e «Ilustración lista». Cómo funciona y cómo se prueba: [doc 12](12-app-en-el-celular.md).
+
+- **Instalable** con manifest, iconos del hexágono y pantalla completa, respetando la muesca y la barra de abajo.
+- **Service worker sin caché:** solo una página si no hay conexión y los avisos. Así nunca sirve una versión vieja tras un despliegue.
+- **Web Push hecho con `node:crypto`**, con una sola variable, `VAPID_PRIVATE_KEY`, que Render genera. Sin ella, la función se apaga y Ajustes lo explica.
+- **Nunca a quien tiene la campaña a la vista**, y «a la vista» de verdad: la página dice si se ve, porque el canal en vivo sigue abierto con la pestaña detrás.
+- **Un aviso por aventura** que reemplaza al anterior, y las jugadas seguidas de una persona se juntan 15 segundos: en un combate son decenas.
+- **Solo Google, Mozilla, Apple y Microsoft:** la dirección la manda el navegador, así que el servidor no escribe a ninguna otra.
+- **Un dispositivo por sesión:** cerrar la sesión borra sus avisos. Con la sesión caducada siguen llegando 30 días, porque al tocarlos se vuelve a entrar.
+- **Sin atajos en el manifest:** llevan a sitios que ya están a un toque y solo pueden estar en un idioma.
+
+**A revisar:**
+- Nadie lo ha probado en un iPhone ni en un Android de verdad: los pasos están en el [doc 12 §3](12-app-en-el-celular.md#3-probarla-en-un-celular-de-verdad).
+- Los 15 segundos para juntar jugadas y los 2 minutos entre sonidos.
+- Una pantalla a la vista cuenta aunque no haya nadie delante.
+- La invitación de la Mesa sale solo en pantallas táctiles, con Claude jugando o la mesa compartida.
+
+**Estado:** implementada, sin probar en un celular real; pendiente de revisión (2026-12-17).

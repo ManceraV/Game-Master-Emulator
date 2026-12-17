@@ -129,7 +129,8 @@ La columna **Fase** indica cuándo se crea cada tabla; las de la fase 1 ya exist
 
 | Tabla | Campos clave | Fase |
 |-------|--------------|------|
-| `users`, `accounts`, `sessions` | Propias ([D10](04-decisiones-abiertas.md#d10)). `accounts(user_id, provider, provider_account_id)` vincula Google y/o Discord a un usuario. `sessions` guarda solo el SHA-256 del token, más `expires_at` y `revoked_at`. | 1 |
+| `users`, `accounts`, `sessions` | Propias ([D10](04-decisiones-abiertas.md#d10)). `accounts(user_id, provider, provider_account_id)` vincula Google y/o Discord a un usuario. `sessions` guarda solo el SHA-256 del token, más `expires_at` y `revoked_at`. `users.muted_notices` son los avisos que la persona apagó ([D34](04-decisiones-abiertas.md#d34)). | 1 |
+| `push_subscriptions` | Avisos en el celular ([D34](04-decisiones-abiertas.md#d34)): `session_id` (uno por sesión, se borra con ella), `endpoint` (único), `p256dh, auth`, `created_at`. No va en la copia diaria | 3 |
 | `rpg_systems` | `id, name, genre_tags[], is_custom, owner_id?, profile_id?`. En la fase 1 los sistemas son contenido (`@gme/content`) y la campaña guarda su id como texto. | 4 |
 | `campaigns` | `id, owner_id, title, kind (one_shot/adventure/campaign), rpg_system, genres[], rule_settings jsonb, suggested_meaning_tables[], locale, archived_at`, `voices jsonb` (reparto de voces, [D27](04-decisiones-abiertas.md#d27)) | 1 |
 | `campaign_members` | `campaign_id, user_id, role (owner/player/viewer)`: preparado para juego en grupo | 1 |
@@ -208,6 +209,7 @@ Esto es lo que aporta valor además de TLS, sobre todo con IAs:
 
 - Validación con Zod en cada borde (HTTP, MCP, importación de packs) y límites de tamaño.
 - Consultas parametrizadas (Drizzle). Markdown sanitizado (`rehype-sanitize`).
+- Direcciones que manda el navegador para los avisos ([D34](04-decisiones-abiertas.md#d34)): solo HTTPS hacia los servicios de Google, Mozilla, Apple y Microsoft, sin seguir redirecciones y con plazo. Los avisos van cifrados para el navegador (RFC 8291).
 - CSRF: cookie `SameSite=Lax` y, en toda mutación bajo `/api/`, la cabecera `Origin` tiene que coincidir con `PUBLIC_URL`. Los cuerpos son JSON, así que una petición de otro sitio necesitaría un preflight CORS que no se autoriza. No hace falta token CSRF.
 - Secretos fuera del repo. Renovate o Dependabot, `pnpm audit`, CodeQL o Semgrep en CI. Logs sin PII.
 - Objetivo: **OWASP ASVS nivel 2**. Exportación y borrado de cuenta.

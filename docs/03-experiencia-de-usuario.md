@@ -21,7 +21,7 @@ Inicio (mis campañas, agrupadas por sistema de rol)
      │       └─ Diario de la aventura
      ├─ Personajes jugadores · Elementos (hilos y PNJ de la campaña)
      └─ Ajustes de reglas
-Ajustes de cuenta · Seguridad (cuentas vinculadas, sesiones) · Aplicaciones conectadas (MCP) · Packs de tablas
+Ajustes de cuenta · En el celular (instalar la app, avisos) · Seguridad (cuentas vinculadas, sesiones) · Aplicaciones conectadas (MCP) · Packs de tablas
 Glosario y guía de reglas
 ```
 
@@ -108,6 +108,8 @@ Móvil: el feed ocupa la pantalla; Caos y listas están en una hoja inferior des
 **Efectos especiales** ([D25](04-decisiones-abiertas.md#d25)): al llegar un resultado, un efecto breve lo pone en escena: luz para el éxito, esquirlas grises para el fracaso, la runa de Gandalf, el Ojo de Sauron, y las palabras de inspiración hechas de lo que evocan. Esperan a los dados, se quitan al tocar algo y se apagan en Ajustes.
 
 **Sonido** ([D31](04-decisiones-abiertas.md#d31)): los dados suenan al chocar y cada efecto tiene su sonido. Se apagan o se bajan en «Voz y sonido» y en Ajustes, y bajan solos mientras habla el GM.
+
+**En el celular** ([D34](04-decisiones-abiertas.md#d34), [doc 12](12-app-en-el-celular.md)): la app se instala y avisa con la app cerrada cuando el GM narra, alguien juega en la web o una ilustración queda lista. En una pantalla táctil, si juega Claude o la mesa es compartida, la Mesa lo propone una vez en una línea que se cierra para siempre.
 
 **Ilustrar** ([D26](04-decisiones-abiertas.md#d26)): «Ilustrar este momento…» en el menú de cada tarjeta y «🎨 Ilustrar» en las herramientas del GM. La imagen se pinta sin parar la partida, aparece entre las tarjetas y se queda en el diario y en el álbum de la campaña. En el mismo diálogo, otra pestaña permite subir una imagen propia.
 

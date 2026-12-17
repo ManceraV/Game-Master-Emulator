@@ -190,8 +190,24 @@ Voces ([D15](04-decisiones-abiertas.md#d15), [D27](04-decisiones-abiertas.md#d27
 
 | Mensaje | Cuándo |
 |---------|--------|
-| `event: ready` | Al abrir. Hasta que llega, el cliente no debe fiarse de la conexión |
+| `event: ready` | Al abrir. Hasta que llega, el cliente no debe fiarse de la conexión. Su `id:` es el nombre del canal, para decir si la pantalla se ve |
 | `data: {"by": "<pestaña>" \| null}` | Algo de la campaña cambió. `by` es la cabecera `X-Live-Client` de quien lo hizo (8–64 letras, números, `-` o `_`); `null` si fue Claude por MCP o un cliente que no la manda |
 | Comentario (`:`) | Cada 25 s, para que los proxies no corten |
 
 El canal nunca trae datos de la partida: al recibir un aviso, se vuelve a pedir lo que haga falta. Se cierra a los 15 minutos y el navegador se reconecta solo. Como lo que cambió durante un corte no se repite, hay que ponerse al día en cada `ready`.
+
+`POST /api/v1/campaigns/:campaignId/live/view` con `{ channel, visible }` dice si la pantalla de ese canal se ve ([D34](04-decisiones-abiertas.md#d34)). Un canal nuevo cuenta como visto; quien tiene la campaña a la vista en alguna pantalla no recibe avisos de ella. Solo cambia los canales de quien lo pide.
+
+## 5.10 Avisos en el celular
+
+Web Push ([D34](04-decisiones-abiertas.md#d34), [doc 12](12-app-en-el-celular.md)). Todo pide sesión y se refiere a la sesión actual: cada dispositivo es una sesión.
+
+| Endpoint | Qué hace |
+|----------|----------|
+| `GET /push` | `{ publicKey, thisDevice, devices, notices }`. `publicKey` es `null` si el servidor no tiene `VAPID_PRIVATE_KEY` |
+| `POST /push/device` | Guarda la suscripción de este navegador (`PushSubscription.toJSON()`). Solo admite los servicios de Google, Mozilla, Apple y Microsoft por HTTPS (400 si no); 409 sin clave en el servidor. 30 por minuto |
+| `DELETE /push/device` | Este dispositivo deja de recibirlos |
+| `PATCH /push/notices` | `{ narration?, play?, illustration? }`: qué avisos quiere la persona, en todos sus dispositivos |
+| `POST /push/test` | Manda un aviso de prueba a este dispositivo: `{ result: "sent" \| "gone" \| "failed" }`. `gone`: hay que activarlos otra vez. 10 por minuto |
+
+Lo que recibe el service worker, cifrado: `{ title, body, tag, url, lang }`. `tag` es `adventure:<id>`, y `url`, la Mesa de esa aventura.

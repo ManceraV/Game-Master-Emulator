@@ -63,3 +63,7 @@ services:
       # Ilustraciones al mes entre todas las partidas; 60 son unos 2 USD. 0 las apaga.
       - key: IMAGE_MONTHLY_LIMIT
         value: '60'
+      # Avisos en el celular (D34, docs/12): la clave del servidor, 32 bytes en base64. Render la
+      # genera; no la cambies o los avisos dejan de llegar hasta que cada persona abra la app.
+      - key: VAPID_PRIVATE_KEY
+        generateValue: true

@@ -71,7 +71,7 @@ Es el despliegue en uso (decisión D12). Cada push a `main` pasa por CI (GitHub 
    - `DATABASE_URL`: la cadena de Neon.
    - `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`: opcionales. Déjalos vacíos para entrar solo con código.
 
-   `ORACLE_SIGNING_SEED` (de ella se deriva la clave que firma el registro) y `ACCESS_CODE` los genera Render. No cambies la semilla: los registros ya exportados dejarían de verificar con la clave nueva.
+   `ORACLE_SIGNING_SEED` (de ella se deriva la clave que firma el registro), `ACCESS_CODE` y `VAPID_PRIVATE_KEY` (la de los avisos en el celular, [doc 12](docs/12-app-en-el-celular.md)) los genera Render. No cambies la semilla: los registros ya exportados dejarían de verificar con la clave nueva.
 
 3. Con el servicio creado, Render da la URL (`https://<nombre>.onrender.com`); la API la lee de `RENDER_EXTERNAL_URL`.
    - **Código de acceso:** en el panel del servicio, _Environment_ → `ACCESS_CODE`. Compártelo en persona, nunca por un canal público. Quien lo tenga entra escribiendo un nombre; el mismo nombre vuelve a la misma cuenta.
@@ -79,6 +79,8 @@ Es el despliegue en uso (decisión D12). Cada push a `main` pasa por CI (GitHub 
 4. El plan gratuito de Render se duerme tras unos 15 minutos sin tráfico: la primera visita tarda alrededor de un minuto. Abre la web un poco antes de jugar.
 
 5. **Copias de seguridad:** Neon gratis no las programa. Ponlas en marcha con el [doc 11](docs/11-copias-de-seguridad.md).
+
+6. **En el celular:** la app se instala desde _Ajustes → En el celular_ y avisa con la app cerrada. Cómo probarlo en un iPhone o un Android: [doc 12](docs/12-app-en-el-celular.md).
 
 Para gestionar el servicio desde Claude Code: `claude mcp add --transport http render https://mcp.render.com/mcp` (autoriza en el navegador). El MCP de Render consulta logs, despliegues y variables, pero no crea servicios gratuitos: eso se hace con el Blueprint.
 
