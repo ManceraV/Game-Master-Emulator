@@ -21,8 +21,10 @@ const VAPID_PRIVATE_KEY = Buffer.concat([Buffer.alloc(32 - scalar.length), scala
   'base64url',
 );
 // En Windows se usa el Edge del sistema (sin descargar navegadores); en CI, el Chromium de Playwright.
+// `chromium` es el navegador completo sin ventana: el reducido que Playwright usa por defecto da por
+// bloqueados los avisos aunque se concedan, y la app del celular no se puede probar con él.
 const channel =
-  process.env['PLAYWRIGHT_CHANNEL'] ?? (process.platform === 'win32' ? 'msedge' : undefined);
+  process.env['PLAYWRIGHT_CHANNEL'] ?? (process.platform === 'win32' ? 'msedge' : 'chromium');
 
 // Sin GPU (CI), Chromium solo da WebGL por software si se le pide.
 const launchOptions = { args: ['--enable-unsafe-swiftshader'] };
