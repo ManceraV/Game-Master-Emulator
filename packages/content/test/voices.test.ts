@@ -79,6 +79,17 @@ describe('qué voz va', () => {
     ]);
   });
 
+  it('sin más pistas, por el artículo o por cómo acaba un oficio', () => {
+    const guess = (name: string, about = '') => suggestVoice(name, about, ['male', 'female']);
+    expect(guess('Carretero')).toBe('male');
+    expect(guess('Mensajera')).toBe('female');
+    expect(guess('El encapuchado')).toBe('male');
+    expect(guess('La voz del pozo')).toBe('female');
+    expect(guess('Cebadilla', 'el mesonero')).toBe('male');
+    // Lo que se dice de alguien pesa más que el artículo.
+    expect(guess('La Roca', 'anciano ciego')).toBe('oldMan');
+  });
+
   it('un nombre propio no dice nada: toca la voz menos usada', () => {
     expect(suggestVoice('Andrea', '')).toBe('male');
     expect(suggestVoice('Andrea', '', ['male'])).toBe('female');

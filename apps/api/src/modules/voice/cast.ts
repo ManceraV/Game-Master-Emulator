@@ -178,5 +178,14 @@ async function descriptions(tx: Executor, campaignId: string): Promise<Map<strin
     .select({ name: playerCharacters.name, about: playerCharacters.concept })
     .from(playerCharacters)
     .where(eq(playerCharacters.campaignId, campaignId));
-  return new Map([...known, ...heroes].map((c) => [speakerKey(c.name), c.about]));
+  // «Cebadilla, el mesonero» habla como «Cebadilla»: lo que sigue a la coma dice quién es.
+  const short = known.flatMap(({ name, about }) => {
+    const [first = '', ...rest] = name.split(',');
+    const who = rest.join(',').trim();
+    return who ? [[speakerKey(first), `${who}. ${about}`] as const] : [];
+  });
+  return new Map([
+    ...short,
+    ...[...known, ...heroes].map((c) => [speakerKey(c.name), c.about] as const),
+  ]);
 }

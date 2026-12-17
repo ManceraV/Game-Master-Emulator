@@ -65,6 +65,8 @@ describe('Marcadores de progreso por MCP', () => {
   let trackId: string;
 
   it('abre el marcador y lo ve en el estado', async () => {
+    const unclear = await call('mythic_track', { op: 'create', length: 10 });
+    expect(unclear.text).toContain('Invalid arguments: threadId:');
     const opened = await call('mythic_track', { op: 'create', threadId, length: 10 });
     expect(opened.isError).toBe(false);
     trackId = opened.data.state.progressTracks?.[0]?.trackId ?? '';

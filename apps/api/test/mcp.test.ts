@@ -251,6 +251,10 @@ describe('Claude juega por MCP', () => {
     );
     expect(fate).toContain('"kind":"fateQuestion"');
     expect(fate).toMatch(/Yes|No/);
+    // Una consulta no repite lo que Claude ya sabe; el estado entero, con get_adventure_state.
+    expect(fate).toContain('"chaosFactor"');
+    expect(fate).not.toContain('"playerCharacters"');
+    expect(fate).not.toContain('"threads"');
 
     const meaning = toolText(await call('mythic_meaning', { table: 'actions' }));
     expect(meaning).toContain('Inspiration words');
@@ -266,6 +270,7 @@ describe('Claude juega por MCP', () => {
       }),
     );
     expect(end).toContain('"kind":"sceneEnd"');
+    expect(end).toContain('"name":"El Guardián"');
 
     const note = toolText(await call('add_journal_note', { text: 'El mapa está en la cripta.' }));
     expect(note).toContain('Note saved');

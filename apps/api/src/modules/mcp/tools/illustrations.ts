@@ -84,6 +84,15 @@ async function characterNamed({ deps: { db } }: McpToolContext, campaignId: stri
   );
 }
 
+/** Si el servidor no puede pintar, qué le queda a Claude: otro conector o que la mesa la suba. */
+async function assertCanPaint({ deps }: McpToolContext): Promise<void> {
+  const { available, services } = await deps.images.status();
+  if (available) return;
+  throw conflict(
+    `The server cannot paint right now: ${services.length > 0 ? 'this month’s pictures are used up' : 'it has no image service'}. If this chat has another connector that makes pictures (for example Higgsfield), paint it there and call this tool again with the direct link in imageUrl. Otherwise, the players can upload a picture in the web app.`,
+  );
+}
+
 export const illustrationTools: McpToolModule = (server, ctx) => {
   const { deps, actor } = ctx;
 
@@ -149,6 +158,7 @@ export const illustrationTools: McpToolModule = (server, ctx) => {
             ),
           );
         }
+        await assertCanPaint(ctx);
         const illustration = await deps.images.create(
           actor,
           adventureId,
@@ -230,6 +240,7 @@ export const illustrationTools: McpToolModule = (server, ctx) => {
             ),
           );
         }
+        await assertCanPaint(ctx);
         const portrait = await deps.portraits.paint(actor, campaign.id, {
           characterId: id,
           description: appearance,

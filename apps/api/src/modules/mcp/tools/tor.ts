@@ -69,6 +69,7 @@ import {
   atMadness,
   shadowPathComplete,
   TOR_CALLING_DATA,
+  TOR_CULTURE_DATA,
   COUNCIL_INTERACTION_SKILLS,
   COUNCIL_INTRODUCTION_SKILLS,
   TOR_MILESTONE_DATA,
@@ -181,6 +182,66 @@ function madnessNote(hero: Company['heroes'][number], fellowship: boolean): stri
     : 'At the edge of madness: every roll is Ill-favoured. When it fits the story, narrate a bout of madness and call tor_bout_of_madness.';
 }
 
+type Hero = Company['heroes'][number];
+
+/** Lo que cambia de un héroe al jugar; su hoja no cambia y se lee con `tor_get_company`. */
+function heroNow(hero: Hero) {
+  const { sheet, state, conditions, advancement } = hero;
+  const inPlay = Object.entries(conditions).flatMap(([name, on]) => (on ? [name] : []));
+  const virtues = heroVirtueIds(hero.build, advancement, state).filter(isRollVirtue);
+  const madness = madnessNote(hero, false);
+  return {
+    id: hero.id,
+    name: hero.name,
+    endurance: `${state.endurance}/${sheet.maxEndurance}`,
+    hope: `${state.hope}/${sheet.maxHope}`,
+    ...(state.shadow > 0 && { shadow: state.shadow }),
+    ...(state.shadowScars > 0 && { shadowScars: state.shadowScars }),
+    ...(state.fatigue > 0 && { fatigue: state.fatigue }),
+    ...(inPlay.length > 0 && { conditions: inPlay }),
+    ...(madness && { madness }),
+    ...(state.flaws.length > 0 && {
+      flaws: state.flaws.map((f) => ({ id: f, name: torName('flaws', f, 'en') })),
+    }),
+    ...(virtues.length > 0 && { virtuesToChoose: virtues }),
+    ...(Object.keys(state.virtueUses).length > 0 && { virtueUses: state.virtueUses }),
+  };
+}
+
+/**
+ * La Compañía tras una jugada: solo lo que se mueve. Con las hojas enteras, cada tirada ocupaba más
+ * de mil tokens en la conversación de Claude. En la Fase de Comunidad sí van: se gastan puntos.
+ */
+function companyNow(company: Company, newFoes: boolean) {
+  if (company.phase === 'fellowship') return companySummary(company);
+  const journey = company.combat ? null : journeySummary(company.journey);
+  const roles = journey ? rolesSummary(company) : null;
+  const council = councilSummary(company);
+  return {
+    campaignId: company.campaignId,
+    region: company.region,
+    fellowship: company.fellowship,
+    eyeAwareness: company.eye,
+    heroes: company.heroes.map(heroNow),
+    ...(journey && {
+      journey: {
+        from: journey.from,
+        to: journey.to,
+        hexes: journey.hexes,
+        progress: journey.progress,
+        daysSoFar: journey.daysSoFar,
+        terrainHere: journey.terrainHere,
+        ...(journey.pendingEvent && { pendingEvent: journey.pendingEvent }),
+        next: journey.next,
+      },
+    }),
+    ...(roles && 'missing' in roles && { journeyRoles: roles }),
+    ...(company.combat && { combat: combatSummary(company, newFoes) }),
+    ...(council && { council }),
+    more: 'Full hero sheets: tor_get_company.',
+  };
+}
+
 function companySummary(company: Company) {
   return {
     campaignId: company.campaignId,
@@ -275,6 +336,9 @@ function journeySummary(j: Company['journey']) {
   if (!j) return null;
   const legEnd = j.legs.find((end) => end > j.progress) ?? j.hexes;
   const area = holdingPeril(j.perils, j.progress);
+  // Tras cada Tirada de Marcha que no termina etapa hay un suceso en ese hexágono.
+  const eventDue =
+    j.progress > 0 && !j.legs.includes(j.progress) && !j.stops.some((s) => s.hex === j.progress);
   const next =
     j.hexes === 0
       ? 'Count the hexes first (tor_update_company journey.hexes), or use two Eriador places.'
@@ -284,7 +348,9 @@ function journeySummary(j: Company['journey']) {
           ? 'Arrived: the journey is over. End it with tor_update_company journey: null.'
           : area
             ? `Next: tor_journey_event. The Company cannot leave the Perilous Area${area.name ? ` "${area.name}"` : ''} before facing ${String(area.left)} more event(s).`
-            : `Next: a Marching Test (tor_roll kind "skill", skill "travel", march: true). ${String(legEnd - j.progress)} hexes left in this leg.`;
+            : eventDue
+              ? 'Next: tor_journey_event. The Company has just marched and faces an event here.'
+              : `Next: a Marching Test (tor_roll kind "skill", skill "travel", march: true). ${String(legEnd - j.progress)} hexes left in this leg.`;
   return {
     from: j.from,
     to: j.to,
@@ -339,7 +405,7 @@ function statsSummary(stats: FoeStats) {
 }
 
 /** El combate en curso, para que el modelo sepa a quién le toca y cómo está cada cual. */
-function combatSummary(company: Company) {
+function combatSummary(company: Company, withStats = true) {
   const c = company.combat;
   if (!c) return null;
   const heroName = (id: string) => company.heroes.find((h) => h.id === id)?.name ?? id;
@@ -385,7 +451,7 @@ function combatSummary(company: Company) {
             engagedWith: f.engagedWith === null ? null : heroName(f.engagedWith),
             weary: f.weary,
             wounds: f.wounds,
-            ...statsSummary(f.stats),
+            ...(withStats && statsSummary(f.stats)),
           }
         : { id: f.id, name: foeName(f, 'en'), status: f.status },
     ),
@@ -575,14 +641,15 @@ function torHint(event: SystemRoll): string {
           ? ` ${foe} has ${String(v.change.endurance.to)} Endurance left.`
           : ` ${foe} is ${v.change.status} — describe it.`
         : '';
-      return `${v.heroName} hits ${foe} for ${String(v.damage)} damage${v.piercing ? ' with a Piercing Blow' : ''}.${left}${virtuesHint(v.virtues)}`;
+      return `${v.heroName} hits ${foe} for ${String(v.damage)} damage${specialsHint(v.specials)}${v.piercing ? ' with a Piercing Blow' : ''}.${left}${virtuesHint(v.virtues)}`;
     }
     case 'combatFoeAttack': {
       const foe = foeName(v.foe, 'en');
       if (!v.roll.success) return `${foe} misses ${v.heroName}. Narrate the near miss.`;
       const wound = v.wound ? ` Wound: ${torName('wounds', v.wound, 'en')}.` : '';
       const out = v.endurance.to === 0 ? ` ${v.heroName} is knocked out.` : '';
-      return `${foe} hits ${v.heroName}: Endurance ${String(v.endurance.from)} → ${String(v.endurance.to)}.${wound}${out} Narrate the blow; hero trackers are already updated.`;
+      const extra = `${specialsHint(v.specials)}${v.poolSpent > 0 ? `, spending ${String(v.poolSpent)} Hate/Resolve to hit harder` : ''}`;
+      return `${foe} hits ${v.heroName}${extra}: Endurance ${String(v.endurance.from)} → ${String(v.endurance.to)}.${wound}${out} Narrate the blow; hero trackers are already updated.`;
     }
     case 'combatFell':
       return `${foeName(v.foe, 'en')} uses ${torName('fellAbilities', v.ability, 'en')}: ${torDescription('fellAbilities', v.ability, 'en')}`;
@@ -674,6 +741,16 @@ function torHint(event: SystemRoll): string {
   }
 }
 
+/** « (Heavy Blow ×2)»: en qué se gastaron los iconos, que explica el daño. */
+function specialsHint(specials: readonly string[]): string {
+  const spent = specials.filter((s) => s !== 'free');
+  const named = [...new Set(spent)].map((s) => {
+    const times = spent.filter((x) => x === s).length;
+    return `${torName('combatSpecials', s, 'en')}${times > 1 ? ` ×${String(times)}` : ''}`;
+  });
+  return named.length > 0 ? ` (${named.join(', ')})` : '';
+}
+
 function playResult(ctx: McpToolContext, raw: unknown, lead?: string) {
   const { events, state, company } = TorPlayResponse.parse(raw);
   const explained = explainEvents(events, state, ctx.locale).map((e, i) => {
@@ -689,14 +766,23 @@ function playResult(ctx: McpToolContext, raw: unknown, lead?: string) {
       explanation,
       interpretation,
     })),
-    company: companySummary(company),
+    company: companyNow(
+      company,
+      events.some((e) => e.kind === 'systemRoll' && e.value.action === 'combatStart'),
+    ),
     ...pendingCorrections(state),
   });
 }
 
-function companyResult(raw: unknown, lead: string) {
+/** La Compañía entera. Con `sheets`, solo esos héroes llevan su hoja: los demás, lo que cambia. */
+function companyResult(raw: unknown, lead: string, sheets?: readonly string[]) {
   const company = TorCompany.parse(raw);
-  return ok(lead, companySummary(company));
+  const full = companySummary(company);
+  if (!sheets || company.phase === 'fellowship') return ok(lead, full);
+  const heroes = company.heroes.map((h, i) =>
+    sheets.includes(h.id) ? full.heroes[i] : heroNow(h),
+  );
+  return ok(lead, { ...full, heroes });
 }
 
 /** Los problemas de construcción vuelven legibles para el modelo. */
@@ -1534,6 +1620,7 @@ export const torTools: McpToolModule = (server, ctx) => {
         companyResult(
           await tor.updateTorHero(db, actor, args.campaignId, args.heroId, { state: args.state }),
           'Hero updated.',
+          [args.heroId],
         ),
       ),
   );
@@ -1553,6 +1640,7 @@ export const torTools: McpToolModule = (server, ctx) => {
         return companyResult(
           await tor.updateTorCompany(db, actor, id, UpdateTorCompanyRequest.parse(body)),
           'Company updated.',
+          [],
         );
       }),
   );
@@ -1562,7 +1650,7 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Preview a hero build',
       description:
-        'Check a hero build without saving: returns the computed sheet and any rule problems (in English). Use it to help players build a hero step by step before tor_create_hero.',
+        'Check a hero build without saving: returns the computed sheet, any rule problems (in English), the experience points left and what this culture and calling let you choose (options). Use it to help players build a hero step by step before tor_create_hero.',
       inputSchema: {
         build: TorHeroBuild,
         heroCount: z
@@ -1577,13 +1665,30 @@ export const torTools: McpToolModule = (server, ctx) => {
     (args) =>
       run(() => {
         const { sheet, problems } = tor.previewTorHero(args);
+        const left = sheet.experienceBudget - sheet.experienceSpent;
+        const lead = [
+          ...(problems.length === 0
+            ? ['The build is valid.']
+            : problems.map((p) => torProblemText(p, 'en'))),
+          ...(left > 0
+            ? [
+                `${String(left)} of ${String(sheet.experienceBudget)} Previous Experience points are still unspent and are lost if the hero is created like this: ask the player what to raise.`,
+              ]
+            : []),
+        ];
+        const culture = TOR_CULTURE_DATA[args.build.culture];
         return Promise.resolve(
-          ok(
-            problems.length === 0
-              ? 'The build is valid.'
-              : problems.map((p) => torProblemText(p, 'en')).join(' '),
-            { sheet, problems },
-          ),
+          ok(lead.join(' '), {
+            sheet,
+            problems,
+            options: {
+              attributeRows: culture.attributeSets,
+              cultureFavoured: culture.favouredOptions,
+              combatPrimary: culture.combatOptions,
+              features: culture.features,
+              callingFavoured: TOR_CALLING_DATA[args.build.calling].favouredOptions,
+            },
+          }),
         );
       }),
   );

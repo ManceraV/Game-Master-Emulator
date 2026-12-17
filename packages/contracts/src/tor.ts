@@ -140,8 +140,18 @@ export const TorHeroBuild = z.object({
   calling: TorCalling,
   callingFavoured: z.array(TorSkill).length(2),
   enemyLore: TorEnemyType.nullable().optional(),
-  experienceSkills: z.partialRecord(TorSkill, Steps).default({}),
-  experienceProficiencies: z.partialRecord(TorProficiency, Steps).default({}),
+  experienceSkills: z
+    .partialRecord(TorSkill, Steps)
+    .default({})
+    .describe(
+      'Ranks ADDED to the culture’s own with Previous Experience (15 points; an heir, their budget), not the final rank: {"lore": 1}. Reaching rank 1-4 costs 1, 2, 3 and 5 points.',
+    ),
+  experienceProficiencies: z
+    .partialRecord(TorProficiency, Steps)
+    .default({})
+    .describe(
+      'Ranks ADDED with the same points, up to rank 3. Reaching rank 1-3 costs 2, 4 and 6 points.',
+    ),
   weapons: z.array(TorWeapon).max(5),
   armour: TorArmour.nullable(),
   helm: z.boolean(),

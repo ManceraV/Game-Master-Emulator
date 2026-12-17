@@ -328,6 +328,12 @@ describe('la que Claude hizo con otro conector (D32)', () => {
     expect((await client.get(api('/images'))).json()).toMatchObject({ used: 0 });
   });
 
+  it('si el servidor no puede pintar, le dice a Claude cómo traerla de otro conector', async () => {
+    const refused = await call({});
+    expect(refused).toContain('it has no image service');
+    expect(refused).toContain('imageUrl');
+  });
+
   it('si no es una imagen, o no es un enlace https, lo dice y no guarda nada', async () => {
     file = new TextEncoder().encode('<html>Inicia sesión</html>');
     expect(await call({ imageUrl: 'https://cdn.example/pagina' })).toContain('no es una imagen');

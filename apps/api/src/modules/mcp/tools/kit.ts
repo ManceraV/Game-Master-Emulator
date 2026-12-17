@@ -7,7 +7,7 @@ import { explainEvent } from '@gme/content';
 import { type AdventureState, type OracleEvent, PlayResponse } from '@gme/contracts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { toErrorBody } from '../../../http/errors.ts';
 import type { Actor } from '../../identity/actor.ts';
 import type { McpPrincipal } from '../oauth.ts';
@@ -37,19 +37,22 @@ export async function run(fn: () => Promise<CallToolResult>): Promise<CallToolRe
   try {
     return await fn();
   } catch (error) {
+    const failed = (text: string): CallToolResult => ({
+      isError: true,
+      content: [{ type: 'text', text }],
+    });
+    // Parámetros que solo se pueden comprobar juntos: cuál falta o sobra, en una línea.
+    if (error instanceof z.ZodError) {
+      return failed(
+        `Invalid arguments: ${error.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; ')}`,
+      );
+    }
     const { status, body } = toErrorBody(error);
     if (status >= 500) throw error;
-    return {
-      isError: true,
-      content: [
-        {
-          type: 'text',
-          text: `${body.error.code}: ${body.error.message}${
-            body.error.details ? ` ${JSON.stringify(body.error.details)}` : ''
-          }`,
-        },
-      ],
-    };
+    const details = Object.keys(body.error.details ?? {}).length > 0 ? body.error.details : null;
+    return failed(
+      `${body.error.code}: ${body.error.message}${details ? ` ${JSON.stringify(details)}` : ''}`,
+    );
   }
 }
 
@@ -495,10 +498,37 @@ export function summarizeState(state: State) {
   };
 }
 
+/** Jugadas que solo consultan: no abren ni cierran escenas ni tocan las listas. */
+const LOOKUPS: ReadonlySet<OracleEvent['kind']> = new Set([
+  'fateQuestion',
+  'randomEvent',
+  'meaning',
+  'sceneAdjustment',
+  'listRoll',
+  'npcBehavior',
+  'npcStatistic',
+  'dice',
+  'narration',
+] as const);
+
+/**
+ * El estado tras una jugada: sin lo que Claude ya sabe (la campaña, los personajes, las escenas
+ * cerradas), y sin las listas si la jugada no las toca. Entero, con `get_adventure_state`.
+ */
+function stateNow(state: State, events: readonly OracleEvent[]) {
+  const known = ['campaign', 'previousScenes', 'playerCharacters'];
+  const lists = events.every((e) => LOOKUPS.has(e.kind))
+    ? ['threads', 'characters', 'features']
+    : [];
+  return Object.fromEntries(
+    Object.entries(summarizeState(state)).filter(([key]) => ![...known, ...lists].includes(key)),
+  );
+}
+
 /** Respuesta común de una jugada: eventos explicados + estado resumido. */
 export function playResult(ctx: McpToolContext, raw: unknown, lead?: string): CallToolResult {
   const { events, state } = PlayResponse.parse(raw);
   const explained = explainEvents(events, state, ctx.locale);
   const summary = [lead, ...explained.map((e) => e.explanation)].filter(Boolean).join('\n');
-  return ok(summary, { events: explained, state: summarizeState(state) });
+  return ok(summary, { events: explained, state: stateNow(state, events) });
 }

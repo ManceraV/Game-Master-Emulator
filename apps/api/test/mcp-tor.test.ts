@@ -88,6 +88,11 @@ describe('Claude dirige The One Ring por MCP', () => {
   it('crea un héroe, tira y consulta los oráculos de Strider', async () => {
     const preview = await call('tor_preview_hero', { build: hobbitBuild() });
     expect(preview.text).toContain('The build is valid.');
+    expect(preview.text).toContain('"options":{"attributeRows":[');
+    const unspent = await call('tor_preview_hero', {
+      build: { ...hobbitBuild(), experienceSkills: {}, experienceProficiencies: {} },
+    });
+    expect(unspent.text).toContain('15 of 15 Previous Experience points are still unspent');
 
     const bad = await call('tor_create_hero', {
       campaignId,
@@ -125,6 +130,10 @@ describe('Claude dirige The One Ring por MCP', () => {
       odds: 'likely',
     });
     expect(ask.text).toMatch(/"interpretation":"(Yes|No)/);
+    // Solo lo que se mueve: las hojas enteras llenarían la conversación en unas pocas tiradas.
+    expect(ask.text).toMatch(/"endurance":"\d+\/\d+"/);
+    expect(ask.text).not.toContain('"skills"');
+    expect(ask.text.length).toBeLessThan(1200);
 
     const lore = await call('tor_lore', { adventureId });
     expect(lore.text).toContain('Lore Table:');
@@ -149,6 +158,7 @@ describe('Claude dirige The One Ring por MCP', () => {
     expect(marched.isError, marched.text).toBe(false);
     expect(marched.text).toContain('Marching Test');
     expect(marched.text).toMatch(/advances \d+ hexes/);
+    expect(marched.text).toContain('"next":"Next: tor_journey_event.');
     const there = await call('tor_journey_event', { adventureId });
     expect(there.text).toMatch(/at hex \d+/);
     await call('tor_update_company', { campaignId, journey: null });
@@ -172,11 +182,14 @@ describe('Claude dirige The One Ring por MCP', () => {
     });
     expect(started.isError, started.text).toBe(false);
     expect(started.text).toContain('Combat begins');
+    expect(started.text).toContain('"abilities"');
     const stance = await call('tor_set_stance', { adventureId, stances: { [heroId]: 'skirmish' } });
     expect(stance.isError, stance.text).toBe(false);
     const attack = await call('tor_attack', { adventureId, heroId });
     expect(attack.isError, attack.text).toBe(false);
     expect(attack.text).toMatch(/"interpretation":"Pía Tallarrisas (hits|misses)/);
+    expect(attack.text).toContain('"engagedWith"');
+    expect(attack.text).not.toContain('"abilities"');
     const status = await call('tor_combat_status', { campaignId });
     expect(status.text).toContain('Round 1. Order: Pía Tallarrisas.');
     const turn = await call('tor_adversary_attack', { adventureId });

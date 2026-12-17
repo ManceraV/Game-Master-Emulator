@@ -6,6 +6,7 @@
  * aventura bloqueada, eventos `systemRoll` encadenados y firmados, e idempotencia en la ruta.
  * REST y MCP comparten estas funciones.
  */
+import { torName } from '@gme/content';
 import {
   type CreateTorHeroRequest,
   type PreviewTorHeroRequest,
@@ -214,12 +215,16 @@ async function saveCompany(tx: Executor, campaignId: string, state: CompanyState
   await tx.update(campaigns).set({ systemState: state }).where(eq(campaigns.id, campaignId));
 }
 
+/** Lo que ven de un héroe Claude y los servicios de imágenes, que trabajan en inglés. */
+const heroConcept = ({ culture, calling }: LoadedHero['build']): string =>
+  `${torName('cultures', culture, 'en')} · ${torName('callings', calling, 'en')}`;
+
 async function saveHero(tx: Executor, hero: LoadedHero): Promise<void> {
   await tx
     .update(playerCharacters)
     .set({
       name: hero.build.name,
-      concept: `${hero.build.culture} · ${hero.build.calling}`,
+      concept: heroConcept(hero.build),
       sheet: { build: hero.build, state: hero.state, advancement: hero.advancement },
     })
     .where(eq(playerCharacters.id, hero.row.id));
@@ -340,7 +345,7 @@ export function createTorHero(
     await tx.insert(playerCharacters).values({
       campaignId: campaign.id,
       name: build.name,
-      concept: `${build.culture} · ${build.calling}`,
+      concept: heroConcept(build),
       playerName: parent ? parent.row.playerName : body.playerName,
       sortOrder: parent ? parent.row.sortOrder : heroes.length,
       sheet: { build, state: engine.initialTorState(sheet), advancement },

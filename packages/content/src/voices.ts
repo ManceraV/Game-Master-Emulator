@@ -43,6 +43,17 @@ const HINT_WORDS = HINTS.map(
   ([voice, words]) => [voice, new RegExp(`(?<![a-z])(?:${words})(?![a-z])`)] as const,
 );
 
+/**
+ * Si nada lo dice, lo dice la gramática: el artículo («la del molino») o la terminación de un oficio
+ * («carretero», «mensajera»). Los nombres propios cortos no cuentan.
+ */
+const GRAMMAR: readonly (readonly [VoiceType, RegExp])[] = [
+  ['female', /^(?:la|una) /],
+  ['male', /^(?:el|un) /],
+  ['female', /(?<![a-z])[a-z]{3,}(?:era|dora)(?![a-z])/],
+  ['male', /(?<![a-z])[a-z]{3,}(?:ero|dor)(?![a-z])/],
+];
+
 /** Lo que es, sin lo que sigue: de «guardia de la reina» o «elfo que busca a su madre», el principio. */
 const WHAT_FOLLOWS = /[,.;:()«»"]|(?<![a-z])(?:que|quien|de|del|con|who|that|with|of)(?![a-z])/;
 
@@ -58,10 +69,12 @@ export function suggestVoice(
   description: string,
   inUse: readonly VoiceType[] = [],
 ): VoiceType {
-  for (const text of [name, description]) {
-    const what = speakerKey(text).split(WHAT_FOLLOWS)[0] ?? '';
-    const hint = HINT_WORDS.find(([, words]) => words.test(what));
-    if (hint) return hint[0];
+  const texts = [name, description].map((text) => speakerKey(text).split(WHAT_FOLLOWS)[0] ?? '');
+  for (const clues of [HINT_WORDS, GRAMMAR]) {
+    for (const text of texts) {
+      const hint = clues.find(([, words]) => words.test(text));
+      if (hint) return hint[0];
+    }
   }
   const times = (voice: VoiceType) => inUse.filter((v) => v === voice).length;
   return TURNS.reduce((best, voice) => (times(voice) < times(best) ? voice : best));
