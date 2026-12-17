@@ -36,6 +36,8 @@ export const keys = {
   illustrations: (adventureId: string) => ['illustrations', adventureId] as const,
   album: (campaignId: string) => ['album', campaignId] as const,
   portraits: (campaignId: string) => ['portraits', campaignId] as const,
+  library: ['library'] as const,
+  bookPlay: (adventureId: string) => ['bookPlay', adventureId] as const,
 };
 
 /**
@@ -140,6 +142,20 @@ export const torCompanyQuery = (campaignId: string, live: Interval = false) =>
     refetchInterval: live,
   });
 
+/** La biblioteca de aventuras pre-hechas de la cuenta (D35). */
+export const libraryQuery = queryOptions({
+  queryKey: keys.library,
+  queryFn: () => api('listBooks'),
+});
+
+/** La aventura de la biblioteca en curso: la escena y lo descubierto, nada más (D35). */
+export const bookPlayQuery = (adventureId: string, live: Interval = false) =>
+  queryOptions({
+    queryKey: keys.bookPlay(adventureId),
+    queryFn: () => api('getBookPlay', { params: { adventureId } }),
+    refetchInterval: live,
+  });
+
 export const sessionsQuery = queryOptions({
   queryKey: keys.sessions,
   queryFn: () => api('listSessions'),
@@ -212,8 +228,10 @@ export function applyPlayResponse(
   // La lista de aventuras (Caos, escenas) y los elementos de la campaña pueden haber cambiado.
   void queryClient.invalidateQueries({ queryKey: keys.adventures(response.state.campaign.id) });
   void queryClient.invalidateQueries({ queryKey: keys.elements(response.state.campaign.id) });
-  // Volver atrás cambia el diario, la Compañía y, si deshace otra vuelta atrás, tarjetas viejas.
+  // Volver atrás cambia el diario, la Compañía, la escena del libro y, si deshace otra vuelta
+  // atrás, tarjetas viejas.
   if (response.events.some((event) => event.kind === 'backtrack')) {
+    void queryClient.invalidateQueries({ queryKey: keys.bookPlay(adventureId) });
     void queryClient.invalidateQueries({ queryKey: keys.events(adventureId) });
     void queryClient.invalidateQueries({ queryKey: keys.journal(adventureId) });
     void queryClient.invalidateQueries({ queryKey: keys.torCompany(response.state.campaign.id) });

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RevealList } from '../book/book-panel.tsx';
 import { useToast } from '../components/toast.tsx';
 import {
   Button,
@@ -19,7 +20,7 @@ import { illustrationsQuery } from '../illustrations/queries.ts';
 import { api, isFinalError } from '../lib/api.ts';
 import { formatDate } from '../lib/format.ts';
 import { AuthorLine, useTableSharing } from '../campaign/sharing.tsx';
-import { adventureQuery, journalQuery, keys, sessionQuery } from '../lib/queries.ts';
+import { adventureQuery, bookPlayQuery, journalQuery, keys, sessionQuery } from '../lib/queries.ts';
 import type { Illustration, JournalEntry, Scene } from '../lib/types.ts';
 import { QueryError } from './query-error.tsx';
 
@@ -169,6 +170,12 @@ export function JournalPage() {
   const illustrations =
     useQuery(illustrationsQuery(adventureId, sharing.liveExtra)).data?.illustrations ?? [];
   const [illustrating, setIllustrating] = useState<IllustrateDraft | null>(null);
+  // Lo descubierto de una aventura de la biblioteca (D35) se queda en el diario.
+  const reveals =
+    useQuery({
+      ...bookPlayQuery(adventureId, sharing.liveExtra),
+      enabled: adventure.data?.book === true,
+    }).data?.reveals ?? [];
 
   const create = useMutation({
     mutationFn: () =>
@@ -280,6 +287,15 @@ export function JournalPage() {
           </Button>
         </div>
       </form>
+
+      {reveals.length > 0 ? (
+        <section className="mb-8" aria-labelledby="journal-book">
+          <h2 id="journal-book" className="mb-3 font-display text-xl font-semibold">
+            {t('book.journalTitle')}
+          </h2>
+          <RevealList reveals={reveals} />
+        </section>
+      ) : null}
 
       {groups.length === 0 ? (
         <EmptyState title={t('journal.empty')} />

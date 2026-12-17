@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import type {
   AdventureList,
   AdventureState,
+  BookReveal,
   Illustration,
   JournalEntry,
   ListKind,
@@ -157,7 +158,9 @@ export function momentOf(
 export type FeedItem =
   | { type: 'event'; id: string; at: string; event: OracleEvent }
   | { type: 'note'; id: string; at: string; entry: JournalEntry }
-  | { type: 'illustration'; id: string; at: string; illustration: Illustration };
+  | { type: 'illustration'; id: string; at: string; illustration: Illustration }
+  /** Lo descubierto de una aventura de la biblioteca (D35). */
+  | { type: 'reveal'; id: string; at: string; reveal: BookReveal };
 
 /** Las jugadas que deshizo una misma vuelta atrás, juntas y plegadas (D24). */
 export interface UndoneItem {
@@ -194,11 +197,15 @@ export function foldUndone(feed: readonly FeedItem[]): (FeedItem | UndoneItem)[]
   return out;
 }
 
-/** Eventos, notas e ilustraciones por fecha (en el mismo instante, los eventos van primero). */
+/**
+ * Eventos, notas, ilustraciones y lo descubierto del libro por fecha (en el mismo instante, los
+ * eventos van primero).
+ */
 export function buildFeed(
   events: readonly OracleEvent[],
   notes: readonly JournalEntry[],
   illustrations: readonly Illustration[] = [],
+  reveals: readonly BookReveal[] = [],
 ): FeedItem[] {
   const items: FeedItem[] = [
     ...events.map((event): FeedItem => ({
@@ -213,6 +220,12 @@ export function buildFeed(
       id: illustration.id,
       at: illustration.createdAt,
       illustration,
+    })),
+    ...reveals.map((reveal): FeedItem => ({
+      type: 'reveal',
+      id: reveal.id,
+      at: reveal.createdAt,
+      reveal,
     })),
   ];
   return items.sort((a, b) => {

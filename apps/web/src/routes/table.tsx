@@ -8,6 +8,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BookBanner, BookPanel } from '../book/book-panel.tsx';
+import { RevealCard } from '../book/reveal-card.tsx';
 import { ActorLine, AuthorLine, useTableSharing } from '../campaign/sharing.tsx';
 import { useGlobalCommands } from '../components/app-shell.tsx';
 import { type Command, CommandPalette, usePaletteHotkey } from '../components/command-palette.tsx';
@@ -26,6 +28,7 @@ import { useTheme } from '../lib/theme.ts';
 import { safeExplain } from '../lib/plain-safe.ts';
 import {
   adventureQuery,
+  bookPlayQuery,
   campaignQuery,
   eventsQuery,
   flattenEvents,
@@ -255,6 +258,14 @@ export function TablePage() {
     setTorTool(tool);
   };
   const [combatOpen, setCombatOpen] = useState(false);
+  // Aventura de la biblioteca (D35): solo la escena en curso y lo descubierto.
+  const bookPlay = useQuery({
+    ...bookPlayQuery(adventureId, sharing.live),
+    enabled: adventure.data?.book === true,
+  }).data;
+  const [bookOpen, setBookOpen] = useState(false);
+  /** Al tirar por una pista, el libro se cierra y vuelve a abrirse al acabar la tirada. */
+  const [backToBook, setBackToBook] = useState(false);
   const me = useQuery(sessionQuery).data;
   const effects = useEffects3d();
   const ambience = useAmbience3d();
@@ -297,9 +308,14 @@ export function TablePage() {
   const feed = useMemo(
     () =>
       foldUndone(
-        buildFeed(events, journal.data?.entries ?? [], illustrations?.illustrations ?? []),
+        buildFeed(
+          events,
+          journal.data?.entries ?? [],
+          illustrations?.illustrations ?? [],
+          bookPlay?.reveals ?? [],
+        ),
       ),
-    [events, journal.data, illustrations],
+    [events, journal.data, illustrations, bookPlay],
   );
   const selected = events.find((e) => e.id === selectedId) ?? events.at(-1) ?? null;
   /** Hitos ya dados: por tarjeta que los sugirió y por escena (uno por escena: se avisa). */
@@ -527,6 +543,18 @@ export function TablePage() {
   };
 
   const commands: Command[] = [
+    ...(bookPlay?.book
+      ? [
+          {
+            id: 'book',
+            label: t('palette.commands.book'),
+            keywords: 'libro aventura escena pista salida book adventure scene clue exit',
+            run: () => {
+              setBookOpen(true);
+            },
+          },
+        ]
+      : []),
     ...(inScene
       ? [
           {
@@ -754,7 +782,9 @@ export function TablePage() {
     <li key={item.id}>
       {sharing.shared && item.type === 'event' ? <ActorLine event={item.event} /> : null}
       {sharing.shared && item.type === 'note' ? <AuthorLine name={item.entry.authorName} /> : null}
-      {item.type === 'illustration' ? (
+      {item.type === 'reveal' ? (
+        <RevealCard reveal={item.reveal} />
+      ) : item.type === 'illustration' ? (
         <IllustrationCard
           campaignId={state.campaign.id}
           illustration={item.illustration}
@@ -901,6 +931,14 @@ export function TablePage() {
                     }}
                   />
                 )}
+                {bookPlay?.book ? (
+                  <BookBanner
+                    play={bookPlay}
+                    onOpen={() => {
+                      setBookOpen(true);
+                    }}
+                  />
+                ) : null}
                 {isTor && company.data && !readOnly ? (
                   <CombatBanner
                     company={company.data}
@@ -1256,11 +1294,45 @@ export function TablePage() {
           {...(dialogTable ? { meaningTableId: dialogTable } : {})}
         />
 
+        {bookPlay?.book ? (
+          <Dialog
+            open={bookOpen}
+            onClose={() => {
+              setBookOpen(false);
+            }}
+            title={t('book.title')}
+            placement="side"
+          >
+            <BookPanel
+              adventureId={adventureId}
+              campaignId={state.campaign.id}
+              play={bookPlay}
+              readOnly={readOnly}
+              rollAs={isTor ? (company.data?.heroes[0]?.id ?? null) : null}
+              onRoll={(preset) => {
+                setBookOpen(false);
+                setBackToBook(true);
+                setSkillPreset(preset);
+                setTorTool('skill');
+              }}
+              onStarted={(what) => {
+                setBookOpen(false);
+                if (what === 'combat') setCombatOpen(true);
+                else openTorTool(what);
+              }}
+            />
+          </Dialog>
+        ) : null}
+
         {isTor && company.data ? (
           <TorDialogs
             open={torTool}
             onClose={() => {
               setTorTool(null);
+              if (backToBook) {
+                setBackToBook(false);
+                setBookOpen(true);
+              }
             }}
             skillPreset={skillPreset}
             company={company.data}

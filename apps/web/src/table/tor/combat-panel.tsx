@@ -1475,6 +1475,15 @@ function CombatPanel({
         <h3 id={foesId} className="font-display text-lg font-semibold">
           {t('tor.combat.foes.title')}
         </h3>
+        {combat.fit ? (
+          <FitNotice
+            fit={combat.fit}
+            pending={pending}
+            onUndo={() => {
+              void run('torCombatUnadjust', { params }).then(ignore, ignore);
+            }}
+          />
+        ) : null}
         {[...active, ...gone].map((foe) => (
           <FoeCard key={foe.id} ctx={ctx} foe={foe} defense={defense} />
         ))}
@@ -1498,6 +1507,43 @@ function CombatPanel({
         </h3>
         <NextAndEnd ctx={ctx} onNextRound={nextRound} onEnd={end} />
       </section>
+    </div>
+  );
+}
+
+/**
+ * Combate de una aventura de la biblioteca ajustado a una mesa pequeña (D35): cuántos quedaron
+ * fuera y cuántos se debilitaron, sin decir quiénes. Se puede quitar en cualquier momento.
+ */
+function FitNotice({
+  fit,
+  pending,
+  onUndo,
+}: {
+  fit: NonNullable<NonNullable<TorCompany['combat']>['fit']>;
+  pending: boolean;
+  onUndo: () => void;
+}) {
+  const { t } = useTranslation();
+  const parts = [
+    fit.missing > 0 ? t('tor.combat.fit.missing', { count: fit.missing }) : '',
+    fit.weakened > 0 ? t('tor.combat.fit.weakened', { count: fit.weakened }) : '',
+  ].filter(Boolean);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/60 bg-accent/5 px-3 py-2 text-sm">
+      <p className="min-w-0 flex-1 basis-56">
+        {t('tor.combat.fit.text', { count: fit.heroes, table: fit.table })}
+        {parts.length > 0 ? ` ${parts.join(' · ')}` : ''}
+      </p>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="border border-line"
+        disabled={pending}
+        onClick={onUndo}
+      >
+        {t('tor.combat.fit.undo')}
+      </Button>
     </div>
   );
 }

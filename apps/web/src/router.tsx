@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { AppShell } from './components/app-shell.tsx';
 import { setLocale } from './i18n/index.ts';
+import { LibraryPage } from './library/library-page.tsx';
 import { sessionQuery } from './lib/queries.ts';
 import { queryClient } from './lib/query-client-instance.ts';
 import { CampaignPage } from './routes/campaign.tsx';
@@ -130,6 +131,12 @@ const settingsRoute = createRoute({
   path: '/settings',
   component: SettingsPage,
 });
+/** Biblioteca de aventuras pre-hechas (D35). */
+const libraryRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/library',
+  component: LibraryPage,
+});
 const glossaryRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/glossary',
@@ -167,6 +174,7 @@ export const routeTree = rootRoute.addChildren([
       editHeroRoute,
       journalRoute,
       settingsRoute,
+      libraryRoute,
       glossaryRoute,
       joinRoute,
     ]),
