@@ -20,16 +20,19 @@ export function FirstScenePanel({
   pending,
   tables,
   prepared = false,
+  idea: bookIdea = '',
 }: {
   onStart: (body: StartFirstSceneBody) => void;
   pending: boolean;
   tables: MeaningTables | undefined;
   /** Aventura preparada: el libro ya dice cómo empieza. */
   prepared?: boolean;
+  /** Aventura de la biblioteca (D35): su primera escena, ya escrita como idea. */
+  idea?: string;
 }) {
   const { t } = useTranslation();
   const [strategy, setStrategy] = useState<FirstSceneStrategy>(prepared ? 'idea' : 'randomEvent');
-  const [idea, setIdea] = useState('');
+  const [idea, setIdea] = useState(bookIdea);
   const [selected, setSelected] = useState<string[]>([]);
 
   const submit = (event: SubmitEvent) => {

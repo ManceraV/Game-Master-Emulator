@@ -38,12 +38,21 @@ interface Failure {
   total: number;
 }
 
-const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
+const MB = 1024 * 1024;
+/** «340 KB» o «3.2 MB»: una aventura sin imágenes pesa muy poco. */
+const size = (bytes: number) =>
+  bytes < MB
+    ? `${String(Math.max(1, Math.round(bytes / 1024)))} KB`
+    : `${(bytes / MB).toFixed(1)} MB`;
 
 /** Lee el archivo elegido. Lo revisa el servidor; aquí solo lo que no hace falta mandar. */
 async function readFile(file: File, t: TFunction) {
   if (file.size > BOOK_MAX_BYTES) {
-    throw new ApiClientError(413, 'BAD_REQUEST', t('library.tooBig', { size: mb(BOOK_MAX_BYTES) }));
+    throw new ApiClientError(
+      413,
+      'BAD_REQUEST',
+      t('library.tooBig', { size: size(BOOK_MAX_BYTES) }),
+    );
   }
   try {
     return JSON.parse(await file.text()) as Record<string, unknown>;
@@ -143,8 +152,7 @@ function BookCard({
         </div>
       ) : null}
       <p className="text-xs text-muted">
-        {t('library.size', { size: mb(book.bytes) })} ·{' '}
-        {t('library.updated', { date: formatDate(book.updatedAt, locale) })}
+        {size(book.bytes)} · {t('library.updated', { date: formatDate(book.updatedAt, locale) })}
       </p>
       <div className="mt-auto">
         <Button

@@ -993,6 +993,9 @@ export function TablePage() {
                 ) : null}
                 {state.phase === 'needsFirstScene' ? (
                   <FirstScenePanel
+                    // Al llegar la escena del libro, el panel vuelve a empezar con ella como idea.
+                    key={bookPlay?.scene?.key ?? 'none'}
+                    {...(bookPlay?.scene ? { idea: bookPlay.scene.label } : {})}
                     prepared={prepared.enabled}
                     tables={tables.data}
                     pending={play.isPending}
