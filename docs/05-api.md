@@ -223,3 +223,25 @@ La aventura como libro ([D33](04-decisiones-abiertas.md#d33), [doc 14](14-cronic
 | `DELETE /adventures/:adventureId/chronicle/:sceneId` | Borra la versión pulida; queda lo jugado |
 
 Cada capítulo trae `sceneId` y `number` (`null` en el prólogo), `summary`, `blocks` en orden (`narration`, `note`, `illustration`, `moment`), `polished` (`title`, `body`, `source`, `authorName`, `writtenAt`, `stale`) y `version`. El prólogo no tiene escena, así que no se puede pulir. `body` admite hasta 20 000 caracteres y `title`, 120.
+
+## 5.12 Biblioteca de aventuras
+
+Aventuras pre-hechas ([D35](04-decisiones-abiertas.md#d35), [doc 13](13-aventuras-pre-hechas.md)). La biblioteca es de cada cuenta: lo de otra persona responde 404.
+
+| Endpoint | Qué hace |
+|----------|----------|
+| `GET /library` | Las aventuras de la cuenta, sin su contenido |
+| `POST /library` · `{file}` | Sube una. 400 con `details.problems` (ruta y mensaje) si algo no encaja; 409 con `details.bookId` si ya hay una con la misma clave |
+| `POST /library/:bookId/file` · `{file}` | La reemplaza en su sitio |
+| `DELETE /library/:bookId` | La borra; las partidas se quedan con lo descubierto |
+| `GET /adventures/:id/book` | Lo que ve la mesa: la escena en curso, las visitadas y lo descubierto |
+| `GET /adventures/:id/book/notes` | Lo que sabe el GM de la escena en curso. Solo quien subió la aventura (403 para el resto de la mesa) |
+| `GET /adventures/:id/book/images/:key` | Un mapa del GM, como imagen y sin caché. Solo quien subió la aventura |
+| `POST /adventures/:id/book/move` · `{to}` | Pasa a una salida a la vista o a una escena ya visitada |
+| `POST /adventures/:id/book/clues/:key` · `{result}` | Abre una pista con `success`, `great` o `failure` |
+| `POST /adventures/:id/book/tables/:key` | Tira en una tabla de la escena |
+| `POST /adventures/:id/book/combats/:key` · `{adjust}` | Empieza un combate del libro (o suma refuerzos al que hay), ajustado a la mesa salvo `adjust: false` |
+| `POST /adventures/:id/book/journeys/:key` | Empieza un viaje del libro; responde la Compañía |
+| `POST /adventures/:id/book/councils/:key` | Empieza un consejo del libro |
+
+Para empezar una aventura de la biblioteca, `POST /campaigns` lleva `firstAdventure.book: {bookId, pregens}` y `POST /campaigns/:id/adventures` lleva `book`. El estado de la aventura trae `book: true` cuando sale de la biblioteca. `POST /adventures/:id/tor/combat/unadjust` (jugada) quita el ajuste a mesa pequeña del combate en curso.

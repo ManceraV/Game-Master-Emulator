@@ -28,6 +28,7 @@ import { asc, desc, eq, inArray } from 'drizzle-orm';
 import type { z } from 'zod';
 import { conflict, notFound } from '../../http/errors.ts';
 import { audit } from '../audit/audit.ts';
+import { startingBook } from '../books/start.ts';
 import type { MeaningCatalog } from '../content/catalog.ts';
 import type { Actor } from '../identity/actor.ts';
 import { createAdventureRecords } from '../play/adventures.ts';
@@ -172,19 +173,23 @@ export async function createCampaign(
         .insert(playerCharacters)
         .values(input.characters.map((c) => ({ campaignId: campaign.id, ...c })));
     }
+    const first = input.firstAdventure;
+    const book = first.book ? await startingBook(tx, actor, first.book, input.ruleset) : null;
+    const prepared = first.preparedAdventure ?? book?.prepared;
     const adventureId = await createAdventureRecords(tx, {
       campaignId: campaign.id,
       number: 1,
-      title: input.firstAdventure.title ?? input.title,
+      title: first.title ?? book?.title ?? input.title,
       chaosFactor: ruleSettings.startingChaosFactor,
-      seedThreads: input.firstAdventure.threads,
-      seedCharacters: input.firstAdventure.characters,
-      seedFeatures: input.firstAdventure.features,
-      ruleOverrides: input.firstAdventure.preparedAdventure
-        ? { preparedAdventure: input.firstAdventure.preparedAdventure }
-        : {},
+      seedThreads: [...(book?.seeds.threads ?? []), ...first.threads],
+      seedCharacters: [...(book?.seeds.characters ?? []), ...first.characters],
+      seedFeatures: [...(prepared?.enabled ? (book?.seeds.features ?? []) : []), ...first.features],
+      ruleOverrides: prepared ? { preparedAdventure: prepared } : {},
       carriedLists: null,
+      bookId: book?.bookId ?? null,
+      advanced: book?.advanced ?? {},
     });
+    await book?.begin(tx, campaign.id, adventureId);
     return { campaign: await campaignDto(tx, campaign, actor.userId), adventureId };
   });
 }

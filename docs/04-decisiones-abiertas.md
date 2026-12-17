@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28–D34, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28–D35, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -36,6 +36,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D32 | Higgsfield | Dos caminos: su API, con saldo propio, como un servicio más; y su conector de Claude, que gasta los créditos del plan y trae la imagen por un enlace | Implementada, sin probar con una cuenta real; pendiente de revisión (2026-12-17) |
 | D33 | Crónica ilustrada | La aventura como libro: un capítulo por escena con lo jugado, las ilustraciones y los momentos clave al margen; la mesa o Claude lo pulen; se lee en la app y se imprime o guarda en PDF desde el navegador | Implementada, pendiente de revisión (2026-12-17) |
 | D34 | La app en el celular | Instalable, con pantalla completa y una página sin conexión; avisos de narración, jugadas en la web e ilustraciones, con un interruptor por persona y nunca a quien tiene la campaña a la vista | Implementada, sin probar en un celular real; pendiente de revisión (2026-12-17) |
+| D35 | Aventuras pre-hechas | Biblioteca por cuenta con un formato propio; se juegan con Claude o sin él, la mesa descubre la escena paso a paso y lo del GM solo se ve tras pedirlo; los combates del libro se ajustan a mesas pequeñas. Ningún libro entra en git | Implementada, pendiente de revisión (2026-12-17) |
 
 ---
 
@@ -679,3 +680,30 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - La invitación de la Mesa sale solo en pantallas táctiles, con Claude jugando o la mesa compartida.
 
 **Estado:** implementada, sin probar en un celular real; pendiente de revisión (2026-12-17).
+
+<a id="d35"></a>
+
+## D35. Aventuras pre-hechas
+
+**Contexto:** el usuario tiene aventuras publicadas, empezando por la caja de inicio de The One Ring, y quiere jugarlas en la app sin programar cada una. Hay un límite que manda sobre el diseño: el repositorio es público y producción se construye desde él, y los libros son contenido comprado, de uso personal. Ni su texto, ni un resumen que lo sustituya, ni sus mapas pueden entrar en git, en las pruebas ni en los documentos.
+
+**Resolución** (peticiones del usuario, 2026-12-17). Cómo funciona y cómo convertir otra: [doc 13](13-aventuras-pre-hechas.md).
+
+- **Un formato propio y una herramienta.** El formato `gme-adventure` (versión 1) separa lo que se lee en voz alta, lo que se descubre con cada tirada o acción y lo que solo sabe el GM. Sirve para The One Ring y para otros sistemas. `tools/pack-adventure.ts` revisa y empaqueta la carpeta. El repositorio trae una aventura de ejemplo inventada. La conversión de cada libro vive en `content-private/`.
+- **Biblioteca por cuenta.** Subir, reemplazar en su sitio (las partidas siguen donde iban) y borrar (las partidas se quedan con lo descubierto). No se comparte: la mesa ve lo que va descubriendo.
+- **Empezar desde la biblioteca**, en una campaña nueva o en una que ya existe, con los héroes del libro, los propios o una mezcla. Se encienden las reglas de aventura preparada ([D20](#d20)) y las listas empiezan con lo del libro.
+- **Con Claude y sin Claude.** Sin Claude, la Mesa muestra la escena en curso, pide una cosa cada vez y abre lo que se descubre cuando la mesa marca cómo le fue. Con Claude, seis tools leen el plan y una escena cada vez, y las `tor_*` de siempre usan los combates, viajes y consejos del libro por su clave. Los dos comparten la posición y lo descubierto.
+- **Lo del GM, nunca por defecto.** El navegador recibe el título, la sinopsis, la escena en curso y lo descubierto. Las notas del GM se piden aparte, tras un toque explícito, y solo las ve quien subió la aventura; lo mismo con Claude. Las pruebas lo comprueban endpoint por endpoint.
+- **Mesas pequeñas.** Con menos héroes de los que pide el libro, los combates traen menos enemigos y los jefes se quedan debilitados. La historia no cambia. Se ve en la Mesa y se puede quitar antes o durante el combate.
+- **Lo descubierto es una copia** en su propia tabla: va al feed y al diario, no se deshace al volver atrás y se queda aunque se borre la aventura.
+
+**A revisar:**
+- El reparto de enemigos en mesas pequeñas es una regla propia, no del libro: [doc 13 §5](13-aventuras-pre-hechas.md#5-mesas-pequeñas).
+- La web solo deja ir a las salidas a la vista y a las escenas ya visitadas; Claude puede ir a cualquiera.
+- Al fallar una pista se puede volver a intentar. Lo que se consiguió no se olvida.
+- El formato no expresa todo: la actitud de un consejo según quién hable, la Sombra por Fechorías o un camino que depende de un resultado concreto de los dados. Esas reglas van en las notas del GM.
+- Topes: 12 MB por archivo, 2 MB por imagen, 60 imágenes y 20 aventuras por cuenta, pensando en los 512 MB de memoria de producción.
+
+**Base de datos:** dos tablas nuevas (`adventure_books`, `adventure_book_images`), una para lo descubierto (`adventure_reveals`) y la columna `adventures.book_id`. La posición en el libro va en `adventures.advanced`, así que vuelve con los puntos de retorno ([D24](#d24)).
+
+**Estado:** implementada, pendiente de revisión (2026-12-17). Probada con la aventura inventada (API, MCP, web y e2e en ordenador y móvil) y, fuera del repositorio, con la conversión real de la caja de inicio, por MCP de principio a fin.

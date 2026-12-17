@@ -84,7 +84,7 @@ function AdventuresTab({ campaign }: { campaign: Campaign }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="primary"
           onClick={() => {
@@ -93,6 +93,13 @@ function AdventuresTab({ campaign }: { campaign: Campaign }) {
         >
           {t('campaign.newAdventure')}
         </Button>
+        {/* Las aventuras pre-hechas (D35) se empiezan desde la biblioteca, en esta campaña o en otra. */}
+        <Link
+          to="/library"
+          className="rounded-lg border border-line bg-raised px-3.5 py-2 text-sm font-medium hover:border-accent"
+        >
+          {t('library.fromCampaign')}
+        </Link>
       </div>
       {list.length === 0 ? (
         <EmptyState title={t('campaign.noAdventures')} />

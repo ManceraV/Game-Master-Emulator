@@ -1,0 +1,167 @@
+{
+  "scenes": [
+    {
+      "key": "fonda",
+      "part": "el-vado",
+      "title": "Nerea necesita a alguien",
+      "label": "La fonda del Vado",
+      "summary": "Nerea les pide que suban al molino.",
+      "read": [
+        "La lluvia los empuja dentro de la fonda. Hay lumbre, hay sopa, y hay seis personas que dejan de hablar cuando se abre la puerta.",
+        "Detrás de la barra, una mujer seca un vaso que ya está seco. A su espalda cuelga un cartel recién clavado."
+      ],
+      "gm": "Nadie en la sala quiere ser el primero en nombrar el molino.",
+      "clues": [
+        {
+          "key": "cartel",
+          "label": "Leer el cartel",
+          "text": "Nerea ofrece dos noches y cena a quien suba al molino de Cerro Pelado. Lleva una semana clavado y nadie se ha ofrecido.",
+          "handouts": ["cartel"]
+        },
+        {
+          "key": "monedas",
+          "label": "Fijarse en las monedas de la barra",
+          "check": { "skills": ["scan", "craft"] },
+          "text": "Hay monedas demasiado nuevas. El borde es perfecto: no las ha tocado casi nadie.",
+          "great": "Además pesan de menos. Son falsas, y quien las hizo tiene una buena fragua.",
+          "failure": "Nerea tapa las monedas con el trapo y cambia de tema.",
+          "gm": "Nerea sabe que son falsas.",
+          "adds": { "threads": ["Seguir el rastro de las monedas falsas"] }
+        },
+        {
+          "key": "quien-paga",
+          "label": "Preguntar quién paga con ellas",
+          "after": ["monedas"],
+          "text": "Un hombre de barba roja que baja del cerro los días de mercado."
+        }
+      ],
+      "exits": [{ "to": "subida", "label": "Subir hacia el molino", "after": ["cartel"] }],
+      "places": ["vado-quedo"],
+      "characters": ["nerea"]
+    },
+    {
+      "key": "subida",
+      "part": "el-vado",
+      "title": "El camino a Cerro Pelado",
+      "label": "La subida",
+      "summary": "Viaje de cinco hexágonos con encuentros.",
+      "read": [
+        "El camino sube entre piedras y zarzas. Arriba, contra las nubes, las aspas giran despacio. No hay ni una gota de viento."
+      ],
+      "journeys": ["a-cerro-pelado"],
+      "tables": ["encuentros"],
+      "exits": [{ "to": "patio", "label": "Llegar al molino" }]
+    },
+    {
+      "key": "puente",
+      "part": "el-vado",
+      "title": "El puente serrado",
+      "label": "El puente de tablas",
+      "read": ["Las tablas cuelgan de una sola cuerda. Abajo, el arroyo baja crecido y marrón."],
+      "gm": "Lo serraron los salteadores hace dos días.",
+      "clues": [
+        {
+          "key": "cruzar",
+          "label": "Cruzar por las cuerdas",
+          "check": { "skills": ["athletics"], "each": true, "risk": "hazardous" },
+          "text": "Pasan al otro lado con las manos quemadas por la cuerda.",
+          "failure": "Al agua: frío, piedras y un buen susto. Quien cae pierde Aguante."
+        }
+      ],
+      "exits": [{ "to": "subida", "label": "Seguir subiendo" }]
+    },
+    {
+      "key": "patio",
+      "part": "el-molino",
+      "title": "Hilda miente",
+      "label": "El patio del molino",
+      "summary": "Hilda, la guardesa, no quiere que entren.",
+      "read": [
+        "Una mujer con un farol les corta el paso. «No hay harina. No hay cama. Buenas noches.» Detrás de ella, algo golpea dentro de la torre: uno, dos, uno, dos."
+      ],
+      "gm": "El golpe es el martillo de acuñar. Teo, el hermano de Hilda, está dentro.",
+      "clues": [
+        {
+          "key": "verdad",
+          "label": "Hilda habla",
+          "text": "«Tienen a mi hermano en la fragua. Hacen monedas. Si se van de la lengua, lo tiran por la tolva.» Les da la llave del sótano.",
+          "adds": {
+            "characters": ["Teo, el hermano de Hilda"],
+            "threads": ["Sacar a Teo de la fragua"]
+          }
+        },
+        {
+          "key": "aspas",
+          "label": "Escuchar lo que mueve las aspas",
+          "check": { "skills": ["awareness", "riddle"], "dice": -1 },
+          "text": "Debajo del suelo resoplan animales grandes. Algo los hace dar vueltas.",
+          "gm": "Son dos bueyes robados."
+        },
+        {
+          "key": "mal-presagio",
+          "label": "Aguantar el miedo que da la torre",
+          "check": { "kind": "shadow", "shadow": { "source": "dread", "points": 1 }, "each": true },
+          "text": "Es solo un molino. Siguen adelante con paso firme.",
+          "failure": "El golpe del martillo se les mete en la cabeza."
+        }
+      ],
+      "councils": ["con-hilda"],
+      "combats": ["la-ronda"],
+      "handouts": ["plano"],
+      "places": ["cerro-pelado"],
+      "characters": ["hilda"],
+      "exits": [
+        { "to": "taller", "label": "Entrar por la puerta grande" },
+        {
+          "to": "sotano",
+          "label": "Usar la llave de Hilda",
+          "after": ["verdad"],
+          "gm": "Así evitan la ronda."
+        }
+      ]
+    },
+    {
+      "key": "sotano",
+      "part": "el-molino",
+      "title": "Los bueyes de la noria",
+      "label": "Debajo del molino",
+      "read": [
+        "Dos bueyes flacos empujan una rueda enorme en la oscuridad. Con cada vuelta, la torre entera cruje."
+      ],
+      "clues": [
+        {
+          "key": "soltar",
+          "label": "Soltar a los animales sin hacer ruido",
+          "check": { "skills": ["stealth", "craft"] },
+          "text": "La rueda se para. Arriba, el martillo también. Se oye una maldición.",
+          "failure": "Un buey muge. Arriba, los pasos corren hacia la trampilla."
+        }
+      ],
+      "exits": [{ "to": "taller", "label": "Subir por la trampilla" }]
+    },
+    {
+      "key": "taller",
+      "part": "el-molino",
+      "title": "La fragua de Brasa",
+      "label": "El taller",
+      "read": [
+        "Donde hubo muelas ahora hay una fragua. Montones de monedas brillan al fuego, y un hombre de barba roja deja el martillo con mucha calma."
+      ],
+      "gm": "Brasa ofrece un saco de monedas a cambio de que se vayan.",
+      "characters": ["brasa"],
+      "combats": ["el-taller", "los-del-sotano"],
+      "treasures": ["cofre"],
+      "exits": [{ "to": "amanecer", "label": "Cuando todo termina" }]
+    },
+    {
+      "key": "amanecer",
+      "part": "el-molino",
+      "title": "Final",
+      "label": "Amanece en Cerro Pelado",
+      "read": [
+        "Por primera vez en una luna, las aspas están quietas. Sopla algo de viento, pero nadie tiene prisa por soltarlas."
+      ],
+      "gm": "Nerea paga lo prometido, con monedas viejas."
+    }
+  ]
+}

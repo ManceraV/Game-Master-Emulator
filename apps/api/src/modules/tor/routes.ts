@@ -44,6 +44,9 @@ export function registerTorRoutes(
   on('torCombatStart', ({ actor, params, body }) =>
     tor.torCombatStart(deps, actor, params.adventureId, body),
   );
+  on('torCombatUnadjust', ({ actor, params }) =>
+    tor.torCombatUnadjust(deps, actor, params.adventureId),
+  );
   on('torCombatStance', ({ actor, params, body }) =>
     tor.torCombatStance(deps, actor, params.adventureId, body),
   );

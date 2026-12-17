@@ -1,0 +1,60 @@
+{
+  "pregens": [
+    {
+      "key": "lino",
+      "name": "Lino Zarzal",
+      "concept": "Hobbit curioso que siempre encuentra la puerta de atrás.",
+      "notes": "Le debe a Nerea tres cenas.",
+      "tor": {
+        "build": {
+          "name": "Lino Zarzal",
+          "age": 34,
+          "culture": "hobbits-of-the-shire",
+          "attributeRow": 1,
+          "cultureFavoured": "stealth",
+          "combatPrimary": "bows",
+          "combatSecondary": "swords",
+          "features": ["eager", "merry"],
+          "calling": "treasure-hunter",
+          "callingFavoured": ["explore", "scan"],
+          "experienceSkills": { "lore": 2 },
+          "weapons": ["short-sword", "bow"],
+          "armour": "leather-shirt",
+          "helm": false,
+          "shield": null,
+          "virtue": "hardiness",
+          "reward": "close-fitting",
+          "rewardTarget": "armour"
+        }
+      }
+    },
+    {
+      "key": "runa",
+      "name": "Runa Yunquefrío",
+      "concept": "Enana que distingue una moneda buena por el sonido.",
+      "tor": {
+        "build": {
+          "name": "Runa Yunquefrío",
+          "age": 61,
+          "culture": "dwarves-of-durins-folk",
+          "attributeRow": 4,
+          "cultureFavoured": "craft",
+          "combatPrimary": "axes",
+          "combatSecondary": "swords",
+          "features": ["stern", "wary"],
+          "calling": "captain",
+          "callingFavoured": ["battle", "enhearten"],
+          "experienceSkills": { "enhearten": 2 },
+          "weapons": ["axe", "short-sword"],
+          "armour": "leather-corslet",
+          "helm": true,
+          "shield": "buckler",
+          "virtue": "confidence",
+          "reward": "keen",
+          "rewardTarget": "axe"
+        },
+        "advancement": { "virtues": [{ "virtue": "hardiness" }] }
+      }
+    }
+  ]
+}

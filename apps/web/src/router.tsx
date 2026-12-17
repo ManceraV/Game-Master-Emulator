@@ -13,6 +13,7 @@ import { AppShell } from './components/app-shell.tsx';
 import { setLocale } from './i18n/index.ts';
 import { keys, pushQuery, sessionQuery } from './lib/queries.ts';
 import { activatedHere, syncDevice } from './push/device.ts';
+import { LibraryPage } from './library/library-page.tsx';
 import { queryClient } from './lib/query-client-instance.ts';
 import { CampaignPage } from './routes/campaign.tsx';
 import { GlossaryPage } from './routes/glossary.tsx';
@@ -150,6 +151,12 @@ const settingsRoute = createRoute({
   path: '/settings',
   component: SettingsPage,
 });
+/** Biblioteca de aventuras pre-hechas (D35). */
+const libraryRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/library',
+  component: LibraryPage,
+});
 const glossaryRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/glossary',
@@ -188,6 +195,7 @@ export const routeTree = rootRoute.addChildren([
       journalRoute,
       chronicleRoute,
       settingsRoute,
+      libraryRoute,
       glossaryRoute,
       joinRoute,
     ]),

@@ -202,6 +202,9 @@ Aparte de las tools de Mythic, que siguen disponibles:
 | `tor_rest` | Descanso Corto o Prolongado de la Compañía. |
 | `tor_harm` | Daño por frío, caída, fuego, asfixia o veneno. |
 | `tor_focus_harm` | Otro daño serio al Foco de alguien: quienes lo tienen como Foco ganan 1 de Sombra. |
+| `tor_combat_unadjust` | Quita el ajuste a mesa pequeña de un combate de una aventura de la biblioteca. |
+
+Con una aventura de la biblioteca ([doc 13](13-aventuras-pre-hechas.md)): `tor_combat_start` acepta `book` (un combate del libro, ajustado a la mesa salvo `adjust: false`) y adversarios del libro por su clave en `foes`; `tor_council_start` acepta `book`; `tor_update_company` acepta `bookJourney`. Los héroes del libro se eligen al empezar.
 
 El Foco se elige con `fellowshipFocus` en `tor_update_hero`; los papeles de viaje, con `journeyRoles` en `tor_update_company`; el apoyo, con `supportBy` en `tor_roll`. Una Virtud que se elige va en `virtue`, en las tiradas, los ataques, las tareas y los consejos. El resumen de la Compañía trae el Foco de cada héroe, los papeles, las Virtudes que puede elegir (`virtuesToChoose`), los usos gastados y los adversarios guardados (`savedFoes`).
 

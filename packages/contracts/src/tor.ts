@@ -365,6 +365,25 @@ export const TorCombatHeroStatus = z.object({
   moderateWound: z.boolean(),
 });
 
+/** Combate de una aventura pre-hecha reducido a una mesa pequeña (D35): lo que se le quitó. */
+export const TorCombatAdjustment = z.object({
+  heroes: z.int(),
+  /** Héroes que pide el libro como mínimo. */
+  table: z.int(),
+  missing: z
+    .array(
+      z.object({
+        adversary: TorAdversary.optional(),
+        stats: TorFoeStats.optional(),
+        name: z.string().optional(),
+        count: z.int().optional(),
+        hatred: TorCulture.nullable().optional(),
+      }),
+    )
+    .max(TOR_MAX_FOES),
+  weakened: z.array(z.object({ foeId: TorFoeId, stats: TorFoeStats })).max(TOR_MAX_FOES),
+});
+
 /** Combate en curso: vive en el estado de la Compañía (`campaigns.system_state.combat`). */
 export const TorCombat = z.object({
   round: z.int().min(1),
@@ -380,8 +399,16 @@ export const TorCombat = z.object({
   rallyUsedRound: z.int().nullable(),
   /** «Realeza revelada»: ronda en la que toda la Compañía está Inspirada. */
   inspiredRound: z.int().nullable().default(null),
+  adjusted: TorCombatAdjustment.nullable().optional().catch(null),
 });
 export type TorCombat = z.infer<typeof TorCombat>;
+/** El combate como lo ve la mesa: del ajuste solo cuántos faltan, no quiénes. */
+export const TorCombatView = TorCombat.omit({ adjusted: true }).extend({
+  fit: z
+    .object({ heroes: z.int(), table: z.int(), missing: z.int(), weakened: z.int() })
+    .nullable()
+    .optional(),
+});
 
 /** Adversario propio guardado para otros combates. */
 export const TorOwnFoe = z.object({ name: Text(60), stats: TorFoeStats });
@@ -452,6 +479,8 @@ export const TorJourney = z.object({
   /** A caballo o en marcha forzada, el último de los `days` fue solo medio día. */
   halfDay: z.boolean().default(false),
   perils: z.array(TorPerilousArea).max(20).default([]),
+  /** Región de cada hexágono, si el viaje pasa por varias; vacío: la de la Compañía. */
+  regions: z.array(TorRegion).max(JOURNEY_MAX_HEXES).optional(),
   pending: TorPendingJourneyEvent.nullable().default(null).catch(null),
 });
 
@@ -462,6 +491,12 @@ export const TorJourneyUpdate = z.object({
   /** Si los lugares no están en el mapa: hexágonos contados a mano, y cuántos son difíciles. */
   hexes: Hex.optional(),
   hardHexes: Hex.optional(),
+  /**
+   * El camino hexágono a hexágono, si se conoce (p. ej. el de una aventura pre-hecha): manda sobre
+   * el mapa y sobre los contados a mano. Con `regions`, la región cambia al avanzar.
+   */
+  terrain: z.array(TorHexTerrain).min(1).max(JOURNEY_MAX_HEXES).optional(),
+  regions: z.array(TorRegion).max(JOURNEY_MAX_HEXES).optional(),
   season: TorSeason.optional(),
   days: z.int().min(0).max(365).optional(),
   /** Corrige dónde está la Compañía (se ajusta al camino). */
@@ -603,7 +638,7 @@ export const TorCompany = z.object({
   useFortuneTables: z.boolean(),
   notes: z.string(),
   /** Combate en curso (`null` si no hay ninguno). */
-  combat: TorCombat.nullable(),
+  combat: TorCombatView.nullable(),
   fellowshipPhase: TorFellowshipPhase.nullable(),
   council: TorCouncil.nullable(),
   quest: TorQuest.nullable(),
@@ -924,6 +959,8 @@ export const TorCombatStartRequest = z.object({
   cramped: z.boolean().default(false),
   /** Postura inicial por héroe (por defecto, Abierta). */
   stances: z.record(Id, TorStance).default({}),
+  /** Refuerzos: se suman al combate en curso. Sin combate, empiezan uno. */
+  join: z.boolean().default(false),
 });
 export const TorCombatStanceRequest = z.object({
   stances: z.record(Id, TorStance),
@@ -1388,6 +1425,10 @@ export const TorCombatStartValue = z.object({
   round: z.int(),
   description: z.string(),
   foes: z.array(TorFoeRef),
+  /** Llegaron a un combate en marcha. */
+  joined: z.boolean().optional(),
+  /** Reducido a una mesa pequeña (D35): cuántos héroes hay y cuántos pide el libro. */
+  adjusted: z.object({ heroes: z.int(), table: z.int(), missing: z.int() }).optional(),
 });
 export const TorCombatStanceValue = z.object({
   action: z.literal('combatStance'),

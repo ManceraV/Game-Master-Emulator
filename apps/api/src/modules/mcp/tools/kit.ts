@@ -493,6 +493,9 @@ export function summarizeState(state: State) {
       concept: c.concept,
       ...(c.notes && { notes: c.notes }),
     })),
+    ...(state.book && {
+      book: 'This adventure comes from the library: book_outline has the plan and book_scene the current scene. Follow the book, but the players’ rolls and decisions come first.',
+    }),
     ...pendingCorrections(state),
     nextStep: NEXT_STEP[state.phase],
   };

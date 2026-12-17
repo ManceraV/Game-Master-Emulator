@@ -217,6 +217,17 @@ export interface TorCombatHeroState {
   moderateWound: boolean;
 }
 
+/** Combate de un libro reducido a una mesa pequeña (D35): lo que se quitó, para poder devolverlo. */
+export interface TorCombatAdjustment {
+  heroes: number;
+  /** Héroes que pide el libro como mínimo. */
+  table: number;
+  /** Adversarios que el libro pone y no se han puesto. */
+  missing: TorFoeSpec[];
+  /** Jefes debilitados, con sus estadísticas del libro. */
+  weakened: { foeId: string; stats: TorFoeStats }[];
+}
+
 export interface TorCombatState {
   round: number;
   description: string;
@@ -233,6 +244,7 @@ export interface TorCombatState {
   rallyUsedRound: number | null;
   /** «Realeza revelada»: ronda en la que toda la Compañía está Inspirada. */
   inspiredRound: number | null;
+  adjusted?: TorCombatAdjustment | null | undefined;
 }
 
 export interface TorVitals {
@@ -569,6 +581,8 @@ export interface TorFoeSpec {
   count?: number | undefined;
   /** «Odio» opcional de los orcos (p. 148). */
   hatred?: TorCulture | null | undefined;
+  /** Jefe debilitado para una mesa pequeña: sus estadísticas del libro (D35). */
+  booked?: TorFoeStats | undefined;
 }
 
 export interface TorCombatStartInput {
@@ -580,21 +594,24 @@ export interface TorCombatStartInput {
   cramped?: boolean | undefined;
   /** Postura inicial de cada héroe (por defecto Abierta). */
   stances?: Readonly<Record<string, TorStance>> | undefined;
+  /** Solo si el combate se redujo a una mesa pequeña. */
+  adjusted?: Omit<TorCombatAdjustment, 'weakened'> | null | undefined;
 }
 
 export interface TorCombatStartValue {
   round: number;
   foes: TorFoeRef[];
+  /** Se sumaron a un combate que ya estaba en marcha. */
+  joined?: true;
 }
 
 export const TOR_MAX_FOES = 20;
 
-export function startCombat(
-  heroes: readonly TorCombatHero[],
-  input: TorCombatStartInput,
-): TorCombatResult<TorCombatStartValue> {
+/** Los adversarios de unos grupos, numerados a partir de los que ya hay. */
+function newFoes(specs: readonly TorFoeSpec[], already: number) {
   const foes: TorFoeState[] = [];
-  for (const spec of input.foes) {
+  const weakened: TorCombatAdjustment['weakened'] = [];
+  for (const spec of specs) {
     const count = Math.max(1, Math.min(TOR_MAX_FOES, Math.trunc(spec.count ?? 1)));
     const stats = spec.adversary
       ? adversaryStats(spec.adversary)
@@ -608,8 +625,10 @@ export function startCombat(
       if (!has({ stats }, 'hatred-all')) stats.abilities.push('hatred');
     }
     for (let i = 0; i < count; i += 1) {
+      const id = `f${String(already + foes.length + 1)}`;
+      if (spec.booked) weakened.push({ foeId: id, stats: clone(spec.booked) });
       foes.push({
-        id: `f${String(foes.length + 1)}`,
+        id,
         adversary: spec.adversary ?? null,
         name: (spec.name ?? '').trim(),
         ordinal: count > 1 ? i + 1 : 0,
@@ -626,10 +645,18 @@ export function startCombat(
       });
     }
   }
-  if (foes.length === 0) fail('Un combate necesita al menos un adversario.');
-  if (foes.length > TOR_MAX_FOES) {
+  if (already + foes.length > TOR_MAX_FOES) {
     fail(`Como mucho ${String(TOR_MAX_FOES)} adversarios por combate.`);
   }
+  return { foes, weakened };
+}
+
+export function startCombat(
+  heroes: readonly TorCombatHero[],
+  input: TorCombatStartInput,
+): TorCombatResult<TorCombatStartValue> {
+  const { foes, weakened } = newFoes(input.foes, 0);
+  if (foes.length === 0) fail('Un combate necesita al menos un adversario.');
   const stances = input.stances ?? {};
   const combat: TorCombatState = {
     round: 1,
@@ -643,6 +670,7 @@ export function startCombat(
     rally: null,
     rallyUsedRound: null,
     inspiredRound: null,
+    adjusted: input.adjusted ? { ...clone(input.adjusted), weakened } : null,
   };
   const w = new Work(combat, heroes);
   // Lo que se usa una vez por combate vuelve a estar disponible.
@@ -650,6 +678,65 @@ export function startCombat(
   const r = new Resolver(NO_DICE);
   r.step('TOR.COMBAT.ROUND', { round: 1 });
   return w.finish([r.done({ round: 1, foes: foes.map(foeRef) })]);
+}
+
+/** Suma adversarios al combate; los que se llaman igual siguen la cuenta («Lobo 2», «Lobo 3»). */
+function addFoes(w: Work, foes: readonly TorFoeState[]): void {
+  for (const foe of foes) {
+    const same = w.c.foes.filter((f) => f.adversary === foe.adversary && f.name === foe.name);
+    for (const f of same) if (f.ordinal === 0) f.ordinal = 1;
+    if (same.length > 0) foe.ordinal = Math.max(...same.map((f) => f.ordinal)) + 1;
+    w.c.foes.push(foe);
+  }
+}
+
+/** Llegan más adversarios a un combate en curso: refuerzos, o quienes faltaban por venir. */
+export function joinCombat(
+  combat: TorCombatState,
+  heroes: readonly TorCombatHero[],
+  input: Pick<TorCombatStartInput, 'foes' | 'adjusted'>,
+): TorCombatResult<TorCombatStartValue> {
+  const w = new Work(combat, heroes);
+  const { foes, weakened } = newFoes(input.foes, w.c.foes.length);
+  if (foes.length === 0) fail('Hace falta al menos un adversario que llegue.');
+  addFoes(w, foes);
+  if (input.adjusted) {
+    const before = w.c.adjusted;
+    w.c.adjusted = {
+      ...clone(input.adjusted),
+      missing: [...(before?.missing ?? []), ...clone(input.adjusted.missing)],
+      weakened: [...(before?.weakened ?? []), ...weakened],
+    };
+  }
+  const r = new Resolver(NO_DICE);
+  r.step('TOR.COMBAT.ROUND', { round: w.c.round });
+  return w.finish([r.done({ round: w.c.round, foes: foes.map(foeRef), joined: true })]);
+}
+
+/**
+ * Deja el combate como lo pone el libro, aunque ya haya empezado: llegan los que faltaban y los jefes
+ * recuperan su Poder, y el Aguante y el Odio que se les había quitado.
+ */
+export function undoAdjustment(
+  combat: TorCombatState,
+  heroes: readonly TorCombatHero[],
+): TorCombatResult<TorCombatStartValue> {
+  const adjusted = combat.adjusted ?? fail('Este combate no está ajustado.');
+  const w = new Work(combat, heroes);
+  for (const { foeId, stats } of adjusted.weakened) {
+    const foe = w.foe(foeId);
+    if (foe.status === 'active') {
+      foe.endurance += stats.endurance - foe.stats.endurance;
+      foe.pool += stats.poolMax - foe.stats.poolMax;
+    }
+    foe.stats = clone(stats);
+  }
+  const { foes } = newFoes(adjusted.missing, w.c.foes.length);
+  addFoes(w, foes);
+  w.c.adjusted = null;
+  const r = new Resolver(NO_DICE);
+  r.step('TOR.COMBAT.ROUND', { round: w.c.round });
+  return w.finish([r.done({ round: w.c.round, foes: foes.map(foeRef), joined: true })]);
 }
 
 // ── Posturas ───────────────────────────────────────────────────────────────

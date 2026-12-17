@@ -5,6 +5,7 @@
  */
 import {
   AdventureState,
+  BookKey,
   CreateCampaignRequest,
   EventsPage,
   PlayerCharacterInput,
@@ -54,6 +55,22 @@ const prepared = PreparedAdventure.extend({
     ),
 });
 
+/** Empezar con una aventura de la biblioteca (D35). */
+const libraryBook = z
+  .object({
+    bookId: z.uuid().describe('From library_list.'),
+    pregens: z
+      .array(BookKey)
+      .max(4)
+      .default([])
+      .describe('Keys of the pregenerated heroes the players chose (library_list → pregens).'),
+  })
+  .describe(
+    'An adventure from the library. The campaign ruleset must match the adventure. The players may take its pregenerated heroes, their own, or both.',
+  );
+const FROM_LIBRARY =
+  'It comes from the library: read book_outline, then book_scene, and open the first scene with what the book says.';
+
 export const campaignTools: McpToolModule = (server, ctx) => {
   const { deps, actor, locale } = ctx;
   const { db, catalog } = deps;
@@ -65,7 +82,7 @@ export const campaignTools: McpToolModule = (server, ctx) => {
     {
       title: 'Create a campaign',
       description:
-        'Create a new campaign with its first adventure, when the players want to start something new from the chat. ruleset "generic" = any RPG with the Mythic emulator (give rpgSystem, genres and the player characters); "tor-strider" = The One Ring 2e in Strider Mode (heroes are created afterwards with tor_preview_hero and tor_create_hero, or in the web app). Seed the first adventure with a few threads (goals) and NPCs if the players already have ideas. If they will play a published adventure or module, set firstAdventure.preparedAdventure and seed its features too (see how_to_gm → "Prepared adventures").',
+        'Create a new campaign with its first adventure, when the players want to start something new from the chat. ruleset "generic" = any RPG with the Mythic emulator (give rpgSystem, genres and the player characters); "tor-strider" = The One Ring 2e in Strider Mode (heroes are created afterwards with tor_preview_hero and tor_create_hero, or in the web app). Seed the first adventure with a few threads (goals) and NPCs if the players already have ideas. If they will play a published adventure or module, set firstAdventure.preparedAdventure and seed its features too (see how_to_gm → "Prepared adventures"). If the adventure is in their library (library_list), pass firstAdventure.book instead: it brings its title, lists, rules and the pregenerated heroes they pick.',
       inputSchema: {
         title: z.string().min(1).max(120),
         ruleset: z.enum(['generic', 'tor-strider']).default('generic'),
@@ -107,6 +124,7 @@ export const campaignTools: McpToolModule = (server, ctx) => {
             preparedAdventure: prepared
               .optional()
               .describe('Set it when the players run a published adventure or module.'),
+            book: libraryBook.optional(),
           })
           .default({ threads: [], characters: [], features: [] }),
       },
@@ -144,11 +162,13 @@ export const campaignTools: McpToolModule = (server, ctx) => {
               ...(args.firstAdventure.preparedAdventure && {
                 preparedAdventure: args.firstAdventure.preparedAdventure,
               }),
+              ...(args.firstAdventure.book && { book: args.firstAdventure.book }),
             },
           }),
         );
         return ok(
           `Campaign "${created.campaign.title}" created with its first adventure. ` +
+            (args.firstAdventure.book ? `${FROM_LIBRARY} ` : '') +
             (tor
               ? 'Next: build the heroes with the players (tor_preview_hero, then tor_create_hero), call tor_how_to_play, then open the first scene.'
               : 'Next: ask the players how the story should open and call mythic_start_first_scene.'),
@@ -181,6 +201,7 @@ export const campaignTools: McpToolModule = (server, ctx) => {
         preparedAdventure: prepared
           .optional()
           .describe('Set it when the new adventure is a published one or a module.'),
+        book: libraryBook.optional(),
       },
       annotations: PLAY,
     },
@@ -199,12 +220,15 @@ export const campaignTools: McpToolModule = (server, ctx) => {
             carryOver: args.carryOver,
             ...(args.title && { title: args.title }),
             ...(args.preparedAdventure && { preparedAdventure: args.preparedAdventure }),
+            ...(args.book && { book: args.book }),
           }),
         );
         return ok(
           `Adventure ${String(state.adventure.number)} "${state.adventure.title}" started` +
             (finished.length > 0 ? ` (finished: ${finished.join(', ')})` : '') +
-            '. Ask the players how it opens, then start the first scene.',
+            (args.book
+              ? `. ${FROM_LIBRARY}`
+              : '. Ask the players how it opens, then start the first scene.'),
           summarizeState(state),
         );
       }),

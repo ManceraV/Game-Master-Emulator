@@ -23,6 +23,7 @@ Un Game Master de bolsillo, agnóstico de sistema, basado en las mecánicas de *
 | 10 | [Ilustraciones](10-ilustraciones.md) | Pintar momentos clave y retratos con un servicio de imágenes o subir los propios, qué servicios valen, cómo se configuran y cuánto cuestan, y cómo usar un plan de Higgsfield desde Claude (D26, D29, D32) |
 | 11 | [Copias de seguridad](11-copias-de-seguridad.md) | La copia diaria comprobada, cómo se pone en marcha y cómo se restaura (D28) |
 | 12 | [La app en el celular](12-app-en-el-celular.md) | Instalar la app, los avisos con la app cerrada (a quién y cuándo), cómo se activan en Render y cómo probarlos en un celular (D34) |
+| 13 | [Aventuras pre-hechas](13-aventuras-pre-hechas.md) | La biblioteca, el formato de las aventuras, jugarlas con o sin Claude sin destripar nada, los combates para mesas pequeñas y cómo convertir otra. Ningún libro entra en git (D35) |
 | 14 | [Crónica](14-cronica.md) | La aventura como libro: qué lleva, cómo se pule un capítulo con Claude o a mano y cómo se imprime o guarda en PDF (D33) |
 
 ## Nota sobre propiedad intelectual

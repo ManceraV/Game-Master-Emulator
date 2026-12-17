@@ -6,7 +6,6 @@
  * aventura bloqueada, eventos `systemRoll` encadenados y firmados, e idempotencia en la ruta.
  * REST y MCP comparten estas funciones.
  */
-import { torName } from '@gme/content';
 import {
   type CreateTorHeroRequest,
   type PreviewTorHeroRequest,
@@ -29,7 +28,7 @@ import {
   type TorCombatEndRequest,
   TorCombatFoesRequest,
   type TorCombatStanceRequest,
-  type TorCombatStartRequest,
+  TorCombatStartRequest,
   type TorCombatTaskRequest,
   type TorCompany,
   TorCompanyState,
@@ -60,7 +59,8 @@ import { conflict, notFound, ruleViolation } from '../../http/errors.ts';
 import { ANY_ROLE, campaignFor, type CampaignRow, PLAY_ROLES } from '../campaigns/access.ts';
 import type { Actor } from '../identity/actor.ts';
 import { diceFor, play, type PlayContext, type PlayDeps, push } from '../play/service.ts';
-import { startsJourney, updateJourney } from './journey.ts';
+import { regionAt, startsJourney, updateJourney } from './journey.ts';
+import { heroConcept } from './pregens.ts';
 
 type Body<T extends z.ZodType> = z.output<T>;
 type HeroRow = typeof playerCharacters.$inferSelect;
@@ -165,6 +165,23 @@ function heroDto(hero: LoadedHero, mode: engine.TorRulesMode): z.input<typeof To
   };
 }
 
+const countFoes = (groups: readonly { count?: number | undefined }[]): number =>
+  groups.reduce((n, g) => n + (g.count ?? 1), 0);
+
+/** La mesa ve que el combate está ajustado y cuánto, pero no a quién se quitó (D35). */
+function combatView({
+  adjusted,
+  ...combat
+}: engine.TorCombatState): z.input<typeof TorCompany>['combat'] {
+  const fit = adjusted && {
+    heroes: adjusted.heroes,
+    table: adjusted.table,
+    missing: countFoes(adjusted.missing),
+    weakened: adjusted.weakened.length,
+  };
+  return { ...combat, fit };
+}
+
 function companyDto(
   campaign: CampaignRow,
   state: CompanyState,
@@ -183,7 +200,7 @@ function companyDto(
     journey: state.journey,
     useFortuneTables: state.useFortuneTables,
     notes: state.notes,
-    combat: state.combat,
+    combat: state.combat && combatView(state.combat),
     fellowshipPhase: state.fellowshipPhase,
     council: state.council,
     quest: state.quest,
@@ -214,10 +231,6 @@ async function lockCampaign(tx: Executor, campaignId: string): Promise<CampaignR
 async function saveCompany(tx: Executor, campaignId: string, state: CompanyState): Promise<void> {
   await tx.update(campaigns).set({ systemState: state }).where(eq(campaigns.id, campaignId));
 }
-
-/** Lo que ven de un héroe Claude y los servicios de imágenes, que trabajan en inglés. */
-const heroConcept = ({ culture, calling }: LoadedHero['build']): string =>
-  `${torName('cultures', culture, 'en')} · ${torName('callings', calling, 'en')}`;
 
 async function saveHero(tx: Executor, hero: LoadedHero): Promise<void> {
   await tx
@@ -293,6 +306,7 @@ export function updateTorCompany(
           if (refreshUses(hero, 'journey')) await saveHero(tx, hero);
         }
       }
+      next.region = rest.region ?? regionAt(next.journey) ?? next.region;
     }
     if (body.phase === 'fellowship' && state.phase !== 'fellowship') {
       // Fase de Comunidad: la Comunidad se recupera entera.
@@ -866,6 +880,7 @@ export function torRoll(
     if (journey) {
       const { halfDay, ...step } = engine.marchStep(journey, v);
       journey.progress = step.to;
+      t.company.region = regionAt(journey) ?? t.company.region;
       journey.days = Math.min(365, journey.days + step.days);
       journey.halfDay = halfDay;
       journey.pending = null;
@@ -1516,29 +1531,84 @@ function ownFoes(
   });
 }
 
+/** De un combate del libro reducido a una mesa pequeña (D35): lo que se quitó y los jefes enteros. */
+export interface BookedCombat {
+  adjusted: Omit<engine.TorCombatAdjustment, 'weakened'>;
+  /** Estadísticas del libro de cada grupo debilitado, por su posición en `foes`. */
+  booked: (engine.TorFoeStats | undefined)[];
+}
+
 export function torCombatStart(
   deps: PlayDeps,
   actor: Actor,
   adventureId: string,
   body: Body<typeof TorCombatStartRequest>,
+  book?: BookedCombat,
 ) {
   return torPlay(deps, actor, adventureId, (t) => {
-    if (t.company.combat) {
+    const fight = t.company.combat;
+    if (fight && !body.join) {
       throw conflict('Ya hay un combate en curso: termínalo antes de empezar otro.');
     }
     if (t.company.council) throw conflict('Terminen el consejo antes del combate.');
     if (t.heroes.length === 0) throw conflict('La Compañía necesita al menos un héroe.');
     for (const heroId of Object.keys(body.stances)) heroOf(t, heroId);
-    const result = engine.startCombat(combatHeroes(t), { ...body, foes: ownFoes(t, body.foes) });
+    const input = {
+      ...body,
+      foes: ownFoes(t, body.foes).map((foe, i) => ({ ...foe, booked: book?.booked[i] })),
+      adjusted: book?.adjusted,
+    };
+    const result = fight
+      ? engine.joinCombat(fight, combatHeroes(t), input)
+      : engine.startCombat(combatHeroes(t), input);
     applyCombat(t, result.combat, result.vitals);
     for (const outcome of result.results) {
       pushValue(t, { action: 'combatStart', ...body }, outcome, {
         action: 'combatStart',
-        description: result.combat.description,
+        description: fight ? (body.description ?? '') : result.combat.description,
+        ...outcome.value,
+        ...(book && {
+          adjusted: {
+            heroes: book.adjusted.heroes,
+            table: book.adjusted.table,
+            missing: countFoes(book.adjusted.missing),
+          },
+        }),
+      });
+    }
+  });
+}
+
+/** Quita el ajuste a una mesa pequeña (D35), aunque el combate ya haya empezado. */
+export function torCombatUnadjust(deps: PlayDeps, actor: Actor, adventureId: string) {
+  return torPlay(deps, actor, adventureId, (t) => {
+    const combat = combatOf(t);
+    const result = engine.undoAdjustment(combat, combatHeroes(t));
+    // Para el registro: quienes llegan o, si solo se había debilitado al jefe, el jefe entero.
+    const { missing = [], weakened = [] } = combat.adjusted ?? {};
+    const foes =
+      missing.length > 0
+        ? missing
+        : weakened.map(({ foeId, stats }) => ({
+            name: combat.foes.find((f) => f.id === foeId)?.name ?? '',
+            stats,
+            count: 1,
+          }));
+    applyCombat(t, result.combat, result.vitals);
+    for (const outcome of result.results) {
+      const input = TorCombatStartRequest.omit({ foes: true }).parse({ join: true });
+      pushValue(t, { action: 'combatStart', ...input, foes }, outcome, {
+        action: 'combatStart',
+        description: '',
         ...outcome.value,
       });
     }
   });
+}
+
+/** Cuántos héroes hay para un combate del libro: al menos uno. */
+export async function torHeroCount(db: Executor, campaignId: string): Promise<number> {
+  return Math.max(1, (await loadHeroes(db, campaignId)).length);
 }
 
 export function torCombatStance(

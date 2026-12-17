@@ -44,6 +44,7 @@ export type TorPlayName =
   | 'torCombatTask'
   | 'torCombatRound'
   | 'torCombatEnd'
+  | 'torCombatUnadjust'
   | 'torMilestone'
   | 'torFellowshipStart'
   | 'torFellowshipShadow'
@@ -334,6 +335,10 @@ export interface SkillPreset {
   intent?: string;
   triedSkill?: (typeof TOR_SKILLS)[number];
   risk?: TorRisk;
+  /** Lo que pide una pista de la aventura (D35). */
+  kind?: 'skill' | 'valour' | 'wisdom' | 'shadow';
+  skill?: (typeof TOR_SKILLS)[number];
+  shadow?: { source: string; points: number };
 }
 
 const RISKS: readonly TorRisk[] = ['standard', 'hazardous', 'foolish'];
@@ -393,14 +398,16 @@ function SkillRollForm({
   const { t } = useTranslation();
   const { name, description } = useTorNames();
   const [heroId, setHeroId] = useState(preset?.heroId ?? company.heroes[0]?.id ?? '');
-  const [kind, setKind] = useState<RollKind>('skill');
+  const [kind, setKind] = useState<RollKind>(preset?.kind ?? 'skill');
   const [skill, setSkill] = useState<(typeof TOR_SKILLS)[number]>(
-    preset?.triedSkill === 'awareness' ? 'insight' : 'awareness',
+    preset?.skill ?? (preset?.triedSkill === 'awareness' ? 'insight' : 'awareness'),
   );
   const [risk, setRisk] = useState<TorRisk>(preset?.risk ?? 'standard');
   const [askedRisk, setAskedRisk] = useState(false);
-  const [shadowSource, setShadowSource] = useState<(typeof SHADOW_SOURCES)[number]>('dread');
-  const [shadowPoints, setShadowPoints] = useState(1);
+  const [shadowSource, setShadowSource] = useState<(typeof SHADOW_SOURCES)[number]>(
+    SHADOW_SOURCES.find((s) => s === preset?.shadow?.source) ?? 'dread',
+  );
+  const [shadowPoints, setShadowPoints] = useState(preset?.shadow?.points ?? 1);
   const [spirit, setSpirit] = useState(false);
   const [dark, setDark] = useState(false);
   const [journey, setJourney] = useState(false);

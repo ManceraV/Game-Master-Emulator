@@ -296,7 +296,20 @@ export interface StoredCorrection {
   createdAt: string;
 }
 
+/**
+ * Por dónde va una aventura pre-hecha (D35). Va aquí, con las reglas avanzadas, para que volver
+ * atrás (D24) la devuelva a su sitio. Lo descubierto va en `adventure_reveals`: eso no se olvida.
+ */
+export interface StoredBookPosition {
+  scene: string;
+  /** Escenas por las que ya pasaron, en orden. */
+  visited: string[];
+  /** Escenas a las que llevó una tabla de encuentros, por la escena en que se tiró. */
+  opened?: Record<string, string[]>;
+}
+
 export interface AdventureAdvanced {
+  book?: StoredBookPosition;
   tracks?: StoredTrack[];
   keyedScenes?: StoredKeyedScene[];
   peril?: StoredPeril;
@@ -306,6 +319,59 @@ export interface AdventureAdvanced {
   /** Correcciones que el GM aún no ha atendido. */
   corrections?: StoredCorrection[];
 }
+
+// ── Aventuras pre-hechas (D35, docs/13) ─────────────────────────────────────
+
+/** Lo que se ve de una aventura de la biblioteca antes de jugarla. Lo valida `@gme/contracts`. */
+export interface StoredBookInfo {
+  credit: string;
+  synopsis: string;
+  language: 'es' | 'en';
+  ruleset: string;
+  system: string;
+  heroes: { min: number; max: number };
+  pregens: { key: string; name: string; concept: string }[];
+  scenes: number;
+  images: number;
+}
+
+/**
+ * Biblioteca de cada cuenta: aventuras que subió para su uso. No se comparten: la mesa solo ve lo
+ * que se va descubriendo. `content` es el archivo sin las imágenes; listar la biblioteca no lo lee.
+ */
+export const adventureBooks = pgTable(
+  'adventure_books',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ownerId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Clave de la aventura en su archivo: subirla otra vez la reemplaza. */
+    key: text().notNull(),
+    title: text().notNull(),
+    info: jsonb().$type<StoredBookInfo>().notNull(),
+    content: jsonb().$type<Record<string, unknown>>().notNull(),
+    bytes: integer().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [unique().on(t.ownerId, t.key)],
+);
+
+export const adventureBookImages = pgTable(
+  'adventure_book_images',
+  {
+    bookId: uuid()
+      .notNull()
+      .references(() => adventureBooks.id, { onDelete: 'cascade' }),
+    key: text().notNull(),
+    mime: text().notNull(),
+    width: integer().notNull(),
+    height: integer().notNull(),
+    image: bytea().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.bookId, t.key] })],
+);
 
 export const adventures = pgTable(
   'adventures',
@@ -319,6 +385,8 @@ export const adventures = pgTable(
     status: adventureStatus().notNull().default('active'),
     chaosFactor: smallint().notNull(),
     ruleOverrides: jsonb().$type<Partial<RuleSettings>>().notNull().default({}),
+    /** Aventura de la biblioteca de la que sale (D35). Si su dueño la borra, la partida sigue sin ella. */
+    bookId: uuid().references(() => adventureBooks.id, { onDelete: 'set null' }),
     /** Marcadores de progreso y demás reglas avanzadas (`AdventureAdvanced`). */
     advanced: jsonb().$type<AdventureAdvanced>().notNull().default({}),
     /** Bloque de 5 escenas en que se eligió el foco por última vez (política `onePerFiveScenes`). */
@@ -331,7 +399,7 @@ export const adventures = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [unique().on(t.campaignId, t.number)],
+  (t) => [unique().on(t.campaignId, t.number), index().on(t.bookId)],
 );
 
 export interface ListSlotRow {
@@ -689,6 +757,34 @@ export const illustrationImages = pgTable('illustration_images', {
   mime: text().notNull(),
   image: bytea().notNull(),
 });
+
+/**
+ * Lo que la mesa ya descubrió de una aventura pre-hecha (D35): escenas, pistas, cartas, mapas. Es una
+ * copia del texto, para que el diario lo conserve aunque la aventura se borre de la biblioteca.
+ */
+export const adventureReveals = pgTable(
+  'adventure_reveals',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    adventureId: uuid()
+      .notNull()
+      .references(() => adventures.id, { onDelete: 'cascade' }),
+    sceneId: uuid().references(() => scenes.id, { onDelete: 'set null' }),
+    /** La imagen que traía, copiada al álbum de la partida. */
+    illustrationId: uuid().references(() => illustrations.id, { onDelete: 'set null' }),
+    source: actorType().notNull(),
+    /** `BookRevealKind`: scene, clue, table, handout o combat. */
+    kind: text().notNull(),
+    /** Clave en el archivo (en las pistas, `escena/pista`). */
+    key: text().notNull(),
+    title: text().notNull(),
+    text: text().notNull(),
+    /** En las pistas: success, great o failure. */
+    result: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.adventureId)],
+);
 
 /**
  * Retratos (D29, docs/10): uno por personaje, jugador o de la lista de Personajes. Al repintarlo, la

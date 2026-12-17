@@ -50,6 +50,11 @@ export function useGlobalCommands(): Command[] {
         run: () => void navigate({ to: '/campaigns/new' }),
       },
       {
+        id: 'library',
+        label: t('palette.commands.library'),
+        run: () => void navigate({ to: '/library' }),
+      },
+      {
         id: 'glossary',
         label: t('palette.commands.glossary'),
         run: () => void navigate({ to: '/glossary' }),
@@ -84,6 +89,9 @@ export function AppShell() {
           <nav aria-label={t('nav.main')} className="ml-auto flex min-w-0 items-center sm:gap-1">
             <Link to="/" className={navClass} activeOptions={{ exact: true }}>
               {t('nav.campaigns')}
+            </Link>
+            <Link to="/library" className={navClass}>
+              {t('nav.library')}
             </Link>
             <Link to="/glossary" className={navClass}>
               {t('nav.glossary')}
