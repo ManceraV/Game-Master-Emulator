@@ -123,7 +123,7 @@ export function openRun(run: Run): OpenRun {
   return { ...run, book, position, scene };
 }
 
-async function heroCount(db: Executor, { campaign }: LoadedAdventure): Promise<number> {
+export async function heroCount(db: Executor, { campaign }: LoadedAdventure): Promise<number> {
   if (campaign.ruleset === 'tor-strider') return torHeroCount(db, campaign.id);
   const [row] = await db
     .select({ n: count() })

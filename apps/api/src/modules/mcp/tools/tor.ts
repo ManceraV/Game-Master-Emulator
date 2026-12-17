@@ -16,6 +16,7 @@ import {
   torQuest,
 } from '@gme/content';
 import {
+  BookKey,
   CreateTorHeroRequest,
   Odds,
   type OracleEvent,
@@ -38,6 +39,7 @@ import {
   TorQuestStartRequest,
   TorFellowshipShadowRequest,
   TorFellowshipStartRequest,
+  TorFoeSpec,
   TorMilestoneRequest,
   TorUndertakingRequest,
   TorFortuneRequest,
@@ -78,7 +80,9 @@ import {
   TOR_UNDERTAKINGS,
 } from '@gme/engine';
 import { z } from 'zod';
-import { AppError } from '../../../http/errors.ts';
+import { AppError, ruleViolation } from '../../../http/errors.ts';
+import { bookFoe, gmRun } from '../../books/gm.ts';
+import * as books from '../../books/play.ts';
 import * as tor from '../../tor/service.ts';
 import {
   explainEvents,
@@ -423,6 +427,9 @@ function combatSummary(company: Company, withStats = true) {
       c.cramped && 'cramped quarters',
       c.inspiredRound === c.round && 'the whole Company is Inspired this round',
     ].filter((x) => x !== false),
+    ...(c.fit && {
+      fit: `Adjusted for ${String(c.fit.heroes)} hero(es), the adventure wants ${String(c.fit.table)}: ${String(c.fit.missing)} foe(s) left out${c.fit.weakened > 0 ? `, ${String(c.fit.weakened)} leader(s) weakened` : ''}. tor_combat_unadjust brings the full fight.`,
+    }),
     heroOrder: heroOrder(c).map(heroName),
     heroes: c.heroes.map((s) => ({
       heroId: s.heroId,
@@ -852,6 +859,9 @@ You are the Loremaster's voice for a Company of 1-4 heroes sharing one screen. T
 - Then tor_adversary_attack: every foe acts (fell abilities, then as many attacks as its Might) and the next round starts. Give foeId to move a single foe.
 - Hero Endurance, Hope, Shadow and wounds update automatically. End with tor_combat_end when the foes are gone, the heroes flee or you decide (victory, escape, defeat, parley).
 
+## Adventures from the library
+- In an adventure from the library (how_to_gm → "Adventures from the library"), start its combats with tor_combat_start book: key, its journeys with tor_update_company bookJourney and its councils with tor_council_start book: key. They come with the book's numbers; combats are adjusted to fewer heroes by themselves (tor_combat_unadjust undoes it if the players want the full fight).
+
 ## Councils
 - When the Company asks something of someone powerful or wary (a lord, an Elf, a suspicious mayor), run a council: tor_council_start with the goal, the audience, the Resistance (3 reasonable, 6 bold, 9 outrageous) and the audience attitude (reluctant −1d, open, friendly +1d). Let the players choose; if they hesitate, pass two options {likely, other} and the Telling Table decides.
 - Introduction: the spokesperson rolls Awe, Courtesy or Riddle (tor_council_roll). It sets the time limit: Resistance rolls, +1 per icon on a success. A failed Introduction means falling short ends in disaster.
@@ -890,9 +900,18 @@ You are the Loremaster's voice for a Company of 1-4 heroes sharing one screen. T
 - tor_retire_hero removes a hero only when the player asks; a hero with a ready heir is replaced with tor_create_hero and heirOf.
 `;
 
+/** Un grupo de adversarios: además, uno de la aventura de la biblioteca por su clave (D35). */
+const McpFoe = z.object({
+  ...TorFoeSpec.shape,
+  book: BookKey.optional().describe(
+    'Key of an adversary of the library adventure (book_outline → index.adversaries): its name and stats.',
+  ),
+});
+
 export const torTools: McpToolModule = (server, ctx) => {
   const { deps, actor } = ctx;
   const { db } = deps;
+  const bookDeps: books.BookDeps = { play: deps, images: deps.images };
 
   server.registerTool(
     'tor_how_to_play',
@@ -1170,18 +1189,59 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Start a combat',
       description:
-        'Start a fight against one or more groups of foes: { adversary, count } from tor_adversaries, or your own stats (attributeLevel, endurance, might, pool, poolMax, parry, armour, attacks, abilities…; start from a similar book adversary and change what the story needs). name gives a group its own name; hatred (a hero culture) makes its attacks on that people Favoured: typical of Orcs. saved: the name of one of the Company’s savedFoes, instead of stats; keep: true (with name and stats) saves it for other fights. Optional description, darkness/sunlight/fire, cramped (underground or in close quarters), and initial stances per hero id (default Open). Only one combat at a time.',
-      inputSchema: TorCombatStartRequest.extend({ adventureId }).shape,
+        'Start a fight against one or more groups of foes: { adversary, count } from tor_adversaries, or your own stats (attributeLevel, endurance, might, pool, poolMax, parry, armour, attacks, abilities…; start from a similar book adversary and change what the story needs). name gives a group its own name; hatred (a hero culture) makes its attacks on that people Favoured: typical of Orcs. saved: the name of one of the Company’s savedFoes, instead of stats; keep: true (with name and stats) saves it for other fights. Optional description, darkness/sunlight/fire, cramped (underground or in close quarters), and initial stances per hero id (default Open). Only one combat at a time; join: true adds the foes to the fight in progress (reinforcements). In an adventure from the library, book: the key of one of its combats (book_scene → combats) brings its foes, counted for the heroes present and adjusted when there are fewer heroes than the book expects (adjust: false plays it as written); or name single adversaries with foes [{ book: key, count }].',
+      inputSchema: TorCombatStartRequest.extend({
+        adventureId,
+        foes: z.array(McpFoe).min(1).max(10).optional().describe('Not needed with book.'),
+        book: BookKey.optional().describe('Key of a combat of the library adventure.'),
+        adjust: z
+          .boolean()
+          .default(true)
+          .describe('With book: adjust it to fewer heroes than the book expects.'),
+      }).shape,
       annotations: PLAY,
     },
     (args) =>
       run(async () => {
-        const { adventureId: id, ...body } = args;
+        const { adventureId: id, book, adjust, foes = [], ...body } = args;
+        if (book !== undefined) {
+          await gmRun(db, actor, id);
+          const started = await books.startBookCombat(bookDeps, actor, id, book, {
+            adjust,
+            anywhere: true,
+          });
+          return playResult(ctx, started, 'From the adventure: the Table sees any adjustment.');
+        }
+        const own = foes.some((f) => f.book !== undefined) ? await gmRun(db, actor, id) : null;
+        const named = foes.map(({ book: key, ...foe }) => {
+          if (key === undefined || !own) return foe;
+          const found = bookFoe(own, key);
+          if (!found) throw ruleViolation(`The adventure has no adversary "${key}".`);
+          return { ...foe, adversary: undefined, name: foe.name || found.name, stats: found.stats };
+        });
         return playResult(
           ctx,
-          await tor.torCombatStart(deps, actor, id, TorCombatStartRequest.parse(body)),
+          await tor.torCombatStart(
+            deps,
+            actor,
+            id,
+            TorCombatStartRequest.parse({ ...body, foes: named }),
+          ),
         );
       }),
+  );
+
+  server.registerTool(
+    'tor_combat_unadjust',
+    {
+      title: 'Play the combat as the adventure has it',
+      description:
+        'A combat from the library adventure was adjusted to fewer heroes than the book expects (tor_combat_status → fit). This brings in the foes that were left out and restores the leaders, even mid-fight. Only when the players ask for the harder fight.',
+      inputSchema: { adventureId },
+      annotations: PLAY,
+    },
+    (args) =>
+      run(async () => playResult(ctx, await tor.torCombatUnadjust(deps, actor, args.adventureId))),
   );
 
   server.registerTool(
@@ -1536,13 +1596,24 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Start a council (The One Ring)',
       description:
-        'A council: the Company asks something of someone powerful or wary. resistance 3 (reasonable request), 6 (bold) or 9 (outrageous); attitude reluctant (−1 die per Interaction roll), open or friendly (+1 die). Let the players decide; if they are unsure, pass two options {likely, other} and the Telling Table picks. Then the spokesperson makes the Introduction with tor_council_roll.',
-      inputSchema: TorCouncilStartRequest.omit({ manualRolls: true }).extend({ adventureId }).shape,
+        'A council: the Company asks something of someone powerful or wary. resistance 3 (reasonable request), 6 (bold) or 9 (outrageous); attitude reluctant (−1 die per Interaction roll), open or friendly (+1 die). Let the players decide; if they are unsure, pass two options {likely, other} and the Telling Table picks. Then the spokesperson makes the Introduction with tor_council_roll. In an adventure from the library, book: the key of one of its councils (book_scene → councils) brings its goal, audience, Resistance and attitude.',
+      inputSchema: TorCouncilStartRequest.omit({ manualRolls: true }).extend({
+        adventureId,
+        goal: TorCouncilStartRequest.shape.goal.optional().describe('Not needed with book.'),
+        resistance: TorCouncilStartRequest.shape.resistance
+          .optional()
+          .describe('Not needed with book.'),
+        book: BookKey.optional().describe('Key of a council of the library adventure.'),
+      }).shape,
       annotations: PLAY,
     },
     (args) =>
       run(async () => {
-        const { adventureId: id, ...body } = args;
+        const { adventureId: id, book, ...body } = args;
+        if (book !== undefined) {
+          await gmRun(db, actor, id);
+          return playResult(ctx, await books.startBookCouncil(bookDeps, actor, id, book));
+        }
         return playResult(
           ctx,
           await tor.torCouncilStart(deps, actor, id, TorCouncilStartRequest.parse(body)),
@@ -1630,18 +1701,35 @@ export const torTools: McpToolModule = (server, ctx) => {
     {
       title: 'Update the Company',
       description:
-        'Change Company trackers: Fellowship points, region (border/wild/dark), hunt modifiers, phase (adventuring/fellowship: entering fellowship refills Fellowship, returning to adventuring resets the Eye), patron, safe haven, journey, notes or questNotes (notes on the current patron quest). journey: from and to (two Eriador places get a map route and hex count; otherwise also hexes and hardHexes), season (summer or winter), days so far, progress (hex reached), mounted (the whole Company rides: half the days), forced (forced march on foot: half the days, 1 Fatigue per day), perils (the full list of Perilous Areas on the route: name, from and to hexes, rating 1-6); changing from or to starts a new journey; null ends it. journeyRoles (3-4 heroes): {guide: [exactly one hero id], hunter, lookout, scout: [hero ids]}; every role covered and every hero in at least one; they are remembered between journeys.',
-      inputSchema: UpdateTorCompanyRequest.extend({ campaignId }).shape,
+        'Change Company trackers: Fellowship points, region (border/wild/dark), hunt modifiers, phase (adventuring/fellowship: entering fellowship refills Fellowship, returning to adventuring resets the Eye), patron, safe haven, journey, notes or questNotes (notes on the current patron quest). journey: from and to (two Eriador places get a map route and hex count; otherwise also hexes and hardHexes), season (summer or winter), days so far, progress (hex reached), mounted (the whole Company rides: half the days), forced (forced march on foot: half the days, 1 Fatigue per day), perils (the full list of Perilous Areas on the route: name, from and to hexes, rating 1-6); changing from or to starts a new journey; null ends it. bookJourney: a journey of the library adventure ({ adventureId, key } from book_scene → journeys) starts it with the route, terrain and regions of the book. journeyRoles (3-4 heroes): {guide: [exactly one hero id], hunter, lookout, scout: [hero ids]}; every role covered and every hero in at least one; they are remembered between journeys.',
+      inputSchema: UpdateTorCompanyRequest.extend({
+        campaignId,
+        bookJourney: z.object({ adventureId, key: BookKey }).optional(),
+      }).shape,
       annotations: PLAY,
     },
     (args) =>
       run(async () => {
-        const { campaignId: id, ...body } = args;
-        return companyResult(
-          await tor.updateTorCompany(db, actor, id, UpdateTorCompanyRequest.parse(body)),
-          'Company updated.',
-          [],
-        );
+        const { campaignId: id, bookJourney, ...body } = args;
+        let company: unknown = null;
+        if (bookJourney) {
+          const own = await gmRun(db, actor, bookJourney.adventureId);
+          if (own.campaign.id !== id) throw ruleViolation('That adventure is in another campaign.');
+          company = await books.startBookJourney(
+            bookDeps,
+            actor,
+            own.adventure.id,
+            bookJourney.key,
+            {
+              anywhere: true,
+            },
+          );
+        }
+        const rest = UpdateTorCompanyRequest.parse(body);
+        if (!company || Object.keys(rest).length > 0) {
+          company = await tor.updateTorCompany(db, actor, id, rest);
+        }
+        return companyResult(company, bookJourney ? 'Journey started.' : 'Company updated.', []);
       }),
   );
 
