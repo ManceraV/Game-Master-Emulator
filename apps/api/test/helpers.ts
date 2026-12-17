@@ -8,6 +8,7 @@ import { buildCatalog, type MeaningCatalog } from '../src/modules/content/catalo
 import type { OAuthIdentity, OAuthProvider, ProviderId } from '../src/modules/identity/oauth.ts';
 import { createSigner, type OracleSigner } from '../src/modules/play/signer.ts';
 import type { ImageProvider } from '../src/modules/images/provider.ts';
+import type { PushFetch } from '../src/modules/push/send.ts';
 import type { TtsProvider } from '../src/modules/voice/provider.ts';
 
 export const ORIGIN = 'http://localhost:5173';
@@ -90,6 +91,8 @@ export async function createTestApp(
     voiceProvider?: TtsProvider | null;
     imageProviders?: readonly ImageProvider[];
     fetchImage?: (url: string) => Promise<Uint8Array>;
+    push?: { fetch: PushFetch; gatherMs: number };
+    now?: () => Date;
   } = {},
 ): Promise<TestApp> {
   const config = loadConfig(
@@ -112,6 +115,8 @@ export async function createTestApp(
     ...(options.voiceProvider !== undefined && { voiceProvider: options.voiceProvider }),
     ...(options.imageProviders && { imageProviders: options.imageProviders }),
     ...(options.fetchImage && { fetchImage: options.fetchImage }),
+    ...(options.push && { push: options.push }),
+    ...(options.now && { now: options.now }),
   });
   return {
     app,

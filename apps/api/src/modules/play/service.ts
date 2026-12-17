@@ -83,6 +83,8 @@ export interface PlayDeps {
   /** RNG del servidor; en producción `cryptoRng` (docs/01 §1.8.2). */
   rng: () => engine.Rng;
   now: () => Date;
+  /** Se llama con cada jugada ya guardada; no puede lanzar ni hacer esperar (avisos, D34). */
+  onPlayed?: (actor: Actor, play: PlayResult) => void;
 }
 
 type PlayResult = z.input<typeof PlayResponse>;
@@ -172,7 +174,7 @@ export async function play(
   run: (ctx: PlayContext) => Promise<void> | void,
   options: { allowCompleted?: boolean } = {},
 ): Promise<PlayResult> {
-  return deps.db.transaction(async (tx) => {
+  const result = await deps.db.transaction(async (tx) => {
     const loaded = await adventureFor(tx, actor, adventureId, { lock: true, roles: PLAY_ROLES });
     if (loaded.adventure.status === 'completed' && options.allowCompleted !== true) {
       throw conflict('La aventura está terminada; reábrela para seguir jugando.');
@@ -218,6 +220,8 @@ export async function play(
     const state = await adventureState(tx, await adventureFor(tx, actor, adventureId));
     return { events, state };
   });
+  deps.onPlayed?.(actor, result);
+  return result;
 }
 
 /** ¿Hace falta un punto de retorno para deshacer esta jugada? (D24) */

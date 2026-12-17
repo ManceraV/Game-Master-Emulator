@@ -9,6 +9,7 @@
  * una haría falta un canal común (por ejemplo, LISTEN/NOTIFY de Postgres).
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { LIVE_READY_EVENT, type LiveMessage } from '@gme/contracts';
 
@@ -24,9 +25,13 @@ export function touchCampaign(campaignId: string): void {
 }
 
 interface Subscriber {
+  /** Va en el saludo, para que la pestaña pueda decir si está a la vista. */
+  id: string;
   campaignId: string;
   userId: string;
   stream: Readable;
+  /** Abierta no es lo mismo que a la vista: la pestaña puede estar detrás o el celular, bloqueado. */
+  visible: boolean;
   expires: NodeJS.Timeout;
 }
 
@@ -49,9 +54,11 @@ export class LiveHub {
     // Sin `read`: los datos se empujan cuando hay algo que contar.
     const stream = new Readable({ read: () => undefined });
     const subscriber: Subscriber = {
+      id: randomUUID(),
       campaignId,
       userId,
       stream,
+      visible: true,
       expires: setTimeout(() => stream.push(null), MAX_AGE_MS).unref(),
     };
     const drop = () => {
@@ -67,7 +74,7 @@ export class LiveHub {
     this.heartbeat ??= setInterval(() => {
       for (const s of this.subscribers) s.stream.push(': sigo aquí\n\n');
     }, HEARTBEAT_MS).unref();
-    stream.push(`retry: 2000\nevent: ${LIVE_READY_EVENT}\ndata:\n\n`);
+    stream.push(`retry: 2000\nid: ${subscriber.id}\nevent: ${LIVE_READY_EVENT}\ndata:\n\n`);
     return stream;
   }
 
@@ -79,6 +86,18 @@ export class LiveHub {
   /** Cuántas pestañas miran la campaña (para pruebas y diagnóstico). */
   watching(campaignId: string): number {
     return [...this.subscribers].filter((s) => s.campaignId === campaignId).length;
+  }
+
+  /** La pestaña dice si se ve. Solo cambia las de quien lo pide. */
+  setVisible(id: string, userId: string, visible: boolean): void {
+    for (const s of this.subscribers) if (s.id === id && s.userId === userId) s.visible = visible;
+  }
+
+  /** ¿Esta persona tiene la campaña a la vista en alguna pantalla? Entonces no hace falta avisarle. */
+  isWatching(campaignId: string, userId: string): boolean {
+    return [...this.subscribers].some(
+      (s) => s.visible && s.campaignId === campaignId && s.userId === userId,
+    );
   }
 
   closeAll(): void {

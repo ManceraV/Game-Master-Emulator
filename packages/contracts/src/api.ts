@@ -92,6 +92,7 @@ import {
   TraceStep,
 } from './schemas.ts';
 import { imageEndpoints } from './images.ts';
+import { pushEndpoints } from './push.ts';
 import { MemberRole, sharingEndpoints } from './sharing.ts';
 import { SPEAKER_NAME_MAX, voiceEndpoints, VoiceType } from './voices.ts';
 
@@ -1721,6 +1722,9 @@ export const endpoints = {
 
   // Reparto de voces (D27)
   ...voiceEndpoints,
+
+  // Avisos en el celular (D34)
+  ...pushEndpoints,
 } as const;
 
 export type Endpoints = typeof endpoints;

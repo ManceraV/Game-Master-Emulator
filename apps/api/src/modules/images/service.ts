@@ -44,6 +44,8 @@ export interface ImagesDeps {
   db: Database;
   studio: Studio;
   now: () => Date;
+  /** Una ilustración quedó lista sin que nadie la esperase delante; no puede lanzar (D34). */
+  onReady?: (illustration: { campaign: CampaignRow; adventureId: string; caption: string }) => void;
 }
 
 export interface ImagesService {
@@ -80,7 +82,7 @@ export function captionOf(description: string): string {
 }
 
 export function createImagesService(deps: ImagesDeps): ImagesService {
-  const { db, studio, now } = deps;
+  const { db, studio, now, onReady } = deps;
 
   function dto(row: Row, names: Map<string, string>): Dto {
     const stale = studio.isStale(row);
@@ -182,16 +184,19 @@ export function createImagesService(deps: ImagesDeps): ImagesService {
           }),
         }),
       what: { illustrationId: row.id },
-      save: ({ image, info, portraitsSent }) =>
-        db.transaction(async (tx) => {
+      save: async ({ image, info, portraitsSent }) => {
+        const [painted] = await db.transaction(async (tx) => {
           const { width, height, mime } = info;
           const done = await tx
             .update(illustrations)
             .set({ status: 'ready', error: null, width, height, portraitsSent })
             .where(attempt)
-            .returning({ id: illustrations.id });
+            .returning({ caption: illustrations.caption });
           if (done.length > 0) await saveImage(tx, row.id, image, mime);
-        }),
+          return done;
+        });
+        if (painted) onReady?.({ campaign, adventureId: row.adventureId, ...painted });
+      },
       fail: async (error) => {
         await db.update(illustrations).set({ status: 'failed', error }).where(attempt);
       },
@@ -309,7 +314,7 @@ export function createImagesService(deps: ImagesDeps): ImagesService {
     },
 
     async upload(actor, adventureId, body) {
-      await adventureFor(db, actor, adventureId, { roles: PLAY_ROLES });
+      const { campaign } = await adventureFor(db, actor, adventureId, { roles: PLAY_ROLES });
       const { image, info } = uploadedImage(body.image);
       const at = await anchor(adventureId, body);
       const row = await db.transaction(async (tx) => {
@@ -333,6 +338,10 @@ export function createImagesService(deps: ImagesDeps): ImagesService {
         await saveImage(tx, created.id, image, info.mime);
         return created;
       });
+      // La que trae Claude de otro conector es una ilustración más; la que sube alguien ya la vio.
+      if (actor.type === 'mcpClient') {
+        onReady?.({ campaign, adventureId, caption: row.caption });
+      }
       return one(row);
     },
 

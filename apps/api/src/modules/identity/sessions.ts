@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { type Database, type Executor, sessions, users } from '@gme/db';
+import { type Database, type Executor, pushSubscriptions, sessions, users } from '@gme/db';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 
 /** Prefijo `__Host-`: solo HTTPS, sin `Domain` y con `Path=/` (docs/01 §1.8.1). */
@@ -74,6 +74,10 @@ export async function revokeSession(
     .set({ revokedAt: now })
     .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId), isNull(sessions.revokedAt)))
     .returning({ id: sessions.id });
+  // Cerrada la sesión, ese aparato deja de recibir avisos (D34).
+  for (const { id } of revoked) {
+    await db.delete(pushSubscriptions).where(eq(pushSubscriptions.sessionId, id));
+  }
   return revoked.length > 0;
 }
 

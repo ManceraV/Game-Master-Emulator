@@ -55,6 +55,24 @@ describe('Configuración', () => {
     expect(fallback?.monthlyCredits).toBe(121_000);
   });
 
+  it('avisos: con una clave válida, quién los manda; sin ella o con una rara, apagados', () => {
+    const key = Buffer.alloc(32, 7);
+    const PUBLIC_URL = 'https://gme.example';
+    expect(loadConfig({}, '/').push).toBeNull();
+    expect(loadConfig({ VAPID_PRIVATE_KEY: 'cualquier cosa' }, '/').push).toBeNull();
+    // Como la genera Render (base64) y como la da `push:key` (con los signos de las URL).
+    for (const text of [key.toString('base64'), ` ${key.toString('base64url')} `]) {
+      expect(loadConfig({ VAPID_PRIVATE_KEY: text, PUBLIC_URL }, '/').push).toEqual({
+        privateKey: key,
+        subject: PUBLIC_URL,
+      });
+    }
+    // Sin HTTPS no hay una dirección que sirva de remitente.
+    expect(loadConfig({ VAPID_PRIVATE_KEY: key.toString('base64') }, '/').push?.subject).toBe(
+      'mailto:dev@localhost',
+    );
+  });
+
   it('varias voces: una variable por tipo de personaje; las que no valen se ignoran', () => {
     const voice = loadConfig(
       {
