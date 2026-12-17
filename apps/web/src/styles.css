@@ -186,6 +186,263 @@
   }
 }
 
+/*
+ * La crónica (D33): página de libro. En pantalla ancha y en papel, los momentos clave van en el
+ * margen izquierdo, a la altura de lo que se contaba; en el móvil, entre párrafos.
+ */
+@layer components {
+  .gme-book {
+    margin-inline: auto;
+    max-width: 42rem;
+    border: 1px solid var(--gme-line);
+    border-radius: 0.75rem;
+    background: var(--gme-surface);
+    padding: 2rem 1.25rem 3rem;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    line-height: 1.75;
+    overflow-wrap: break-word;
+  }
+  .gme-book-cover {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding-block: 2rem 3rem;
+    text-align: center;
+    line-height: 1.3;
+  }
+  .gme-book-number {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--gme-muted);
+  }
+  .gme-book-index {
+    margin-bottom: 1rem;
+    border-block: 1px solid var(--gme-line);
+    padding-block: 1.25rem;
+    text-align: center;
+  }
+  .gme-book-chapter {
+    padding-top: 3.5rem;
+    scroll-margin-top: 4rem;
+  }
+  .gme-book-chapter h2 {
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  .gme-book-epigraph {
+    margin-bottom: 1.75rem;
+    padding-inline: 1.5rem;
+    text-align: center;
+    font-style: italic;
+    color: var(--gme-muted);
+  }
+  .gme-book-prose > p:not(.gme-moment) ~ p:not(.gme-moment, .gme-book-break) {
+    text-indent: 1.5em;
+  }
+  .gme-book-prose > :nth-child(1 of p:not(.gme-moment)):not(:has(.gme-book-speaker))::first-letter {
+    float: left;
+    margin: 0.12em 0.08em 0 0;
+    font-size: 3.2em;
+    font-weight: 600;
+    line-height: 0.8;
+    color: var(--gme-accent);
+  }
+  .gme-book-speaker {
+    margin-right: 0.5em;
+    font-size: 0.8em;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gme-muted);
+  }
+  .gme-book-break {
+    margin-block: 1rem;
+    text-align: center;
+    color: var(--gme-muted);
+  }
+  /* Tras un corte, el párrafo empieza al ras, como el primero. */
+  .gme-book-prose > .gme-book-break + p {
+    text-indent: 0;
+  }
+  .gme-book-figure {
+    clear: both;
+    margin: 1.75rem auto;
+  }
+  .gme-book-figure img {
+    width: 100%;
+    height: auto;
+    border-radius: 0.125rem;
+  }
+  .gme-book-figure figcaption {
+    margin-top: 0.5rem;
+    text-align: center;
+    font-size: 0.875rem;
+    font-style: italic;
+    color: var(--gme-muted);
+  }
+  .gme-book-note {
+    margin-block: 1.25rem;
+    border-left: 2px solid var(--gme-accent);
+    padding: 0.125rem 0 0.125rem 1rem;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+  .gme-book-note-by {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    color: var(--gme-muted);
+  }
+  .gme-moment {
+    display: flex;
+    gap: 0.5rem;
+    margin-block: 0.625rem;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--gme-muted);
+  }
+  .gme-moment svg {
+    margin-top: 0.1em;
+    color: var(--gme-accent);
+  }
+  .gme-moment[data-sign='eye'] svg,
+  .gme-moment[data-sign='disaster'] svg {
+    color: var(--gme-no-strong);
+  }
+  .gme-moment-list {
+    margin-top: 1.5rem;
+  }
+
+  @media (min-width: 64rem), print {
+    .gme-book-margins .gme-book-chapter {
+      padding-left: var(--gme-book-margin);
+    }
+    .gme-book-margins .gme-moment {
+      float: left;
+      clear: left;
+      width: calc(var(--gme-book-margin) - 2rem);
+      margin: 0.35rem 0 0.75rem calc(-1 * var(--gme-book-margin));
+    }
+    .gme-book-margins .gme-book-polished {
+      display: grid;
+      grid-template-columns: calc(var(--gme-book-margin) - 2rem) minmax(0, 1fr);
+      column-gap: 2rem;
+      margin-left: calc(-1 * var(--gme-book-margin));
+    }
+    .gme-book-margins .gme-book-polished > .gme-book-prose {
+      grid-area: 1 / 2;
+    }
+    .gme-book-margins .gme-moment-list {
+      grid-area: 1 / 1;
+      margin-top: 0;
+    }
+    .gme-book-margins .gme-moment-list .gme-moment {
+      float: none;
+      width: auto;
+      margin-left: 0;
+    }
+  }
+  @media (min-width: 64rem) {
+    .gme-book {
+      --gme-book-margin: 12rem;
+      padding: 3rem 3.5rem 5rem;
+    }
+    .gme-book-margins {
+      max-width: 55rem;
+    }
+  }
+}
+
+/* En papel: tinta sobre blanco con cualquier tema, sin la interfaz y un capítulo por página. */
+@media print {
+  @page {
+    margin: 18mm 16mm;
+  }
+  :root,
+  [data-theme] {
+    color-scheme: light;
+    --gme-bg: #fff;
+    --gme-surface: #fff;
+    --gme-raised: #fff;
+    --gme-line: #cfc6b6;
+    --gme-ink: #1b1714;
+    --gme-muted: #5c5349;
+    --gme-accent: #8a5a0c;
+    --gme-no-strong: #a5290a;
+  }
+  .gme-paper {
+    background-image: none;
+  }
+  .gme-book {
+    --gme-book-margin: 38mm;
+    max-width: none;
+    border: 0;
+    padding: 0;
+    font-size: 11pt;
+    line-height: 1.55;
+    print-color-adjust: exact;
+  }
+  .gme-book-cover {
+    min-height: 240mm;
+    justify-content: center;
+    padding: 0;
+    break-after: page;
+  }
+  .gme-book-cover > img {
+    width: auto;
+    max-width: 100%;
+    max-height: 120mm;
+  }
+  .gme-book-index {
+    border: 0;
+    break-after: page;
+  }
+  .gme-book-chapter {
+    padding-top: 0;
+  }
+  .gme-book-chapter + .gme-book-chapter {
+    break-before: page;
+  }
+  .gme-book-chapter > header {
+    padding-top: 12mm;
+    break-after: avoid;
+  }
+  .gme-book-prose > p {
+    orphans: 3;
+    widows: 3;
+    text-align: justify;
+    hyphens: auto;
+  }
+  .gme-book-prose > p.gme-moment {
+    text-align: left;
+    hyphens: manual;
+  }
+  .gme-book-prose > p.gme-book-break {
+    text-align: center;
+  }
+  .gme-moment {
+    font-size: 7.5pt;
+  }
+  .gme-book-figure,
+  .gme-moment,
+  .gme-book-note {
+    break-inside: avoid;
+  }
+  .gme-book-figure img {
+    width: auto;
+    max-width: 100%;
+    max-height: 130mm;
+    margin-inline: auto;
+  }
+}
+
 /* Revelado de la tirada (~400 ms). */
 @keyframes gme-roll {
   0% {

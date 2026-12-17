@@ -2,7 +2,8 @@
  * Los signos (docs/09 §7): éxito, fracaso, sus versiones grandes, la runa de Gandalf y el Ojo de
  * Sauron. Dibujos propios: la runa es la misma que llevan los dados 3D de la app.
  */
-import type { Sign, Tone } from './cues.ts';
+import type { EventTone as Tone } from '@gme/content';
+import type { Sign } from './cues.ts';
 import { type Box, type Frame, type Home, ParticleField } from './particles.ts';
 import type { FxScene } from './scene.ts';
 import { alpha, sprite } from './sprites.ts';

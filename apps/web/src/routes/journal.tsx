@@ -230,6 +230,14 @@ export function JournalPage() {
             >
               {t('journal.back')}
             </Link>
+            <Link
+              to="/adventures/$adventureId/chronicle"
+              params={{ adventureId }}
+              className="rounded-lg border border-line bg-raised px-3.5 py-2 text-sm hover:border-accent"
+            >
+              <span aria-hidden="true">📖 </span>
+              {t('chronicle.open')}
+            </Link>
             <Button aria-haspopup="dialog" onClick={illustrate}>
               <span aria-hidden="true">🎨</span>
               {t('illustrations.open')}

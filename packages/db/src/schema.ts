@@ -716,6 +716,31 @@ export const portraitImages = pgTable('portrait_images', {
   image: bytea().notNull(),
 });
 
+/**
+ * Versión pulida de una escena en la crónica (D33, docs/14): una por escena. Lo jugado no se guarda
+ * aquí: se arma cada vez con el registro y el diario.
+ */
+export const chronicleChapters = pgTable(
+  'chronicle_chapters',
+  {
+    sceneId: uuid()
+      .primaryKey()
+      .references(() => scenes.id, { onDelete: 'cascade' }),
+    adventureId: uuid()
+      .notNull()
+      .references(() => adventures.id, { onDelete: 'cascade' }),
+    title: text(),
+    body: text().notNull(),
+    source: actorType().notNull(),
+    /** Quien la escribió. El capítulo es de la mesa: si se va, se queda. */
+    authorId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    /** Se lee esta versión; si no, lo jugado. */
+    chosen: boolean().notNull().default(true),
+    writtenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.adventureId)],
+);
+
 /** Imágenes pedidas en cada mes (UTC), para el tope mensual. Borrarlas no devuelve nada. */
 export const imageUsage = pgTable('image_usage', {
   month: text().primaryKey(),

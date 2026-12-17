@@ -657,6 +657,12 @@ export function TablePage() {
       keywords: 'diario journal',
       run: () => void navigate({ to: '/adventures/$adventureId/journal', params }),
     },
+    {
+      id: 'chronicle',
+      label: t('palette.commands.chronicle'),
+      keywords: 'crónica libro pdf imprimir chronicle book print',
+      run: () => void navigate({ to: '/adventures/$adventureId/chronicle', params }),
+    },
     ...globalCommands,
   ];
 
@@ -976,7 +982,18 @@ export function TablePage() {
                     }
                   />
                 ) : null}
-                {readOnly ? <p className="text-sm text-muted">{t('table.completed')}</p> : null}
+                {readOnly ? (
+                  <p className="text-sm text-muted">
+                    {t('table.completed')}{' '}
+                    <Link
+                      to="/adventures/$adventureId/chronicle"
+                      params={params}
+                      className="text-ink underline underline-offset-4 hover:text-accent"
+                    >
+                      {t('chronicle.open')}
+                    </Link>
+                  </p>
+                ) : null}
                 {!readOnly && !inScene && events.length > 0 ? (
                   <CorrectButton
                     className="self-end"

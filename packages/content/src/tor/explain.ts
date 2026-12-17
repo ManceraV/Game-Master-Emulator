@@ -88,7 +88,7 @@ function supportLine(v: RollValue, locale: Locale): string {
     : ` Support from ${v.support.heroName} (+${v.support.dice}d${focus}).`;
 }
 
-function rollTitle(event: SystemRollEvent, locale: Locale): string {
+export function rollTitle(event: SystemRollEvent, locale: Locale): string {
   const input = event.input;
   if (input.action !== 'roll') return '';
   if (input.kind === 'skill' && input.skill) return torName('skills', input.skill, locale);

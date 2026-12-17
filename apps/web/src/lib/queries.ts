@@ -26,6 +26,7 @@ export const keys = {
   adventure: (id: string) => ['adventure', id] as const,
   events: (id: string) => ['events', id] as const,
   journal: (id: string) => ['journal', id] as const,
+  chronicle: (adventureId: string) => ['chronicle', adventureId] as const,
   meaningTables: ['meaningTables'] as const,
   connectedApps: ['connectedApps'] as const,
   members: (campaignId: string) => ['members', campaignId] as const,

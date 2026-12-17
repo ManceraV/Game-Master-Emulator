@@ -1,6 +1,7 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cuesOf, type FxCue, signOf, wordsOf } from '../src/fx/cues.ts';
+import { signOf } from '@gme/content';
+import { cuesOf, type FxCue, wordsOf } from '../src/fx/cues.ts';
 import { FxLayer, type QueuedFx, useFxQueue } from '../src/fx/fx-layer.tsx';
 import type { OracleEvent } from '../src/lib/types.ts';
 import { FX_KEY, resetEffectsForTests, setFxSetting, useSpecialFx } from '../src/three/effects.ts';

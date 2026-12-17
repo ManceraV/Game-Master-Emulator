@@ -195,3 +195,15 @@ Voces ([D15](04-decisiones-abiertas.md#d15), [D27](04-decisiones-abiertas.md#d27
 | Comentario (`:`) | Cada 25 s, para que los proxies no corten |
 
 El canal nunca trae datos de la partida: al recibir un aviso, se vuelve a pedir lo que haga falta. Se cierra a los 15 minutos y el navegador se reconecta solo. Como lo que cambió durante un corte no se repite, hay que ponerse al día en cada `ready`.
+
+## 5.10 Crónica
+
+La aventura como libro ([D33](04-decisiones-abiertas.md#d33), [doc 14](14-cronica.md)). Leer pide ser miembro; cambiar un capítulo, poder jugar.
+
+| Endpoint | Qué hace |
+|----------|----------|
+| `GET /adventures/:adventureId/chronicle?locale=es` | El libro: portada (`adventure`, `campaign`, `heroes`, fechas), `chapters` y `loose` (notas sin escena). `locale` es el idioma de los momentos clave |
+| `PATCH /adventures/:adventureId/chronicle/:sceneId` | Con `body` (y `title`), escribe la versión pulida del capítulo y la deja como la que se lee. Con `version` (`played` o `polished`), elige cuál se lee |
+| `DELETE /adventures/:adventureId/chronicle/:sceneId` | Borra la versión pulida; queda lo jugado |
+
+Cada capítulo trae `sceneId` y `number` (`null` en el prólogo), `summary`, `blocks` en orden (`narration`, `note`, `illustration`, `moment`), `polished` (`title`, `body`, `source`, `authorName`, `writtenAt`, `stale`) y `version`. El prólogo no tiene escena, así que no se puede pulir. `body` admite hasta 20 000 caracteres y `title`, 120.

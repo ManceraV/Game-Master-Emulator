@@ -90,6 +90,7 @@ export function refreshCampaign(queryClient: QueryClient, campaignId: string): v
     ['adventure'],
     ['events'],
     ['journal'],
+    ['chronicle'],
     ['illustrations'],
     ['album'],
     keys.portraits(campaignId),

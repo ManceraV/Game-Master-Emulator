@@ -23,6 +23,7 @@ import { registerSpa } from './http/spa.ts';
 import { registerSharingRoutes } from './modules/campaigns/members-routes.ts';
 import { registerCampaignRoutes } from './modules/campaigns/routes.ts';
 import type { MeaningCatalog } from './modules/content/catalog.ts';
+import { registerChronicleRoutes } from './modules/chronicle/routes.ts';
 import { registerContentRoutes } from './modules/content/routes.ts';
 import type { OAuthProvider, ProviderId } from './modules/identity/oauth.ts';
 import type { ImageProvider } from './modules/images/provider.ts';
@@ -152,6 +153,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerTorRoutes(api, playDeps, endpointDeps);
     registerVoiceRoutes(api, { play: playDeps, voice }, endpointDeps);
     registerJournalRoutes(api, deps.db, endpointDeps);
+    registerChronicleRoutes(api, { db: deps.db, now }, endpointDeps);
     registerImageRoutes(api, images, portraits, endpointDeps);
     registerContentRoutes(api, deps.catalog, endpointDeps);
     const fetchImage = deps.fetchImage ?? ((url: string) => fetchRemoteImage(url));

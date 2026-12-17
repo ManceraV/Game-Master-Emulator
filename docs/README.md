@@ -22,6 +22,7 @@ Un Game Master de bolsillo, agnóstico de sistema, basado en las mecánicas de *
 | 9 | [Gráficos 3D, efectos y sonido](09-graficos-3d.md) | Dados 3D que caen en el resultado del servidor, el ambiente de mesa, el combate con miniaturas, la maqueta de Eriador para los viajes, los efectos especiales y los sonidos (D16, D25, D31) |
 | 10 | [Ilustraciones](10-ilustraciones.md) | Pintar momentos clave y retratos con un servicio de imágenes o subir los propios, qué servicios valen, cómo se configuran y cuánto cuestan, y cómo usar un plan de Higgsfield desde Claude (D26, D29, D32) |
 | 11 | [Copias de seguridad](11-copias-de-seguridad.md) | La copia diaria comprobada, cómo se pone en marcha y cómo se restaura (D28) |
+| 14 | [Crónica](14-cronica.md) | La aventura como libro: qué lleva, cómo se pule un capítulo con Claude o a mano y cómo se imprime o guarda en PDF (D33) |
 
 ## Nota sobre propiedad intelectual
 

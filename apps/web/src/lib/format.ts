@@ -6,6 +6,11 @@ export function formatDate(iso: string, locale: Locale): string {
   );
 }
 
+/** "17 de diciembre de 2026". */
+export function formatDay(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(iso));
+}
+
 export function formatPercent(fraction: number, locale: Locale): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(fraction * 100);
 }

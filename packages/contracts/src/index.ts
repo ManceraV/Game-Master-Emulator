@@ -1,5 +1,6 @@
 export * from './schemas.ts';
 export * from './api.ts';
+export * from './chronicle.ts';
 export * from './images.ts';
 export * from './ledger.ts';
 export * from './live.ts';

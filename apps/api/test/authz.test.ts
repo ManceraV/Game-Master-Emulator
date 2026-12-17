@@ -92,6 +92,8 @@ beforeAll(async () => {
   ids['portraitId'] = portrait?.id ?? '';
   // Los endpoints de héroes de TOR solo necesitan un id con forma válida: el intruso no llega.
   ids['heroId'] = '00000000-0000-4000-8000-000000000001';
+  // Lo mismo con los capítulos de la crónica: la campaña se comprueba antes que la escena.
+  ids['sceneId'] = '00000000-0000-4000-8000-000000000001';
 });
 afterAll(() => t.close());
 
@@ -217,6 +219,9 @@ const SAMPLE_BODIES = {
   deletePortrait: undefined,
   getCampaignVoices: undefined,
   updateCampaignVoices: { cast: [{ name: 'x', voice: 'male' }] },
+  getChronicle: undefined,
+  updateChapter: { body: 'Mío.' },
+  deleteChapter: undefined,
 } satisfies Record<EndpointName, unknown>;
 
 const scoped = (Object.keys(endpoints) as EndpointName[]).filter((name) =>

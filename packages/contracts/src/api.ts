@@ -91,6 +91,7 @@ import {
   Text,
   TraceStep,
 } from './schemas.ts';
+import { chronicleEndpoints } from './chronicle.ts';
 import { imageEndpoints } from './images.ts';
 import { MemberRole, sharingEndpoints } from './sharing.ts';
 import { SPEAKER_NAME_MAX, voiceEndpoints, VoiceType } from './voices.ts';
@@ -1721,6 +1722,9 @@ export const endpoints = {
 
   // Reparto de voces (D27)
   ...voiceEndpoints,
+
+  // Crónica (D33)
+  ...chronicleEndpoints,
 } as const;
 
 export type Endpoints = typeof endpoints;

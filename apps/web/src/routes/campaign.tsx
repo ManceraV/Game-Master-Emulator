@@ -111,6 +111,16 @@ function AdventuresTab({ campaign }: { campaign: Campaign }) {
                 </p>
               </div>
               <Badge>{t(`campaign.status.${adventure.status}`)}</Badge>
+              {adventure.sceneCount > 0 ? (
+                <Link
+                  to="/adventures/$adventureId/chronicle"
+                  params={{ adventureId: adventure.id }}
+                  aria-label={t('chronicle.openOf', { title: adventure.title })}
+                  className="rounded-lg border border-line bg-raised px-3.5 py-2 text-sm hover:border-accent"
+                >
+                  {t('chronicle.title')}
+                </Link>
+              ) : null}
               <Link
                 to="/adventures/$adventureId"
                 params={{ adventureId: adventure.id }}

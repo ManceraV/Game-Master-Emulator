@@ -1,6 +1,6 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28–D32, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28–D33, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
@@ -34,6 +34,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D30 | Completar The One Ring | Virtudes que cambian la partida, descansos, daño fuera de combate, marcha forzada, adversarios guardados, el riesgo a los dados y las Zonas Peligrosas pintadas en el mapa | Implementada, pendiente de revisión (2026-12-17) |
 | D31 | Sonido | Los dados y los efectos suenan; el navegador los sintetiza, sin archivos, con su propio interruptor | Implementada, medida pero sin escuchar; pendiente de revisión (2026-12-17) |
 | D32 | Higgsfield | Dos caminos: su API, con saldo propio, como un servicio más; y su conector de Claude, que gasta los créditos del plan y trae la imagen por un enlace | Implementada, sin probar con una cuenta real; pendiente de revisión (2026-12-17) |
+| D33 | Crónica ilustrada | La aventura como libro: un capítulo por escena con lo jugado, las ilustraciones y los momentos clave al margen; la mesa o Claude lo pulen; se lee en la app y se imprime o guarda en PDF desde el navegador | Implementada, pendiente de revisión (2026-12-17) |
 
 ---
 
@@ -629,3 +630,26 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 - El modelo por defecto de la API es `marketing-studio/image/flare`, porque admite retratos. Higgsfield no publica cuánto cuesta en calidad media.
 
 **Estado:** implementada, pendiente de revisión (2026-12-17). Falta probarla con una cuenta real: la API, con una clave; el conector, para ver si da un enlace directo.
+
+<a id="d33"></a>
+
+## D33. Crónica ilustrada
+
+**Contexto:** al terminar una aventura, lo jugado queda repartido entre la Mesa, el diario y el álbum. No había forma de leerlo de corrido ni de guardarlo.
+
+**Resolución** (respuestas del usuario, 2026-12-17): un libro por aventura. Cómo es y cómo se usa: [doc 14](14-cronica.md).
+
+- **Lo jugado, y Claude puede pulirlo.** El libro se arma solo con las narraciones, las notas, el resumen de cada escena y las ilustraciones. Un capítulo se puede reescribir como novela, a mano o con Claude (`read_chronicle`, `gm_write_chapter`), sin perder lo jugado; la mesa elige qué versión se lee.
+- **Solo los momentos clave.** Las tiradas no se cuentan todas: van al margen, en letra pequeña, las excepcionales, la runa, el Ojo, el enemigo que cae y los golpes de mala suerte. Una casilla las quita.
+- **La mesa, más PDF.** Lo leen los miembros en la app. Para tenerlo fuera, se imprime o se guarda en PDF con el diálogo del navegador; no hay enlace público.
+- **Se arma al pedirlo.** Solo los capítulos pulidos se guardan (tabla `chronicle_chapters`); lo demás sale del registro, del diario y de las ilustraciones, así que no se desfasa. Pulir no es una jugada y no pasa por el registro firmado.
+- **Lo escrito a mano manda.** Claude no reemplaza un capítulo escrito por una persona si la mesa no se lo pide, y un capítulo pulido avisa si después cambió lo que cuenta.
+- **El PDF lo hace el navegador**, no el servidor: sale con buena tipografía y no hay que guardar archivos.
+
+**A revisar:**
+- Claude ofrece pulir el libro una vez, al terminar la aventura, y pregunta la voz (quién narra, tiempo verbal, extensión) antes del primer capítulo.
+- La portada usa la primera ilustración apaisada, aunque luego vuelva a salir en su capítulo.
+- En el móvil los momentos clave van entre párrafos: no hay margen.
+- Solo se ha probado la impresión en Edge y Chrome.
+
+**Estado:** implementada, pendiente de revisión (2026-12-17).

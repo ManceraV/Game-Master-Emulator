@@ -17,6 +17,7 @@ import { CampaignPage } from './routes/campaign.tsx';
 import { GlossaryPage } from './routes/glossary.tsx';
 import { HomePage } from './routes/home.tsx';
 import { JoinPage } from './routes/join.tsx';
+import { ChroniclePage } from './routes/chronicle.tsx';
 import { JournalPage } from './routes/journal.tsx';
 import { LoginPage } from './routes/login.tsx';
 import { OnboardingPage } from './routes/onboarding.tsx';
@@ -125,6 +126,11 @@ const journalRoute = createRoute({
   path: '/adventures/$adventureId/journal',
   component: JournalPage,
 });
+const chronicleRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/adventures/$adventureId/chronicle',
+  component: ChroniclePage,
+});
 const settingsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings',
@@ -166,6 +172,7 @@ export const routeTree = rootRoute.addChildren([
       heroRoute,
       editHeroRoute,
       journalRoute,
+      chronicleRoute,
       settingsRoute,
       glossaryRoute,
       joinRoute,
