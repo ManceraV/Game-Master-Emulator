@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "icons": "node icons.ts"
   },
   "dependencies": {
     "@gme/contracts": "workspace:*"

@@ -60,6 +60,8 @@ export type CallArgs<N extends EndpointName> = Slot<'params', Types<N>['params']
     /** Solo jugadas; si no se da, se genera una por llamada. */
     idempotencyKey?: string;
     signal?: AbortSignal;
+    /** Que llegue aunque la página se esté cerrando o pase a segundo plano. */
+    keepalive?: boolean;
   };
 
 type NeedsArgs<N extends EndpointName> = [Types<N>['params']] extends [undefined]
@@ -118,12 +120,13 @@ export async function api<N extends EndpointName>(
   ...rest: ApiRest<N>
 ): Promise<Response<N>> {
   const def: Endpoints[EndpointName] = endpoints[name];
-  const { params, body, query, idempotencyKey, signal } = (rest[0] ?? {}) as {
+  const { params, body, query, idempotencyKey, signal, keepalive } = (rest[0] ?? {}) as {
     params?: Record<string, string>;
     body?: unknown;
     query?: unknown;
     idempotencyKey?: string;
     signal?: AbortSignal;
+    keepalive?: boolean;
   };
   const url = buildPath(def.path, params) + queryString(query);
   const headers: Record<string, string> = { Accept: 'application/json' };
@@ -139,6 +142,7 @@ export async function api<N extends EndpointName>(
       body: body === undefined ? null : JSON.stringify(body),
       credentials: 'same-origin',
       signal: signal ?? null,
+      ...(keepalive && { keepalive }),
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;

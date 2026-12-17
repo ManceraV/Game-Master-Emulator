@@ -76,9 +76,9 @@ export function AppShell() {
   const commands = useGlobalCommands();
 
   return (
-    <div className="gme-paper min-h-dvh">
+    <div className="gme-paper gme-safe-x gme-safe-bottom min-h-dvh">
       <SkipLink />
-      <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
+      <header className="gme-safe-top sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-4">
           <Brand />
           <nav aria-label={t('nav.main')} className="ml-auto flex min-w-0 items-center sm:gap-1">

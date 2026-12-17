@@ -12,6 +12,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { readDevice } from '../push/device.ts';
 import { api, type CallArgs, isApiClientError, newIdempotencyKey } from './api.ts';
 import type { EventsPage, OracleEvent, PlayResponse } from './types.ts';
 
@@ -36,6 +37,8 @@ export const keys = {
   illustrations: (adventureId: string) => ['illustrations', adventureId] as const,
   album: (campaignId: string) => ['album', campaignId] as const,
   portraits: (campaignId: string) => ['portraits', campaignId] as const,
+  push: ['push'] as const,
+  pushDevice: ['pushDevice'] as const,
 };
 
 /**
@@ -139,6 +142,20 @@ export const torCompanyQuery = (campaignId: string, live: Interval = false) =>
     queryFn: () => api('getTorCompany', { params: { campaignId } }),
     refetchInterval: live,
   });
+
+/** Avisos (D34): la clave del servidor, si este dispositivo los recibe y cuáles quiere la persona. */
+export const pushQuery = queryOptions({
+  queryKey: keys.push,
+  queryFn: () => api('getPush'),
+});
+
+/** Lo que dice el navegador: si puede, el permiso y si está suscrito. Cambia fuera de la app. */
+export const pushDeviceQuery = queryOptions({
+  queryKey: keys.pushDevice,
+  queryFn: readDevice,
+  staleTime: 0,
+  refetchOnWindowFocus: 'always',
+});
 
 export const sessionsQuery = queryOptions({
   queryKey: keys.sessions,

@@ -345,12 +345,20 @@ export function Dialog({
 
   const panel = {
     center: 'm-auto max-h-[90dvh] w-[min(36rem,calc(100vw-2rem))] rounded-2xl gme-reveal',
-    bottom: 'mt-auto max-h-[85dvh] w-full rounded-t-2xl gme-sheet-bottom',
-    side: 'ml-auto h-full w-[min(30rem,100vw)] gme-sheet-side',
+    // En el celular, la hoja y el panel llegan al borde y su contenido se aparta de la barra.
+    bottom:
+      'mt-auto max-h-[85dvh] w-full rounded-t-2xl gme-sheet-bottom gme-safe-x gme-safe-bottom',
+    side: 'ml-auto h-full w-[min(30rem,100vw)] gme-sheet-side gme-safe-top gme-safe-bottom gme-safe-right',
   }[placement];
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex bg-black/55 backdrop-blur-[2px]" onMouseDown={onClose}>
+    <div
+      className={cx(
+        'fixed inset-0 z-50 flex bg-black/55 backdrop-blur-[2px]',
+        placement === 'center' && 'gme-safe-x gme-safe-top gme-safe-bottom',
+      )}
+      onMouseDown={onClose}
+    >
       <div
         ref={ref}
         role="dialog"

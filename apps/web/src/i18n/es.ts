@@ -821,6 +821,66 @@ export const es = {
     randomEventHint: 'Al ocurrir, un Evento Aleatorio con foco Contexto actual.',
     create: 'Programar',
   },
+  // La app instalada y los avisos (D34, docs/12).
+  phone: {
+    title: 'En el celular',
+    intro:
+      'Instala la app para abrirla desde un icono, a pantalla completa, y recibe un aviso cuando pase algo en tus partidas aunque la tengas cerrada. En la computadora también funciona.',
+    installTitle: 'Instalar la app',
+    installed: 'Ya la estás usando instalada.',
+    justInstalled: 'Listo: ya está entre tus apps. Ábrela desde su icono.',
+    install: 'Instalar la app',
+    installHint:
+      'Queda con su icono en la pantalla de inicio y se abre sin la barra del navegador.',
+    installMenu:
+      'Abre el menú del navegador y busca «Instalar app» o «Agregar a la pantalla principal». Si no aparece, prueba con Chrome, Edge o Safari.',
+    iosTitle: 'En iPhone o iPad:',
+    ios: {
+      safari: 'Abre esta página en Safari.',
+      share:
+        'Toca Compartir: el cuadrado con una flecha hacia arriba. Si no lo ves, está en el menú «···».',
+      add: 'Elige «Agregar a inicio» y confirma.',
+      open: 'Abre la app desde su nuevo icono y vuelve a entrar con tu cuenta: allí empieza sin sesión.',
+    },
+    noticesTitle: 'Avisos',
+    loading: 'Mirando qué puede hacer este dispositivo…',
+    noServer:
+      'Los avisos no están activados en este servidor: falta su clave (VAPID_PRIVATE_KEY). Los pasos están en docs/12.',
+    unsupported: 'Este navegador no puede recibir avisos.',
+    needsInstall:
+      'En iPhone y iPad los avisos solo llegan a la app agregada a inicio (iOS 16.4 o posterior). Agrégala con los pasos de arriba y actívalos desde allí.',
+    blocked:
+      'Los avisos de esta app están bloqueados. Permítelos en los ajustes del navegador (el candado junto a la dirección) o, con la app instalada, en los ajustes del celular.',
+    off: 'Los avisos están apagados en este dispositivo.',
+    on_one: 'Este dispositivo recibe avisos.',
+    on_other: 'Este dispositivo recibe avisos. Los recibes en {{count}} dispositivos.',
+    enable: 'Activar avisos aquí',
+    enableHint: 'El navegador te pedirá permiso.',
+    enabled: 'Avisos activados en este dispositivo.',
+    denied:
+      'Sin permiso no llegan los avisos. Puedes darlo más tarde en los ajustes del navegador.',
+    enableFailed: 'No se pudieron activar los avisos aquí. Prueba otra vez en un rato.',
+    disable: 'Quitar de este dispositivo',
+    disabled: 'Este dispositivo ya no recibe avisos.',
+    test: 'Mandar un aviso de prueba',
+    testSent: 'Aviso enviado: debería llegar en unos segundos.',
+    testGone: 'Este dispositivo ya no estaba suscrito. Activa los avisos otra vez.',
+    testFailed: 'El servicio de avisos no lo aceptó. Prueba otra vez en un rato.',
+    kindsTitle: 'Qué avisos quieres',
+    kindsHint:
+      'Valen para todos tus dispositivos. Nunca llegan de la campaña que tienes a la vista.',
+    kinds: {
+      narration: 'El GM narró',
+      narrationHint: 'Con el principio de lo que dijo. También cuando Claude narra con tu cuenta.',
+      play: 'Alguien jugó en la web',
+      playHint: 'Otra persona de la mesa preguntó o tiró. Varias jugadas seguidas llegan juntas.',
+      illustration: 'Ilustración lista',
+      illustrationHint: 'Se terminó de pintar una ilustración de la aventura.',
+    },
+    invite: '¿Quieres que tu celular te avise cuando el GM narre, aunque tengas la app cerrada?',
+    inviteOpen: 'Ver cómo',
+    inviteClose: 'No volver a mostrar',
+  },
   sound: {
     title: 'Sonidos de la Mesa',
     on: 'Que suenen los dados y los resultados',

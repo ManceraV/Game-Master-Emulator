@@ -7,11 +7,12 @@ import {
   Outlet,
   redirect,
 } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { AppShell } from './components/app-shell.tsx';
 import { setLocale } from './i18n/index.ts';
-import { sessionQuery } from './lib/queries.ts';
+import { keys, pushQuery, sessionQuery } from './lib/queries.ts';
+import { activatedHere, syncDevice } from './push/device.ts';
 import { queryClient } from './lib/query-client-instance.ts';
 import { CampaignPage } from './routes/campaign.tsx';
 import { GlossaryPage } from './routes/glossary.tsx';
@@ -56,13 +57,26 @@ const loginRoute = createRoute({
   component: LoginPage,
 });
 
-/** Tras iniciar sesión manda el idioma del usuario (docs/03 §3.1). */
+/**
+ * Tras iniciar sesión manda el idioma del usuario (docs/03 §3.1), y el servidor recibe la
+ * suscripción a los avisos de este navegador, si se activaron aquí (D34).
+ */
 function AuthedLayout() {
+  const queryClient = useQueryClient();
   const { data: user } = useQuery(sessionQuery);
   const locale = user?.locale;
+  const userId = user?.id;
   useEffect(() => {
     if (locale && i18next.language !== locale) setLocale(locale);
   }, [locale]);
+  useEffect(() => {
+    if (!userId || !activatedHere()) return;
+    syncDevice(userId, () => queryClient.query({ ...pushQuery, staleTime: 0 }))
+      .then((status) => {
+        if (status) queryClient.setQueryData(keys.push, status);
+      })
+      .catch(() => undefined);
+  }, [userId, queryClient]);
   return <Outlet />;
 }
 

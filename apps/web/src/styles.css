@@ -166,6 +166,25 @@
     border-width: 4px;
   }
 
+  /*
+   * La app instalada ocupa toda la pantalla del celular (D34): nada queda bajo la muesca, las
+   * esquinas redondeadas ni la barra de abajo. En el resto de pantallas, `env()` vale 0. Van en
+   * elementos sin relleno propio, para no pisarlo.
+   */
+  .gme-safe-x {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  .gme-safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+  .gme-safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .gme-safe-right {
+    padding-right: env(safe-area-inset-right);
+  }
+
   .gme-paper {
     background-image: radial-gradient(
       circle at 20% 0%,

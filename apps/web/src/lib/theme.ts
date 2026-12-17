@@ -25,6 +25,11 @@ export function getTheme(): Theme {
 
 export function applyTheme(theme: Theme): void {
   document.documentElement.dataset['theme'] = theme;
+  // La barra del sistema, en la app instalada, con el fondo del tema (D34).
+  const background = getComputedStyle(document.documentElement).getPropertyValue('--gme-bg').trim();
+  if (background) {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background);
+  }
 }
 
 export function setTheme(theme: Theme): void {
