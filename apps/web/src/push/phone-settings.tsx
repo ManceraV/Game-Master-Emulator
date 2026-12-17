@@ -139,6 +139,9 @@ function NoticesPart() {
     onError: toast.fail,
   });
 
+  // Lo elegido se ve en la casilla en el mismo clic: la caché avisa a la pantalla un instante
+  // después, y mientras tanto React devolvería la casilla a como estaba.
+  const [chosen, setChosen] = useState<Partial<Record<NoticeKind, boolean>>>({});
   const choose = useMutation({
     mutationFn: (change: Partial<Record<NoticeKind, boolean>>) =>
       api('updateNotices', { body: change }),
@@ -152,6 +155,9 @@ function NoticesPart() {
     onError: (error) => {
       toast.fail(error);
       void queryClient.invalidateQueries({ queryKey: keys.push });
+    },
+    onSettled: () => {
+      setChosen({});
     },
   });
 
@@ -208,10 +214,12 @@ function NoticesPart() {
               key={kind}
               label={t(`phone.kinds.${kind}`)}
               hint={t(`phone.kinds.${kind}Hint`)}
-              checked={status.notices[kind]}
+              checked={chosen[kind] ?? status.notices[kind]}
               disabled={choose.isPending}
               onChange={(e) => {
-                choose.mutate({ [kind]: e.target.checked });
+                const change = { [kind]: e.target.checked };
+                setChosen(change);
+                choose.mutate(change);
               }}
             />
           ))}

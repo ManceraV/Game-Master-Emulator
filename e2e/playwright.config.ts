@@ -36,8 +36,9 @@ export default defineConfig({
   workers: 1,
   forbidOnly: Boolean(process.env['CI']),
   retries: process.env['CI'] ? 1 : 0,
+  // `github` deja cada fallo como anotación del CI: se lee sin abrir el registro.
   reporter: process.env['CI']
-    ? [['list'], ['html', { open: 'never', outputFolder: './.report' }]]
+    ? [['github'], ['list'], ['html', { open: 'never', outputFolder: './.report' }]]
     : 'list',
   timeout: 90_000,
   expect: { timeout: 10_000 },

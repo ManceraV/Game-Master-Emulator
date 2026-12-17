@@ -51,11 +51,32 @@ function fakeDevice() {
 type FakeDevice = ReturnType<typeof fakeDevice>;
 
 /**
+ * El permiso de avisos, de mentira: Chromium sin ventana (el de CI) dice «denied» aunque se conceda,
+ * y la app esconde los avisos cuando están bloqueados. Empieza sin decidir, pedirlo lo concede y se
+ * guarda en `localStorage` para que siga al recargar.
+ */
+async function fakePermission(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    const STORED = 'e2e-notification-permission';
+    Object.defineProperty(Notification, 'permission', {
+      configurable: true,
+      get: () => (localStorage.getItem(STORED) === 'granted' ? 'granted' : 'default'),
+    });
+    Notification.requestPermission = () => {
+      localStorage.setItem(STORED, 'granted');
+      return Promise.resolve('granted');
+    };
+  });
+}
+
+/**
  * Sustituye la suscripción del navegador por la de mentira. Se guarda en `localStorage` para que
  * siga ahí al recargar, como la de verdad.
  */
 async function fakeSubscription(context: BrowserContext, device: FakeDevice): Promise<void> {
+  // El permiso de verdad también: el service worker lo necesita para mostrar el aviso.
   await context.grantPermissions(['notifications']);
+  await fakePermission(context);
   await context.addInitScript(
     ({ endpoint, keys }) => {
       const STORED = 'e2e-push-subscription';
@@ -407,9 +428,11 @@ test('si la sesión caduca, el login devuelve a la Mesa', async ({ page, context
 
 test('en la Mesa compartida, el celular invita una vez a los avisos', async ({
   page,
+  context,
   playwright,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'movil', 'Solo en pantallas táctiles');
+  await fakePermission(context);
   const baseURL = testInfo.project.use.baseURL ?? '';
   await devLogin(page, 'Ana');
   const { adventureId, campaign } = await campaignWithTable(page, testInfo, 'Invitación');
