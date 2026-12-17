@@ -13,6 +13,7 @@ export * from './rng.ts';
 export * from './rules.ts';
 export * from './scenes.ts';
 export * from './settings.ts';
+export * from './small-table.ts';
 export * from './tor/index.ts';
 export * from './tracks.ts';
 export * from './types.ts';
