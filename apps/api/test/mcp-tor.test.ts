@@ -161,6 +161,8 @@ describe('Claude dirige The One Ring por MCP', () => {
     expect(marched.text).toContain('"next":"Next: tor_journey_event.');
     const there = await call('tor_journey_event', { adventureId });
     expect(there.text).toMatch(/at hex \d+/);
+    // Quién lo afronta va siempre en una lista, aunque sea un solo héroe.
+    expect(there.text).toMatch(/"heroIds":\["[0-9a-f-]{36}"\]/);
     await call('tor_update_company', { campaignId, journey: null });
 
     const eye = await call('tor_eye', { adventureId, delta: 2, reason: 'Sombra en la ciénaga' });

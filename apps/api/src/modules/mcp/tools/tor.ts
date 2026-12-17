@@ -372,7 +372,13 @@ function journeySummary(j: Company['journey']) {
       ? {
           event: torName('journeyEvents', j.pending.event, 'en'),
           skill: j.pending.skill,
-          heroIds: j.pending.targets.length > 0 ? j.pending.targets : j.pending.heroId,
+          // Siempre una lista, aunque le toque a un solo héroe; vacía si cualquiera puede.
+          heroIds:
+            j.pending.targets.length > 0
+              ? j.pending.targets
+              : j.pending.heroId === null
+                ? []
+                : [j.pending.heroId],
         }
       : null,
     route: j.waypoints.flatMap((w) => {
