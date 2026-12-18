@@ -120,6 +120,13 @@
       "when": 1797550262929,
       "tag": "0016_adventure_library",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797579228929,
+      "tag": "0017_careless_silver_samurai",
+      "breakpoints": true
     }
   ]
 }
