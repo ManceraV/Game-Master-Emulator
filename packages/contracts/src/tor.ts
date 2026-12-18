@@ -114,6 +114,15 @@ export const TorManualRolls = z.array(z.int().min(1).max(12)).min(1).max(30);
 const Steps = z.int().min(0).max(4);
 
 /** Heredero de un héroe retirado (reglas básicas p. 57). */
+/**
+ * Lo que la hoja de un héroe pregenerado de un libro trae de más (D35, docs/13): más Experiencia
+ * previa o otra habilidad Favorecida. Al crear o editar un héroe se ignora; solo lo pone la biblioteca.
+ */
+export const TorBookSheet = z.object({
+  experience: z.int().min(0).max(40).optional(),
+  favoured: z.array(TorSkill).max(2).optional(),
+});
+
 export const TorHeirOrigin = z.object({
   parentName: Text(80),
   /** Habilidad Favorecida del héroe retirado que recibe como Favorecida extra. */
@@ -166,6 +175,11 @@ export const TorHeroBuild = z.object({
     .max(4)
     .optional(),
   heir: TorHeirOrigin.nullable().optional(),
+  fromBook: TorBookSheet.nullable()
+    .optional()
+    .describe(
+      'Set only by the library for a book’s pregenerated hero; ignored when creating or editing one.',
+    ),
 });
 export type TorHeroBuild = z.infer<typeof TorHeroBuild>;
 

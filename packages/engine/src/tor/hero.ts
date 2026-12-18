@@ -118,6 +118,19 @@ export interface TorHeroBuild {
   usefulItems?: readonly { name: string; skill: TorSkill }[] | undefined;
   /** Solo si es el heredero de un héroe retirado (reglas básicas p. 57). */
   heir?: TorHeirOrigin | null | undefined;
+  /** Solo los héroes pregenerados de un libro: lo que trae su hoja y la creación no permite. */
+  fromBook?: TorBookSheet | null | undefined;
+}
+
+/**
+ * Lo que la hoja de un héroe pregenerado trae de más (D35): el libro a veces lo construye con más
+ * Experiencia previa o con otra habilidad Favorecida. Solo lo pone la biblioteca.
+ */
+export interface TorBookSheet {
+  /** Experiencia previa que gastó el libro, si pasa de la del modo de juego. */
+  experience?: number | undefined;
+  /** Habilidades Favorecidas que marca su hoja, además de las de cultura y vocación. */
+  favoured?: readonly TorSkill[] | undefined;
 }
 
 /** De dónde viene un heredero: cambia el presupuesto, el nivel de vida y una habilidad Favorecida. */
@@ -303,12 +316,19 @@ function baseProficiencies(build: TorHeroBuild): Record<TorProficiency, number> 
   return ranks;
 }
 
+/** Experiencia previa que puede gastar: la reserva del heredero, la del libro si es más, o la del modo. */
+function experienceBudget(build: TorHeroBuild, mode: TorRulesMode): number {
+  return (
+    build.heir?.budget ?? Math.max(TOR_MODE_RULES[mode].experience, build.fromBook?.experience ?? 0)
+  );
+}
+
 /** Todos los problemas de una construcción (vacío = válida). */
 export function validateTorBuild(
   build: TorHeroBuild,
   mode: TorRulesMode = 'company',
 ): TorBuildProblem[] {
-  const budget = build.heir?.budget ?? TOR_MODE_RULES[mode].experience;
+  const budget = experienceBudget(build, mode);
   const problems: TorBuildProblem[] = [];
   const add = (field: string, code: string, params?: Record<string, string | number>) => {
     problems.push(params ? { field, code, params } : { field, code });
@@ -485,6 +505,7 @@ export function computeTorSheet(
 
   const favoured = new Set<TorSkill>([build.cultureFavoured, ...build.callingFavoured]);
   if (build.heir) favoured.add(build.heir.heritage);
+  for (const s of build.fromBook?.favoured ?? []) favoured.add(s);
   for (const v of virtues)
     if (v.virtue === 'mastery') for (const s of v.mastery ?? []) favoured.add(s);
   const skills = Object.fromEntries(
@@ -575,7 +596,7 @@ export function computeTorSheet(
     blessing: culture.blessing,
     shadowPath: TOR_CALLING_DATA[build.calling].shadowPath,
     experienceSpent: spent,
-    experienceBudget: build.heir?.budget ?? rules.experience,
+    experienceBudget: experienceBudget(build, mode),
     eyeAwarenessBase: culture.eyeAwarenessBase,
   };
 }

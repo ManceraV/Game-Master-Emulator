@@ -352,7 +352,10 @@ export function createTorHero(
     const mode = engine.torModeFor(parent ? heroes.length : heroes.length + 1);
     const { build, advancement } = parent
       ? heirBuild(parent, body.build, body.heirOf?.heirlooms ?? [], mode)
-      : { build: { ...body.build, heir: null }, advancement: TorAdvancement.parse({}) };
+      : {
+          build: { ...body.build, heir: null, fromBook: null },
+          advancement: TorAdvancement.parse({}),
+        };
     const problems = engine.validateTorBuild(build, mode);
     if (problems.length > 0) failBuild(problems);
     const sheet = engine.computeTorSheet(build, mode, advancement);
@@ -428,6 +431,7 @@ function heirBuild(
   return {
     build: {
       ...build,
+      fromBook: null,
       heir: {
         parentName: parent.build.name,
         heritage,
@@ -462,9 +466,11 @@ export function updateTorHero(
     if (!hero) throw notFound('El héroe');
     const mode = engine.torModeFor(heroes.length);
     if (body.build) {
-      const problems = engine.validateTorBuild(body.build, mode);
+      // Lo que trae la hoja del libro no se puede poner ni quitar editando: se conserva.
+      const build = { ...body.build, fromBook: hero.build.fromBook ?? null };
+      const problems = engine.validateTorBuild(build, mode);
       if (problems.length > 0) failBuild(problems);
-      hero.build = body.build;
+      hero.build = build;
     }
     if (body.state) {
       const focus = body.state.fellowshipFocus;

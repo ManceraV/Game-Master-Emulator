@@ -128,6 +128,28 @@ describe('TOR: avance en la hoja', () => {
     expect(pony.mountVigour).toBe(4);
   });
 
+  it('la hoja de un libro trae su Experiencia previa y otra habilidad Favorecida', () => {
+    const untrained = Object.entries(TOR_CULTURE_DATA['hobbits-of-the-shire'].skills)
+      .filter(([, rank]) => rank === 0)
+      .map(([skill]) => skill)
+      .slice(0, 4);
+    // Cuatro habilidades a rango 2: 12 puntos, más de los 10 de una Compañía.
+    const spent: TorHeroBuild = {
+      ...hobbit,
+      experienceSkills: Object.fromEntries(untrained.map((skill) => [skill, 2])),
+    };
+    const over = validateTorBuild(spent, 'company')[0];
+    expect(over?.code).toBe('experienceOverBudget');
+    const book: TorHeroBuild = { ...spent, fromBook: { experience: 13, favoured: ['athletics'] } };
+    expect(validateTorBuild(book, 'company')).toEqual([]);
+    const sheet = computeTorSheet(book, 'company');
+    expect(sheet.experienceBudget).toBe(13);
+    expect(sheet.skills.athletics.favoured).toBe(true);
+    // En solitario hay 15: el libro no baja lo que da el modo.
+    expect(computeTorSheet(book, 'solo').experienceBudget).toBe(15);
+    expect(computeTorSheet({ ...book, fromBook: {} }, 'company').experienceBudget).toBe(10);
+  });
+
   it('un heredero usa la reserva, el nivel de vida del padre y una habilidad heredada', () => {
     const untrained = Object.entries(TOR_CULTURE_DATA['hobbits-of-the-shire'].skills)
       .filter(([, rank]) => rank === 0)

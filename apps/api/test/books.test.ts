@@ -548,3 +548,67 @@ describe('Otros sistemas', () => {
     expect(card?.text).toMatch(/1 × Salteador\nGarrote/);
   });
 });
+
+describe('Un héroe pregenerado con su hoja del libro', () => {
+  interface Hero {
+    id: string;
+    name: string;
+    build: Record<string, unknown>;
+    sheet: { skills: Record<string, { favoured: boolean }> };
+    problems: unknown[];
+  }
+  const heroes = async (id: string) =>
+    (await owner.json<{ heroes: Hero[] }>(owner.get(api(`/campaigns/${id}/tor`)))).heroes;
+
+  it('trae su Experiencia y su habilidad Favorecida de más, y editarlo no las quita ni las pone', async () => {
+    const book: Book = { ...clone(), key: 'molino-hoja' };
+    const pregens = book['pregens'] as { tor: { build: Record<string, unknown> } }[];
+    const lino = pregens[0]?.tor.build ?? {};
+    // 11 puntos: en una Compañía de tres o más héroes solo hay 10.
+    lino['experienceSkills'] = { lore: 2, awareness: 2 };
+    lino['fromBook'] = { experience: 11, favoured: ['athletics'] };
+    const id = await uploadBook(owner, book);
+    const created = await owner.post(api('/campaigns'), {
+      kind: 'campaign',
+      title: 'La hoja del libro',
+      rpgSystem: 'The One Ring 2e',
+      ruleset: 'tor-strider',
+      firstAdventure: { book: { bookId: id, pregens: ['lino', 'runa'] } },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const campaign = created.json<{ campaign: { id: string } }>().campaign.id;
+    // Crear un héroe a mano no acepta lo que trae la hoja de un libro.
+    const create = (experienceSkills: Record<string, number>) =>
+      owner.post(api(`/campaigns/${campaign}/tor/heroes`), {
+        playerName: 'Ana',
+        build: {
+          ...lino,
+          name: 'Otra',
+          experienceSkills,
+          fromBook: { experience: 20, favoured: ['awe'] },
+        },
+      });
+    expect((await create({ lore: 2, awareness: 2 })).statusCode).toBe(422);
+    expect((await create({ lore: 2 })).statusCode).toBe(201);
+
+    // Con tres héroes, la Compañía tiene 10 puntos: al del libro le valen sus 11.
+    const [book1, , other] = await heroes(campaign);
+    expect(book1?.sheet.skills['athletics']?.favoured).toBe(true);
+    expect(book1?.problems).toEqual([]);
+    expect(other?.build['fromBook']).toBeNull();
+    expect(other?.sheet.skills['awe']?.favoured).toBe(false);
+
+    const plain = Object.fromEntries(
+      Object.entries(book1?.build ?? {}).filter(([key]) => key !== 'fromBook'),
+    );
+    const edited = await owner.patch(api(`/campaigns/${campaign}/tor/heroes/${book1?.id ?? ''}`), {
+      build: { ...plain, name: 'Lino el del libro' },
+    });
+    expect(edited.statusCode, edited.body).toBe(200);
+    const [after] = await heroes(campaign);
+    expect(after?.name).toBe('Lino el del libro');
+    expect(after?.build['fromBook']).toEqual({ experience: 11, favoured: ['athletics'] });
+    expect(after?.sheet.skills['athletics']?.favoured).toBe(true);
+    expect(after?.problems).toEqual([]);
+  });
+});

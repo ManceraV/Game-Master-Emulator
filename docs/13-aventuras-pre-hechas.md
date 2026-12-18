@@ -33,7 +33,7 @@ Un archivo JSON. En la carpeta de trabajo se reparte en varios (`adventure.json`
 | `adversaries`, `combats` | Adversarios (los del reglamento por su id, o con sus propias estadísticas) y combates | Al empezar el combate |
 | `journeys`, `councils`, `tables` | Viajes por tramos, consejos y tablas de encuentros (también con el dado de Proeza) | Al empezarlos o tirar |
 | `handouts` | Cartas, retratos y mapas. `secret: true` para los que tienen secretos a la vista: no se pueden enseñar | Al enseñarlos |
-| `pregens` | Héroes del libro, con su construcción completa en The One Ring | Sí, para elegir |
+| `pregens` | Héroes del libro, con su construcción completa en The One Ring. Si su hoja trae algo que la creación no permite, va en `build.fromBook`: `experience` (la Experiencia previa que gastó el libro, si pasa de la del modo) y `favoured` (habilidades Favorecidas de más). Solo lo pone la biblioteca: crear un héroe lo ignora y editarlo lo conserva | Sí, para elegir |
 | `images` | PNG, JPEG o WebP en base64 | Las enseñadas |
 
 **Una escena** separa lo que se lee de lo que se descubre y de lo que solo sabe el GM:
