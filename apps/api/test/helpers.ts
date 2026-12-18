@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { type DatabaseHandle, openDatabase } from '@gme/db';
+import type { DatabaseHandle } from '@gme/db';
+import { openTestDatabase } from '@gme/db/testing';
 import { seededRng } from '@gme/engine';
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
 import { buildApp } from '../src/app.ts';
@@ -99,7 +100,8 @@ export async function createTestApp(
     { NODE_ENV: 'test', DEV_LOGIN: 'true', PUBLIC_URL: ORIGIN, ...env },
     '/',
   );
-  const handle = await openDatabase('pglite:memory');
+  // PGlite en memoria, o una base nueva en Postgres con TEST_DATABASE_URL (D11).
+  const handle = await openTestDatabase();
   await handle.migrate();
   const pem = generateKeyPairSync('ed25519').privateKey.export({ format: 'pem', type: 'pkcs8' });
   const signer = createSigner(pem);

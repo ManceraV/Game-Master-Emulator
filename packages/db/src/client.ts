@@ -19,6 +19,11 @@ export interface DatabaseHandle {
 export interface OpenDatabaseOptions {
   /** Carpeta de migraciones; por defecto, la del paquete. */
   migrationsFolder?: string;
+  /**
+   * Solo para los tests sobre pglite-socket (`testing.ts`): una sola conexión, que lee los tipos
+   * propios (los enum) al conectar. PGlite es una sola sesión y no aguanta dos conexiones a la vez.
+   */
+  singleConnection?: boolean;
 }
 
 const DEFAULT_MIGRATIONS = resolve(import.meta.dirname, '../migrations');
@@ -37,7 +42,11 @@ export async function openDatabase(
   if (url.startsWith('postgres://') || url.startsWith('postgresql://')) {
     const { default: postgres } = await import('postgres');
     const { drizzle } = await import('drizzle-orm/postgres-js');
-    const client = postgres(url, { max: 10, onnotice: () => undefined });
+    const client = postgres(url, {
+      max: options.singleConnection ? 1 : 10,
+      eager_types: options.singleConnection === true,
+      onnotice: () => undefined,
+    });
     const db = drizzle({ client, schema, casing: 'snake_case' });
     return {
       db,

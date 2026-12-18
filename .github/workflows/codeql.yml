@@ -1,0 +1,47 @@
+name: CodeQL
+
+# Análisis estático de seguridad del código TypeScript y JavaScript (docs/01 §1.11). Las alertas van
+# a la pestaña Security del repositorio. Este job solo falla si no puede analizar o subir los
+# resultados, no por lo que encuentra: así no para los despliegues. En un PR, GitHub añade aparte su
+# comprobación «CodeQL» con las alertas nuevas.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Cada lunes, también sin cambios: las consultas de CodeQL se actualizan. Fuera de la hora en
+    # punto, cuando GitHub va más cargado.
+    - cron: '41 6 * * 1'
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analizar (javascript-typescript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          # TypeScript se analiza sin compilar.
+          build-mode: none
+          # Las de serie más las de precisión media: hay login, OAuth, subidas y descargas de
+          # imágenes. Una alerta de más solo cuesta revisarla; no para ningún despliegue.
+          queries: security-extended
+          config: |
+            paths-ignore:
+              # Pruebas y fixtures: credenciales falsas y datos inventados a propósito.
+              - '**/test/**'
+              - e2e
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:javascript-typescript

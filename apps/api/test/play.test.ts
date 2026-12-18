@@ -256,6 +256,23 @@ describe('Una aventura de principio a fin', () => {
   });
 });
 
+describe('Jugadas a la vez', () => {
+  // Con Postgres de verdad (CI) cada petición va por su conexión: el FOR UPDATE sobre la aventura
+  // las pone en fila. El registro tiene que seguir sin huecos ni ramas; lo comprueba el siguiente.
+  it('ocho tiradas simultáneas entran una detrás de otra', async () => {
+    const latest = await client.json<{ events: OracleEvent[] }>(
+      client.get(api(`/adventures/${adventureId}/events?limit=1`)),
+    );
+    const last = latest.events[0]?.seq ?? -1;
+    const responses = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => playOn('/dice', { expression: '1d6', label: `d${i}` })),
+    );
+    for (const response of responses) expect(response.statusCode, response.body).toBe(200);
+    const seqs = responses.map((r) => r.json<Play>().events[0]?.seq ?? -1).sort((a, b) => a - b);
+    expect(seqs).toEqual(Array.from({ length: 8 }, (_, i) => last + 1 + i));
+  });
+});
+
 describe('Registro verificable', () => {
   it('el log exportado verifica sin conexión con la clave pública', async () => {
     const log = await client.json<z.infer<typeof AdventureLog>>(

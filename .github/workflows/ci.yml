@@ -50,6 +50,67 @@ jobs:
       - run: bash infra/backup/install-postgres.sh 17
       - run: bash infra/backup/test.sh
 
+  postgres:
+    # Los tests de la API y de packages/db contra un Postgres 17 de verdad y con el driver de
+    # producción (D11): cada app de prueba crea su base y la borra. PGlite es una sola sesión, así
+    # que esto es lo que prueba la concurrencia (FOR UPDATE, el bloqueo de las migraciones).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:54329/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash infra/backup/install-postgres.sh 17
+      - name: Arrancar Postgres 17
+        # Como PGlite y Neon: C.UTF-8 y UTC. Sin fsync, porque nada de esto tiene que sobrevivir.
+        # Un puerto propio, por si apt dejó en marcha el cluster de serie, y conexiones de sobra
+        # para los procesos de vitest en paralelo (cada app de prueba abre hasta 10).
+        run: |
+          "$PG_BIN/initdb" --pgdata="$RUNNER_TEMP/pg" --username=postgres --auth=trust \
+            --encoding=UTF8 --locale=C.UTF-8 --no-sync >/dev/null
+          "$PG_BIN/pg_ctl" --pgdata="$RUNNER_TEMP/pg" --log="$RUNNER_TEMP/pg.log" --wait \
+            --options="-p 54329 -c listen_addresses=127.0.0.1 -c unix_socket_directories= \
+            -c max_connections=300 -c fsync=off -c synchronous_commit=off -c timezone=UTC" start
+      - name: Tests de packages/db y de la API
+        run: pnpm --filter @gme/db --filter @gme/api test
+      - name: Registro de Postgres si falla
+        if: failure()
+        run: cat "$RUNNER_TEMP/pg.log" || true
+
+  audit:
+    # Vulnerabilidades conocidas (pnpm audit, con el lockfile: no hace falta instalar). Solo rompe
+    # una alta o crítica en lo que va a producción; las de desarrollo avisan sin parar el despliegue.
+    # Si el registro de npm no responde, avisa y sigue: una caída de npm no debe parar a Render.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+      - name: Producción, altas y críticas
+        run: |
+          status=0
+          out=$(pnpm audit --prod --audit-level high --ignore-registry-errors 2>&1) || status=$?
+          echo "$out"
+          if [[ "$out" == *"audit endpoint"* ]]; then
+            echo "::warning title=pnpm audit::El registro de npm no respondió: esta vez no se comprobó nada."
+          fi
+          exit "$status"
+      - name: Desarrollo, solo aviso
+        run: |
+          if ! out=$(pnpm audit --dev --audit-level high --ignore-registry-errors 2>&1); then
+            echo "::warning title=pnpm audit::Vulnerabilidad alta o crítica en una dependencia de desarrollo; el detalle, en este paso."
+          fi
+          echo "$out"
+
   e2e:
     # Criterio de la fase 1: una aventura completa en el ordenador y en el móvil (e2e/).
     needs: check

@@ -1,8 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-/** `execute` devuelve una forma distinta según el driver; en los tests siempre es PGlite. */
-const rowsOf = <T>(result: unknown): T[] => (result as { rows: T[] }).rows;
 import {
   adventures,
   allowPurge,
@@ -12,12 +11,13 @@ import {
   openDatabase,
   users,
 } from '../src/index.ts';
+import { openTestDatabase, rowsOf, testDatabaseKind } from '../src/testing.ts';
 
 let handle: DatabaseHandle;
 let adventureId: string;
 
 beforeAll(async () => {
-  handle = await openDatabase('pglite:memory');
+  handle = await openTestDatabase();
   await handle.migrate();
   const [user] = await handle.db.insert(users).values({ displayName: 'Ana' }).returning();
   if (!user) throw new Error('sin usuario');
@@ -95,5 +95,36 @@ describe('Migraciones y registro solo de inserción', () => {
       sql`select current_setting('gme.allow_purge', true) as purge`,
     );
     expect(rowsOf<{ purge: string | null }>(result)[0]?.purge ?? '').not.toBe('on');
+  });
+});
+
+// Solo con Postgres de verdad (CI): PGlite es una sola sesión y no tiene con quién competir.
+describe.runIf(testDatabaseKind() === 'postgres')('Migraciones al arrancar dos servidores', () => {
+  it('migran una sola vez, uno detrás del otro, y sueltan el bloqueo', async () => {
+    const journal = JSON.parse(
+      readFileSync(resolve(import.meta.dirname, '../migrations/meta/_journal.json'), 'utf8'),
+    ) as { entries: unknown[] };
+    const fresh = await openTestDatabase();
+    try {
+      const other = await openDatabase(fresh.url ?? '');
+      try {
+        await Promise.all([fresh.migrate(), other.migrate()]);
+        const count = async (query: ReturnType<typeof sql>) =>
+          rowsOf<{ n: number }>(await fresh.db.execute(query))[0]?.n;
+        expect(await count(sql`select count(*)::int as n from drizzle.__drizzle_migrations`)).toBe(
+          journal.entries.length,
+        );
+        // El bloqueo es de la sesión: si se soltara por otra conexión del pool, seguiría tomado y
+        // el siguiente despliegue se quedaría esperando al migrar.
+        expect(
+          await count(sql`select count(*)::int as n from pg_locks where locktype = 'advisory'
+            and database = (select oid from pg_database where datname = current_database())`),
+        ).toBe(0);
+      } finally {
+        await other.close();
+      }
+    } finally {
+      await fresh.close();
+    }
   });
 });

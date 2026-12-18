@@ -14,7 +14,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D8 | Inicio de sesión | Solo Google y Discord | Aceptada |
 | D9 | Clientes MCP objetivo | Claude | Aceptada |
 | D10 | Biblioteca de autenticación | `arctic` para el login y sesiones propias; servidor OAuth propio para MCP en la fase 2 | Implementada, pendiente de revisión (2026-12-14) |
-| D11 | Base de datos en desarrollo y tests | PGlite (Postgres en WASM) sin Docker; Postgres 17 en producción | Implementada, pendiente de revisión (2026-12-14) |
+| D11 | Base de datos en desarrollo y tests | PGlite (Postgres en WASM) sin Docker; Postgres 17 en producción y, en CI, también para los tests | Implementada (2026-12-14); tests contra Postgres 17 en CI desde el 2026-12-18; pendiente de revisión |
 | D14 | Mesa compartida entre cuentas | Enlace de invitación; dueño y jugadores; la Mesa se refrescaba cada 2,5 s hasta el tiempo real (D23) | Implementada, pendiente de revisión (2026-12-14) |
 | D15 | Voz del GM | `gm_narrate` publica la narración en la Mesa; cada pantalla la lee con la voz del navegador o con audio de ElevenLabs (`eleven_v4_turbo`) generado en el servidor, con tope mensual de créditos | Implementada, pendiente de revisión (2026-12-15) |
 | D16 | Gráficos 3D | Three.js (React Three Fiber + cannon-es) cargado aparte; dados, ambiente, combate y mapa; el servidor decide, la animación solo muestra | Dados (2026-12-14), ambiente de mesa, combate y mapa de viaje (2026-12-15) implementados, pendientes de revisión |
@@ -126,15 +126,21 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 **Resolución:** `DATABASE_URL` elige el driver.
 - `postgres://…` usa postgres.js contra PostgreSQL 17. Es la opción de producción y de Docker.
 - `pglite:<carpeta>` usa PGlite (Postgres compilado a WASM) dentro del proceso, con los datos en esa carpeta. Es el valor por defecto en desarrollo (`.data/dev-db`).
-- `pglite:memory` crea una base en memoria. La usan los tests de integración.
+- `pglite:memory` crea una base en memoria. La usan los tests de integración y los e2e.
+
+**Tests (2026-12-18):** `TEST_DATABASE_URL` elige la base de los tests de `packages/db` y de la API (`openTestDatabase`, en `@gme/db/testing`):
+- Sin ella, PGlite en memoria, como hasta ahora.
+- `postgres://…`, un servidor y un usuario que pueda crear bases: cada app de prueba crea su propia base, usa postgres.js y la borra al cerrar. Así corre el job `postgres` de CI, con Postgres 17 (§1.11). En local vale el de `infra/docker-compose.dev.yml`: `TEST_DATABASE_URL=postgres://gme:gme@127.0.0.1:5432/gme pnpm test`.
+- `pglite-socket`: PGlite detrás de un servidor TCP en 127.0.0.1 (`@electric-sql/pglite-socket`), también con postgres.js. Sirve para probar el driver de producción en una máquina sin Postgres, pero con una sola conexión. pglite-socket reparte las conexiones sobre la única sesión de PGlite, y postgres.js manda cada consulta en dos tandas: Parse y, tras la respuesta, Bind. Lo que se cuele en medio borra la sentencia a medias, aunque sea el saludo de la conexión aparte con la que postgres.js lee los tipos enum. Por eso en este modo el pool tiene una conexión que lee los tipos al conectar, y la base llega ya migrada. No prueba la concurrencia.
 
 Los dos drivers ejecutan las mismas migraciones de drizzle-kit, trigger de solo inserción incluido.
 
 **Por qué:** la máquina de desarrollo no tiene Docker, y así los tests de la API corren en segundos sin servicios externos.
 
 **Consecuencias:**
-- PGlite atiende una sola conexión. Basta para desarrollo y tests, pero no prueba la concurrencia: el `FOR UPDATE` sobre la aventura y el `pg_advisory_lock` de las migraciones solo se ejercitan con Postgres real.
-- Cuando haya CI, debe ejecutar los tests también contra un Postgres efímero (§1.11).
+- PGlite atiende una sola conexión. Basta para desarrollo y tests, pero no prueba la concurrencia: el `FOR UPDATE` sobre la aventura y el `pg_advisory_lock` de las migraciones solo se ejercitan con Postgres real. Desde el 2026-12-18 lo hace el job `postgres` de CI, con dos pruebas que con PGlite no tienen con quién competir: ocho jugadas a la vez sobre una aventura, y dos arranques que migran la misma base a la vez y sueltan el bloqueo.
+- PGlite también atiende las consultas de una en una, y eso esconde carreras entre una petición y lo que sigue en segundo plano. Con pglite-socket salió una en la prueba de los retratos: el pintor falso acababa antes de que la petición releyera el retrato. La prueba ahora espera a que se lea.
+- PGlite 0.6 es Postgres 19 y producción es Postgres 17: una consulta que use algo de 18 o 19 pasa con PGlite y falla en producción. El job `postgres` lo detecta.
 
 ## D12. Despliegue gratuito
 
