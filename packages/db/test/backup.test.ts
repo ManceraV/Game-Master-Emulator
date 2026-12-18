@@ -8,7 +8,8 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { campaigns, type DatabaseHandle, openDatabase, sessions } from '../src/index.ts';
+import { campaigns, type DatabaseHandle, sessions } from '../src/index.ts';
+import { openTestDatabase, rowsOf } from '../src/testing.ts';
 import { seedGame } from './backup-fixture.ts';
 
 const folder = resolve(import.meta.dirname, '../../../infra/backup');
@@ -17,8 +18,7 @@ const read = (name: string) => readFileSync(resolve(folder, name), 'utf8');
 describe('huella de la base', () => {
   let handle: DatabaseHandle;
   const rows = async <T>(query: string): Promise<T[]> => {
-    const result: unknown = await handle.db.execute(sql.raw(query));
-    return (result as { rows: T[] }).rows;
+    return rowsOf<T>(await handle.db.execute(sql.raw(query)));
   };
   /** Lo mismo que psql con \gexec: ejecuta la consulta que devuelve la consulta. */
   const fingerprint = async () => {
@@ -30,7 +30,7 @@ describe('huella de la base', () => {
   };
 
   beforeAll(async () => {
-    handle = await openDatabase('pglite:memory');
+    handle = await openTestDatabase();
     await handle.migrate();
     await seedGame(handle.db);
   });

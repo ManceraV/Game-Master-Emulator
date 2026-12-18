@@ -71,6 +71,22 @@ const settled = (characterId: string) =>
     return found;
   });
 const used = async () => (await client.json<{ used: number }>(client.get(api('/images')))).used;
+/**
+ * El próximo encargo espera a `release`: así la respuesta se lee mientras se pinta. Si acabara
+ * solo, con Postgres de verdad podría guardarse antes de que la petición relea el retrato.
+ */
+const hold = (ends: () => Promise<{ image: Uint8Array }>) => {
+  let release: () => void = () => undefined;
+  outcome = () =>
+    new Promise((resolve, reject) => {
+      release = () => {
+        ends().then(resolve, reject);
+      };
+    });
+  return () => {
+    release();
+  };
+};
 
 async function illustrate(body: object): Promise<Illustration> {
   const created = await client.json<Illustration>(
@@ -125,6 +141,7 @@ beforeEach(() => {
 
 describe('el retrato', () => {
   it('se pinta en segundo plano, con su concepto y el estilo de la campaña', async () => {
+    const release = hold(() => Promise.resolve({ image: PNG }));
     const response = await paint(berit);
     expect(response.statusCode, response.body).toBe(200);
     expect(response.json<Portrait>()).toMatchObject({
@@ -137,6 +154,7 @@ describe('el retrato', () => {
       imageAt: null,
       authorName: 'Retratista',
     });
+    release();
     const done = await settled(berit);
     expect(done).toMatchObject({ status: 'ready', error: null });
     expect(done.imageAt).not.toBeNull();
@@ -155,10 +173,11 @@ describe('el retrato', () => {
     const before = await settled(osric);
     expect(before.characterName).toBe('Osric el Gris');
 
-    outcome = () => Promise.reject(new ImageError('refused', 'No lo pinta.', 400));
     const count = await used();
+    const refuse = hold(() => Promise.reject(new ImageError('refused', 'No lo pinta.', 400)));
     const again = (await paint(osric, { description: 'Capa gris.' })).json<Portrait>();
     expect(again).toMatchObject({ id: before.id, status: 'pending', imageAt: before.imageAt });
+    refuse();
     expect(await settled(osric)).toMatchObject({
       status: 'failed',
       error: 'refused',

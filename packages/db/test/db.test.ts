@@ -1,23 +1,20 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-/** `execute` devuelve una forma distinta según el driver; en los tests siempre es PGlite. */
-const rowsOf = <T>(result: unknown): T[] => (result as { rows: T[] }).rows;
 import {
   adventures,
   allowPurge,
   campaigns,
   type DatabaseHandle,
   oracleEvents,
-  openDatabase,
   users,
 } from '../src/index.ts';
+import { openTestDatabase, rowsOf } from '../src/testing.ts';
 
 let handle: DatabaseHandle;
 let adventureId: string;
 
 beforeAll(async () => {
-  handle = await openDatabase('pglite:memory');
+  handle = await openTestDatabase();
   await handle.migrate();
   const [user] = await handle.db.insert(users).values({ displayName: 'Ana' }).returning();
   if (!user) throw new Error('sin usuario');

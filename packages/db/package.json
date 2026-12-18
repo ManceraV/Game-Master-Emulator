@@ -5,7 +5,8 @@
   "description": "Esquema Drizzle, migraciones y conexión (Postgres en producción, PGlite en desarrollo y tests).",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -20,6 +21,7 @@
     "postgres": "^4.3.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite-socket": "^0.3.4",
     "drizzle-kit": "^0.31.11",
     "typescript": "6.0.3",
     "vitest": "^5.1.2"
