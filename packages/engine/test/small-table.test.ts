@@ -110,6 +110,24 @@ describe('fitFoes', () => {
     }
   });
 
+  it('lo que sobra va, de uno en uno, a los grupos que más se quedaron cortos', () => {
+    // Tres grupos de 1 y dos héroes de tres: quedan 2, los dos primeros.
+    const trio = [group(fixed(1)), group(fixed(1)), group(fixed(1))];
+    expect(fitFoes(trio, 2, 3)).toEqual({ booked: [1, 1, 1], counts: [1, 1, 0], adjusted: true });
+  });
+
+  it('si ningún grupo admite más, se queda con los que hay', () => {
+    // Con 2 de 4 tocarían 2, pero el primer grupo no pone a nadie con 2 héroes.
+    const few = [group(perHero(-2)), group(fixed(1))];
+    expect(fitFoes(few, 2, 4)).toEqual({ booked: [0, 1], counts: [0, 1], adjusted: false });
+  });
+
+  it('si ningún grupo pone a nadie, queda uno del primero', () => {
+    const empty = [group(perHero(-1)), group(perHero(-1))];
+    expect(fitFoes(empty, 1, 3).counts).toEqual([1, 0]);
+    expect(fitFoes(empty, 1, 1).counts).toEqual([1, 0]);
+  });
+
   it('un combate sin cambios de cantidad ni jefe no se da por ajustado', () => {
     expect(fitFoes([group(fixed(1))], 1, 3)).toEqual({
       booked: [1],
