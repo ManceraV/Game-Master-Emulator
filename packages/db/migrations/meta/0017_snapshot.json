@@ -70,12 +70,8 @@
           "name": "accounts_user_id_users_id_fk",
           "tableFrom": "accounts",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -85,10 +81,7 @@
         "accounts_provider_providerAccountId_unique": {
           "name": "accounts_provider_providerAccountId_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "provider",
-            "provider_account_id"
-          ]
+          "columns": ["provider", "provider_account_id"]
         }
       },
       "policies": {},
@@ -142,12 +135,8 @@
           "name": "adventure_book_images_book_id_adventure_books_id_fk",
           "tableFrom": "adventure_book_images",
           "tableTo": "adventure_books",
-          "columnsFrom": [
-            "book_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["book_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -155,10 +144,7 @@
       "compositePrimaryKeys": {
         "adventure_book_images_book_id_key_pk": {
           "name": "adventure_book_images_book_id_key_pk",
-          "columns": [
-            "book_id",
-            "key"
-          ]
+          "columns": ["book_id", "key"]
         }
       },
       "uniqueConstraints": {},
@@ -234,12 +220,8 @@
           "name": "adventure_books_owner_id_users_id_fk",
           "tableFrom": "adventure_books",
           "tableTo": "users",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -249,10 +231,7 @@
         "adventure_books_ownerId_key_unique": {
           "name": "adventure_books_ownerId_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "owner_id",
-            "key"
-          ]
+          "columns": ["owner_id", "key"]
         }
       },
       "policies": {},
@@ -301,12 +280,8 @@
           "name": "adventure_checkpoints_adventure_id_adventures_id_fk",
           "tableFrom": "adventure_checkpoints",
           "tableTo": "adventures",
-          "columnsFrom": [
-            "adventure_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["adventure_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -314,10 +289,7 @@
       "compositePrimaryKeys": {
         "adventure_checkpoints_adventure_id_seq_pk": {
           "name": "adventure_checkpoints_adventure_id_seq_pk",
-          "columns": [
-            "adventure_id",
-            "seq"
-          ]
+          "columns": ["adventure_id", "seq"]
         }
       },
       "uniqueConstraints": {},
@@ -421,12 +393,8 @@
           "name": "adventure_reveals_adventure_id_adventures_id_fk",
           "tableFrom": "adventure_reveals",
           "tableTo": "adventures",
-          "columnsFrom": [
-            "adventure_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["adventure_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -434,12 +402,8 @@
           "name": "adventure_reveals_scene_id_scenes_id_fk",
           "tableFrom": "adventure_reveals",
           "tableTo": "scenes",
-          "columnsFrom": [
-            "scene_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["scene_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -447,12 +411,8 @@
           "name": "adventure_reveals_illustration_id_illustrations_id_fk",
           "tableFrom": "adventure_reveals",
           "tableTo": "illustrations",
-          "columnsFrom": [
-            "illustration_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["illustration_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -589,12 +549,8 @@
           "name": "adventures_campaign_id_campaigns_id_fk",
           "tableFrom": "adventures",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -602,12 +558,8 @@
           "name": "adventures_book_id_adventure_books_id_fk",
           "tableFrom": "adventures",
           "tableTo": "adventure_books",
-          "columnsFrom": [
-            "book_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["book_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -617,10 +569,7 @@
         "adventures_campaignId_number_unique": {
           "name": "adventures_campaignId_number_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "campaign_id",
-            "number"
-          ]
+          "columns": ["campaign_id", "number"]
         }
       },
       "policies": {},
@@ -687,12 +636,8 @@
           "name": "audit_log_user_id_users_id_fk",
           "tableFrom": "audit_log",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -795,12 +740,8 @@
           "name": "campaign_invites_campaign_id_campaigns_id_fk",
           "tableFrom": "campaign_invites",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -808,12 +749,8 @@
           "name": "campaign_invites_created_by_users_id_fk",
           "tableFrom": "campaign_invites",
           "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -823,9 +760,7 @@
         "campaign_invites_tokenHash_unique": {
           "name": "campaign_invites_tokenHash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -885,12 +820,8 @@
           "name": "campaign_members_campaign_id_campaigns_id_fk",
           "tableFrom": "campaign_members",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -898,12 +829,8 @@
           "name": "campaign_members_user_id_users_id_fk",
           "tableFrom": "campaign_members",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -911,10 +838,7 @@
       "compositePrimaryKeys": {
         "campaign_members_campaign_id_user_id_pk": {
           "name": "campaign_members_campaign_id_user_id_pk",
-          "columns": [
-            "campaign_id",
-            "user_id"
-          ]
+          "columns": ["campaign_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1050,12 +974,8 @@
           "name": "campaigns_owner_id_users_id_fk",
           "tableFrom": "campaigns",
           "tableTo": "users",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1144,12 +1064,8 @@
           "name": "chronicle_chapters_scene_id_scenes_id_fk",
           "tableFrom": "chronicle_chapters",
           "tableTo": "scenes",
-          "columnsFrom": [
-            "scene_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["scene_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1157,12 +1073,8 @@
           "name": "chronicle_chapters_adventure_id_adventures_id_fk",
           "tableFrom": "chronicle_chapters",
           "tableTo": "adventures",
-          "columnsFrom": [
-            "adventure_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["adventure_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1170,12 +1082,8 @@
           "name": "chronicle_chapters_author_id_users_id_fk",
           "tableFrom": "chronicle_chapters",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1268,12 +1176,8 @@
           "name": "elements_campaign_id_campaigns_id_fk",
           "tableFrom": "elements",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1314,12 +1218,8 @@
           "name": "gm_web_campaigns_campaign_id_campaigns_id_fk",
           "tableFrom": "gm_web_campaigns",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1327,12 +1227,8 @@
           "name": "gm_web_campaigns_enabled_by_users_id_fk",
           "tableFrom": "gm_web_campaigns",
           "tableTo": "users",
-          "columnsFrom": [
-            "enabled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["enabled_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1445,12 +1341,8 @@
           "name": "gm_web_messages_adventure_id_adventures_id_fk",
           "tableFrom": "gm_web_messages",
           "tableTo": "adventures",
-          "columnsFrom": [
-            "adventure_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["adventure_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1458,12 +1350,8 @@
           "name": "gm_web_messages_author_id_users_id_fk",
           "tableFrom": "gm_web_messages",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1471,12 +1359,8 @@
           "name": "gm_web_messages_turn_id_gm_web_turns_id_fk",
           "tableFrom": "gm_web_messages",
           "tableTo": "gm_web_turns",
-          "columnsFrom": [
-            "turn_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["turn_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1486,10 +1370,7 @@
         "gm_web_messages_adventureId_seq_unique": {
           "name": "gm_web_messages_adventureId_seq_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "adventure_id",
-            "seq"
-          ]
+          "columns": ["adventure_id", "seq"]
         }
       },
       "policies": {},
@@ -1662,12 +1543,8 @@
           "name": "gm_web_turns_adventure_id_adventures_id_fk",
           "tableFrom": "gm_web_turns",
           "tableTo": "adventures",
-          "columnsFrom": [
-            "adventure_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["adventure_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1675,12 +1552,8 @@
           "name": "gm_web_turns_requested_by_users_id_fk",
           "tableFrom": "gm_web_turns",
           "tableTo": "users",
-          "columnsFrom": [
-            "requested_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["requested_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1779,12 +1652,8 @@
           "name": "idempotency_keys_user_id_users_id_fk",
           "tableFrom": "idempotency_keys",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1792,10 +1661,7 @@
       "compositePrimaryKeys": {
         "idempotency_keys_user_id_key_pk": {
           "name": "idempotency_keys_user_id_key_pk",
-          "columns": [
-            "user_id",
-            "key"
-          ]
+          "columns": ["user_id", "key"]
         }
       },
       "uniqueConstraints": {},
@@ -1832,12 +1698,8 @@
           "name": "illustration_images_illustration_id_illustrations_id_fk",
           "tableFrom": "illustration_images",
           "tableTo": "illustrations",
-          "columnsFrom": [
-            "illustration_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["illustration_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2003,12 +1865,8 @@
           "name": "illustrations_adventure_id_adventures_id_fk",
           "tableFrom": "illustrations",
           "tableTo": "adventures",
-          "columnsFrom": [
-            "adventure_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["adventure_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2016,12 +1874,8 @@
           "name": "illustrations_scene_id_scenes_id_fk",
           "tableFrom": "illustrations",
           "tableTo": "scenes",
-          "columnsFrom": [
-            "scene_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["scene_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2029,12 +1883,8 @@
           "name": "illustrations_event_id_oracle_events_id_fk",
           "tableFrom": "illustrations",
           "tableTo": "oracle_events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2042,12 +1892,8 @@
           "name": "illustrations_author_id_users_id_fk",
           "tableFrom": "illustrations",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2170,12 +2016,8 @@
           "name": "journal_entries_adventure_id_adventures_id_fk",
           "tableFrom": "journal_entries",
           "tableTo": "adventures",
-          "columnsFrom": [
-            "adventure_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["adventure_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2183,12 +2025,8 @@
           "name": "journal_entries_scene_id_scenes_id_fk",
           "tableFrom": "journal_entries",
           "tableTo": "scenes",
-          "columnsFrom": [
-            "scene_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["scene_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2196,12 +2034,8 @@
           "name": "journal_entries_author_id_users_id_fk",
           "tableFrom": "journal_entries",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2292,12 +2126,8 @@
           "name": "lists_adventure_id_adventures_id_fk",
           "tableFrom": "lists",
           "tableTo": "adventures",
-          "columnsFrom": [
-            "adventure_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["adventure_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2356,12 +2186,8 @@
           "name": "mcp_auth_codes_grant_id_mcp_grants_id_fk",
           "tableFrom": "mcp_auth_codes",
           "tableTo": "mcp_grants",
-          "columnsFrom": [
-            "grant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["grant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2495,12 +2321,8 @@
           "name": "mcp_grants_user_id_users_id_fk",
           "tableFrom": "mcp_grants",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2508,12 +2330,8 @@
           "name": "mcp_grants_client_id_mcp_clients_id_fk",
           "tableFrom": "mcp_grants",
           "tableTo": "mcp_clients",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["client_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2589,12 +2407,8 @@
           "name": "mcp_tokens_grant_id_mcp_grants_id_fk",
           "tableFrom": "mcp_tokens",
           "tableTo": "mcp_grants",
-          "columnsFrom": [
-            "grant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["grant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2675,12 +2489,8 @@
           "name": "narration_audio_event_id_oracle_events_id_fk",
           "tableFrom": "narration_audio",
           "tableTo": "oracle_events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2835,12 +2645,8 @@
           "name": "oracle_events_adventure_id_adventures_id_fk",
           "tableFrom": "oracle_events",
           "tableTo": "adventures",
-          "columnsFrom": [
-            "adventure_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["adventure_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2848,12 +2654,8 @@
           "name": "oracle_events_scene_id_scenes_id_fk",
           "tableFrom": "oracle_events",
           "tableTo": "scenes",
-          "columnsFrom": [
-            "scene_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["scene_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2863,17 +2665,12 @@
         "oracle_events_hash_unique": {
           "name": "oracle_events_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "hash"
-          ]
+          "columns": ["hash"]
         },
         "oracle_events_adventureId_seq_unique": {
           "name": "oracle_events_adventureId_seq_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "adventure_id",
-            "seq"
-          ]
+          "columns": ["adventure_id", "seq"]
         }
       },
       "policies": {},
@@ -2975,12 +2772,8 @@
           "name": "player_characters_campaign_id_campaigns_id_fk",
           "tableFrom": "player_characters",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3020,12 +2813,8 @@
           "name": "portrait_images_portrait_id_portraits_id_fk",
           "tableFrom": "portrait_images",
           "tableTo": "portraits",
-          "columnsFrom": [
-            "portrait_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["portrait_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3201,12 +2990,8 @@
           "name": "portraits_campaign_id_campaigns_id_fk",
           "tableFrom": "portraits",
           "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["campaign_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3214,12 +2999,8 @@
           "name": "portraits_player_character_id_player_characters_id_fk",
           "tableFrom": "portraits",
           "tableTo": "player_characters",
-          "columnsFrom": [
-            "player_character_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["player_character_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3227,12 +3008,8 @@
           "name": "portraits_element_id_elements_id_fk",
           "tableFrom": "portraits",
           "tableTo": "elements",
-          "columnsFrom": [
-            "element_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["element_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3240,12 +3017,8 @@
           "name": "portraits_author_id_users_id_fk",
           "tableFrom": "portraits",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3303,12 +3076,8 @@
           "name": "push_subscriptions_session_id_sessions_id_fk",
           "tableFrom": "push_subscriptions",
           "tableTo": "sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3318,9 +3087,7 @@
         "push_subscriptions_endpoint_unique": {
           "name": "push_subscriptions_endpoint_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "endpoint"
-          ]
+          "columns": ["endpoint"]
         }
       },
       "policies": {},
@@ -3442,12 +3209,8 @@
           "name": "scenes_adventure_id_adventures_id_fk",
           "tableFrom": "scenes",
           "tableTo": "adventures",
-          "columnsFrom": [
-            "adventure_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["adventure_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3536,12 +3299,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3551,9 +3310,7 @@
         "sessions_tokenHash_unique": {
           "name": "sessions_tokenHash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -3665,97 +3422,57 @@
     "public.actor_type": {
       "name": "actor_type",
       "schema": "public",
-      "values": [
-        "user",
-        "mcpClient"
-      ]
+      "values": ["user", "mcpClient"]
     },
     "public.adventure_status": {
       "name": "adventure_status",
       "schema": "public",
-      "values": [
-        "active",
-        "completed"
-      ]
+      "values": ["active", "completed"]
     },
     "public.auth_provider": {
       "name": "auth_provider",
       "schema": "public",
-      "values": [
-        "google",
-        "discord",
-        "dev",
-        "accessCode"
-      ]
+      "values": ["google", "discord", "dev", "accessCode"]
     },
     "public.campaign_kind": {
       "name": "campaign_kind",
       "schema": "public",
-      "values": [
-        "oneShot",
-        "adventure",
-        "campaign"
-      ]
+      "values": ["oneShot", "adventure", "campaign"]
     },
     "public.element_kind": {
       "name": "element_kind",
       "schema": "public",
-      "values": [
-        "thread",
-        "character",
-        "feature"
-      ]
+      "values": ["thread", "character", "feature"]
     },
     "public.element_status": {
       "name": "element_status",
       "schema": "public",
-      "values": [
-        "active",
-        "closed"
-      ]
+      "values": ["active", "closed"]
     },
     "public.illustration_status": {
       "name": "illustration_status",
       "schema": "public",
-      "values": [
-        "pending",
-        "ready",
-        "failed"
-      ]
+      "values": ["pending", "ready", "failed"]
     },
     "public.list_kind": {
       "name": "list_kind",
       "schema": "public",
-      "values": [
-        "threads",
-        "characters",
-        "features"
-      ]
+      "values": ["threads", "characters", "features"]
     },
     "public.locale": {
       "name": "locale",
       "schema": "public",
-      "values": [
-        "es",
-        "en"
-      ]
+      "values": ["es", "en"]
     },
     "public.mcp_token_kind": {
       "name": "mcp_token_kind",
       "schema": "public",
-      "values": [
-        "access",
-        "refresh"
-      ]
+      "values": ["access", "refresh"]
     },
     "public.member_role": {
       "name": "member_role",
       "schema": "public",
-      "values": [
-        "owner",
-        "player",
-        "viewer"
-      ]
+      "values": ["owner", "player", "viewer"]
     },
     "public.oracle_event_kind": {
       "name": "oracle_event_kind",
@@ -3793,28 +3510,17 @@
     "public.play_mode": {
       "name": "play_mode",
       "schema": "public",
-      "values": [
-        "solo",
-        "group"
-      ]
+      "values": ["solo", "group"]
     },
     "public.roll_source": {
       "name": "roll_source",
       "schema": "public",
-      "values": [
-        "server",
-        "manual"
-      ]
+      "values": ["server", "manual"]
     },
     "public.scene_type": {
       "name": "scene_type",
       "schema": "public",
-      "values": [
-        "first",
-        "expected",
-        "altered",
-        "interrupt"
-      ]
+      "values": ["first", "expected", "altered", "interrupt"]
     }
   },
   "schemas": {},
