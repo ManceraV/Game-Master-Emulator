@@ -823,6 +823,58 @@ export const es = {
     create: 'Programar',
   },
   // La app instalada y los avisos (D34, docs/12).
+  gmWeb: {
+    chat: {
+      title: 'GM de la app',
+      hint: 'Díganle qué hacen; la historia sigue en la mesa.',
+      log: 'Conversación con el GM',
+      label: 'Mensaje para el GM',
+      placeholder: '¿Qué hacen?',
+      send: 'Enviar',
+      gm: 'GM',
+      you: 'Tú',
+      pending: 'Esperando al GM…',
+      refused: 'El GM no pudo responder esto.',
+      empty: 'Escríbanle al GM para empezar: qué quieren hacer o cómo empieza la historia.',
+      viewer: 'Estás mirando: solo quienes juegan le escriben al GM.',
+    },
+    activity: {
+      thinking: 'El GM está pensando…',
+      narrate: 'El GM está narrando…',
+      picture: 'El GM está pintando una imagen…',
+      combat: 'El GM está llevando el combate…',
+      dice: 'El GM está tirando los dados…',
+      oracle: 'El GM está consultando el oráculo…',
+      scene: 'El GM está preparando la escena…',
+      notes: 'El GM está tomando notas…',
+      read: 'El GM está repasando la partida…',
+      working: 'El GM está trabajando…',
+    },
+    errors: {
+      budget: 'Se acabó lo que el GM puede gastar este mes. Vuelve el día 1.',
+      refusal: 'El GM no quiso seguir con eso. Prueben a decirlo de otra forma.',
+      limit: 'El GM hizo muchas cosas seguidas y se detuvo. Pídanle que siga.',
+      length: 'La respuesta del GM salió demasiado larga y se cortó.',
+      busy: 'Claude está saturado en este momento. Inténtalo en un rato.',
+      auth: 'La cuenta de Claude de esta app no funciona o se quedó sin saldo. Avísale a quien la administra.',
+      disabled: 'Apagaron el GM de la app mientras pensaba.',
+      interrupted: 'El servidor se reinició mientras el GM pensaba.',
+      api: 'No se pudo hablar con Claude.',
+    },
+    card: {
+      title: 'GM de la app',
+      hint: 'Claude dirige la partida desde aquí: narra, consulta el oráculo, tira y lleva los combates. En la Mesa aparece un chat para escribirle.',
+      toggle: 'Encender el GM de la app en esta campaña',
+      on: 'Encendido',
+      off: 'Apagado',
+      ownerOnly: 'Solo {{name}} puede encenderlo o apagarlo.',
+      connector:
+        'Mientras esté encendido, Claude por el conector (claude.ai) solo puede mirar la partida: así nunca hay dos GM a la vez.',
+      spend: 'Gastado este mes, entre todas las campañas: {{spent}} de {{limit}}.',
+      unavailable:
+        'Este servidor ya no tiene el GM de la app. Apágalo para volver a jugar con Claude por el conector.',
+    },
+  },
   phone: {
     title: 'En el celular',
     intro:

@@ -24,6 +24,8 @@ La URL tiene que ser exactamente `<PUBLIC_URL>/mcp`: el token se emite para ese 
 
 Para desconectar una app, ve a **Ajustes → Apps conectadas → Desconectar**. Eso revoca todos sus tokens al momento.
 
+Si la campaña tiene encendido el **GM de la app** ([D37](04-decisiones-abiertas.md#d37), [doc 16](16-gm-en-la-web.md)), por aquí Claude solo puede leerla: las tools que cambian algo responden con un error que le pide al dueño apagarlo. Así nunca hay dos GM a la vez.
+
 ## 6.2 Tools
 
 | Tool | Qué hace |

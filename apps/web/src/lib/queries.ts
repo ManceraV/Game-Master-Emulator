@@ -43,6 +43,8 @@ export const keys = {
   pushDevice: ['pushDevice'] as const,
   library: ['library'] as const,
   bookPlay: (adventureId: string) => ['bookPlay', adventureId] as const,
+  gmWeb: (campaignId: string) => ['gmWeb', campaignId] as const,
+  gmWebChat: (adventureId: string) => ['gmWebChat', adventureId] as const,
 };
 
 /**
@@ -172,6 +174,25 @@ export const bookPlayQuery = (adventureId: string, live: Interval = false) =>
     queryKey: keys.bookPlay(adventureId),
     queryFn: () => api('getBookPlay', { params: { adventureId } }),
     refetchInterval: live,
+  });
+
+/** GM en la web (D37): si se puede encender en la campaña y cuánto se gastó este mes. */
+export const gmWebQuery = (campaignId: string) =>
+  queryOptions({
+    queryKey: keys.gmWeb(campaignId),
+    queryFn: () => api('getGmWeb', { params: { campaignId } }),
+  });
+
+/** Mientras el GM piensa se pregunta más a menudo, por si el canal en vivo no está. */
+export const GM_THINKING_REFETCH_MS = 2500;
+
+/** El chat de la Mesa con el GM en la web (D37). */
+export const gmWebChatQuery = (adventureId: string, live: Interval = false) =>
+  queryOptions({
+    queryKey: keys.gmWebChat(adventureId),
+    queryFn: () => api('getGmWebChat', { params: { adventureId } }),
+    refetchInterval: (query) =>
+      query.state.data?.turn?.status === 'running' ? GM_THINKING_REFETCH_MS : live,
   });
 
 export const sessionsQuery = queryOptions({

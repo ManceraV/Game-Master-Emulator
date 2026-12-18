@@ -32,6 +32,7 @@ import {
   campaignQuery,
   eventsQuery,
   flattenEvents,
+  gmWebChatQuery,
   journalQuery,
   keys,
   meaningTablesQuery,
@@ -66,6 +67,7 @@ import {
 } from '../table/event-helpers.ts';
 import { type DialogKind, type ElementDraft, PlayDialogs } from '../table/play-dialogs.tsx';
 import { GmTools } from '../table/gm-tools.tsx';
+import { GmWebChatPanel } from '../table/gm-web-chat.tsx';
 import type { KeyedActions } from '../table/keyed-panel.tsx';
 import type { PerilActions } from '../table/peril-panel.tsx';
 import { type ListSetRequest, ListSetsDialog } from '../table/list-sets-ui.tsx';
@@ -268,6 +270,8 @@ export function TablePage() {
   /** Al tirar por una pista, el libro se cierra y vuelve a abrirse al acabar la tirada. */
   const [backToBook, setBackToBook] = useState(false);
   const me = useQuery(sessionQuery).data;
+  // GM de la app (D37): si está encendido en la campaña, su chat va arriba de los controles.
+  const gmChat = useQuery(gmWebChatQuery(adventureId, sharing.live)).data;
   const effects = useEffects3d();
   const ambience = useAmbience3d();
   const specialFx = useSpecialFx();
@@ -930,6 +934,9 @@ export function TablePage() {
               className="min-h-0 overflow-y-auto border-t border-line bg-surface/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
             >
               <div className="mx-auto flex max-w-3xl flex-col gap-3">
+                {gmChat?.enabled && !readOnly ? (
+                  <GmWebChatPanel adventureId={adventureId} chat={gmChat} />
+                ) : null}
                 {readOnly ? null : (
                   <CorrectionsBanner
                     state={state}

@@ -80,6 +80,28 @@ const Env = z.object({
     .url({ protocol: /^https?$/ })
     .optional()
     .catch(undefined),
+  /**
+   * GM en la web (D37): Claude dirige desde la app con la clave de la API de Anthropic del dueño del
+   * servicio. Sin clave no aparece. Un valor raro no tumba el servicio.
+   */
+  ANTHROPIC_API_KEY: z.string().max(300).optional().catch(undefined),
+  /** Otro servidor que hable como la API de Anthropic (las pruebas usan uno falso). */
+  ANTHROPIC_BASE_URL: z
+    .url({ protocol: /^https?$/ })
+    .optional()
+    .catch(undefined),
+  GM_MODEL: z
+    .string()
+    .regex(/^claude-[a-z0-9-]{3,60}$/)
+    .default('claude-opus-5-5')
+    .catch('claude-opus-5-5'),
+  /** Cuánto piensa antes de contestar: más es mejor y más caro (docs/16). */
+  GM_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium').catch('medium'),
+  /**
+   * Dólares al mes entre todas las partidas. 0 apaga el GM en la web. Hasta 2000: el gasto se
+   * cuenta en millonésimas de dólar en una columna `integer`, que llega a unos 2147.
+   */
+  GM_MONTHLY_LIMIT_USD: z.coerce.number().min(0).max(2000).default(15).catch(15),
 });
 
 /** Variable con la voz de ElevenLabs de cada tipo de personaje (D27). */
@@ -155,6 +177,16 @@ function imageServices(
   return services.sort((a, b) => Number(b.id === wanted) - Number(a.id === wanted));
 }
 
+/** GM en la web (D37). La clave nunca sale del servidor ni va a los logs. */
+export interface GmWebConfig {
+  apiKey: string;
+  baseUrl?: string;
+  model: string;
+  effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  /** Tope de gasto al mes, en millonésimas de dólar. */
+  monthlyLimitMicros: number;
+}
+
 /** Voz del GM en el servidor (D15). La clave nunca sale del servidor ni va a los logs. */
 export interface VoiceConfig {
   provider: 'elevenlabs';
@@ -201,6 +233,7 @@ export interface Config {
   voice: VoiceConfig | null;
   images: ImagesConfig;
   push: PushConfig | null;
+  gm: GmWebConfig | null;
 }
 
 /** Avisos en el celular (D34). La clave nunca sale del servidor ni va a los logs. */
@@ -274,6 +307,11 @@ export function loadConfig(raw: RawEnv, cwd: string): Config {
     IMAGE_SERVICE: raw['IMAGE_SERVICE']?.trim().toLowerCase() || undefined,
     IMAGE_MONTHLY_LIMIT: raw['IMAGE_MONTHLY_LIMIT']?.trim() || undefined,
     OPENAI_BASE_URL: raw['OPENAI_BASE_URL']?.trim() || undefined,
+    ANTHROPIC_API_KEY: secret(raw, 'ANTHROPIC_API_KEY')?.trim() || undefined,
+    ANTHROPIC_BASE_URL: raw['ANTHROPIC_BASE_URL']?.trim() || undefined,
+    GM_MODEL: raw['GM_MODEL']?.trim() || undefined,
+    GM_EFFORT: raw['GM_EFFORT']?.trim().toLowerCase() || undefined,
+    GM_MONTHLY_LIMIT_USD: raw['GM_MONTHLY_LIMIT_USD']?.trim() || undefined,
   });
   if (!parsed.success) {
     throw new ConfigError(`Configuración inválida:\n${z.prettifyError(parsed.error)}`);
@@ -330,6 +368,16 @@ export function loadConfig(raw: RawEnv, cwd: string): Config {
       // Apple rechaza los avisos si esto no es una dirección web o de correo de verdad.
       subject: publicUrl.protocol === 'https:' ? publicUrl.origin : 'mailto:dev@localhost',
     },
+    gm:
+      e.ANTHROPIC_API_KEY && e.GM_MONTHLY_LIMIT_USD > 0
+        ? {
+            apiKey: e.ANTHROPIC_API_KEY,
+            ...(e.ANTHROPIC_BASE_URL && { baseUrl: e.ANTHROPIC_BASE_URL.replace(/\/+$/, '') }),
+            model: e.GM_MODEL,
+            effort: e.GM_EFFORT,
+            monthlyLimitMicros: Math.round(e.GM_MONTHLY_LIMIT_USD * 1_000_000),
+          }
+        : null,
   };
 
   if (config.env === 'production') {

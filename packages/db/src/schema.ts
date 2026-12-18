@@ -869,3 +869,92 @@ export const voiceUsage = pgTable('voice_usage', {
   credits: integer().notNull().default(0),
   updatedAt: updatedAt(),
 });
+
+/**
+ * GM en la web (D37, docs/16): campañas en las que Claude dirige desde la app por la API de
+ * Anthropic. Que haya fila es que está encendido; apagarlo la borra.
+ */
+export const gmWebCampaigns = pgTable('gm_web_campaigns', {
+  campaignId: uuid()
+    .primaryKey()
+    .references(() => campaigns.id, { onDelete: 'cascade' }),
+  enabledBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  enabledAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Un turno del GM: desde que lee los mensajes de la mesa hasta que contesta (D37). */
+export const gmWebTurns = pgTable(
+  'gm_web_turns',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    adventureId: uuid()
+      .notNull()
+      .references(() => adventures.id, { onDelete: 'cascade' }),
+    status: text({ enum: ['running', 'done', 'failed', 'interrupted'] }).notNull(),
+    /** Por qué no terminó bien (`budget`, `refusal`, `limit`, `api`…); nulo si terminó bien. */
+    error: text(),
+    /** Detalle corto del error (p. ej. la categoría de un rechazo). Nunca el texto de la partida. */
+    detail: text(),
+    /** La herramienta que está usando ahora, para el «pensando…» de la Mesa. */
+    activity: text(),
+    apiCalls: integer().notNull().default(0),
+    toolCalls: integer().notNull().default(0),
+    inputTokens: integer().notNull().default(0),
+    outputTokens: integer().notNull().default(0),
+    cacheReadTokens: integer().notNull().default(0),
+    cacheWriteTokens: integer().notNull().default(0),
+    /** Gasto estimado del turno, en millonésimas de dólar. */
+    costMicros: integer().notNull().default(0),
+    /** Tramo del registro firmado que escribió este turno (`seq` del primero y del último). */
+    firstSeq: integer(),
+    lastSeq: integer(),
+    requestedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    startedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    index().on(t.adventureId, t.startedAt),
+    // Un turno a la vez por aventura, aunque algo falle en la cola de memoria.
+    uniqueIndex('gm_web_turns_one_running')
+      .on(t.adventureId)
+      .where(sql`${t.status} = 'running'`),
+  ],
+);
+
+/**
+ * La conversación con Claude de cada aventura (D37), tal cual: solo se añaden filas. `seq` da el
+ * orden en que se le mandan; es nulo mientras el mensaje de un jugador espera turno o si se rechazó.
+ */
+export const gmWebMessages = pgTable(
+  'gm_web_messages',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    adventureId: uuid()
+      .notNull()
+      .references(() => adventures.id, { onDelete: 'cascade' }),
+    seq: integer(),
+    role: text({ enum: ['user', 'assistant'] }).notNull(),
+    /** `player`: lo que escribe un jugador; `context`: la presentación de la partida; `toolResults`; `gm`. */
+    kind: text({ enum: ['player', 'context', 'toolResults', 'gm'] }).notNull(),
+    /** `pending`: espera turno; `sent`: ya es parte de la conversación; `refused`: Claude no lo aceptó. */
+    state: text({ enum: ['pending', 'sent', 'refused'] })
+      .notNull()
+      .default('sent'),
+    authorId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    /** Lo que escribió el jugador, para mostrarlo en el chat. */
+    text: text(),
+    /** Los bloques que se le mandan a Claude o que devolvió (pensamiento incluido), sin tocar. */
+    content: jsonb().$type<unknown[]>(),
+    turnId: uuid().references(() => gmWebTurns.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [unique().on(t.adventureId, t.seq), index().on(t.adventureId, t.createdAt)],
+);
+
+/** Gasto estimado del GM en la web en cada mes (`2026-12`, UTC), para el tope mensual. */
+export const gmWebUsage = pgTable('gm_web_usage', {
+  month: text().primaryKey(),
+  costMicros: integer().notNull().default(0),
+  apiCalls: integer().notNull().default(0),
+  updatedAt: updatedAt(),
+});

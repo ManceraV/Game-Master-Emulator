@@ -63,6 +63,15 @@ services:
       # Ilustraciones al mes entre todas las partidas; 60 son unos 2 USD. 0 las apaga.
       - key: IMAGE_MONTHLY_LIMIT
         value: '60'
+      # GM de la app (D37, docs/16): Claude dirige desde un chat de la Mesa por la API de
+      # Anthropic. La clave se crea en console.anthropic.com, con saldo aparte del plan de
+      # claude.ai. Sin ella, la función no aparece. Nunca llega al navegador.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Tope de gasto del GM de la app al mes, en dólares y entre todas las campañas; 0 lo apaga.
+      # Opcionales: GM_MODEL (claude-opus-5-5 si no se pone) y GM_EFFORT (medium).
+      - key: GM_MONTHLY_LIMIT_USD
+        value: '15'
       # Avisos en el celular (D34, docs/12): la clave del servidor, 32 bytes en base64. Render la
       # genera; no la cambies o los avisos dejan de llegar hasta que cada persona abra la app.
       - key: VAPID_PRIVATE_KEY

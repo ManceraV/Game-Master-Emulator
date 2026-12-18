@@ -31,6 +31,7 @@ import type {
   RuleSettings,
 } from '../lib/types.ts';
 import { DeleteCampaignDialog } from '../campaign/campaign-actions.tsx';
+import { GmWebCard } from '../campaign/gm-web-card.tsx';
 import { PortraitButton } from '../portraits/portrait.tsx';
 import { MembersPanel } from '../campaign/members-panel.tsx';
 import { QueryError } from './query-error.tsx';
@@ -139,6 +140,7 @@ function AdventuresTab({ campaign }: { campaign: Campaign }) {
           ))}
         </ul>
       )}
+      <GmWebCard campaign={campaign} />
       <Dialog
         open={open}
         onClose={() => {

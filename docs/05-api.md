@@ -246,3 +246,19 @@ Aventuras pre-hechas ([D35](04-decisiones-abiertas.md#d35), [doc 13](13-aventura
 | `POST /adventures/:id/book/councils/:key` | Empieza un consejo del libro |
 
 Para empezar una aventura de la biblioteca, `POST /campaigns` lleva `firstAdventure.book: {bookId, pregens}` y `POST /campaigns/:id/adventures` lleva `book`. El estado de la aventura trae `book: true` cuando sale de la biblioteca. `POST /adventures/:id/tor/combat/unadjust` (jugada) quita el ajuste a mesa pequeña del combate en curso.
+
+## 5.13 GM de la app
+
+Claude como GM dentro de la app, por la API de Anthropic ([D37](04-decisiones-abiertas.md#d37), [doc 16](16-gm-en-la-web.md)). Sin `ANTHROPIC_API_KEY` en el servidor, `available` es `false` y encenderlo responde 409.
+
+| Endpoint | Qué hace |
+|----------|----------|
+| `GET /campaigns/:campaignId/gm-web` | `{ available, enabled, canManage, spentUsd, limitUsd }`. Cualquier miembro. `spentUsd` es lo gastado este mes entre todas las campañas |
+| `PATCH /campaigns/:campaignId/gm-web` · `{enabled}` | Lo enciende o lo apaga. Solo el dueño (403 para el resto). Responde el estado nuevo |
+| `GET /adventures/:adventureId/gm-web` | El chat: `{ enabled, canWrite, messages, turn }`. Cualquier miembro. `messages` son los últimos 80 en orden (`kind`: `player` o `gm`; `state`: `pending`, `sent` o `refused`; `mine`). `turn` es el último turno: `status` (`running`, `done`, `failed`, `interrupted`), `activity` (la tool en curso) y `error` |
+| `POST /adventures/:adventureId/gm-web/messages` · `{text}` | Le escribe al GM (1–2000 caracteres). Pide poder jugar. Responde **202** con el chat: el turno sigue en segundo plano. 409 si está apagado o se llegó al tope del mes. 30 por minuto |
+| `POST /adventures/:adventureId/gm-web/retry` | Sigue tras un turno fallido o interrumpido. Pide poder jugar. 202. 10 por minuto |
+
+Valores de `turn.error`: `budget`, `refusal`, `limit`, `length`, `busy`, `auth`, `disabled`, `interrupted` y `api` (qué significa cada uno: [doc 16 §3](16-gm-en-la-web.md#3-cuando-falla)).
+
+Cada cambio avisa por el canal en vivo (§5.9) con `by: null`. Mientras la campaña lo tiene encendido, el conector MCP solo puede leerla: las tools que cambian algo responden con un error que lo explica.

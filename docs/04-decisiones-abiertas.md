@@ -1,11 +1,11 @@
 # 4. Registro de decisiones
 
-Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28–D35, el 2026-12-17. Si alguna cambia, se edita aquí con fecha y motivo.
+Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fase 1; D12–D14 y D16, ese mismo día; D15, D17 y D18, el 2026-12-15; D19–D27, el 2026-12-16; D28–D35, el 2026-12-17; D37, el 2026-12-18. Si alguna cambia, se edita aquí con fecha y motivo.
 
 | ID | Decisión | Resolución | Estado |
 |----|----------|------------|--------|
 | D1 | Distribución y contenido de Mythic | Uso personal, con permiso de la autora para usar el contenido del libro | Aceptada |
-| D2 | IA integrada en la web | Sin IA en la web en v1; MCP primero; narrador opcional con clave del usuario (BYOK) más adelante | Aceptada |
+| D2 | IA integrada en la web | Sin IA en la web en v1; MCP primero. Desde el 2026-12-18, Claude dirige también desde la web con la clave del servidor, no la de cada usuario ([D37](#d37)) | Aceptada; revisada en D37 |
 | D3 | Juego en grupo en tiempo real | Modelo de datos preparado en v1; mesa compartida (D14) y tiempo real (D23) hechos | Aceptada |
 | D4 | Cifrado de extremo a extremo de notas | No. TLS 1.3, cifrado en reposo y registro firmado | Aceptada |
 | D5 | Stack y estilo de API | TypeScript de punta a punta; REST + OpenAPI | Aceptada |
@@ -37,6 +37,7 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 | D33 | Crónica ilustrada | La aventura como libro: un capítulo por escena con lo jugado, las ilustraciones y los momentos clave al margen; la mesa o Claude lo pulen; se lee en la app y se imprime o guarda en PDF desde el navegador | Implementada, pendiente de revisión (2026-12-17) |
 | D34 | La app en el celular | Instalable, con pantalla completa y una página sin conexión; avisos de narración, jugadas en la web e ilustraciones, con un interruptor por persona y nunca a quien tiene la campaña a la vista | Implementada, sin probar en un celular real; pendiente de revisión (2026-12-17) |
 | D35 | Aventuras pre-hechas | Biblioteca por cuenta con un formato propio; se juegan con Claude o sin él, la mesa descubre la escena paso a paso y lo del GM solo se ve tras pedirlo; los combates del libro se ajustan a mesas pequeñas. Ningún libro entra en git | Implementada, pendiente de revisión (2026-12-17) |
+| D37 | GM en la web | Claude dirige desde un chat de la Mesa, por la API de Anthropic con la clave del servidor y un tope de gasto al mes; usa las mismas tools que el conector y, mientras está encendido, el conector solo mira | Implementada, sin probar con la API real; pendiente de revisión (2026-12-18) |
 
 ---
 
@@ -55,6 +56,8 @@ Decisiones D1–D9 tomadas el 2026-12-13; D10 y D11, el 2026-12-14 durante la fa
 ## D2. IA integrada en la web
 
 **Resolución:** en v1 la web es oráculo, mesa y diario; las IAs entran por MCP. En una fase posterior, un narrador opcional ("Ver ideas") con la API key del propio usuario, cifrada en reposo (§1.8.6).
+
+**Revisión (2026-12-18):** la IA entra en la web como GM completo, no como narrador opcional, y con una sola clave del servidor (`ANTHROPIC_API_KEY`) y un tope de gasto al mes, no con la de cada usuario. Así no hay claves de usuarios que guardar. Ver [D37](#d37). "Ver ideas" sigue sin hacerse.
 
 <a id="d3"></a>
 ## D3. Juego en grupo en tiempo real
@@ -713,3 +716,32 @@ La voz del GM se decidió aparte ([D15](#d15)). «Crear campaña desde Claude» 
 **Base de datos:** dos tablas nuevas (`adventure_books`, `adventure_book_images`), una para lo descubierto (`adventure_reveals`) y la columna `adventures.book_id`. La posición en el libro va en `adventures.advanced`, así que vuelve con los puntos de retorno ([D24](#d24)).
 
 **Estado:** implementada, pendiente de revisión (2026-12-17). Probada con la aventura inventada (API, MCP, web y e2e en ordenador y móvil) y, fuera del repositorio, con la conversión real de la caja de inicio, por MCP de principio a fin.
+
+<a id="d37"></a>
+
+## D37. GM en la web
+
+**Contexto:** para jugar con Claude de GM había que abrir claude.ai con el conector ([doc 6](06-mcp.md)) y llevar la partida desde ese chat. El usuario quería que la app lo hiciera sola. [D2](#d2) había dejado para más adelante un narrador con la clave de cada usuario.
+
+**Resolución** (respuestas del usuario, 2026-12-18: «Claude por API», «GM completo»). Cómo funciona, cómo se activa y cuánto cuesta: [doc 16](16-gm-en-la-web.md).
+
+- **Por la API de Anthropic, con la clave del servidor.** Una variable, `ANTHROPIC_API_KEY`, y un tope de gasto al mes, `GM_MONTHLY_LIMIT_USD` (15 USD si no se pone), como la voz y las ilustraciones. Sin la clave, no aparece nada.
+- **GM completo, con las tools del conector.** El servidor arma el mismo servidor MCP y le habla en memoria: no hay una segunda copia de las tools, y las nuevas llegan solas. Solo faltan las de buscar o crear campañas y empezar aventuras, porque cada sesión está atada a su aventura.
+- **Un bucle propio sobre la API de Messages**, no Managed Agents: las tools tienen que correr dentro del servidor, junto a la base de datos. Claude Opus 5.5 con pensamiento adaptativo y esfuerzo medio, streaming, respaldo ante negativas (`fallbacks: "default"`), compactación a partir de 100 000 tokens y caché de una hora.
+- **Un chat en la Mesa que ve toda la mesa.** Quien juega escribe; quien mira, lee. El chat dice qué está haciendo Claude y, si algo falla, por qué. La narración va al registro como siempre.
+- **El dueño lo enciende por campaña**, en la página de la campaña, donde también se ve lo gastado este mes.
+- **Un GM a la vez.** Mientras esté encendido, Claude por el conector solo puede leer esa campaña. Es la regla más simple de explicar, y la tarjeta de la campaña la cuenta.
+- **En el registro firmado sale como Claude por MCP** (`mcpClient`), a nombre del dueño y con la sesión `gm-web:<aventura>`. Un tipo de actor nuevo habría tocado el enum de la base de datos y una docena de sitios para mostrar lo mismo.
+- **Turnos en segundo plano, uno por aventura.** Lo que llega mientras piensa va en el turno siguiente; tras un reinicio, el turno queda interrumpido y se puede reintentar.
+
+**A revisar:**
+- Nadie lo ha probado con la API real: el coste del [doc 16 §2](16-gm-en-la-web.md#cuánto-cuesta) es un cálculo.
+- El esfuerzo medio, los 16 000 tokens por respuesta, las 30 tools por turno y la compactación a los 100 000 tokens.
+- Cada llamada reenvía la conversación entera, también lo que la compactación ya resumió. Funciona, pero la petición crece.
+- El tope se mira antes de cada llamada, así que se puede pasar por una. El gasto es una estimación con los precios de lista.
+- El idioma de Claude es el del dueño de la campaña, aunque cada jugador tenga el suyo.
+- El chat va en orden de llegada, como un grupo de mensajes; lo que Claude narra está en el registro.
+
+**Base de datos:** cuatro tablas nuevas (`gm_web_campaigns`, `gm_web_messages`, `gm_web_turns`, `gm_web_usage`), sin cambios en las que había.
+
+**Estado:** implementada, sin probar con la API real; pendiente de revisión (2026-12-18). Probada con un Claude de mentira: API, web y e2e en ordenador y móvil.

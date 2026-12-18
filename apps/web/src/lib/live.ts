@@ -115,6 +115,8 @@ export function refreshCampaign(queryClient: QueryClient, campaignId: string): v
     keys.portraits(campaignId),
     ['voice'],
     ['campaignVoices'],
+    keys.gmWeb(campaignId),
+    ['gmWebChat'],
   ]) {
     void queryClient.invalidateQueries({ queryKey });
   }

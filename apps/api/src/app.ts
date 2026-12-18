@@ -26,6 +26,9 @@ import { registerCampaignRoutes } from './modules/campaigns/routes.ts';
 import type { MeaningCatalog } from './modules/content/catalog.ts';
 import { registerChronicleRoutes } from './modules/chronicle/routes.ts';
 import { registerContentRoutes } from './modules/content/routes.ts';
+import { anthropicModel, type GmModel } from './modules/gm-web/model.ts';
+import { registerGmWebRoutes } from './modules/gm-web/routes.ts';
+import { createGmWebService } from './modules/gm-web/service.ts';
 import type { OAuthProvider, ProviderId } from './modules/identity/oauth.ts';
 import type { ImageProvider } from './modules/images/provider.ts';
 import { fetchRemoteImage } from './modules/images/remote.ts';
@@ -38,7 +41,7 @@ import { registerIdentityRoutes, sessionAuthenticator } from './modules/identity
 import { registerJournalRoutes } from './modules/journal/routes.ts';
 import { LiveHub } from './modules/live/hub.ts';
 import { registerLiveRoutes } from './modules/live/routes.ts';
-import { registerMcpRoutes } from './modules/mcp/routes.ts';
+import { type McpDeps, registerMcpRoutes } from './modules/mcp/routes.ts';
 import { registerPlayRoutes } from './modules/play/routes.ts';
 import type { PlayDeps } from './modules/play/service.ts';
 import { registerTorRoutes } from './modules/tor/routes.ts';
@@ -69,6 +72,8 @@ export interface AppDeps {
   fetchImage?: (url: string) => Promise<Uint8Array>;
   /** Avisos (D34). Los tests ponen un servicio de mentira y no esperan a que se junten. */
   push?: { fetch: PushFetch; gatherMs: number };
+  /** GM en la web (D37). Por defecto, Claude con `config.gm`; los tests ponen uno de mentira. */
+  gmModel?: GmModel | null;
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -179,6 +184,29 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     },
   });
 
+  const fetchImage = deps.fetchImage ?? ((url: string) => fetchRemoteImage(url));
+  const mcpDeps: McpDeps = { config, ...playDeps, voice, images, portraits, fetchImage, live };
+  const gmWeb = createGmWebService({
+    db: deps.db,
+    config: config.gm,
+    model: deps.gmModel !== undefined ? deps.gmModel : config.gm ? anthropicModel(config.gm) : null,
+    mcp: mcpDeps,
+    live,
+    now,
+    log: {
+      info: (details, message) => {
+        app.log.info(details, message);
+      },
+      warn: (details, message) => {
+        app.log.warn(details, message);
+      },
+      error: (details, message) => {
+        app.log.error(details, message);
+      },
+    },
+  });
+  await gmWeb.recover();
+
   const webBuild = readWebBuild(config.webDistDir);
   await app.register((api, _options, done) => {
     endpointRegistrar(api, endpointDeps)('health', () =>
@@ -200,12 +228,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     registerImageRoutes(api, images, portraits, endpointDeps);
     registerContentRoutes(api, deps.catalog, endpointDeps);
     registerBookRoutes(api, { play: playDeps, images }, endpointDeps);
-    const fetchImage = deps.fetchImage ?? ((url: string) => fetchRemoteImage(url));
-    registerMcpRoutes(
-      api,
-      { config, ...playDeps, voice, images, portraits, fetchImage, live },
-      endpointDeps,
-    );
+    registerMcpRoutes(api, mcpDeps, endpointDeps);
+    registerGmWebRoutes(api, gmWeb, endpointDeps);
     registerLiveRoutes(api, { db: deps.db, hub: live }, endpointDeps);
     registerPushRoutes(api, { db: deps.db, push }, endpointDeps);
     api.get(`${API_PREFIX}/openapi.json`, { schema: { hide: true } }, () => app.swagger());
