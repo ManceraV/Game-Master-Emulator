@@ -63,5 +63,6 @@ Para mirar una copia en tu PC, descárgala de su *release*. Es un archivo de `pg
 | `publish.sh`, `retention.mjs` | Guardan la copia y eligen cuáles se retiran |
 | `workflows/` | Los dos flujos que van en el repositorio privado |
 | `test.sh` | La prueba completa, con un Postgres 17 de verdad. Corre en cada CI |
+| `install-postgres.sh` | Instala en GitHub Actions el Postgres de la versión de la base. Lo usan la copia diaria y, en CI, los jobs `copias` y `postgres` (los tests contra Postgres, [D11](04-decisiones-abiertas.md#d11)) |
 
 Una tabla nueva entra sola en la copia. Si guarda algo que caduca, hay que añadirla a las dos listas de exclusión: la de `dump.sh` y la de `fingerprint.sql`. Una prueba comprueba que coinciden.

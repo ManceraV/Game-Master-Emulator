@@ -37,6 +37,7 @@ Otros comandos:
 ```sh
 pnpm check         # lint + formato + tipos + tests de todo el repo
 pnpm test          # solo tests
+TEST_DATABASE_URL=postgres://… pnpm test   # tests de la base y la API contra un Postgres (D11)
 pnpm e2e           # punta a punta en ordenador y móvil (en Windows usa el Edge instalado)
 pnpm db:generate   # nueva migración tras cambiar packages/db/src/schema.ts
 pnpm content:mythic   # genera content-private/ desde tu PDF (necesita pdftotext)

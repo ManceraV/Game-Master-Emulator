@@ -53,7 +53,7 @@ flowchart LR
 | Runtime | Node 26 LTS | Node 20 llegó a fin de vida en abril de 2026 y el toolchain actual ya no lo soporta. Node 25+ ya no trae corepack: pnpm se instala con `npm i -g pnpm`. |
 | Web | React + Vite, TanStack Router + Query, Tailwind CSS, Radix UI (vía shadcn/ui), i18next | Es una SPA detrás de login: el SSR de Next.js no aporta mucho y complica la CSP. |
 | API | Fastify + Zod + OpenAPI generado desde los esquemas | Contrato explícito y versionable, útil para clientes futuros (móvil, bots de Discord). Alternativa: tRPC (menos código, pero acopla el cliente a TS). Ver [D5](04-decisiones-abiertas.md#d5). |
-| Base de datos | PostgreSQL 17+ con Drizzle ORM y drizzle-kit | SQL explícito, buen tipado, migraciones versionadas. En desarrollo y tests, PGlite con las mismas migraciones ([D11](04-decisiones-abiertas.md#d11)). |
+| Base de datos | PostgreSQL 17+ con Drizzle ORM y drizzle-kit | SQL explícito, buen tipado, migraciones versionadas. En desarrollo y tests, PGlite con las mismas migraciones; en CI, los tests también contra Postgres 17 ([D11](04-decisiones-abiertas.md#d11)). |
 | Auth | `arctic` + `jose` + sesiones propias en Postgres | Login con Google y Discord con PKCE. El servidor OAuth para MCP será propio (fase 2). Se descartó Better Auth: ver [D10](04-decisiones-abiertas.md#d10). |
 | MCP | `@modelcontextprotocol/sdk` (TS), transporte Streamable HTTP | Montado en la misma API, así comparte casos de uso, auth y base de datos. |
 | Tiempo real | SSE: un canal por campaña que avisa de que algo cambió | Hecho ([D23](04-decisiones-abiertas.md#d23)). No lleva datos; las lecturas y las escrituras siguen yendo por REST. |
@@ -211,7 +211,7 @@ Esto es lo que aporta valor además de TLS, sobre todo con IAs:
 - Consultas parametrizadas (Drizzle). Markdown sanitizado (`rehype-sanitize`).
 - Direcciones que manda el navegador para los avisos ([D34](04-decisiones-abiertas.md#d34)): solo HTTPS hacia los servicios de Google, Mozilla, Apple y Microsoft, sin seguir redirecciones y con plazo. Los avisos van cifrados para el navegador (RFC 8291).
 - CSRF: cookie `SameSite=Lax` y, en toda mutación bajo `/api/`, la cabecera `Origin` tiene que coincidir con `PUBLIC_URL`. Los cuerpos son JSON, así que una petición de otro sitio necesitaría un preflight CORS que no se autoriza. No hace falta token CSRF.
-- Secretos fuera del repo. Renovate o Dependabot, `pnpm audit`, CodeQL o Semgrep en CI. Logs sin PII.
+- Secretos fuera del repo. `pnpm audit` y CodeQL en CI (§1.11); las dependencias se actualizan a mano, sin Dependabot. Logs sin PII.
 - Objetivo: **OWASP ASVS nivel 2**. Exportación y borrado de cuenta.
 
 ## 1.9 MCP: el GM para IAs
@@ -283,7 +283,15 @@ v1 incluye un tirador de dados genérico (`2d6+1`, `4d6kh3`, pools) porque cualq
 ## 1.11 Entornos, CI y despliegue
 
 - **Desarrollo:** `pnpm dev` (Turborepo arranca `web` en el puerto 5173 y `api` en el 3000; Vite reenvía `/api` a la API). Por defecto la base de datos es PGlite en `apps/api/.data/` ([D11](04-decisiones-abiertas.md#d11)); con Docker se puede usar Postgres con `infra/docker-compose.dev.yml`.
-- **CI (GitHub Actions):** lint, formato, tipos, tests, cobertura del motor y, después, las pruebas de punta a punta con Playwright (`e2e/`: la web compilada servida por la API, en ordenador y en móvil). Pendiente: CodeQL, `pnpm audit` y los tests de la API contra un Postgres efímero ([D11](04-decisiones-abiertas.md#d11)).
+- **CI (GitHub Actions):** en cada push a `main` y en cada PR, `ci.yml` corre estos jobs:
+  - `check`: lint, formato, tipos, tests (con PGlite) y cobertura del motor.
+  - `postgres`: los tests de `packages/db` y de la API contra un Postgres 17 de verdad, con el driver de producción. Cada app de prueba crea su base y la borra ([D11](04-decisiones-abiertas.md#d11)).
+  - `copias`: la prueba de las copias de seguridad, también con Postgres 17 ([doc 11](11-copias-de-seguridad.md)).
+  - `audit`: `pnpm audit` con el lockfile. Rompe solo con una vulnerabilidad alta o crítica en dependencias de producción, lo que va en la imagen. Las de desarrollo dejan un aviso en la ejecución, y si el registro de npm no responde también avisa sin romper.
+  - `e2e`, después de `check`: las pruebas de punta a punta con Playwright (`e2e/`: la web compilada servida por la API, en ordenador y en móvil).
+
+  Aparte, `codeql.yml` analiza el código con CodeQL (consultas `security-extended`) en cada push a `main`, en cada PR y cada lunes. Sus alertas van a la pestaña Security; el job solo falla si no puede analizar o subir el resultado. Render despliega cuando pasan todas las comprobaciones, así que un job inestable para los despliegues: cada uno tiene que ser estable antes que exhaustivo.
+- **Dependencias:** se actualizan a mano. El 2026-12-18, `pnpm audit` no encuentra nada en producción y una vulnerabilidad moderada en desarrollo: esbuild ≤ 0.24.2 dentro de `drizzle-kit` (vía `@esbuild-kit`, [GHSA-67mh-4wv8-2f99](https://github.com/advisories/GHSA-67mh-4wv8-2f99)). Afecta al servidor de desarrollo de esbuild, que aquí no se usa. Se queda hasta que drizzle-kit la quite: forzar esbuild 0.25 dentro de `@esbuild-kit` podría romper `pnpm db:generate`.
 - **Producción:** imagen única de `api` (que sirve la SPA compilada) detrás de Caddy; migraciones en el arranque con bloqueo; copia diaria con prueba de restauración en cada una ([doc 11](11-copias-de-seguridad.md)).
 
 ## 1.12 Roadmap
