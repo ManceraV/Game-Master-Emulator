@@ -15,8 +15,8 @@ Entrar (Continuar con Google · Continuar con Discord)
 Inicio (mis campañas, agrupadas por sistema de rol)
  ├─ Nueva campaña → Onboarding (§3.3)
  └─ Campaña
-     ├─ Aventuras (lista; nueva aventura que arrastra hilos y personajes)
-     │   └─ La Mesa (§3.4)
+     ├─ Aventuras (lista; nueva aventura que arrastra hilos y personajes; GM de la app)
+     │   └─ La Mesa (§3.4), con el chat del GM de la app si está encendido
      │       ├─ Cierre de escena (§3.6)
      │       └─ Diario de la aventura
      ├─ Personajes jugadores · Elementos (hilos y PNJ de la campaña)
@@ -110,6 +110,8 @@ Móvil: el feed ocupa la pantalla; Caos y listas están en una hoja inferior des
 **Sonido** ([D31](04-decisiones-abiertas.md#d31)): los dados suenan al chocar y cada efecto tiene su sonido. Se apagan o se bajan en «Voz y sonido» y en Ajustes, y bajan solos mientras habla el GM.
 
 **En el celular** ([D34](04-decisiones-abiertas.md#d34), [doc 12](12-app-en-el-celular.md)): la app se instala y avisa con la app cerrada cuando el GM narra, alguien juega en la web o una ilustración queda lista. En una pantalla táctil, si juega Claude o la mesa es compartida, la Mesa lo propone una vez en una línea que se cierra para siempre.
+
+**GM de la app** ([D37](04-decisiones-abiertas.md#d37), [doc 16](16-gm-en-la-web.md)): si el dueño lo encendió en la campaña, la Mesa abre los controles con el chat «✦ GM de la app». Cada mensaje lleva quién lo escribió («Tú», el nombre o «GM»), y mientras Claude trabaja una línea dice qué hace («El GM está consultando el oráculo…»). La narración va al registro como siempre; en el chat, Claude solo contesta corto. Si algo falla, el chat lo explica y ofrece «Reintentar». Quien solo mira lee el chat, pero no escribe. En el celular y en pantallas bajas la conversación ocupa menos alto y la explicación se esconde. En la página de la campaña, la tarjeta «✦ GM de la app» lo enciende (solo el dueño), avisa de que mientras tanto Claude por el conector solo mira y dice cuánto se gastó este mes.
 
 **Ilustrar** ([D26](04-decisiones-abiertas.md#d26)): «Ilustrar este momento…» en el menú de cada tarjeta y «🎨 Ilustrar» en las herramientas del GM. La imagen se pinta sin parar la partida, aparece entre las tarjetas y se queda en el diario y en el álbum de la campaña. En el mismo diálogo, otra pestaña permite subir una imagen propia.
 
