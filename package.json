@@ -21,6 +21,7 @@
     "e2e": "pnpm --filter @gme/e2e test:e2e"
   },
   "devDependencies": {
+    "@opentelemetry/api": "^1.10.0",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
