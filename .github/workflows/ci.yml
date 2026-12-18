@@ -95,6 +95,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
+          # Sin instalar no hay carpeta de pnpm que guardar: la caché automática (por el campo
+          # packageManager) fallaría al final del job.
+          package-manager-cache: false
       - name: Producción, altas y críticas
         run: |
           status=0
