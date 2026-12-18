@@ -13,6 +13,8 @@ const BASE_URL = `http://localhost:${PORT}`;
 const PAINTER_PORT = PORT + 1000;
 /** Servicio de avisos de mentira (fake-push.ts). */
 const PUSH_PORT = PORT + 2000;
+/** Claude de mentira para el GM de la app (fake-anthropic.ts). */
+const CLAUDE_PORT = PORT + 3000;
 /** Clave de los avisos (D34), nueva en cada ejecución: no es el secreto de nadie. */
 const vapid = createECDH('prime256v1');
 vapid.generateKeys();
@@ -73,6 +75,14 @@ export default defineConfig({
       env: { PORT: String(PUSH_PORT) },
     },
     {
+      command: 'node fake-anthropic.ts',
+      url: `http://127.0.0.1:${CLAUDE_PORT}`,
+      reuseExistingServer: !process.env['CI'],
+      stdout: 'ignore',
+      stderr: 'pipe',
+      env: { PORT: String(CLAUDE_PORT) },
+    },
+    {
       // Con `push-relay.ts`, los avisos van al servicio de mentira y no a internet.
       command: 'pnpm --filter @gme/web build && node --import ../../e2e/push-relay.ts src/main.ts',
       cwd: '../apps/api',
@@ -96,6 +106,8 @@ export default defineConfig({
         OPENAI_BASE_URL: `http://127.0.0.1:${PAINTER_PORT}/v1`,
         VAPID_PRIVATE_KEY,
         FAKE_PUSH_URL: `http://127.0.0.1:${PUSH_PORT}`,
+        ANTHROPIC_API_KEY: 'de-mentira',
+        ANTHROPIC_BASE_URL: `http://127.0.0.1:${CLAUDE_PORT}`,
       },
     },
   ],
