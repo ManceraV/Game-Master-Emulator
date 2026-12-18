@@ -23,17 +23,20 @@ export function mcpActor(principal: McpPrincipal): Actor {
   };
 }
 
-export function buildMcpServer(deps: McpDeps, principal: McpPrincipal): McpServer {
+/**
+ * El servidor MCP con todas las tools. El GM en la web (D37) lo usa dentro del proceso con su
+ * propio actor, para que el registro firmado diga que jugó Claude sin duplicar ninguna tool.
+ */
+export function buildMcpServer(
+  deps: McpDeps,
+  principal: McpPrincipal,
+  actor: Actor = mcpActor(principal),
+): McpServer {
   const server = new McpServer(
     { name: 'game-master-emulator', title: 'Game Master Emulator', version: ENGINE_VERSION },
     { instructions: serverInstructions(principal.locale) },
   );
-  registerAllTools(server, {
-    deps,
-    principal,
-    actor: mcpActor(principal),
-    locale: principal.locale,
-  });
+  registerAllTools(server, { deps, principal, actor, locale: principal.locale });
   return server;
 }
 

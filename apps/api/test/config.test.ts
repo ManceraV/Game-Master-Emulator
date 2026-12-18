@@ -132,6 +132,44 @@ describe('Configuración', () => {
     expect(images({ OPENAI_BASE_URL: 'ftp://x' }).services[0]).not.toHaveProperty('baseUrl');
   });
 
+  it('GM en la web: con clave, Opus 5.5 a esfuerzo medio y 15 USD al mes; sin clave o con tope 0, nada', () => {
+    expect(loadConfig({}, '/').gm).toBeNull();
+    expect(loadConfig({ ANTHROPIC_API_KEY: ' k ' }, '/').gm).toEqual({
+      apiKey: 'k',
+      model: 'claude-opus-5-5',
+      effort: 'medium',
+      monthlyLimitMicros: 15_000_000,
+    });
+    expect(loadConfig({ ANTHROPIC_API_KEY: 'k', GM_MONTHLY_LIMIT_USD: '0' }, '/').gm).toBeNull();
+    const custom = loadConfig(
+      {
+        ANTHROPIC_API_KEY: 'k',
+        ANTHROPIC_BASE_URL: 'http://localhost:9999/',
+        GM_MODEL: 'claude-sonnet-5-5',
+        GM_EFFORT: 'High',
+        GM_MONTHLY_LIMIT_USD: '7.5',
+      },
+      '/',
+    ).gm;
+    expect(custom).toEqual({
+      apiKey: 'k',
+      baseUrl: 'http://localhost:9999',
+      model: 'claude-sonnet-5-5',
+      effort: 'high',
+      monthlyLimitMicros: 7_500_000,
+    });
+    // Un valor raro no tumba el servicio: se queda el de por defecto.
+    const odd = loadConfig(
+      { ANTHROPIC_API_KEY: 'k', GM_MODEL: 'gpt-5', GM_EFFORT: 'mucho', GM_MONTHLY_LIMIT_USD: 'x' },
+      '/',
+    ).gm;
+    expect(odd).toMatchObject({
+      model: 'claude-opus-5-5',
+      effort: 'medium',
+      monthlyLimitMicros: 15_000_000,
+    });
+  });
+
   it('producción: exige HTTPS, Postgres, clave de firma y al menos un proveedor', () => {
     expect(() => loadConfig({ NODE_ENV: 'production', DEV_LOGIN: 'true' }, '/')).toThrow(
       ConfigError,

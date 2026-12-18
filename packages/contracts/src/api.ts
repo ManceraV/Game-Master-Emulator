@@ -93,6 +93,7 @@ import {
 } from './schemas.ts';
 import { chronicleEndpoints } from './chronicle.ts';
 import { bookEndpoints, BookStart } from './books.ts';
+import { gmWebEndpoints } from './gm-web.ts';
 import { imageEndpoints } from './images.ts';
 import { pushEndpoints } from './push.ts';
 import { MemberRole, sharingEndpoints } from './sharing.ts';
@@ -1028,8 +1029,8 @@ export interface EndpointDef {
   query?: z.ZodObject;
   body?: z.ZodType;
   response: z.ZodType;
-  /** 200 si no se indica. */
-  status?: 200 | 201;
+  /** 200 si no se indica; 202 si el trabajo sigue aparte. */
+  status?: 200 | 201 | 202;
   /** Sin sesión (login, salud, clave pública). */
   public?: boolean;
   /** Jugada del oráculo: admite `Idempotency-Key` y escribe en el registro. */
@@ -1753,6 +1754,8 @@ export const endpoints = {
   ...pushEndpoints,
   // Aventuras pre-hechas (D35)
   ...bookEndpoints,
+  // GM en la web (D37)
+  ...gmWebEndpoints,
 } as const;
 
 export type Endpoints = typeof endpoints;

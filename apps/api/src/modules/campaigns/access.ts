@@ -3,10 +3,17 @@
  * La autorización vive en los casos de uso para que el MCP herede las mismas reglas (docs/01 §1.8.4).
  */
 import type { CampaignElement, PlayerCharacter } from '@gme/contracts';
-import { campaignMembers, campaigns, elements, type Executor, playerCharacters } from '@gme/db';
+import {
+  campaignMembers,
+  campaigns,
+  elements,
+  type Executor,
+  gmWebCampaigns,
+  playerCharacters,
+} from '@gme/db';
 import { and, eq } from 'drizzle-orm';
 import type { z } from 'zod';
-import { forbidden, notFound } from '../../http/errors.ts';
+import { conflict, forbidden, notFound } from '../../http/errors.ts';
 import type { Actor } from '../identity/actor.ts';
 import { touchCampaign } from '../live/hub.ts';
 
@@ -36,8 +43,30 @@ export async function campaignFor(
     .limit(1);
   if (!row) throw notFound('La campaña');
   if (!roles.includes(row.role)) throw forbidden(FORBIDDEN_BY_ROLE[row.role]);
+  if (roles !== ANY_ROLE && isConnector(actor)) await connectorMayWrite(db, campaignId);
   if (roles !== ANY_ROLE) touchCampaign(campaignId);
   return row.campaign;
+}
+
+/** Claude por el conector MCP (no el GM de la app, que usa `gm-web:`). */
+const isConnector = (actor: Actor) =>
+  actor.type === 'mcpClient' && actor.sessionId.startsWith('mcp:');
+
+/**
+ * Dos GM a la vez no (D37): con el GM de la app encendido, Claude por el conector solo puede mirar.
+ * El mensaje es para Claude, en inglés, y le dice qué tiene que pedir.
+ */
+async function connectorMayWrite(db: Executor, campaignId: string): Promise<void> {
+  const [web] = await db
+    .select({ id: gmWebCampaigns.campaignId })
+    .from(gmWebCampaigns)
+    .where(eq(gmWebCampaigns.campaignId, campaignId))
+    .limit(1);
+  if (web) {
+    throw conflict(
+      'The in-app Game Master is running this campaign, so this connector can only read it. To play from here, the campaign owner must turn off "GM in the app" on the campaign page.',
+    );
+  }
 }
 
 const FORBIDDEN_BY_ROLE: Record<Role, string> = {

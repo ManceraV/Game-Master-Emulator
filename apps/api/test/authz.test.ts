@@ -245,6 +245,11 @@ const SAMPLE_BODIES = {
   updateNotices: undefined,
   testPush: undefined,
   setLiveView: { channel: '00000000-0000-4000-8000-000000000001', visible: true },
+  getGmWeb: undefined,
+  setGmWeb: { enabled: false },
+  getGmWebChat: undefined,
+  sendGmWebMessage: { text: 'Hola' },
+  retryGmWeb: undefined,
 } satisfies Record<EndpointName, unknown>;
 
 const scoped = (Object.keys(endpoints) as EndpointName[]).filter((name) =>
