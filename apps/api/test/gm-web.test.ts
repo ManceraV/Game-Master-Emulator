@@ -169,7 +169,12 @@ describe('Un turno del GM', () => {
     expect(names).toContain('gm_narrate');
     expect(names).not.toContain('list_campaigns');
     expect(names).not.toContain('create_campaign');
-    expect(first?.tools?.at(-1)).toHaveProperty('cache_control');
+    // Caché de una hora en las tools, la guía y el final de la conversación; las tres iguales,
+    // porque una de una hora no puede ir detrás de una de cinco minutos.
+    const hour = { type: 'ephemeral', ttl: '1h' };
+    expect(first?.tools?.at(-1)).toHaveProperty('cache_control', hour);
+    expect(first?.system).toEqual([expect.objectContaining({ cache_control: hour })]);
+    expect(first?.cache_control).toEqual(hour);
     expect(JSON.stringify(first?.messages)).toContain(`adventureId ${s.adventureId}`);
     expect(JSON.stringify(first?.messages)).toContain('Beto: Abro la puerta con cuidado.');
 
@@ -483,6 +488,14 @@ describe('Respuestas por dentro', () => {
     expect(spendOf({ input_tokens: 100, output_tokens: 10 } as never, 'otro').costMicros).toBe(
       1500,
     );
+    // Escribir en la caché: 1,25 veces la entrada con cinco minutos y el doble con una hora.
+    const written = {
+      input_tokens: 0,
+      output_tokens: 0,
+      cache_creation_input_tokens: 1000,
+      cache_creation: { ephemeral_5m_input_tokens: 500, ephemeral_1h_input_tokens: 500 },
+    };
+    expect(spendOf(written as never, 'claude-opus-5-5').costMicros).toBe(500 * 5 + 500 * 8);
     expect(message([], 'end_turn').usage.input_tokens).toBe(1000);
   });
 });

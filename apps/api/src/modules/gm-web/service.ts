@@ -68,6 +68,12 @@ const COMPACT_AT = 100_000;
 const CHAT_LIMIT = 80;
 
 const BETAS = ['server-side-fallback-2026-07-01', 'compact-2026-01-12'] as const;
+/**
+ * Caché de una hora y no de cinco minutos: en la mesa se tarda más de cinco minutos en contestar
+ * muchas veces, y sin ella cada respuesta volvería a pagar entera la escritura de las tools, la guía
+ * y la conversación. Escribir cuesta el doble que con cinco minutos; leer, lo mismo.
+ */
+const CACHE = { type: 'ephemeral', ttl: '1h' } as const;
 
 type MessageRow = typeof gmWebMessages.$inferSelect;
 type TurnRow = typeof gmWebTurns.$inferSelect;
@@ -533,9 +539,7 @@ export function createGmWebService(deps: GmWebDeps): GmWebService {
         const system = await systemPrompt(box, owner.locale, table.campaign.ruleset);
         // Lo estable primero (tools, luego sistema) y con marca de caché al final de cada parte.
         const tools = box.tools.map((tool, i) =>
-          i === box.tools.length - 1
-            ? { ...tool, cache_control: { type: 'ephemeral' as const } }
-            : tool,
+          i === box.tools.length - 1 ? { ...tool, cache_control: CACHE } : tool,
         );
 
         for (let call = 1; ; call++) {
@@ -560,8 +564,8 @@ export function createGmWebService(deps: GmWebDeps): GmWebService {
                 ],
               },
               // Y una marca automática al final de la conversación, que avanza con ella.
-              cache_control: { type: 'ephemeral' },
-              system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+              cache_control: CACHE,
+              system: [{ type: 'text', text: system, cache_control: CACHE }],
               tools,
               messages: toMessages(await history(adventureId)),
             },
