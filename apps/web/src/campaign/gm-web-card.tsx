@@ -3,6 +3,7 @@
  * está encendido, la regla con Claude por el conector y cuánto se gastó este mes.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../components/toast.tsx';
 import { Badge, Checkbox } from '../components/ui.tsx';
@@ -21,6 +22,9 @@ export function GmWebCard({ campaign }: { campaign: Campaign }) {
   const queryClient = useQueryClient();
   const status = useQuery(gmWebQuery(campaign.id)).data;
 
+  // Lo elegido se ve en la casilla en el mismo clic: la mutación avisa a la pantalla un instante
+  // después, y mientras tanto React devolvería la casilla a como estaba.
+  const [chosen, setChosen] = useState<boolean | null>(null);
   const toggle = useMutation({
     mutationFn: (enabled: boolean) =>
       api('setGmWeb', { params: { campaignId: campaign.id }, body: { enabled } }),
@@ -29,6 +33,9 @@ export function GmWebCard({ campaign }: { campaign: Campaign }) {
       void queryClient.invalidateQueries({ queryKey: ['gmWebChat'] });
     },
     onError: toast.fail,
+    onSettled: () => {
+      setChosen(null);
+    },
   });
 
   // Sin clave en el servidor no aparece, salvo que siga encendido: entonces hay que poder apagarlo.
@@ -51,10 +58,10 @@ export function GmWebCard({ campaign }: { campaign: Campaign }) {
       {status.canManage ? (
         <Checkbox
           label={t('gmWeb.card.toggle')}
-          // Mientras se guarda, muestra lo que se pidió, para que la casilla no salte hacia atrás.
-          checked={toggle.isPending ? toggle.variables : status.enabled}
+          checked={chosen ?? status.enabled}
           disabled={toggle.isPending}
           onChange={(e) => {
+            setChosen(e.target.checked);
             toggle.mutate(e.target.checked);
           }}
         />
