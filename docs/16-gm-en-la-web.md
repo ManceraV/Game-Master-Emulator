@@ -35,7 +35,7 @@ Lo que se escribe mientras Claude piensa espera su turno y le llega junto en el 
 | Variable | Para qué | Si no se pone |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | La clave de la API. Se queda en el servidor: no llega al navegador ni a nadie de la mesa | La función no aparece |
-| `GM_MONTHLY_LIMIT_USD` | Tope de gasto al mes (UTC) entre todas las campañas, en dólares. `0` la apaga | 15 |
+| `GM_MONTHLY_LIMIT_USD` | Tope de gasto al mes (UTC) entre todas las campañas, en dólares, hasta 2000. `0` la apaga | 15 |
 | `GM_MODEL` | Otro modelo de Claude, por ejemplo `claude-sonnet-5-5` | `claude-opus-5-5` |
 | `GM_EFFORT` | Cuánto piensa antes de contestar: `low`, `medium`, `high`, `xhigh` o `max` | `medium` |
 | `ANTHROPIC_BASE_URL` | Otro servidor que hable como la API de Anthropic. Solo para pruebas | La API de Anthropic |

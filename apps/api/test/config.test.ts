@@ -160,7 +160,12 @@ describe('Configuración', () => {
     });
     // Un valor raro no tumba el servicio: se queda el de por defecto.
     const odd = loadConfig(
-      { ANTHROPIC_API_KEY: 'k', GM_MODEL: 'gpt-5', GM_EFFORT: 'mucho', GM_MONTHLY_LIMIT_USD: 'x' },
+      {
+        ANTHROPIC_API_KEY: 'k',
+        GM_MODEL: 'gpt-5',
+        GM_EFFORT: 'mucho',
+        GM_MONTHLY_LIMIT_USD: '5000',
+      },
       '/',
     ).gm;
     expect(odd).toMatchObject({

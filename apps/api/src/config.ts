@@ -97,8 +97,11 @@ const Env = z.object({
     .catch('claude-opus-5-5'),
   /** Cuánto piensa antes de contestar: más es mejor y más caro (docs/16). */
   GM_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium').catch('medium'),
-  /** Dólares al mes entre todas las partidas. 0 apaga el GM en la web. */
-  GM_MONTHLY_LIMIT_USD: z.coerce.number().min(0).max(10_000).default(15).catch(15),
+  /**
+   * Dólares al mes entre todas las partidas. 0 apaga el GM en la web. Hasta 2000: el gasto se
+   * cuenta en millonésimas de dólar en una columna `integer`, que llega a unos 2147.
+   */
+  GM_MONTHLY_LIMIT_USD: z.coerce.number().min(0).max(2000).default(15).catch(15),
 });
 
 /** Variable con la voz de ElevenLabs de cada tipo de personaje (D27). */
